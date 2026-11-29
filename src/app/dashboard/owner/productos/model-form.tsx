@@ -83,15 +83,15 @@ export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCanc
           <div className="overflow-x-auto">
             <table className="w-full text-center text-sm">
               <thead>
-                <tr className={ui.muted}>
+                <tr className="border-b-2 border-blue-200 font-bold text-blue-600 dark:text-blue-400 dark:border-blue-500/30">
                   <th className="p-1.5 text-start font-semibold">{t('mod.color')} \ {t('mod.size')}</th>
                   {szs.map((z) => <th key={z} className="p-1.5 font-semibold">{z || t('mod.noColor')}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {cls.map((c) => (
-                  <tr key={c} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="p-1.5 text-start font-semibold">{c || t('mod.noColor')}</td>
+                  <tr key={c} className="border-t border-blue-100 dark:border-blue-500/15">
+                    <td className="p-1.5 text-start font-semibold text-blue-700 dark:text-blue-300">{c || t('mod.noColor')}</td>
                     {szs.map((z) => (
                       <td key={z} className="p-1">
                         <input inputMode="numeric" value={qty[`${z}|${c}`] ?? ''} placeholder="0"

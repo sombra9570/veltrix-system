@@ -373,18 +373,18 @@ export function CustomersScreen() {
                   </div>
                   <div className="mt-2 overflow-x-auto">
                     <table className="w-full min-w-[22rem] text-sm">
-                      <thead className={`text-left text-xs ${ui.muted}`}>
-                        <tr><th className="py-1">#</th><th>{t('cust.due')}</th><th className="text-right">{t('cash.amount')}</th><th className="text-right">{t('cust.paid')}</th></tr>
+                      <thead className="text-left text-xs font-bold text-blue-600 dark:text-blue-400">
+                        <tr className="border-b-2 border-blue-200 dark:border-blue-500/30"><th className="py-1">#</th><th>{t('cust.due')}</th><th className="text-right">{t('cash.amount')}</th><th className="text-right">{t('cust.paid')}</th></tr>
                       </thead>
                       <tbody>
                         {c.installments.map((i) => {
                           const done = Number(i.paid) >= Number(i.amount);
                           const late = !done && new Date(i.due) < new Date(new Date().toDateString());
                           return (
-                            <tr key={i.number} className="border-t border-slate-100 dark:border-slate-800">
-                              <td className="py-1.5">{i.number}</td>
+                            <tr key={i.number} className="border-t border-blue-100 dark:border-blue-500/15">
+                              <td className="py-1.5 font-bold text-blue-700 dark:text-blue-300">{i.number}</td>
                               <td className={late ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{new Date(i.due + 'T12:00:00').toLocaleDateString(lang)}</td>
-                              <td className="text-right">{fmt(i.amount, detail.customer.currency)}</td>
+                              <td className="text-right font-semibold text-blue-700 dark:text-blue-300">{fmt(i.amount, detail.customer.currency)}</td>
                               <td className="text-right">{done ? '✅' : fmt(i.paid, detail.customer.currency)}</td>
                             </tr>
                           );

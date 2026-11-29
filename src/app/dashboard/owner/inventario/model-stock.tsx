@@ -76,7 +76,7 @@ export function ModelStock({ model, items, branchId, canReceive, canPhoto, onCha
           <div className="overflow-x-auto">
             <table className="w-full text-center text-sm">
               <thead>
-                <tr className={ui.muted}>
+                <tr className="border-b-2 border-blue-200 font-bold text-blue-600 dark:text-blue-400 dark:border-blue-500/30">
                   <th className="p-2 text-start font-semibold">{t('mod.color')} \ {t('mod.size')}</th>
                   {sizes.map((s) => <th key={s} className="p-2 font-semibold">{sizeLabel(s)}</th>)}
                   <th className="p-2 font-semibold">{t('mod.totalLabel')}</th>
@@ -84,8 +84,8 @@ export function ModelStock({ model, items, branchId, canReceive, canPhoto, onCha
               </thead>
               <tbody>
                 {colors.map((c) => (
-                  <tr key={c} className="border-t border-slate-100 dark:border-slate-800">
-                    <td className="p-2 text-start font-semibold">{colorLabel(c)}</td>
+                  <tr key={c} className="border-t border-blue-100 dark:border-blue-500/15">
+                    <td className="p-2 text-start font-semibold text-blue-700 dark:text-blue-300">{colorLabel(c)}</td>
                     {sizes.map((s) => {
                       const it = cell.get(`${s}|${c}`);
                       if (!it) return <td key={s} className={`p-2 ${ui.muted}`}>—</td>;
