@@ -668,7 +668,7 @@ export default function CollectorPage() {
                 renderCards={(only) => (
                   <Credits only={only} locked={!!route.locked} onReverse={route.can_delete_installments && !route.locked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method) => cardPay(sel.id, order, amount, method)} />
                 )}
-                extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={!!route.locked} onPay={() => setPanel('pay')} onVisit={() => setPanel('visit')}>
+                extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={!!route.locked} onVisit={() => setPanel('visit')}>
                   <DeleteActions c={selNow ?? sel} canCredits={!!route.can_delete_credits} canCustomer={!!route.can_delete_customers} online={online}
                     onDone={(what) => { const cid = sel.id; setSel(null); setPanel(null); void patch(route.id, what === 'customer' ? { removed: [cid], totals: true } : { customers: [cid], totals: true }); }} />
                 </CollectorActions>} />
@@ -765,7 +765,7 @@ function DeleteActions({ c, canCredits, canCustomer, online, onDone }: { c: Cust
   );
 }
 
-function CollectorActions({ c, qr, online, locked, onPay, onVisit, children }: { c: Customer; qr: string | null; online: boolean; locked: boolean; onPay: () => void; onVisit: () => void; children: ReactNode }) {
+function CollectorActions({ c, qr, online, locked, onVisit, children }: { c: Customer; qr: string | null; online: boolean; locked: boolean; onVisit: () => void; children: ReactNode }) {
   const { t } = useT();
   const sendQr = async () => {
     const phone = c.phone?.replace(/[^\d]/g, '') ?? '';
@@ -778,10 +778,7 @@ function CollectorActions({ c, qr, online, locked, onPay, onVisit, children }: {
     <>
       {c.last_visit && <Note v={c.last_visit} />}
       {qr && c.phone && <button type="button" onClick={sendQr} disabled={!online} className={`${ui.btnGhost} w-full`}>📲 {t('cx.cs.sendQr')}</button>}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={locked} onClick={onVisit} className={ui.btnGhost}>📝 {t('col.visit')}</button>
-        <button type="button" disabled={locked} onClick={onPay} className={`${ui.btnPrimary} py-3`}>💵 {t('col.collect')}</button>
-      </div>
+      <button type="button" disabled={locked} onClick={onVisit} className={`${ui.btnGhost} w-full`}>📝 {t('col.visit')}</button>
       {children}
     </>
   );
