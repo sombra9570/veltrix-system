@@ -30,10 +30,10 @@ const bal = (i: Inst) => r2(Number(i.amount) - Number(i.paid));
 /** Reparte un pago en las cuotas, en orden (igual que el servidor) */
 /** Cuotas liquidadas: un color pastel por cuota, 4 distintos en secuencia */
 const PAID_TONES = [
-  'border-emerald-300 bg-emerald-200 text-emerald-900 dark:border-emerald-400/40 dark:bg-emerald-400/25 dark:text-emerald-100',
-  'border-sky-300 bg-sky-200 text-sky-900 dark:border-sky-400/40 dark:bg-sky-400/25 dark:text-sky-100',
-  'border-[#e0cfae] bg-[#efe3cf] text-stone-800 dark:border-[#e0cfae]/40 dark:bg-[#efe3cf]/25 dark:text-stone-100',
-  'border-teal-300 bg-teal-200 text-teal-900 dark:border-teal-400/40 dark:bg-teal-400/25 dark:text-teal-100',
+  'border-emerald-300 bg-emerald-200 text-emerald-900 dark:border-emerald-300 dark:bg-emerald-500 dark:text-white',
+  'border-sky-300 bg-sky-200 text-sky-900 dark:border-sky-300 dark:bg-sky-500 dark:text-white',
+  'border-[#e0cfae] bg-[#efe3cf] text-stone-800 dark:border-amber-200 dark:bg-amber-300 dark:text-slate-900',
+  'border-teal-300 bg-teal-200 text-teal-900 dark:border-teal-300 dark:bg-teal-500 dark:text-white',
 ];
 const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'];
 /** Columnas según la cantidad de cuotas: usa casi todo el ancho */
@@ -104,7 +104,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className="rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500/50 dark:bg-red-500/5' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-500/50 dark:bg-amber-500/5' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500/50 dark:bg-blue-500/5'}">
+      <div className="rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500 dark:bg-slate-900' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-400 dark:bg-slate-900' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500 dark:bg-slate-900'}">
       <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 desk:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
@@ -119,7 +119,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           const cls = was && revSel.includes(i.n) ? 'border-red-500 bg-red-600 text-white'
             : was ? PAID_TONES[(liqs && i.last_at ? periodOf(i.last_at, liqs) : paidOrder) % PAID_TONES.length]
             : selected || willFill ? 'border-blue-500 bg-blue-600 text-white'
-            : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
+            : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-300 dark:bg-amber-500/25 dark:text-amber-200'
             : late ? 'border-red-500 bg-white text-red-600 dark:bg-slate-900 dark:text-red-400'
             : 'border-blue-500 bg-white text-blue-900 dark:border-blue-400/60 dark:bg-slate-900 dark:text-blue-100';
           return (
