@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -37,6 +37,8 @@ const PAID_TONES = [
 ];
 const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'];
 /** Columnas según la cantidad de cuotas: usa casi todo el ancho */
+/** Columnas en tablet y escritorio (más anchas que el celular) */
+const colsMd = (n: number) => (n <= 6 ? 6 : n <= 12 ? 6 : n <= 30 ? 8 : n <= 60 ? 10 : 12);
 const colsFor = (n: number) => (n <= 6 ? 3 : n <= 24 ? 4 : n <= 30 ? 5 : n <= 60 ? 8 : 10);
 
 /** Periodo de una cuota cobrada: cuántas liquidaciones ocurrieron antes de su cobro */
@@ -103,7 +105,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       </div>
 
       <div className="rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500/50 dark:bg-red-500/5' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-500/50 dark:bg-amber-500/5' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500/50 dark:bg-blue-500/5'}">
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${colsFor(list.length)}, minmax(0, 1fr))` }}>
+      <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 md:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
@@ -155,7 +157,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
 
       {!readOnly && abono !== null && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
-          <div className="max-h-[92dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[92dvh] w-full max-w-md md:max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-blue-700 dark:text-blue-300">➗ {t('card.abono')}</h3>
               <button type="button" onClick={reset} aria-label="✕" className="px-2 text-lg cursor-pointer">✕</button>
