@@ -26,6 +26,17 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const bal = (i: Inst) => r2(Number(i.amount) - Number(i.paid));
 
 /** Reparte un pago en las cuotas, en orden (igual que el servidor) */
+/** Cuotas liquidadas: un color pastel por cuota, 4 distintos en secuencia */
+const PAID_TONES = [
+  'border-emerald-300 bg-emerald-200 text-emerald-900 dark:border-emerald-400/40 dark:bg-emerald-400/25 dark:text-emerald-100',
+  'border-sky-300 bg-sky-200 text-sky-900 dark:border-sky-400/40 dark:bg-sky-400/25 dark:text-sky-100',
+  'border-[#e0cfae] bg-[#efe3cf] text-stone-800 dark:border-[#e0cfae]/40 dark:bg-[#efe3cf]/25 dark:text-stone-100',
+  'border-teal-300 bg-teal-200 text-teal-900 dark:border-teal-400/40 dark:bg-teal-400/25 dark:text-teal-100',
+];
+const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'];
+/** Columnas según la cantidad de cuotas: usa casi todo el ancho */
+const colsFor = (n: number) => (n <= 6 ? 3 : n <= 12 ? 4 : n <= 30 ? 6 : n <= 60 ? 8 : 10);
+
 export function applyPayment(c: Credit, amount: number, at: string): Credit {
   let left = amount;
   const installments = [...c.installments].sort((a, b) => a.n - b.n).map((i) => {
@@ -76,8 +87,10 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className={ui.muted}>{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(3.4rem,1fr))] gap-1.5">
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-2.5 dark:border-blue-500/20 dark:bg-blue-500/5">
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${colsFor(list.length)}, minmax(0, 1fr))` }}>
         {list.map((i, idx) => {
+          const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
           const paid = pv ? Number(pv.paid) : Number(i.paid);
           const full = paid >= Number(i.amount) - 0.004;
@@ -87,25 +100,26 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           const willFill = !!pv && !was && (full || paid > Number(i.paid));
           const late = !was && i.due < today;
           const cls = was && revSel.includes(i.n) ? 'border-red-500 bg-red-600 text-white'
-            : was ? 'border-emerald-400 bg-emerald-500 text-white'
+            : was ? PAID_TONES[paidOrder % PAID_TONES.length]
             : selected || willFill ? 'border-blue-500 bg-blue-600 text-white'
             : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
             : late ? 'border-red-400 bg-white text-red-600 dark:bg-slate-900 dark:text-red-400'
-            : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900';
+            : 'border-blue-200 bg-white text-blue-900 dark:border-blue-500/30 dark:bg-slate-900 dark:text-blue-100';
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={was && !onReverse}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-lg border-2 text-center leading-tight transition cursor-pointer disabled:cursor-default ${cls}`}>
+              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
-              <span className="relative text-sm font-extrabold">{i.n}</span>
-              <span className="relative text-[9px] font-semibold opacity-90">
+              <span className={`relative font-extrabold ${list.length <= 30 ? 'text-lg' : 'text-sm'}`}>{i.n}</span>
+              <span className={`relative font-semibold opacity-90 ${list.length <= 30 ? 'text-[11px]' : 'text-[9px]'}`}>
                 {was && i.last_at ? short(i.last_at) : partial && !willFill ? fmt(paid) : short(i.due)}
               </span>
             </button>
           );
         })}
+      </div>
       </div>
 
       {onReverse && revSel.length > 0 && (
@@ -121,7 +135,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       )}
 
       <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
-        <span>🟩 {t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500">▢ {t('card.legLate')}</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500">▢ {t('card.legLate')}</span>
       </div>
 
       {!readOnly && abono !== null && (
