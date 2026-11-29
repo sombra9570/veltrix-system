@@ -544,10 +544,10 @@ export default function CollectorPage() {
         className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition cursor-pointer ${ui.card}`}>
         <span className="text-xl">{c.paid_today ? '✅' : Number(c.overdue) > 0 ? '🔴' : Number(c.due_today) > 0 ? '🟡' : '⚪'}</span>
         <div className="min-w-0 flex-1">
-          <p className="break-words font-bold leading-tight">{c.name}</p>
-          <p className={`truncate text-xs ${ui.muted}`}>{c.address ?? '—'}</p>
+          <p className="break-words font-bold leading-tight text-blue-700 dark:text-blue-300">{c.name}</p>
+          <p className="truncate text-xs text-slate-700 dark:text-slate-300">{c.address ?? '—'}</p>
         </div>
-        <p className="shrink-0 whitespace-nowrap text-sm font-extrabold">{fmt(Number(c.overdue) + Number(c.due_today))}</p>
+        <p className="shrink-0 whitespace-nowrap text-sm font-extrabold text-blue-700 dark:text-blue-300">{fmt(Number(c.overdue) + Number(c.due_today))}</p>
       </button>
     </li>
   );

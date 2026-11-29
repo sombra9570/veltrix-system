@@ -298,11 +298,11 @@ export function CustomersScreen() {
                         {r.name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold">{r.name}</p>
-                        <p className={`truncate text-xs ${ui.muted}`}>{[r.tax_id, r.phone].filter(Boolean).join(' · ') || '—'}</p>
+                        <p className="truncate font-semibold text-blue-700 dark:text-blue-300">{r.name}</p>
+                        <p className="truncate text-xs text-slate-700 dark:text-slate-300">{[r.tax_id, r.phone].filter(Boolean).join(' · ') || '—'}</p>
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="text-sm font-bold">{fmt(r.balance)}</p>
+                        <p className="text-sm font-bold text-blue-700 dark:text-blue-300">{fmt(r.balance)}</p>
                         {statusPill(r)}
                       </div>
                     </button>
