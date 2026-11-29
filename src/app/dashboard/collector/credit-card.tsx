@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
@@ -150,9 +151,9 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500">▢ {t('card.legLate')}</span>
       </div>
 
-      {!readOnly && abono !== null && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
-          <div className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+      {!readOnly && abono !== null && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
+          <div className="max-h-[92dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold">➗ {t('card.abono')}</h3>
               <button type="button" onClick={reset} aria-label="✕" className="px-2 text-lg cursor-pointer">✕</button>
@@ -184,7 +185,8 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
             <button type="button" disabled={invalid} onClick={() => { onSave(amount, method); reset(); }}
               className={`${ui.btnPrimary} w-full text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {!readOnly && abono === null && amount > 0 && (
