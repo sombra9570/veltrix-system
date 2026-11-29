@@ -139,13 +139,13 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
           return (
             <button key={k.id} type="button" onClick={() => onAcct(k.id)} className={`w-full space-y-2 rounded-2xl p-4 text-left cursor-pointer ${ui.card}`}>
               <div className="flex items-center justify-between gap-2">
-                <p className="font-bold">💳 {new Date(k.created).toLocaleDateString(lang)}</p>
+                <p className="font-bold text-blue-700 dark:text-blue-300">💳 {new Date(k.created).toLocaleDateString(lang)}</p>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold dark:bg-slate-800">{t(`card.f.${freqOf(k)}` as DictKey)}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.amount')}</p><p className="font-extrabold">{fmt(Number(k.total))}</p></div>
-                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.debt')}</p><p className={`font-extrabold ${debt > 0 ? '' : 'text-emerald-600 dark:text-emerald-400'}`}>{fmt(debt)}</p></div>
-                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.paid')}</p><p className="font-extrabold">{paid}/{k.installments.length}</p></div>
+                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.amount')}</p><p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(Number(k.total))}</p></div>
+                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.debt')}</p><p className={`font-extrabold ${debt > 0 ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'}`}>{fmt(debt)}</p></div>
+                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.paid')}</p><p className="font-extrabold text-blue-700 dark:text-blue-300">{paid}/{k.installments.length}</p></div>
               </div>
             </button>
           );
@@ -162,7 +162,7 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
           ? <img src={photo} alt={c.name} onError={() => setPhoto(null)} className="h-24 w-24 shrink-0 rounded-full object-cover" />
           : <span className="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-blue-600 text-3xl font-extrabold text-white">{initials || '👤'}</span>}
         <div className="min-w-0 flex-1">
-          <h2 className="break-words text-lg font-bold leading-tight">{c.name}</h2>
+          <h2 className="break-words text-lg font-bold leading-tight text-blue-700 dark:text-blue-300">{c.name}</h2>
           {c.phone && <p className="truncate text-sm font-semibold text-blue-700 dark:text-blue-300">{c.phone}</p>}
           {c.tax_id && <p className={`truncate text-xs ${ui.muted}`}>{t('cx.cs.ci')}: {c.tax_id}</p>}
         </div>
@@ -171,15 +171,15 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.overdue')}</p>
-          <p className={`font-extrabold ${Number(c.overdue) > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{fmt(c.overdue)}</p>
+          <p className={`font-extrabold ${Number(c.overdue) > 0 ? 'text-red-600 dark:text-red-400' : 'text-blue-700 dark:text-blue-300'}`}>{fmt(c.overdue)}</p>
         </div>
         <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('col.dueToday')}</p>
-          <p className="font-extrabold">{fmt(c.due_today ?? 0)}</p>
+          <p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(c.due_today ?? 0)}</p>
         </div>
         <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.balance')}</p>
-          <p className="font-extrabold">{fmt(c.balance)}</p>
+          <p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(c.balance)}</p>
         </div>
       </div>
       {c.next_due && <p className={`text-xs ${ui.muted}`}>{t('col.nextDue', { date: new Date(c.next_due + 'T12:00:00').toLocaleDateString(lang) })}</p>}

@@ -96,8 +96,8 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold dark:bg-slate-800">{t(`card.f.${freqOf(credit)}` as DictKey)}</span>
-        <span className={ui.muted}>{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
+        <span className="rounded-full bg-blue-100 px-2 py-0.5 font-bold text-blue-700 dark:text-blue-300 dark:bg-blue-500/15">{t(`card.f.${freqOf(credit)}` as DictKey)}</span>
+        <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
       <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-2.5 dark:border-blue-500/20 dark:bg-blue-500/5">
@@ -155,7 +155,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
           <div className="max-h-[92dvh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold">➗ {t('card.abono')}</h3>
+              <h3 className="text-base font-extrabold text-blue-700 dark:text-blue-300">➗ {t('card.abono')}</h3>
               <button type="button" onClick={reset} aria-label="✕" className="px-2 text-lg cursor-pointer">✕</button>
             </div>
             <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2 text-sm dark:bg-slate-800/50">
@@ -163,8 +163,8 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
                 : hist.length === 0 ? <p className={`px-1 ${ui.muted}`}>—</p>
                 : hist.map((h, k) => (
                   <div key={k} className="flex items-center justify-between rounded-lg px-2 py-1">
-                    <span className={ui.muted}>{new Date(h.at).toLocaleDateString(lang)}</span>
-                    <span className="font-bold">{fmt(Number(h.amount))}</span>
+                    <span className="text-slate-800 dark:text-slate-200">{new Date(h.at).toLocaleDateString(lang)}</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(h.amount))}</span>
                   </div>
                 ))}
             </div>
