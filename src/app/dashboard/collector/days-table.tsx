@@ -8,7 +8,6 @@ export type DayRow = { day: string; cash: number; digital: number; payments: num
 export function DaysTable({ days, fmt }: { days: DayRow[]; fmt: (n: number) => string }) {
   const { t, lang } = useT();
   const tot = days.reduce((a, d) => ({ cash: a.cash + Number(d.cash), lent: a.lent + Number(d.lent), exp: a.exp + Number(d.expenses) }), { cash: 0, lent: 0, exp: 0 });
-  const week = days.slice(0, 7).reduce((a, d) => ({ cash: a.cash + Number(d.cash), lent: a.lent + Number(d.lent) }), { cash: 0, lent: 0 });
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -26,8 +25,7 @@ export function DaysTable({ days, fmt }: { days: DayRow[]; fmt: (n: number) => s
           ))}
         </tbody>
         <tfoot className="text-sm font-extrabold text-blue-700 dark:text-blue-300">
-          <tr className="border-t-2 border-blue-200 dark:border-blue-500/30"><td className="py-1">{t('day.week')}</td><td className="py-1 text-end">{fmt(week.cash)}</td><td className="py-1 text-end">{fmt(week.lent)}</td><td /></tr>
-          <tr><td className="py-1">{t('day.sinceLiqShort')}</td><td className="py-1 text-end">{fmt(tot.cash)}</td><td className="py-1 text-end">{fmt(tot.lent)}</td><td className="py-1 text-end">{fmt(tot.exp)}</td></tr>
+          <tr className="border-t-2 border-blue-200 dark:border-blue-500/30"><td className="py-1">{t('day.sinceLiqShort')}</td><td className="py-1 text-end">{fmt(tot.cash)}</td><td className="py-1 text-end">{fmt(tot.lent)}</td><td className="py-1 text-end">{fmt(tot.exp)}</td></tr>
         </tfoot>
       </table>
     </div>

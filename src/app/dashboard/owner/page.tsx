@@ -127,12 +127,12 @@ function CobranzaHome() {
       .then(({ data }) => setBaseCur(data?.[0]?.base_currency ?? null));
   }, [orgId]);
   const cur = funds?.[0]?.currency ?? baseCur ?? 'USD';
-  const rows = (f: CFund) => (f.days ?? []).slice(0, period === 'day' ? 1 : 7);
+  const rows = (f: CFund) => period === 'day' ? (f.days ?? []).slice(0, 1) : (f.days ?? []);
   const collected = (f: CFund) => rows(f).reduce((a, d) => a + Number(d.cash) + Number(d.digital), 0);
   const lent = (f: CFund) => rows(f).reduce((a, d) => a + Number(d.lent), 0);
   const sum = (fn: (f: CFund) => number) => (funds ?? []).reduce((a, f) => a + fn(f), 0);
   const lbl = `text-xs font-semibold uppercase tracking-wide ${ui.muted}`;
-  const per = period === 'day' ? t('cx.sum.day') : t('cx.sum.week');
+  const per = period === 'day' ? t('cx.sum.day') : t('day.sinceLiqShort');
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -143,7 +143,7 @@ function CobranzaHome() {
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
           {(['day', 'week'] as const).map((p) => (
             <button key={p} type="button" onClick={() => setPeriod(p)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-semibold cursor-pointer ${period === p ? 'bg-blue-600 text-white' : ''}`}>{t(p === 'day' ? 'cx.sum.day' : 'cx.sum.week')}</button>
+              className={`rounded-lg px-4 py-1.5 text-sm font-semibold cursor-pointer ${period === p ? 'bg-blue-600 text-white' : ''}`}>{t(p === 'day' ? 'cx.sum.day' : 'day.sinceLiqShort')}</button>
           ))}
         </div>
       </div>
