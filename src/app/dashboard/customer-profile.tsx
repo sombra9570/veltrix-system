@@ -27,7 +27,7 @@ export function CustomerNames({ list, onPick, selId }: { list: { id: string; nam
       {list.map((c) => (
         <li key={c.id}>
           <button type="button" onClick={() => onPick(c.id)}
-            className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition cursor-pointer ${ui.card} ${Number(c.overdue ?? 0) > 0 ? '!border-2 !border-red-500' : ''} ${selId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
+            className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition cursor-pointer hover:border-blue-300 active:scale-[0.99] ${ui.card} ${Number(c.overdue ?? 0) > 0 ? '!border-2 !border-red-500' : ''} ${selId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
             <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${RATING_DOT[c.rating ?? 'new'] ?? RATING_DOT.new}`} />
             <span className="min-w-0 flex-1 break-words font-bold leading-tight">{c.name}</span>
             <span className={`shrink-0 ${ui.muted}`}>›</span>
@@ -63,11 +63,11 @@ export function ProfileTabs({ tab, onTab, canChange }: { tab: ProfTab; onTab: (t
   const { t } = useT();
   const tabs: [ProfTab, string, string][] = [['info', '👤', 'cx.tab.info'], ['acc', '💳', 'cx.tab.accounts'], ['loc', '📍', 'cx.tab.loc'], ...(canChange ? [['chg', '🎯', 'cx.tab.changeLoc'] as [ProfTab, string, string]] : [])];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
       <div className="mx-auto flex max-w-xl">
         {tabs.map(([k, ic, lk]) => (
           <button key={k} type="button" onClick={() => onTab(k)}
-            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-bold cursor-pointer ${tab === k ? 'text-blue-600 dark:text-blue-400' : ui.muted}`}>
+            className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 border-t-2 px-1 py-2 text-[11px] font-bold cursor-pointer ${tab === k ? 'border-blue-600 bg-blue-50/60 text-blue-600 dark:border-blue-400 dark:bg-blue-500/10 dark:text-blue-400' : `border-transparent ${ui.muted}`}`}>
             <span className="text-2xl leading-none">{ic}</span><span className="max-w-full truncate">{t(lk as DictKey)}</span>
           </button>
         ))}
@@ -169,15 +169,15 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/50">
+        <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.overdue')}</p>
           <p className={`font-extrabold ${Number(c.overdue) > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{fmt(c.overdue)}</p>
         </div>
-        <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/50">
+        <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('col.dueToday')}</p>
           <p className="font-extrabold">{fmt(c.due_today ?? 0)}</p>
         </div>
-        <div className="rounded-xl bg-slate-50 p-2 dark:bg-slate-800/50">
+        <div className={`rounded-xl p-2 ${ui.card}`}>
           <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.balance')}</p>
           <p className="font-extrabold">{fmt(c.balance)}</p>
         </div>
