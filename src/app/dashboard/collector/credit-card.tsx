@@ -100,8 +100,8 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-2.5 dark:border-blue-500/20 dark:bg-blue-500/5">
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${colsFor(list.length)}, minmax(0, 1fr))` }}>
+      <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-2 dark:border-blue-500/20 dark:bg-blue-500/5">
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${colsFor(list.length)}, minmax(0, 1fr))` }}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
@@ -121,12 +121,12 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={was && !onReverse}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
+              className={`relative flex ${list.length <= 30 ? 'aspect-[3/4]' : 'aspect-square'} flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
-              <span className={`relative font-extrabold ${list.length <= 30 ? 'text-lg' : 'text-sm'}`}>{i.n}</span>
-              <span className={`relative font-semibold opacity-90 ${list.length <= 30 ? 'text-[11px]' : 'text-[9px]'}`}>
+              <span className={`relative font-extrabold ${list.length <= 30 ? 'text-2xl' : 'text-sm'}`}>{i.n}</span>
+              <span className={`relative font-semibold opacity-90 ${list.length <= 30 ? 'text-xs' : 'text-[9px]'}`}>
                 {was && i.last_at ? short(i.last_at) : partial && !willFill ? t('card.abono') : short(i.due)}
               </span>
             </button>

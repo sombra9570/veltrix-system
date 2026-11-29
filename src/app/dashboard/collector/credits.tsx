@@ -23,7 +23,7 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
         const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
         const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late > 0 ? 'border-2 border-amber-400' : 'border border-slate-200 dark:border-slate-800';
         return (
-        <div key={k.id} className={`space-y-2 rounded-xl p-3 ${border}`}>
+        <div key={k.id} className={`space-y-2 rounded-xl p-2 ${border}`}>
           {late > 0 && (
             <p className={`text-xs font-bold ${late >= limit ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300'}`}>
               {late >= limit ? '🚨' : '⚠️'} {t('card.lateN', { n: late })}
