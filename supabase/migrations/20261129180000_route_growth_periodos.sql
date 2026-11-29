@@ -1,0 +1,17 @@
+-- Crecimiento por periodo: cada barra es un periodo de liquidación a liquidación (los dos últimos cerrados y el que está en curso)
+create or replace function public.route_growth_periods(p_org uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when is_org_owner(p_org) then coalesce((
+    select jsonb_agg(jsonb_build_object('id', r.id, 'currency', (select base_currency from companies where id = r.company_id),
+      'periods', (
+        select coalesce(jsonb_agg(x order by x->>'at' nulls last), '[]'::jsonb) from (
+          select jsonb_build_object('at', l.created_at, 'collected', l.collected_cash + l.collected_digital, 'lent', l.lent) x
+            from (select * from route_liquidations where route_id = r.id order by created_at desc limit 2) l
+          union all
+          select jsonb_build_object('at', null, 'collected', (route_period(r.id)->>'collected_cash')::numeric + (route_period(r.id)->>'collected_digital')::numeric,
+                                    'lent', (route_period(r.id)->>'lent')::numeric)
+        ) t)) order by r.name)
+      from collection_routes r where r.org_id = p_org and r.is_active and r.deleted_at is null), '[]'::jsonb) else '[]'::jsonb end;
+$$;
+revoke execute on function public.route_growth_periods(uuid) from public, anon;
+grant execute on function public.route_growth_periods(uuid) to authenticated;

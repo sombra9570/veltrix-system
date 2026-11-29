@@ -21,6 +21,7 @@ function money(amount: number, currency: string, lang: string) {
 
 type CFund = { id: string; name: string; currency: string; balance: number; portfolio: number; days?: { day: string; cash: number; digital: number; lent: number }[] };
 
+type GPeriods = { id: string; periods: { at: string | null; collected: number; lent: number }[] };
 type GRoute = { id: string; name: string; currency: string; days: { day: string; cash: number; digital: number; lent: number }[] };
 
 function Bars({ vals, labels, color }: { vals: number[]; labels: string[]; color: string }) {
@@ -45,6 +46,8 @@ function GrowthCard() {
   const [metric, setMetric] = useState<'collect' | 'loan'>('collect');
   const [gran, setGran] = useState<'day' | 'week'>('week');
   const [scope, setScope] = useState('all');
+  const [per, setPer] = useState<GPeriods[]>([]);
+  useEffect(() => { if (orgId) rpc<GPeriods[]>('route_growth_periods', { p_org: orgId }).then((r) => setPer(r ?? [])).catch(() => setPer([])); }, [orgId]);
   useEffect(() => { if (orgId) rpc<GRoute[]>('route_growth', { p_org: orgId }).then((r) => setData(r ?? [])).catch(() => setData([])); }, [orgId]);
   if (!data || data.length === 0) return null;
   const cur = data[0].currency;
@@ -52,6 +55,17 @@ function GrowthCard() {
   const series = (rs: GRoute[]) => {
     const n = gran === 'day' ? 14 : 3;
     const out: number[] = [];
+    // Por periodo: cada barra es de una liquidación a la siguiente (los 2 últimos cerrados + el actual)
+    if (gran === 'week') {
+      for (let k = n - 1; k >= 0; k--) {
+        out.push(rs.reduce((a, r) => {
+          const ps = per.find((x) => x.id === r.id)?.periods ?? [];
+          const p = ps[ps.length - 1 - k];
+          return a + (p ? Number(metric === 'collect' ? p.collected : p.lent) : 0);
+        }, 0));
+      }
+      return out;
+    }
     for (let k = n - 1; k >= 0; k--) {
       out.push(rs.reduce((a, r) => {
         const ds = r.days ?? [];
@@ -62,7 +76,7 @@ function GrowthCard() {
   };
   const labels = gran === 'day'
     ? Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() - (13 - i) * 86_400_000); return String(d.getDate()); })
-    : [t('gr.w2'), t('gr.w1'), t('gr.w0')];
+    : [2, 1, 0].map((k) => { const at = per.flatMap((x) => x.periods).filter((p) => p.at).map((p) => p.at as string).sort(); return k === 0 ? t('day.sinceLiqShort') : (at[at.length - k] ? new Date(at[at.length - k]).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' }) : '—'); });
   const color = metric === 'collect' ? 'bg-emerald-500' : 'bg-violet-500';
   const delta = (v: number[]) => {
     const a = v[v.length - 1], b = v[v.length - 2];
@@ -85,7 +99,7 @@ function GrowthCard() {
           </div>
           <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
             <button type="button" className={seg(gran === 'day')} onClick={() => setGran('day')}>{t('cx.sum.day')}</button>
-            <button type="button" className={seg(gran === 'week')} onClick={() => setGran('week')}>{t('cx.sum.week')}</button>
+            <button type="button" className={seg(gran === 'week')} onClick={() => setGran('week')}>{t('day.sinceLiqShort')}</button>
           </div>
         </div>
       </div>
