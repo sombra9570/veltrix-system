@@ -254,7 +254,7 @@ export default function LoansPage() {
             <h2 className="font-bold">📏 {t('loan.p.title')}</h2>
             <p className={`text-xs ${ui.muted}`}>{t('loan.p.hint')}</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 desk:grid-cols-4">
             {FIELDS.map(([k, label]) => (
               <label key={k} className="block">
                 <span className={ui.label}>{t(label as DictKey)}</span>

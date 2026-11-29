@@ -359,7 +359,7 @@ function QueueTab({
 
   // Tras cobrar: aviso con el comprobante para imprimir o enviar
   const doneBox = done && (
-    <Card className="flex flex-wrap items-center justify-between gap-3 lg:col-span-5">
+    <Card className="flex flex-wrap items-center justify-between gap-3 desk:col-span-5">
       <p className="font-semibold">✅ {t('cash.chargedTitle')}</p>
       <span className="flex items-center gap-2">
         <ReceiptButtons orderId={done} />
@@ -409,9 +409,9 @@ function QueueTab({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
+    <div className="grid gap-4 desk:grid-cols-5">
       {doneBox}
-      <ul className={`space-y-2 lg:col-span-3 ${active ? 'max-lg:hidden' : ''}`}>
+      <ul className={`space-y-2 desk:col-span-3 ${active ? 'notdesk:hidden' : ''}`}>
         {queue.map((q) => (
           <li key={q.order_id}>
             <button
@@ -434,7 +434,7 @@ function QueueTab({
       </ul>
 
       {active && (
-        <Card className="space-y-4 lg:col-span-2 lg:self-start lg:sticky lg:top-24">
+        <Card className="space-y-4 desk:col-span-2 desk:self-start desk:sticky desk:top-24">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className={`text-xs font-semibold uppercase tracking-wide ${ui.muted}`}>{t('cash.customer')}</p>
@@ -713,7 +713,7 @@ function MovementsTab({
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 desk:grid-cols-2">
       <Card>
         <form onSubmit={save} className="space-y-3">
           <div>

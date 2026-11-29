@@ -188,13 +188,13 @@ export function AppShell({
     <SlotCtx.Provider value={setSlot}>
     <div data-app-shell className="flex min-h-dvh bg-slate-50 dark:bg-slate-950">
       {/* Menú lateral fijo en computador y tableta ancha */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block dark:border-slate-800 dark:bg-slate-900/60">
+      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white desk:block dark:border-slate-800 dark:bg-slate-900/60">
         <div className="sticky top-0 h-dvh">{menu}</div>
       </aside>
 
       {/* Menú desplegable en celular y tableta */}
       {open && (
-        <div className="fixed inset-x-0 top-0 z-40 h-dvh lg:hidden">
+        <div className="fixed inset-x-0 top-0 z-40 h-dvh desk:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <aside className="absolute left-0 top-0 h-dvh w-72 max-w-[85vw] overflow-y-auto overscroll-contain bg-white shadow-xl rtl:left-auto rtl:right-0 dark:bg-slate-900">{menu}</aside>
         </div>
@@ -207,7 +207,7 @@ export function AppShell({
             type="button"
             onClick={() => setOpen(true)}
             aria-label={t('shell.menu')}
-            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg lg:hidden dark:border-slate-700 cursor-pointer"
+            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg desk:hidden dark:border-slate-700 cursor-pointer"
           >
             <IconMenu />
             {unread > 0 && <span className="absolute -end-1 -top-1 h-3 w-3 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-950" />}
@@ -216,9 +216,9 @@ export function AppShell({
             <button type="button" onClick={slot.onBack} aria-label={t('cx.back')}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700"><IconBack /></button>
           )}
-          {(brand?.logo || brand?.logo_dark) && !slot?.title && <span className="relative h-10 w-14 shrink-0 lg:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={56} fit /></span></span>}
+          {(brand?.logo || brand?.logo_dark) && !slot?.title && <span className="relative h-10 w-14 shrink-0 desk:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={56} fit /></span></span>}
           <button type="button" onClick={slot?.onTitle} disabled={!slot?.onTitle}
-            className={`min-w-0 text-left ${slot ? '' : 'lg:hidden'} ${slot?.onTitle ? 'cursor-pointer' : 'cursor-default'}`}>
+            className={`min-w-0 text-left ${slot ? '' : 'desk:hidden'} ${slot?.onTitle ? 'cursor-pointer' : 'cursor-default'}`}>
             <span className="block truncate text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? shownName}</span>
             {slot?.subtitle && <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{slot.subtitle}</span>}
           </button>

@@ -189,7 +189,7 @@ export default function InventoryPage() {
         </select>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
         {[
           [t('inv.value'), s && s.value != null ? fmt(s.value) : '🔒', t('inv.productsN', { n: s?.products ?? 0 })],
           [t('inv.retailValue'), s ? fmt(s.retail_value) : '—', ''],

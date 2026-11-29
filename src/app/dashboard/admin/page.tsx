@@ -354,7 +354,7 @@ export default function GlobalCoreAdminPage() {
 
         <div className="space-y-5">
         {tab === 'menu' ? (
-          <nav className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4" aria-label="Secciones">
+          <nav className="grid grid-cols-2 gap-3 desk:grid-cols-3 xl:grid-cols-4" aria-label="Secciones">
             {TABS.map((x) => (
               <button key={x.id} type="button" onClick={() => setTab(x.id)}
                 className="flex min-h-32 cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 text-start transition hover:border-blue-500 hover:bg-slate-900">
@@ -404,7 +404,7 @@ export default function GlobalCoreAdminPage() {
 
 
         {/* CRECIMIENTO */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 desk:grid-cols-2 gap-4">
           <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
             <h2 className="text-sm font-bold">📈 Empresas nuevas por mes</h2>
             <p className="text-[11px] text-slate-500">Últimos 12 meses</p>
@@ -497,7 +497,7 @@ export default function GlobalCoreAdminPage() {
             <p className="text-[11px] text-slate-500">Modifique precios y límites en cualquier momento. Se aplican de inmediato en la portada, en "Mi plan" y en los límites de cada empresa. Si modifica un precio, actualícelo también en Paddle (Catálogo → Precios).</p>
           </div>
           {planMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{planMsg}</p>}
-          <div className="grid gap-3 lg:grid-cols-3">
+          <div className="grid gap-3 desk:grid-cols-3">
             {plans.map((p) => (
               <div key={p.code} className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -528,7 +528,7 @@ export default function GlobalCoreAdminPage() {
             <div className="space-y-2 pt-2">
               <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300">🛵 Plan exclusivo de cobranza en calle y microfinanzas (precio mensual: Bolivia en bolivianos fijos, resto del mundo en dólares más impuestos; se muestra al cliente al final del registro)</h3>
               <div className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 text-xs">
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-2 sm:grid-cols-2 desk:grid-cols-3">
                   {([['base_bs', 'Bolivia: base (1 administrador + 1 cobrador), Bs'], ['collector_bs', 'Bolivia: cada cobrador adicional, Bs'], ['base_usd', 'Resto del mundo: base, USD'], ['collector_usd', 'Resto del mundo: cada cobrador adicional, USD'], ['collectors_per_supervisor', 'Un supervisor cada N cobradores'], ['manager_after_collectors', 'Gerente después del cobrador N']] as [keyof StreetCfg, string][]).map(([k, label]) => (
                     <label key={k} className="block">
                       <span className="block text-[11px] text-slate-400 mb-0.5">{label}</span>
@@ -554,7 +554,7 @@ export default function GlobalCoreAdminPage() {
           {addons.length > 0 && (
             <div className="space-y-2 pt-2">
               <h3 className="text-xs font-bold text-slate-700 dark:text-slate-300">➕ Complementos que el administrador de cada empresa puede contratar sin cambiar de plan (precio mensual por unidad)</h3>
-              <div className="grid gap-3 lg:grid-cols-3">
+              <div className="grid gap-3 desk:grid-cols-3">
                 {addons.map((a) => (
                   <div key={a.code} className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 text-xs">
                     <p className="text-sm font-bold">{ADDON_NAME[a.code] ?? a.code}{a.code === 'storage' && <span className="text-slate-400 font-normal"> · {Math.round(a.unit_mb / 1024)} GB por unidad</span>}</p>

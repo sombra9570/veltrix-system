@@ -598,7 +598,7 @@ export default function CollectorPage() {
       {screen === 'home' && (
         <>
           {route.locked && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.lockedInfo')}</p>}
-          <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 md:max-w-4xl md:grid-cols-4">
+          <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 desk:max-w-4xl desk:grid-cols-4">
             <MenuTile icon="pin" tone="blue" label={`${t('cx.nearby')}${nearCount === null ? '' : ` (${nearCount})`}`} onClick={() => go('near')} />
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />
             <MenuTile icon="users" tone="plain" label={`${t('cx.list')} (${route.customers.length})`} onClick={() => go('list')} />
@@ -619,7 +619,7 @@ export default function CollectorPage() {
         <div className="space-y-2">
           <h2 className="font-bold">⏳ {t('cx.pend.title', { n: pendingCustomers.length })}</h2>
           {pendingCustomers.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('cx.pend.none')}</p></Card>}
-          <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">{pendingCustomers.map(custRow)}</ul>
+          <ul className="grid gap-2 desk:grid-cols-2 xl:grid-cols-3">{pendingCustomers.map(custRow)}</ul>
         </div>
       )}
 
@@ -654,7 +654,7 @@ export default function CollectorPage() {
       {/* Hoja inferior: cliente / gasto / rendición */}
       {(sel || panel) && (
         <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 dark:bg-slate-950">
-          <div className={`mx-auto max-w-xl px-4 md:max-w-3xl lg:max-w-5xl ${sel && !panel ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : 'pb-[calc(2rem+env(safe-area-inset-bottom))]'}`}>
+          <div className={`mx-auto max-w-xl px-4 desk:max-w-5xl ${sel && !panel ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : 'pb-[calc(2rem+env(safe-area-inset-bottom))]'}`}>
             <div className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
               <button type="button" onClick={() => { if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else { setSel(null); setPanel(null); } }} aria-label={t('cx.back')} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700"><IconBack /></button>
               <span className="min-w-0 flex-1 truncate text-sm font-bold">{sel?.name ?? route.name}</span>

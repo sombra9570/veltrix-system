@@ -453,7 +453,7 @@ export function PosScreen() {
   );
 
   return (
-    <div className="space-y-5 pb-24 lg:pb-0">
+    <div className="space-y-5 pb-24 desk:pb-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold sm:text-2xl">🛒 {t('pos.title')}</h1>
@@ -474,9 +474,9 @@ export function PosScreen() {
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-5 desk:grid-cols-3">
         {/* Catálogo */}
-        <div className="min-w-0 space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-3 desk:col-span-2">
           <input
             type="search"
             value={query}
@@ -544,7 +544,7 @@ export function PosScreen() {
         </div>
 
         {/* Pedido: columna fija en computadora */}
-        <div className="hidden lg:block">
+        <div className="hidden desk:block">
           <Card className="sticky top-24">{cartPanel}</Card>
         </div>
       </div>
@@ -620,7 +620,7 @@ export function PosScreen() {
 
       {/* Celular: barra inferior con el total y hoja con el pedido */}
       {cart.length > 0 && !sheet && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur lg:hidden dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur desk:hidden dark:border-slate-800 dark:bg-slate-950/95">
           <button type="button" onClick={() => setSheet(true)} className={`${ui.btnPrimary} w-full justify-between py-3 text-base`}>
             <span>🧾 {t('pos.viewCart')} · {units}</span>
             <span>{fmt(total)}</span>
@@ -628,7 +628,7 @@ export function PosScreen() {
         </div>
       )}
       {sheet && (
-        <div className="fixed inset-x-0 top-0 z-40 h-dvh lg:hidden">
+        <div className="fixed inset-x-0 top-0 z-40 h-dvh desk:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => setSheet(false)} />
           <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] dark:bg-slate-900">
             <div className="mb-3 flex justify-end">

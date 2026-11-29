@@ -166,7 +166,7 @@ export function TableMenu({ token }: { token: string }) {
 
       <section className="mx-auto max-w-6xl px-4 py-5">
         {menu.products.length === 0 ? <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p> : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
             {list.map((p) => {
               const src = storeThumbUrl(p.photo);
               const full = storeImageUrl(p.photo);

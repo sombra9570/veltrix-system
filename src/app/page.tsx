@@ -37,20 +37,20 @@ export default function HomePage() {
       <SiteHeader showAuthButtons={!(loaded && session)} />
 
       {/* PORTADA: resultado claro + prueba visual + confianza, todo en la primera pantalla */}
-      <section className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-12 pt-8 pb-10 sm:pt-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:pt-16`}>
-        <div className="min-w-0 text-center lg:text-start">
+      <section className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-12 pt-8 pb-10 sm:pt-12 desk:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] desk:pt-16`}>
+        <div className="min-w-0 text-center desk:text-start">
           <span className="rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
             {t('home.badge')}
           </span>
           <h1 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl xl:text-5xl">
             {t('home.h.title1')} <span className="text-blue-600 dark:text-blue-500">{t('home.h.title2')}</span>
           </h1>
-          <p className={`mx-auto mt-4 max-w-xl text-base sm:text-lg lg:mx-0 ${ui.muted}`}>{t('home.h.subtitle')}</p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+          <p className={`mx-auto mt-4 max-w-xl text-base sm:text-lg desk:mx-0 ${ui.muted}`}>{t('home.h.subtitle')}</p>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row desk:justify-start">
             {cta}
             {!(loaded && session) && <Link href="/ingresar" className={`${ui.btnGhost} px-7 py-3`}>{t('home.ctaHaveAccount')}</Link>}
           </div>
-          <ul className="mt-6 grid grid-cols-2 gap-2 text-xs font-semibold sm:flex sm:flex-wrap sm:justify-center lg:justify-start">
+          <ul className="mt-6 grid grid-cols-2 gap-2 text-xs font-semibold sm:flex sm:flex-wrap sm:justify-center desk:justify-start">
             {[1, 2, 3, 4].map((i) => (
               <li key={i} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900">✓ {k(`home.chip${i}`)}</li>
             ))}
@@ -63,7 +63,7 @@ export default function HomePage() {
       <section className={`${wrap} py-12`}>
         <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.flow.title')}</h2>
         <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.flow.sub')}</p>
-        <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="mt-8 grid gap-4 sm:grid-cols-2 desk:grid-cols-4">
           {(['🧾', '🍽️', '💵', '🏢'] as const).map((ic, i) => (
             <li key={i} className={`rounded-2xl p-5 ${ui.card}`}>
               <p className="text-2xl">{ic}</p>
@@ -78,7 +78,7 @@ export default function HomePage() {
       <section className={`${wrap} py-12`}>
         <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.roles.title')}</h2>
         <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.roles.sub')}</p>
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="mt-8 grid gap-3 sm:grid-cols-2 desk:grid-cols-5">
           {ROLES.map(([r, ic]) => (
             <li key={r} className={`rounded-2xl p-4 ${ui.card}`}>
               <p className="font-bold">{ic} {k(`role.${r}`)}</p>
@@ -92,7 +92,7 @@ export default function HomePage() {
       <section className={`${wrap} py-12`}>
         <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.v.title')}</h2>
         <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.v.sub')}</p>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-4 md:grid-cols-2 desk:grid-cols-4">
           {(['🏪', '🛵', '🍽️', '🔧'] as const).map((ic, i) => (
             <div key={i} className={`rounded-2xl p-6 ${ui.card}`}>
               <p className="text-3xl">{ic}</p>
@@ -122,7 +122,7 @@ export default function HomePage() {
         <div className={`rounded-3xl p-6 sm:p-10 ${ui.card}`}>
           <h2 className="text-center text-2xl font-extrabold sm:text-3xl">🔐 {t('home.sec.title')}</h2>
           <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.sec.sub')}</p>
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mt-8 grid gap-5 sm:grid-cols-2 desk:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <li key={i}>
                 <p className="font-bold">✓ {k(`home.sec${i}.t`)}</p>

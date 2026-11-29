@@ -437,7 +437,7 @@ export function RegionalStatusBar() {
   const rawCountry = COUNTRIES.find((c) => c.code === country.code) || COUNTRIES[0];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-8 bg-white dark:bg-slate-900/60 border border-slate-800/80 rounded-xl p-4 text-xs">
+    <div className="grid grid-cols-1 sm:grid-cols-2 desk:grid-cols-4 gap-3 mb-8 bg-white dark:bg-slate-900/60 border border-slate-800/80 rounded-xl p-4 text-xs">
       {/* 1. Reloj Local en vivo */}
       <div className="flex flex-col justify-center">
         <span className="text-slate-400">{t.localTimeLabel}</span>

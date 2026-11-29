@@ -2,6 +2,9 @@
 
 /* Modo oscuro por clase: <html class="dark"> (lo pone theme.tsx) */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Modo escritorio: pantalla horizontal y ancha (PC o tablet girada). Celular y tablet vertical usan el diseño de celular */
+@custom-variant desk (@media (min-width: 900px) and (orientation: landscape));
+@custom-variant notdesk (@media not ((min-width: 900px) and (orientation: landscape)));
 
 :root {
   --background: #f8fafc;

@@ -281,9 +281,9 @@ export function CustomersScreen() {
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid gap-5 desk:grid-cols-5">
         {/* Lista */}
-        <div className={`min-w-0 space-y-3 lg:col-span-2 ${detail ? 'max-lg:hidden' : ''}`}>
+        <div className={`min-w-0 space-y-3 desk:col-span-2 ${detail ? 'notdesk:hidden' : ''}`}>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
           <Card className="!p-0 overflow-hidden">
             {rows.length === 0 ? (
@@ -316,7 +316,7 @@ export function CustomersScreen() {
 
         {/* Ficha */}
         {detail && (
-          <div className="min-w-0 space-y-4 lg:col-span-3">
+          <div className="min-w-0 space-y-4 desk:col-span-3">
             <Card className="space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">

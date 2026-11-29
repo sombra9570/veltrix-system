@@ -149,7 +149,7 @@ function CobranzaHome() {
       </div>
       <StoreOrdersBanner />
       <ApprovalsTray />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
         <Card><p className={lbl}>{t('cx.sum.collected')} · {per}</p>
           <p className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{money(sum(collected), cur, lang)}</p></Card>
         <Card><p className={lbl}>{t('cx.sum.lent')} · {per}</p>
@@ -210,7 +210,7 @@ function GenericHome() {
       <ApprovalsTray />
 
       {/* HOY */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 desk:grid-cols-4">
         <Card className="col-span-2">
           <p className={`text-xs font-semibold uppercase tracking-wide ${ui.muted}`}>{t('owner.collectedToday')}</p>
           {overview.today.length === 0 ? (
@@ -241,9 +241,9 @@ function GenericHome() {
 
       <GrowthCurves />
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 desk:grid-cols-3">
         {/* USO DEL PLAN */}
-        <Card className="lg:col-span-2">
+        <Card className="desk:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-bold">{t('owner.planUsage')}</h2>
             <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">

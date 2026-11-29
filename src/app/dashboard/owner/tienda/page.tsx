@@ -331,9 +331,9 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid gap-4 desk:grid-cols-5">
       {/* Productos de la tienda */}
-        <Card className={`space-y-3 lg:col-span-3 ${pm.photo || pm.publish ? '' : 'hidden'}`}>
+        <Card className={`space-y-3 desk:col-span-3 ${pm.photo || pm.publish ? '' : 'hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">{t('store.products')}</h2>
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${data.max_products !== null && published >= data.max_products ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300'}`}>
@@ -391,7 +391,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         })()}
       </Card>
         {/* Compartir */}
-        <Card className="space-y-3 lg:order-last lg:col-span-2">
+        <Card className="space-y-3 desk:order-last desk:col-span-2">
           <h2 className="font-bold">📣 {t('store.share')}</h2>
           {data.store.is_published ? (
             <>

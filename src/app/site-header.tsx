@@ -114,7 +114,7 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
         <Logo />
 
         {/* Computadora y tablet: todo a la vista */}
-        <div className="hidden min-w-0 items-center gap-2 lg:flex">
+        <div className="hidden min-w-0 items-center gap-2 desk:flex">
           <RegionSelectors />
           <InstallAppButton className={`${ui.btnGhost} !py-2`} />
           <ThemeToggle />
@@ -127,7 +127,7 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
         </div>
 
         {/* Celular: solo lo esencial + menú */}
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-2 desk:hidden">
           <ThemeToggle />
           <button
             type="button"
@@ -142,7 +142,7 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
       </div>
 
       {open && (
-        <div className="border-t border-slate-200 px-4 pb-4 pt-3 lg:hidden dark:border-slate-800">
+        <div className="border-t border-slate-200 px-4 pb-4 pt-3 desk:hidden dark:border-slate-800">
           <div className="mx-auto flex max-w-md flex-col gap-3">
             <RegionSelectors stacked />
             <InstallAppButton className={`${ui.btnGhost} w-full`} />

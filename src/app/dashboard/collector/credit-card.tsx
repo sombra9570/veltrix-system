@@ -105,7 +105,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       </div>
 
       <div className="rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500/50 dark:bg-red-500/5' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-500/50 dark:bg-amber-500/5' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500/50 dark:bg-blue-500/5'}">
-      <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 md:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
+      <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 desk:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
@@ -157,7 +157,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
 
       {!readOnly && abono !== null && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
-          <div className="max-h-[92dvh] w-full max-w-md md:max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[92dvh] w-full max-w-md desk:max-w-lg space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-extrabold text-blue-700 dark:text-blue-300">➗ {t('card.abono')}</h3>
               <button type="button" onClick={reset} aria-label="✕" className="px-2 text-lg cursor-pointer">✕</button>

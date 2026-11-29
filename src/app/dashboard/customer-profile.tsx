@@ -40,7 +40,7 @@ export function CustomerNames({ list, onPick, selId, today, policy }: {
     return st;
   };
   return (
-    <ul className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid gap-2 desk:grid-cols-2 xl:grid-cols-3">
       {list.length === 0 && <li className={`rounded-2xl p-4 text-sm ${ui.card} ${ui.muted}`}>{t('col.noCustomers')}</li>}
       {list.map((c) => {
         const st = stateOf(c);
@@ -85,7 +85,7 @@ export function ProfileTabs({ tab, onTab, canChange }: { tab: ProfTab; onTab: (t
   const tabs: [ProfTab, string, string][] = [['info', '👤', 'cx.tab.info'], ['acc', '💳', 'cx.tab.accounts'], ['loc', '📍', 'cx.tab.loc'], ...(canChange ? [['chg', '🎯', 'cx.tab.changeLoc'] as [ProfTab, string, string]] : [])];
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
-      <div className="mx-auto flex max-w-xl md:max-w-3xl lg:max-w-5xl">
+      <div className="mx-auto flex max-w-xl desk:max-w-5xl">
         {tabs.map(([k, ic, lk]) => (
           <button key={k} type="button" onClick={() => onTab(k)}
             className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 border-t-2 px-1 py-2 text-[11px] font-bold cursor-pointer ${tab === k ? 'border-blue-600 bg-blue-50/60 text-blue-600 dark:border-blue-400 dark:bg-blue-500/10 dark:text-blue-400' : `border-transparent ${ui.muted}`}`}>

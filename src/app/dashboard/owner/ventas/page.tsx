@@ -153,7 +153,7 @@ export default function SalesPage() {
       </div>
 
       {/* Resumen */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
         {[
           [t('sales.total'), s ? fmt(s.total) : '—', t('sales.countN', { n: s?.count ?? 0 })],
           [t('sales.collected'), s ? fmt(s.paid) : '—', ''],

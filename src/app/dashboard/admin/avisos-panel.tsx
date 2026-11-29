@@ -26,7 +26,7 @@ export function AvisosPanel({ orgs }: { orgs: { org_id: string; name: string }[]
   const inp = 'w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm';
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+    <div className="grid gap-4 desk:grid-cols-[1fr_1.2fr]">
       <form onSubmit={send} className="space-y-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4 sm:p-5">
         <h2 className="text-sm font-bold">📣 Nuevo aviso para clientes</h2>
         <p className="text-[11px] text-slate-500">Se muestra en la parte superior de la aplicación de los usuarios de la organización hasta que lo cierren o venza.</p>

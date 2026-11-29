@@ -44,7 +44,7 @@ export default function InvitePage() {
         <p className={`text-sm ${ui.muted}`}>{t(isStreet ? 'ref.street.sub' : 'ref.subtitle2')}</p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      <div className="grid gap-4 desk:grid-cols-[1.2fr_1fr]">
         <Card className="space-y-4">
           <ol className="space-y-3">
             {[1, 2, 3].map((i) => (

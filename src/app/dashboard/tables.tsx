@@ -114,8 +114,8 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
         <Card><p className={`text-sm ${ui.muted}`}>{manage ? t('rest.noTablesOwner') : t('rest.noTables')}</p></Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-5">
-        <div className={`min-w-0 space-y-4 lg:col-span-3 ${order ? 'max-lg:hidden' : ''}`}>
+      <div className="grid gap-5 desk:grid-cols-5">
+        <div className={`min-w-0 space-y-4 desk:col-span-3 ${order ? 'notdesk:hidden' : ''}`}>
           {areas.map((area) => (
             <div key={area}>
               {area && <p className={`mb-2 text-xs font-bold uppercase tracking-wide ${ui.muted}`}>{area}</p>}
@@ -151,7 +151,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
         </div>
 
         {order && (
-          <div className="min-w-0 lg:col-span-2">
+          <div className="min-w-0 desk:col-span-2">
             <OrderPanel order={order} branchId={branchId} fmt={fmt}
               onClose={() => setOrder(null)}
               onChanged={async () => { await loadOrder(order.id); await loadBoard(); }}
@@ -238,7 +238,7 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
   };
 
   return (
-    <Card className="space-y-4 lg:sticky lg:top-24">
+    <Card className="space-y-4 desk:sticky desk:top-24">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold">{order.table}</h2>
@@ -396,7 +396,7 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
   };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 desk:grid-cols-2">
       <Card className="space-y-3">
         <h2 className="font-bold">🪑 {t('rest.tables')}</h2>
         <form onSubmit={addTable} className="grid grid-cols-3 gap-2">

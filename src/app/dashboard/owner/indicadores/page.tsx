@@ -121,7 +121,7 @@ export default function IndicatorsPage() {
       {/* Hora local */}
       <Card className="space-y-3">
         <h2 className="font-bold">🕒 {t('ind.localTime')}</h2>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-2 sm:grid-cols-2 desk:grid-cols-3">
           {zones.map((z) => (
             <li key={z.key} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <p className={`truncate text-xs font-semibold ${ui.muted}`}>{z.label}</p>
@@ -141,7 +141,7 @@ export default function IndicatorsPage() {
         {!base?.rate ? (
           <p className={`text-sm ${ui.muted}`}>{t('ind.fxNone')}</p>
         ) : (
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid gap-2 sm:grid-cols-2 desk:grid-cols-4">
             {fx.filter((f) => f.currency !== local).map((f) => {
               const c = cross(f);
               if (!c) return null;
@@ -165,7 +165,7 @@ export default function IndicatorsPage() {
         <p className={`text-[11px] ${ui.muted}`}>{t('ind.fxNote')}</p>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid gap-5 desk:grid-cols-2">
         {/* Feriados */}
         <Card className="space-y-3">
           <h2 className="font-bold">📅 {t('ind.holidays')}</h2>

@@ -151,7 +151,7 @@ export function HomeShowcase() {
   };
 
   return (
-    <div className="relative mx-auto w-full min-w-0 max-w-xl lg:max-w-none">
+    <div className="relative mx-auto w-full min-w-0 max-w-xl desk:max-w-none">
       {/* Avisos flotantes: lo que pasa en vivo */}
       <div className="absolute -top-4 end-3 z-10 hidden rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs font-bold shadow-lg sm:block dark:border-emerald-500/30 dark:bg-slate-900">
         <span className="text-emerald-600 dark:text-emerald-400">● </span>{toast}

@@ -259,7 +259,7 @@ export function DeliverySetup({ branchId, flash }: { branchId: string; flash: Fl
   };
 
   return (
-    <Card className="space-y-3 lg:col-span-2">
+    <Card className="space-y-3 desk:col-span-2">
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-bold">🛵 {t('dl.setupTitle')}</h2>
         <button type="button" onClick={toggle} className={`rounded-full px-4 py-1.5 text-sm font-bold cursor-pointer ${enabled ? 'bg-emerald-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>

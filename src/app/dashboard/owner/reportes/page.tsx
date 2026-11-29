@@ -166,7 +166,7 @@ function SalesReports() {
 
       {err && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">{err}</p>}
 
-      <div className={`grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6 ${loading ? 'opacity-60' : ''}`}>
+      <div className={`grid grid-cols-2 gap-3 desk:grid-cols-3 xl:grid-cols-6 ${loading ? 'opacity-60' : ''}`}>
         {[
           [t('rep.kSales'), tot ? fmt(tot.sales) : '—', tot ? t('rep.ticketsAvg', { n: tot.count, avg: fmt(tot.avg_ticket) }) : ''],
           [t('rep.kCollected'), tot ? fmt(tot.collected) : '—', ''],
@@ -213,7 +213,7 @@ function SalesReports() {
             </div>
           </Card>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 desk:grid-cols-2">
             <Card>
               <h2 className="mb-3 font-bold">{t('rep.topProducts')}</h2>
               {r.top_products.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('sales.empty')}</p>

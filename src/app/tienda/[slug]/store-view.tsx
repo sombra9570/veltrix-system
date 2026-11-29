@@ -202,7 +202,7 @@ export function StoreView({ slug }: { slug: string }) {
         ) : list.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('pos.noResults')}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
             {list.map((p) => {
               const src = storeThumbUrl(p.photo);
               const full = storeImageUrl(p.photo);

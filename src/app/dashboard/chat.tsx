@@ -169,9 +169,9 @@ export function ChatScreen() {
   if (channels === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
 
   return (
-    <div className="grid h-[calc(100dvh-9rem)] min-h-[28rem] gap-4 lg:grid-cols-3">
+    <div className="grid h-[calc(100dvh-9rem)] min-h-[28rem] gap-4 desk:grid-cols-3">
       {/* Conversaciones */}
-      <Card className={`flex min-h-0 flex-col !p-0 overflow-hidden ${active ? 'max-lg:hidden' : ''}`}>
+      <Card className={`flex min-h-0 flex-col !p-0 overflow-hidden ${active ? 'notdesk:hidden' : ''}`}>
         <div className="flex items-center justify-between border-b border-slate-200 p-4 dark:border-slate-800">
           <h1 className="text-lg font-extrabold">💬 {t('chat.title')}</h1>
           <button type="button" onClick={() => setPicking(!picking)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>+ {t('chat.new')}</button>
@@ -213,13 +213,13 @@ export function ChatScreen() {
       </Card>
 
       {/* Conversación abierta */}
-      <Card className={`flex min-h-0 flex-col !p-0 overflow-hidden lg:col-span-2 ${active ? '' : 'max-lg:hidden'}`}>
+      <Card className={`flex min-h-0 flex-col !p-0 overflow-hidden desk:col-span-2 ${active ? '' : 'notdesk:hidden'}`}>
         {!active ? (
           <div className={`grid flex-1 place-items-center p-6 text-center text-sm ${ui.muted}`}>{t('chat.pick')}</div>
         ) : (
           <>
             <div className="flex items-center gap-3 border-b border-slate-200 p-3 dark:border-slate-800">
-              <button type="button" onClick={() => { openId.current = null; setActive(null); setMsgs([]); setLoadingMsgs(false); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 lg:hidden cursor-pointer dark:border-slate-700"><IconBack /></button>
+              <button type="button" onClick={() => { openId.current = null; setActive(null); setMsgs([]); setLoadingMsgs(false); }} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 desk:hidden cursor-pointer dark:border-slate-700"><IconBack /></button>
               <h2 className="min-w-0 flex-1 truncate font-bold">{title(active)}</h2>
             </div>
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">

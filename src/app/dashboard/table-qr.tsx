@@ -103,13 +103,13 @@ export function TableQrCard({ branchId, flash }: { branchId: string; flash: (ok:
   };
 
   return (
-    <Card className="space-y-3 lg:col-span-2">
+    <Card className="space-y-3 desk:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">📲 {t('tq.qrTitle')}</h2>
         <button type="button" onClick={() => window.print()} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs print:hidden`}>🖨️ {t('tq.qrPrint')}</button>
       </div>
       <p className={`text-xs ${ui.muted} print:hidden`}>{t('tq.qrHint')}</p>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4">
         {tables.filter((x) => x.active).map((tb) => (
           <div key={tb.id} className="rounded-xl border border-slate-200 p-2 text-center dark:border-slate-700">
             <QrImage value={`${origin}/mesa/${tb.token}`} alt={`QR ${tb.name}`} className="mx-auto w-full max-w-[180px] rounded bg-white" />
