@@ -37,7 +37,7 @@ const PAID_TONES = [
 ];
 const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'];
 /** Columnas según la cantidad de cuotas: usa casi todo el ancho */
-const colsFor = (n: number) => (n <= 6 ? 3 : n <= 12 ? 4 : n <= 30 ? 6 : n <= 60 ? 8 : 10);
+const colsFor = (n: number) => (n <= 6 ? 3 : n <= 24 ? 4 : n <= 30 ? 5 : n <= 60 ? 8 : 10);
 
 /** Periodo de una cuota cobrada: cuántas liquidaciones ocurrieron antes de su cobro */
 const periodOf = (at: string, liqs: string[]) => { const t = new Date(at.length === 10 ? at + 'T12:00:00' : at).getTime(); return liqs.filter((l) => new Date(l).getTime() < t).length; };
@@ -54,7 +54,9 @@ export function applyPayment(c: Credit, amount: number, at: string): Credit {
   return { ...c, installments };
 }
 
-export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse, liqs }: {
+export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse, liqs, tone = 'ok' }: {
+  /** Estado de atraso del crédito (regla por frecuencia): pinta el borde interior */
+  tone?: 'red' | 'amber' | 'ok';
   /** Fechas de las liquidaciones de la ruta: cada periodo entre liquidaciones lleva su color */
   liqs?: string[];
   credit: Credit; today: string; fmt: (n: number) => string;
@@ -100,7 +102,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-2 dark:border-blue-500/20 dark:bg-blue-500/5">
+      <div className="rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500/50 dark:bg-red-500/5' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-500/50 dark:bg-amber-500/5' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500/50 dark:bg-blue-500/5'}">
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${colsFor(list.length)}, minmax(0, 1fr))` }}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
@@ -116,12 +118,12 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
             : was ? PAID_TONES[(liqs && i.last_at ? periodOf(i.last_at, liqs) : paidOrder) % PAID_TONES.length]
             : selected || willFill ? 'border-blue-500 bg-blue-600 text-white'
             : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
-            : late ? 'border-red-400 bg-white text-red-600 dark:bg-slate-900 dark:text-red-400'
-            : 'border-blue-200 bg-white text-blue-900 dark:border-blue-500/30 dark:bg-slate-900 dark:text-blue-100';
+            : late ? 'border-red-500 bg-white text-red-600 dark:bg-slate-900 dark:text-red-400'
+            : 'border-blue-500 bg-white text-blue-900 dark:border-blue-400/60 dark:bg-slate-900 dark:text-blue-100';
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={was && !onReverse}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              className={`relative flex ${list.length <= 30 ? 'aspect-[3/4]' : 'aspect-square'} flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
+              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}

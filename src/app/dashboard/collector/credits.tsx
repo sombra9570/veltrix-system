@@ -21,7 +21,8 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
         const late = k.installments.filter((i) => i.due < today && Number(i.amount) - Number(i.paid) > 0.004).length;
         const f = freqOf(k);
         const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
-        const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late > 0 ? 'border-2 border-amber-400' : 'border border-slate-200 dark:border-slate-800';
+        const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late > 0 ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
+        const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late > 0 ? 'amber' : 'ok';
         return (
         <div key={k.id} className={`space-y-2 rounded-xl p-2 ${border}`}>
           {late > 0 && (
@@ -38,7 +39,7 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
             <p className="text-right"><span className={ui.muted}>{t('card.hValue')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(k.installments[0]?.amount ?? 0))}</span></p>
             <p className="col-span-2"><span className={ui.muted}>{t('loan.count')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{k.installments.length}</span><span className={ui.muted}> · {t(`card.f.${f}` as DictKey)} · </span><span className="font-bold">{fmt(Number(k.total))}</span></p>
           </div>
-          <CreditCard credit={k} liqs={liqs} today={today} fmt={fmt} readOnly={locked} onReverse={onReverse ? (ns) => onReverse(k.id, ns) : undefined} onSave={(amount, method) => onSave(k.id, amount, method)} />
+          <CreditCard tone={tone} credit={k} liqs={liqs} today={today} fmt={fmt} readOnly={locked} onReverse={onReverse ? (ns) => onReverse(k.id, ns) : undefined} onSave={(amount, method) => onSave(k.id, amount, method)} />
         </div>
         );
       })}
