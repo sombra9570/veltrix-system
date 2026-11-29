@@ -6,7 +6,7 @@ import { Card } from '../../shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { moneyWhole } from '../../format';
-import { friendlyError } from '../owner-context';
+import { friendlyError, useOwner } from '../owner-context';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Route = { id: string; name: string; collector_id: string | null; collector: string | null; active: boolean; customers: number };
@@ -21,6 +21,7 @@ const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dar
 
 export default function RoutesPage() {
   const { t, lang } = useT();
+  const street = !!useOwner().overview?.street;
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState('');
   const [data, setData] = useState<Admin | null>(null);
@@ -150,7 +151,7 @@ export default function RoutesPage() {
                   <p className="truncate font-semibold">{c.name}</p>
                   <p className={`truncate text-xs ${ui.muted}`}>{c.address ?? '—'} · {moneyWhole(Number(c.balance), currency, lang)}</p>
                 </div>
-                <select value={c.route_id ?? ''} onChange={(e) => assign(c.id, e.target.value)} className={`${ui.input} !w-auto !py-1.5 max-sm:!w-full`}>
+                <select value={c.route_id ?? ''} disabled={street && !!c.route_id} onChange={(e) => assign(c.id, e.target.value)} className={`${ui.input} !w-auto !py-1.5 max-sm:!w-full`}>
                   <option value="">{t('routes.noRoute')}</option>
                   {data.routes.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                 </select>

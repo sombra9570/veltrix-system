@@ -1884,6 +1884,7 @@ const es = {
   'street.mine.error': 'No se pudo enviar la solicitud.',
   'err.streetCollectors': 'Alcanzó el máximo de cobradores contratados. Solicite cobradores adicionales en Mi plan.',
   'err.streetSupervisors': 'Alcanzó el máximo de supervisores disponibles según los cobradores contratados.',
+  'err.routeLocked': "El cliente ya tiene ruta y no se cambia a otra.",
   'err.streetSupNeedsWorker': "Esta sucursal aún no puede tener supervisor: primero necesita al menos un cobrador además del administrador.",
   "err.streetManagerLocked": "El gerente se activa desde el cobrador {n} y solo puede haber uno.",
   "err.streetManagerLimit": "Solo se puede tener un gerente.",

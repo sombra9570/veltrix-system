@@ -1875,6 +1875,7 @@ const fr: Record<DictKey, string> = {
   'street.mine.error': 'La demande n’a pas pu être envoyée.',
   'err.streetCollectors': 'Vous avez atteint le maximum de collecteurs contractés. Demandez des collecteurs supplémentaires dans Mon forfait.',
   'err.streetSupervisors': 'Vous avez atteint le maximum de superviseurs disponibles pour les collecteurs contractés.',
+  'err.routeLocked': "Ce client a déjà une tournée et ne peut pas être déplacé vers une autre.",
   'err.streetSupNeedsWorker': "Cette succursale ne peut pas encore avoir de superviseur : il lui faut d'abord au moins un collecteur en plus de l'administrateur.",
   "err.streetManagerLocked": "Le gérant s'active à partir du collecteur {n}, et il n'y en a qu'un.",
   "err.streetManagerLimit": "Un seul gérant est autorisé.",

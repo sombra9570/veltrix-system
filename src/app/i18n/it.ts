@@ -1875,6 +1875,7 @@ const it: Record<DictKey, string> = {
   'street.mine.error': 'Impossibile inviare la richiesta.',
   'err.streetCollectors': 'Hai raggiunto il massimo di incaricati contrattati. Richiedine altri in Il mio piano.',
   'err.streetSupervisors': 'Hai raggiunto il massimo di supervisori disponibili per gli incaricati contrattati.',
+  'err.routeLocked': "Il cliente ha già un percorso e non può essere spostato in un altro.",
   'err.streetSupNeedsWorker': "Questa filiale non può ancora avere un supervisore: serve prima almeno un collettore oltre all'amministratore.",
   "err.streetManagerLocked": "Il gestore si attiva dall'incaricato {n} e ne può esistere uno solo.",
   "err.streetManagerLimit": "È consentito un solo gestore.",

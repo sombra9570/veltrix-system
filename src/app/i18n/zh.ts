@@ -1875,6 +1875,7 @@ const zh: Record<DictKey, string> = {
   'street.mine.error': '无法发送申请。',
   'err.streetCollectors': '已达到已签约收款员上限。请在“我的方案”中申请增加。',
   'err.streetSupervisors': '已达到已签约收款员对应的主管上限。',
+  'err.routeLocked': "该客户已有路线，不能更换到其他路线。",
   'err.streetSupNeedsWorker': "该分支机构暂时不能设置主管：除管理员外，至少需要一名收款员。",
   "err.streetManagerLocked": "从第 {n} 位收款员起可启用经理，且只能有一位。",
   "err.streetManagerLimit": "只允许一位经理。",

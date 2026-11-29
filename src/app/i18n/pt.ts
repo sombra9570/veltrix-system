@@ -1875,6 +1875,7 @@ const pt: Record<DictKey, string> = {
   'street.mine.error': 'Não foi possível enviar a solicitação.',
   'err.streetCollectors': 'Você atingiu o máximo de cobradores contratados. Solicite cobradores adicionais em Meu plano.',
   'err.streetSupervisors': 'Você atingiu o máximo de supervisores disponíveis para os cobradores contratados.',
+  'err.routeLocked': "O cliente já tem rota e não pode ser movido para outra.",
   'err.streetSupNeedsWorker': "Esta filial ainda não pode ter supervisor: primeiro precisa de pelo menos um cobrador além do administrador.",
   "err.streetManagerLocked": "O gerente é ativado a partir do cobrador {n} e só pode haver um.",
   "err.streetManagerLimit": "Só é permitido um gerente.",

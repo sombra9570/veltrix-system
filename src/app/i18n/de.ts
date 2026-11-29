@@ -1875,6 +1875,7 @@ const de: Record<DictKey, string> = {
   'street.mine.error': 'Die Anfrage konnte nicht gesendet werden.',
   'err.streetCollectors': 'Die Höchstzahl gebuchter Kassierer ist erreicht. Fordern Sie unter Mein Tarif weitere an.',
   'err.streetSupervisors': 'Die Höchstzahl verfügbarer Supervisoren für die gebuchten Kassierer ist erreicht.',
+  'err.routeLocked': "Dieser Kunde hat bereits eine Route und kann nicht in eine andere verschoben werden.",
   'err.streetSupNeedsWorker': "Diese Filiale kann noch keinen Supervisor haben: Sie braucht zuerst mindestens einen Inkassomitarbeiter neben dem Administrator.",
   "err.streetManagerLocked": "Der Manager wird ab dem Kassierer {n} freigeschaltet, und es ist nur einer erlaubt.",
   "err.streetManagerLimit": "Nur ein Manager ist erlaubt.",

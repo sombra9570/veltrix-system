@@ -1875,6 +1875,7 @@ const en: Record<DictKey, string> = {
   'street.mine.error': 'The request could not be sent.',
   'err.streetCollectors': 'You have reached the maximum of contracted collectors. Request additional collectors in My plan.',
   'err.streetSupervisors': 'You have reached the maximum of supervisors available for the contracted collectors.',
+  'err.routeLocked': "This customer already has a route and cannot be moved to another.",
   'err.streetSupNeedsWorker': "This branch cannot have a supervisor yet: it first needs at least one collector besides the administrator.",
   "err.streetManagerLocked": "The manager can be activated from collector {n}, and only one is allowed.",
   "err.streetManagerLimit": "Only one manager is allowed.",

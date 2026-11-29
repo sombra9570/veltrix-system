@@ -1875,6 +1875,7 @@ const ja: Record<DictKey, string> = {
   'street.mine.error': '申請を送信できませんでした。',
   'err.streetCollectors': '契約済み集金担当の上限に達しました。「マイプラン」で追加を申請してください。',
   'err.streetSupervisors': '契約済み集金担当に対するスーパーバイザーの上限に達しました。',
+  'err.routeLocked': "このお客様にはすでにルートがあり、他のルートへ移せません。",
   'err.streetSupNeedsWorker': "この支店にはまだスーパーバイザーを置けません。管理者のほかに集金担当が最低1人必要です。",
   "err.streetManagerLocked": "マネージャーは集金担当 {n} 人目から有効にでき、1 人のみです。",
   "err.streetManagerLimit": "マネージャーは 1 人のみ登録できます。",
