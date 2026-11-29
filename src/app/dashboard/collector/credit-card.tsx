@@ -4,6 +4,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../format';
+import { rpc } from '../../../lib/supabase';
 
 /* ------------------------------------------------------------------
  * Tarjeta de cobro: una casilla por cuota, numeradas del 1 al total elegido al dar el crédito.
@@ -68,6 +69,12 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   const [method, setMethod] = useState<Method>('cash');
   const [revSel, setRevSel] = useState<number[]>([]); // cuotas pagadas marcadas para borrar (varias a la vez)
   const [revBusy, setRevBusy] = useState(false);
+  const [hist, setHist] = useState<{ amount: number; at: string; method: string }[] | null>(null);
+  const openAbono = () => {
+    setUpTo(-1); setAbono('');
+    setHist(null);
+    rpc<{ amount: number; at: string; method: string }[]>('credit_abonos', { p_order: credit.id }).then((h) => setHist(h ?? [])).catch(() => setHist([]));
+  };
 
   const open = list.reduce((s, i) => s + Math.max(0, bal(i)), 0);
   const paidCount = list.filter((i) => bal(i) <= 0).length;
@@ -119,7 +126,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
               )}
               <span className={`relative font-extrabold ${list.length <= 30 ? 'text-lg' : 'text-sm'}`}>{i.n}</span>
               <span className={`relative font-semibold opacity-90 ${list.length <= 30 ? 'text-[11px]' : 'text-[9px]'}`}>
-                {was && i.last_at ? short(i.last_at) : partial && !willFill ? fmt(paid) : short(i.due)}
+                {was && i.last_at ? short(i.last_at) : partial && !willFill ? t('card.abono') : short(i.due)}
               </span>
             </button>
           );
@@ -144,17 +151,45 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       </div>
 
       {!readOnly && abono !== null && (
-        <div>
-          <label className={ui.label}>{t('card.abonoAmount')}</label>
-          <input inputMode="decimal" autoFocus value={abono} onChange={(e) => setAbono(e.target.value)} className={`${ui.input} text-xl font-bold`} />
-          {amount > r2(open) && <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{t('cash.exceeds')}</p>}
-          <p className={`mt-1 text-xs ${ui.muted}`}>{t('card.abonoHint')}</p>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={() => reset()}>
+          <div className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl dark:bg-slate-900 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold">➗ {t('card.abono')}</h3>
+              <button type="button" onClick={reset} aria-label="✕" className="px-2 text-lg cursor-pointer">✕</button>
+            </div>
+            <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl bg-slate-50 p-2 text-sm dark:bg-slate-800/50">
+              {hist === null ? <p className={`px-1 ${ui.muted}`}>…</p>
+                : hist.length === 0 ? <p className={`px-1 ${ui.muted}`}>—</p>
+                : hist.map((h, k) => (
+                  <div key={k} className="flex items-center justify-between rounded-lg px-2 py-1">
+                    <span className={ui.muted}>{new Date(h.at).toLocaleDateString(lang)}</span>
+                    <span className="font-bold">{fmt(Number(h.amount))}</span>
+                  </div>
+                ))}
+            </div>
+            <div>
+              <label className={ui.label}>{t('card.abonoAmount')}</label>
+              <input inputMode="decimal" autoFocus value={abono} onChange={(e) => setAbono(e.target.value)} className={`${ui.input} text-xl font-bold`} />
+              {amount > r2(open) && <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{t('cash.exceeds')}</p>}
+              <p className={`mt-1 text-xs ${ui.muted}`}>{t('card.abonoHint')}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['cash', 'qr_transfer'] as Method[]).map((m) => (
+                <button key={m} type="button" onClick={() => setMethod(m)}
+                  className={`rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                  {t(`cash.m.${m}` as DictKey)}
+                </button>
+              ))}
+            </div>
+            <button type="button" disabled={invalid} onClick={() => { onSave(amount, method); reset(); }}
+              className={`${ui.btnPrimary} w-full text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>
+          </div>
         </div>
       )}
 
-      {!readOnly && (amount > 0 || abono !== null) && (
-        <div className="grid grid-cols-3 gap-2">
-          {(['cash', 'qr_transfer', 'card'] as Method[]).map((m) => (
+      {!readOnly && abono === null && amount > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {(['cash', 'qr_transfer'] as Method[]).map((m) => (
             <button key={m} type="button" onClick={() => setMethod(m)}
               className={`rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
               {t(`cash.m.${m}` as DictKey)}
@@ -163,10 +198,9 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         </div>
       )}
 
-      {!readOnly && <div className="grid grid-cols-3 gap-2">
-        <button type="button" disabled={firstOpen < 0} onClick={() => { setUpTo(-1); setAbono(abono === null ? '' : null); }}
+      {!readOnly && <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={firstOpen < 0} onClick={openAbono}
           className={`${ui.btnGhost} !px-2 text-sm`}>➗ {t('card.abono')}</button>
-        <button type="button" disabled={amount <= 0 && abono === null} onClick={reset} className={`${ui.btnGhost} !px-2 text-sm`}>✕ {t('card.cancel')}</button>
         <button type="button" disabled={invalid} onClick={() => { onSave(amount, method); reset(); }}
           className={`${ui.btnPrimary} !px-2 text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>
       </div>}
