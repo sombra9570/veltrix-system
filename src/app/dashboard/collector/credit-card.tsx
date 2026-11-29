@@ -37,6 +37,9 @@ const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'
 /** Columnas según la cantidad de cuotas: usa casi todo el ancho */
 const colsFor = (n: number) => (n <= 6 ? 3 : n <= 12 ? 4 : n <= 30 ? 6 : n <= 60 ? 8 : 10);
 
+/** Periodo de una cuota cobrada: cuántas liquidaciones ocurrieron antes de su cobro */
+const periodOf = (at: string, liqs: string[]) => { const t = new Date(at.length === 10 ? at + 'T12:00:00' : at).getTime(); return liqs.filter((l) => new Date(l).getTime() < t).length; };
+
 export function applyPayment(c: Credit, amount: number, at: string): Credit {
   let left = amount;
   const installments = [...c.installments].sort((a, b) => a.n - b.n).map((i) => {
@@ -49,7 +52,9 @@ export function applyPayment(c: Credit, amount: number, at: string): Credit {
   return { ...c, installments };
 }
 
-export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse }: {
+export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse, liqs }: {
+  /** Fechas de las liquidaciones de la ruta: cada periodo entre liquidaciones lleva su color */
+  liqs?: string[];
   credit: Credit; today: string; fmt: (n: number) => string;
   onSave: (amount: number, method: Method) => void; readOnly?: boolean;
   /** Borrar cuota = revertir un cobro ya hecho; solo si quien mira tiene ese permiso */
@@ -100,7 +105,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           const willFill = !!pv && !was && (full || paid > Number(i.paid));
           const late = !was && i.due < today;
           const cls = was && revSel.includes(i.n) ? 'border-red-500 bg-red-600 text-white'
-            : was ? PAID_TONES[paidOrder % PAID_TONES.length]
+            : was ? PAID_TONES[(liqs && i.last_at ? periodOf(i.last_at, liqs) : paidOrder) % PAID_TONES.length]
             : selected || willFill ? 'border-blue-500 bg-blue-600 text-white'
             : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-300'
             : late ? 'border-red-400 bg-white text-red-600 dark:bg-slate-900 dark:text-red-400'

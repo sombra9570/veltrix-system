@@ -198,7 +198,7 @@ function RouteScreen() {
             renderCards={(only) => <>{sel.credits.filter((k) => k.id === only).map((k) => (
               <Card key={k.id}>
                 <p className={`mb-2 text-xs ${ui.muted}`}>{new Date(k.created).toLocaleDateString(lang)} · {m(k.total)}</p>
-                <CreditCard credit={toCredit(k)} today={today} fmt={m} onSave={() => undefined} readOnly />
+                <CreditCard credit={toCredit(k)} liqs={(fund?.liquidations ?? []).map((l) => l.created_at)} today={today} fmt={m} onSave={() => undefined} readOnly />
               </Card>
             ))}</>}
             extra={<>

@@ -310,7 +310,7 @@ export default function SupPanel() {
       {(screen === 'list' || screen === 'pending') && sel && (
         <div className="pb-24">
           <CustomerProfile c={sel} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
-            renderCards={(only) => <Credits only={only} locked onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={() => undefined} />}
+            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={() => undefined} />}
             extra={<>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy} onClick={() => run(() => log('verify_customer', { customer: sel.name }), t('sp.done'))} className={`${ui.btnGhost} !py-2 text-xs`}>✔ {t('sp.verifyCust')}</button>
