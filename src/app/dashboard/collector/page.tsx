@@ -646,7 +646,7 @@ export default function CollectorPage() {
         <>
           <input type="search" placeholder={t('cx.search')} value={q} onChange={(e) => setQ(e.target.value)} className={ui.input} />
           <FreqChips customers={route.customers} freq={freq} onFreq={setFreq} />
-          <CustomerNames list={shownQ} selId={sel?.id} onPick={(id) => { const c = shownQ.find((x) => x.id === id); if (c) { setSel(c); setPanel(null); } }} />
+          <CustomerNames list={shownQ} today={route.today} policy={route.policy} selId={sel?.id} onPick={(id) => { const c = shownQ.find((x) => x.id === id); if (c) { setSel(c); setPanel(null); } }} />
           <ShowMore rest={shownAllQ.length - shownQ.length} onClick={() => setLimit((x) => x + 25)} />
         </>
       )}

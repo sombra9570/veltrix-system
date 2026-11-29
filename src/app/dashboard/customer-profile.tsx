@@ -19,21 +19,42 @@ export type ProfCust = {
 export type ProfTab = 'info' | 'acc' | 'loc' | 'chg';
 
 /** Lista: solo el nombre del cliente (con su color de calificación). Al tocarlo se abre la ficha. */
-export function CustomerNames({ list, onPick, selId }: { list: { id: string; name: string; rating?: string; overdue?: number }[]; onPick: (id: string) => void; selId?: string | null }) {
+export function CustomerNames({ list, onPick, selId, today, policy }: {
+  list: { id: string; name: string; rating?: string; overdue?: number; credits?: Credit[] }[]; onPick: (id: string) => void; selId?: string | null;
+  /** Para aplicar la regla de atrasos por frecuencia (mismos topes que la tarjeta del crédito) */
+  today?: string; policy?: unknown;
+}) {
   const { t } = useT();
+  const day = today ?? new Date().toLocaleDateString('en-CA');
+  // Estado según la regla de atrasos: rojo al llegar al tope de la frecuencia, ámbar con atraso menor, azul al día
+  const stateOf = (c: { overdue?: number; credits?: Credit[] }): 'red' | 'amber' | 'ok' => {
+    if (!c.credits || c.credits.length === 0) return Number(c.overdue ?? 0) > 0 ? 'red' : 'ok';
+    let st: 'red' | 'amber' | 'ok' = 'ok';
+    for (const k of c.credits) {
+      const late = k.installments.filter((i) => i.due < day && Number(i.amount) - Number(i.paid) > 0.004).length;
+      const f = freqOf(k);
+      const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
+      if (late >= limit && limit > 0) return 'red';
+      if (late > 0) st = 'amber';
+    }
+    return st;
+  };
   return (
     <ul className="space-y-2">
       {list.length === 0 && <li className={`rounded-2xl p-4 text-sm ${ui.card} ${ui.muted}`}>{t('col.noCustomers')}</li>}
-      {list.map((c) => (
+      {list.map((c) => {
+        const st = stateOf(c);
+        return (
         <li key={c.id}>
           <button type="button" onClick={() => onPick(c.id)}
-            className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition cursor-pointer hover:border-blue-300 active:scale-[0.99] ${ui.card} ${Number(c.overdue ?? 0) > 0 ? '!border-2 !border-red-500' : ''} ${selId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
+            className={`flex w-full items-center gap-3 rounded-2xl p-4 text-left transition cursor-pointer hover:border-blue-300 active:scale-[0.99] ${ui.card} ${st === 'red' ? '!border-2 !border-red-500' : st === 'amber' ? '!border-2 !border-amber-400' : '!border-2 !border-blue-400 dark:!border-blue-500/60'} ${selId === c.id ? 'ring-2 ring-blue-500' : ''}`}>
             <span className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${RATING_DOT[c.rating ?? 'new'] ?? RATING_DOT.new}`} />
-            <span className="min-w-0 flex-1 break-words font-bold leading-tight">{c.name}</span>
-            <span className={`shrink-0 ${ui.muted}`}>›</span>
+            <span className={`min-w-0 flex-1 break-words font-bold leading-tight ${st === 'ok' ? 'text-blue-700 dark:text-blue-300' : ''}`}>{c.name}</span>
+            <span className={`shrink-0 ${st === 'ok' ? 'text-blue-500' : ui.muted}`}>›</span>
           </button>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
