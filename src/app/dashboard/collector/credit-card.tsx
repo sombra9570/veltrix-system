@@ -30,12 +30,12 @@ const bal = (i: Inst) => r2(Number(i.amount) - Number(i.paid));
 /** Reparte un pago en las cuotas, en orden (igual que el servidor) */
 /** Cuotas liquidadas: un color pastel por cuota, 4 distintos en secuencia */
 const PAID_TONES = [
-  'border-emerald-300 bg-emerald-200 text-emerald-900 dark:border-emerald-300 dark:bg-emerald-500 dark:text-white',
-  'border-sky-300 bg-sky-200 text-sky-900 dark:border-sky-300 dark:bg-sky-500 dark:text-white',
-  'border-[#e0cfae] bg-[#efe3cf] text-stone-800 dark:border-amber-200 dark:bg-amber-300 dark:text-slate-900',
-  'border-teal-300 bg-teal-200 text-teal-900 dark:border-teal-300 dark:bg-teal-500 dark:text-white',
+  'border-emerald-400 bg-emerald-300 text-emerald-950 dark:border-emerald-300 dark:bg-emerald-500 dark:text-white',
+  'border-sky-400 bg-sky-300 text-sky-950 dark:border-sky-300 dark:bg-sky-500 dark:text-white',
+  'border-[#c9ae78] bg-[#e3cc9c] text-stone-900 dark:border-amber-200 dark:bg-amber-300 dark:text-slate-900',
+  'border-teal-400 bg-teal-300 text-teal-950 dark:border-teal-300 dark:bg-teal-500 dark:text-white',
 ];
-const PAID_DOTS = ['bg-emerald-300', 'bg-sky-300', 'bg-[#e6d6b8]', 'bg-teal-300'];
+const PAID_DOTS = ['bg-emerald-400', 'bg-sky-400', 'bg-[#d4ba86]', 'bg-teal-400'];
 /** Columnas según la cantidad de cuotas: usa casi todo el ancho */
 /** Columnas en tablet y escritorio (más anchas que el celular) */
 const colsMd = (n: number) => (n <= 6 ? 6 : n <= 12 ? 6 : n <= 30 ? 8 : n <= 60 ? 10 : 12);
