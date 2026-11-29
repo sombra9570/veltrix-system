@@ -131,7 +131,7 @@ export function ConocimientoPanel({ access = { edit: true, verify: true } }: { a
   const lbl = 'text-[11px] font-semibold text-slate-400';
   const folderBtn = (id: Folder, icon: string, label: string, n: number, sub = false) => (
     <button key={id} type="button" onClick={() => { setFolder(id); setArea(''); }}
-      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${sub ? 'ml-3 w-[calc(100%-0.75rem)]' : ''} ${folder === id ? 'border-blue-500 bg-blue-600/20 text-slate-900 dark:text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'}`}>
+      className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${sub ? 'ml-3 w-[calc(100%-0.75rem)]' : ''} ${folder === id ? 'border-blue-500 bg-blue-600/20 text-blue-900 dark:text-white' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 text-slate-700 dark:text-slate-300 hover:border-slate-400 dark:hover:border-slate-600'}`}>
       <span>{icon} {label}</span><span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] text-slate-700 dark:text-slate-300">{n}</span>
     </button>
   );
@@ -211,7 +211,7 @@ export function ConocimientoPanel({ access = { edit: true, verify: true } }: { a
           <div className="space-y-2 rounded-2xl border border-blue-500/40 bg-white dark:bg-slate-900 p-4">
             <p className="text-[11px] font-semibold text-slate-400">Pendientes en esta vista: {queue.length}</p>
             <p className="font-bold">{cur.title}</p>
-            <p className="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-200">{cur.summary}</p>
+            <p className="whitespace-pre-wrap text-sm text-blue-900 dark:text-slate-200">{cur.summary}</p>
             <div className="space-y-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs text-slate-700 dark:text-slate-300">
               <p><b>Fuente:</b> {cur.source_url ? <a href={cur.source_url} target="_blank" rel="noreferrer" className="text-blue-400 underline">{cur.source_name || cur.source_url}</a> : 'sin enlace'}</p>
               <p><b>Licencia o condiciones:</b> {cur.license || 'sin dato'}</p>

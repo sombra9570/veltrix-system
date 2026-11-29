@@ -468,7 +468,7 @@ export function HomeShowcase() {
                     </div>
                     <div className={`${row} mt-1 text-[11px] text-slate-500`}>
                       <span>{t('shop.technician')}: {n % 2 === 0 ? 'Carlos' : 'Pedro'}</span>
-                      {v > 0 && <span className="font-extrabold text-slate-900 dark:text-white">{m(v)}</span>}
+                      {v > 0 && <span className="font-extrabold text-blue-900 dark:text-white">{m(v)}</span>}
                     </div>
                     {st === 'done' && <p className="mt-1.5 rounded-md bg-blue-600 py-1 text-center text-[11px] font-bold text-white">{t('shop.invoice')}</p>}
                   </li>
@@ -527,7 +527,7 @@ export function HomeShowcase() {
                       <p className="text-[10px] text-slate-500">{t('card.progress', { done: (c.states as readonly string[]).filter((x) => x === 'p').length, total: c.total })} · {m(c.v)}{(c.states as readonly string[]).includes('l') ? ` · ${t('card.lateN', { n: 1 })}` : ''}</p>
                       <div className="mt-2 grid grid-cols-6 gap-1">
                         {c.states.map((s, i) => (
-                          <span key={i} className={`grid h-7 place-items-center rounded-md text-[10px] font-extrabold ${s === 'p' ? 'bg-emerald-500 text-white' : s === 'a' ? 'bg-blue-500 text-white' : s === 'l' ? 'bg-red-500 text-white' : s === 's' ? 'bg-amber-400 text-slate-900 ring-2 ring-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>{i + 1}</span>
+                          <span key={i} className={`grid h-7 place-items-center rounded-md text-[10px] font-extrabold ${s === 'p' ? 'bg-emerald-500 text-white' : s === 'a' ? 'bg-blue-500 text-white' : s === 'l' ? 'bg-red-500 text-white' : s === 's' ? 'bg-amber-400 text-blue-900 ring-2 ring-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}>{i + 1}</span>
                         ))}
                       </div>
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[9px] font-semibold text-slate-500">

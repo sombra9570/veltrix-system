@@ -62,7 +62,7 @@ export function PlatformBell() {
         🔔
         {inbox.unread > 0 && <span className="absolute -right-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-bold text-white">{inbox.unread > 99 ? '99+' : inbox.unread}</span>}
       </button>
-      <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+      <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-blue-900 dark:text-white">
         <div>
           <div className="flex items-center justify-between">
             <p className="text-sm font-extrabold">Avisos</p>

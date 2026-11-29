@@ -11,7 +11,7 @@ import { IconClose, IconMenu } from './icons';
 export const ui = {
   card: 'bg-white border border-slate-200 shadow-sm dark:bg-slate-900/80 dark:border-slate-800 dark:shadow-none',
   input:
-    'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500',
+    'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-blue-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500',
   label: 'block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1',
   muted: 'text-slate-500 dark:text-slate-400',
   // Botones: alto mínimo cómodo para el dedo en celular (44 px) y más compacto en pantalla grande
@@ -86,7 +86,7 @@ export function RegionSelectors({ stacked = false }: { stacked?: boolean }) {
 
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+    <Link href="/" className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-blue-900 dark:text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/veltrix-v.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
       <span>Veltrix <span className="text-blue-600 dark:text-blue-500">System</span></span>
@@ -97,7 +97,7 @@ export function Logo() {
 /** Marca de Veltrix para las pantallas internas (menú, consolas): logo y nombre, en tamaño ajustable */
 export function BrandMark({ size = 28, className = '' }: { size?: number; className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-extrabold tracking-tight text-slate-900 dark:text-white ${className}`}>
+    <span className={`inline-flex items-center gap-2 font-extrabold tracking-tight text-blue-900 dark:text-white ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/veltrix-v.png" alt="" width={size} height={size} style={{ width: size, height: size }} className="object-contain" />
       <span>Veltrix <span className="text-blue-600 dark:text-blue-500">System</span></span>

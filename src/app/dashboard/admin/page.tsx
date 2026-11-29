@@ -283,7 +283,7 @@ export default function GlobalCoreAdminPage() {
   const growth = m?.growth ?? [];
 
   const cards: { key: Filter; label: string; value: number; on: string; text: string }[] = [
-    { key: 'all',       label: 'Organizaciones',  value: f.total,     on: 'bg-blue-950/40 border-blue-500',       text: 'text-slate-900 dark:text-white' },
+    { key: 'all',       label: 'Organizaciones',  value: f.total,     on: 'bg-blue-950/40 border-blue-500',       text: 'text-blue-900 dark:text-white' },
     { key: 'trial',     label: '🧪 En prueba',     value: f.trial,     on: 'bg-sky-950/40 border-sky-500',         text: 'text-sky-300' },
     { key: 'paying',    label: '🟢 Pagando',       value: f.paying,    on: 'bg-emerald-950/40 border-emerald-500', text: 'text-emerald-300' },
     { key: 'grace',     label: '🟡 En gracia',     value: f.grace,     on: 'bg-amber-950/40 border-amber-500',     text: 'text-amber-300' },
@@ -315,12 +315,12 @@ export default function GlobalCoreAdminPage() {
   ];
 
   return (
-    <main className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8">
+    <main className="min-h-dvh bg-slate-50 dark:bg-slate-950 text-blue-900 dark:text-white px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] md:p-8">
       <div className="w-full max-w-[1600px] mx-auto space-y-6 min-w-0">
         <NetBanner />
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
           <div className="min-w-0">
-            <BrandMark size={28} className="mb-2 !text-slate-900 dark:!text-white" />
+            <BrandMark size={28} className="mb-2 !text-blue-900 dark:!text-white" />
             <span className="block w-fit rounded-full border border-purple-500/20 bg-purple-500/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-purple-400">
               🛡️ Superadmin
             </span>
@@ -358,7 +358,7 @@ export default function GlobalCoreAdminPage() {
             {TABS.map((x) => (
               <button key={x.id} type="button" onClick={() => setTab(x.id)}
                 className="flex min-h-32 cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 text-start transition hover:border-blue-500 hover:bg-slate-900">
-                <span className="flex w-full items-center justify-between"><span className="text-3xl" aria-hidden>{x.icon}</span>{x.n !== undefined && <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-800 dark:text-slate-200">{x.n}</span>}</span>
+                <span className="flex w-full items-center justify-between"><span className="text-3xl" aria-hidden>{x.icon}</span>{x.n !== undefined && <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-blue-900 dark:text-slate-200">{x.n}</span>}</span>
                 <span className="text-base font-bold">{x.label}</span>
                 <span className="text-xs leading-snug text-slate-400">{x.d}</span>
               </button>
@@ -385,7 +385,7 @@ export default function GlobalCoreAdminPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
             <p className="text-xs text-slate-400 font-semibold">Conversión de prueba a pago</p>
-            <p className="text-2xl font-extrabold mt-1 text-slate-900 dark:text-white">{convPct === null ? '—' : `${convPct}%`}</p>
+            <p className="text-2xl font-extrabold mt-1 text-blue-900 dark:text-white">{convPct === null ? '—' : `${convPct}%`}</p>
             <p className="text-[11px] text-slate-500 mt-1">
               {conv.converted} de {conv.trials_finished} pruebas terminadas pagaron
             </p>
@@ -496,7 +496,7 @@ export default function GlobalCoreAdminPage() {
             <h2 className="text-sm font-bold">💲 Planes y precios</h2>
             <p className="text-[11px] text-slate-500">Modifique precios y límites en cualquier momento. Se aplican de inmediato en la portada, en "Mi plan" y en los límites de cada empresa. Si modifica un precio, actualícelo también en Paddle (Catálogo → Precios).</p>
           </div>
-          {planMsg && <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{planMsg}</p>}
+          {planMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{planMsg}</p>}
           <div className="grid gap-3 lg:grid-cols-3">
             {plans.map((p) => (
               <div key={p.code} className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2 text-xs">
@@ -596,7 +596,7 @@ export default function GlobalCoreAdminPage() {
             <h2 className="text-sm font-bold">🤝 Pilotos y precio fundador</h2>
             <p className="text-[11px] text-slate-500">Días gratis con todo el plan. Al terminar paga con descuento de fundador durante los meses que elijas (no es de por vida) y luego el precio normal. Registra aquí los pagos por QR o transferencia.</p>
           </div>
-          {pMsg && <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{pMsg}</p>}
+          {pMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{pMsg}</p>}
           <div className="space-y-2">
             {pilots.map((o) => (
               <div key={o.org_id} className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs space-y-2">

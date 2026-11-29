@@ -175,7 +175,7 @@ export function AppShell({
       </div>
 
       <div className="border-t border-slate-200 p-4 dark:border-slate-800 max-sm:border-t-0">
-        <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{userName}</p>
+        <p className="truncate text-sm font-bold text-blue-900 dark:text-white">{userName}</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">{roleLabel}</p>
         <button type="button" onClick={onLogout} className={`${ui.btnGhost} mt-3 w-full !py-2 text-xs`}>
           {t('shell.logout')}
@@ -219,7 +219,7 @@ export function AppShell({
           {(brand?.logo || brand?.logo_dark) && !slot?.title && <span className="relative h-10 w-14 shrink-0 lg:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={56} fit /></span></span>}
           <button type="button" onClick={slot?.onTitle} disabled={!slot?.onTitle}
             className={`min-w-0 text-left ${slot ? '' : 'lg:hidden'} ${slot?.onTitle ? 'cursor-pointer' : 'cursor-default'}`}>
-            <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{slot?.title ?? shownName}</span>
+            <span className="block truncate text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? shownName}</span>
             {slot?.subtitle && <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{slot.subtitle}</span>}
           </button>
           <div className="ml-auto flex items-center gap-2 rtl:ml-0 rtl:mr-auto">

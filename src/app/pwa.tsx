@@ -99,7 +99,7 @@ export function InstallAppButton({ className = '' }: { className?: string }) {
       </button>
       {showIosHelp && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" onClick={() => setShowIosHelp(false)}>
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900 shadow-xl dark:bg-slate-900 dark:text-white" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-blue-900 shadow-xl dark:bg-slate-900 dark:text-white" onClick={(e) => e.stopPropagation()}>
             <p className="text-lg font-bold">{t('pwa.iosTitle')}</p>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{t('pwa.iosSteps')}</p>
             <button type="button" onClick={() => setShowIosHelp(false)} className="mt-4 w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white cursor-pointer">

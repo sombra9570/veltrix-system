@@ -62,7 +62,7 @@ export function StoreOrdersBell() {
         🔔
         {a.total > 0 && <span className="absolute -end-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-bold text-white">{a.total > 99 ? '99+' : a.total}</span>}
       </button>
-      <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
+      <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-200 bg-white text-blue-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
         <div className="space-y-2">
           <p className="text-sm font-extrabold">🧾 {t('so.title')}</p>
           {a.total === 0 && <p className={`text-sm ${ui.muted}`}>{t('sa.none')}</p>}

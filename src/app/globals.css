@@ -5,12 +5,12 @@
 
 :root {
   --background: #f8fafc;
-  --foreground: #0f172a;
+  --foreground: #1e3a8a;
 }
 
 .dark {
   --background: #020617;
-  --foreground: #e2e8f0;
+  --foreground: #dbeafe;
 }
 
 @theme inline {

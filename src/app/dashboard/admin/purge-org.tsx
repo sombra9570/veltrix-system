@@ -28,7 +28,7 @@ function explain(d: Json): string {
   }
 }
 
-const field = 'w-full rounded-lg border border-red-500/30 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-slate-900 dark:text-white';
+const field = 'w-full rounded-lg border border-red-500/30 bg-white dark:bg-slate-900 px-2 py-1 text-xs text-blue-900 dark:text-white';
 const dangerBtn = 'text-[11px] font-bold text-white bg-red-600 disabled:opacity-40 px-2.5 py-1 rounded-lg cursor-pointer';
 const ghostBtn = 'text-[11px] font-bold text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 px-2.5 py-1 rounded-lg cursor-pointer disabled:opacity-40';
 

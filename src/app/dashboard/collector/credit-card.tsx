@@ -163,7 +163,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
                 : hist.length === 0 ? <p className={`px-1 ${ui.muted}`}>—</p>
                 : hist.map((h, k) => (
                   <div key={k} className="flex items-center justify-between rounded-lg px-2 py-1">
-                    <span className="text-slate-800 dark:text-slate-200">{new Date(h.at).toLocaleDateString(lang)}</span>
+                    <span className="text-blue-900 dark:text-slate-200">{new Date(h.at).toLocaleDateString(lang)}</span>
                     <span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(h.amount))}</span>
                   </div>
                 ))}

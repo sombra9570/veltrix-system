@@ -24,7 +24,7 @@ export function Icon({ name }: { name: TileIcon }) {
 const TONE = {
   blue: 'bg-blue-600 text-white shadow-sm hover:bg-blue-700',
   amber: 'bg-amber-600 text-white shadow-sm hover:bg-amber-700',
-  plain: 'border border-slate-200 bg-white text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+  plain: 'border border-slate-200 bg-white text-blue-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
 } as const;
 
 /** Botón grande de la pantalla principal: icono arriba a la izquierda, nombre abajo, esquinas redondeadas */

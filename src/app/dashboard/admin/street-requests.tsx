@@ -36,7 +36,7 @@ export function StreetRequests() {
         <h2 className="text-sm font-bold">🛵 Cobradores adicionales solicitados ({rows.length})</h2>
         <p className="text-[11px] text-slate-500">Cobranza en calle. Al aprobar, el administrador de la empresa puede crear esos cobradores y el monto mensual se actualiza. Registre antes el pago del comprobante.</p>
       </div>
-      {msg && <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">{msg}</p>}
+      {msg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{msg}</p>}
       {rows.length === 0 ? <p className="text-xs text-slate-500">No hay solicitudes pendientes.</p> : (
         <ul className="space-y-2">
           {rows.map((r) => (
