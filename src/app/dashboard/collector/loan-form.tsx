@@ -24,6 +24,8 @@ export const RATING_DOT: Record<string, string> = {
   green: 'bg-emerald-500', yellow: 'bg-yellow-400', orange: 'bg-orange-500', red: 'bg-red-600', new: 'bg-slate-400',
 };
 
+/** Misma fecha del mes siguiente (si no existe ese día, el último del mes) */
+const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer }: {
@@ -48,7 +50,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   const [err, setErr] = useState('');
 
   useEffect(() => { if (navigator.onLine) rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(localCustomers)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [routeId, online]);
-  useEffect(() => { if (!(every === 30 && parseInt(count, 10) === 1)) setFirst(addDays(today, every)); }, [every, today, count]);
+  useEffect(() => { setFirst(every === 30 && parseInt(count, 10) === 1 ? addMonth(today) : addDays(today, every)); }, [every, today, count]);
 
   const p = parseAmount(amount);
   const i = canInterest ? parseAmount(interest) : Number(policy.interest_default);
