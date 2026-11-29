@@ -12,7 +12,7 @@ import { PageTitle, Pill, Empty } from '../../kit';
    Lee lo guardado en el teléfono (sirve sin internet) y se actualiza si hay señal. */
 type Row = [number, string, number, number, string | null];
 // Según de dónde vengan los datos (servidor o lo guardado por la pantalla de cobro) las cuotas llegan como `i` o como `installments`
-type Credit = { id: string; total: number; every_days: number | null; i?: Row[]; installments?: { n: number; due: string; amount: number; paid: number; last_at: string | null }[] };
+type Credit = { id: string; created?: string; total: number; every_days: number | null; i?: Row[]; installments?: { n: number; due: string; amount: number; paid: number; last_at: string | null }[] };
 const rowsOf = (k: Credit): Row[] => k.i ?? (k.installments ?? []).map((x) => [x.n, x.due, Number(x.amount), Number(x.paid), x.last_at] as Row);
 type Cust = { id: string; name: string; balance: number; credits?: Credit[] };
 type R = {
@@ -20,13 +20,15 @@ type R = {
   unsettled_cash: number; unsettled_digital: number; unsettled_expenses: number; unsettled_loans?: number;
   fund_balance?: number; commission_pct?: number; period?: { investments: number; opening?: number };
   customers: Cust[];
+  days?: { day: string; expenses: number }[];
 };
 type D = { generated_at: string; routes: R[] };
 type Split = Record<string, { daily: { collected: number; lent: number }; weekly: { collected: number; lent: number } }>;
 type Freq = 'daily' | 'weekly';
 
-// Diario = se paga cada 1 a 3 días; semanal = el resto (misma regla que usa la base de datos)
-const freqOf = (c: Credit): Freq => ((c.every_days ?? 7) <= 3 ? 'daily' : 'weekly');
+// Diario = movimientos de hoy; semanal = todo el movimiento del periodo (de liquidación a liquidación)
+const dayOf = (s: string) => new Date(s.length === 10 ? `${s}T12:00:00` : s).toLocaleDateString('en-CA');
+const movedOn = (k: Credit, day: string) => (k.created ? dayOf(k.created) === day : false) || rowsOf(k).some((x) => !!x[4] && dayOf(String(x[4])) === day);
 const left = (row: Row) => Math.max(Number(row[2]) - Number(row[3]), 0);
 
 export default function RouteInfoPage() {
@@ -62,7 +64,7 @@ export default function RouteInfoPage() {
     for (const c of r.customers) {
       let balance = 0; let overdue = 0; let any = false;
       for (const k of c.credits ?? []) {
-        if (freqOf(k) !== freq) continue;
+        if (freq === 'daily' && !movedOn(k, r.today)) continue;
         any = true;
         const rows = rowsOf(k);
         const bal = rows.reduce((s, x) => s + left(x), 0);
@@ -91,7 +93,7 @@ export default function RouteInfoPage() {
     ...(fund !== null ? [[t('cx.sum.prev'), fmt(opening)] as [string, string]] : []),
     [t('cx.sum.collected'), fmt(sp.collected)],
     [t('cx.sum.lent'), fmt(sp.lent), 'text-violet-600 dark:text-violet-400'],
-    [t('cx.sum.expenses'), fmt(Number(r.unsettled_expenses)), 'text-red-600 dark:text-red-400'],
+    [t('cx.sum.expenses'), fmt(freq === 'daily' ? Number(r.days?.find((x) => x.day === r.today)?.expenses ?? 0) : Number(r.unsettled_expenses)), 'text-red-600 dark:text-red-400'],
     [t('rt.commission', { pct }), fmt(sp.collected * pct / 100), 'text-blue-600 dark:text-blue-400'],
   ];
   const date = (s: string) => new Date(`${s}T12:00:00`).toLocaleDateString(lang, { day: 'numeric', month: 'short' });
