@@ -104,7 +104,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className={`rounded-2xl border-2 p-2 ${tone === 'red' ? 'border-red-400 bg-red-50/60 dark:border-red-500 dark:bg-slate-950/70' : tone === 'amber' ? 'border-amber-400 bg-amber-50/60 dark:border-amber-400 dark:bg-slate-950/70' : 'border-blue-400 bg-blue-50/70 dark:border-blue-500 dark:bg-slate-950/70'}`}>
+      <div className="rounded-2xl border-2 border-blue-400 bg-blue-50/70 p-2 dark:border-blue-500 dark:bg-slate-950/70">
       <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 desk:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
