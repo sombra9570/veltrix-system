@@ -35,7 +35,7 @@ export function CustomerNames({ list, onPick, selId, today, policy }: {
       const f = freqOf(k);
       const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
       if (late >= limit && limit > 0) return 'red';
-      if (late > 0) st = 'amber';
+      if (late >= (f === 'daily' ? Math.max(1, limit - 2) : 1)) st = 'amber';
     }
     return st;
   };

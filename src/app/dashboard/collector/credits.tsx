@@ -21,13 +21,15 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
         const late = k.installments.filter((i) => i.due < today && Number(i.amount) - Number(i.paid) > 0.004).length;
         const f = freqOf(k);
         const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
-        const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late > 0 ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
-        const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late > 0 ? 'amber' : 'ok';
+        // Amarillo desde 2 atrasos antes del tope en cuotas diarias (8 de 10); en las demás, desde el primer atraso
+        const warn = f === 'daily' ? Math.max(1, limit - 2) : 1;
+        const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late >= warn ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
+        const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late >= warn ? 'amber' : 'ok';
         return (
         <div key={k.id} className={`space-y-2 rounded-xl p-2 ${border}`}>
           {late > 0 && (
-            <p className={`text-xs font-bold ${late >= limit ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-300'}`}>
-              {late >= limit ? '🚨' : '⚠️'} {t('card.lateN', { n: late })}
+            <p className={`text-xs font-bold ${late >= limit ? 'text-red-600 dark:text-red-400' : late >= warn ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300'}`}>
+              {late >= limit ? '🚨' : late >= warn ? '⚠️' : '•'} {t('card.lateN', { n: late })}
             </p>
           )}
           {all.length > 1 && (
