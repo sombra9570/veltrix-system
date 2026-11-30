@@ -5,10 +5,11 @@ import { ui } from '../../site-header';
 import { CreditCard, freqOf, type Credit, type Freq, type Method } from './credit-card';
 import type { LoanPolicy } from './loan-form';
 
-export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = false, onReverse, liqs }: {
+export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = false, onReverse, liqs, payKinds }: {
   liqs?: string[]; only?: string; locked?: boolean; onReverse?: (order: string, ns: number[]) => Promise<void> | void;
   c: { credits?: Credit[] }; filter: Freq | 'all'; today: string; policy?: LoanPolicy; fmt: (n: number) => string;
-  onSave: (order: string, amount: number, method: Method) => void;
+  onSave: (order: string, amount: number, method: Method, kind?: 'installment' | 'partial') => void;
+  payKinds?: { installment: boolean; partial: boolean };
 }) {
   const { t, lang } = useT();
   const all = c.credits ?? [];
@@ -41,7 +42,7 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
             <p className="text-right"><span className={ui.muted}>{t('card.hValue')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(k.installments[0]?.amount ?? 0))}</span></p>
             <p className="col-span-2"><span className={ui.muted}>{t('loan.count')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{k.installments.length}</span><span className={ui.muted}> · {t(`card.f.${f}` as DictKey)} · </span><span className="font-bold">{fmt(Number(k.total))}</span></p>
           </div>
-          <CreditCard tone={tone} credit={k} liqs={liqs} today={today} fmt={fmt} readOnly={locked} onReverse={onReverse ? (ns) => onReverse(k.id, ns) : undefined} onSave={(amount, method) => onSave(k.id, amount, method)} />
+          <CreditCard tone={tone} credit={k} liqs={liqs} today={today} fmt={fmt} readOnly={locked} onReverse={onReverse ? (ns) => onReverse(k.id, ns) : undefined} onSave={(amount, method, kind) => onSave(k.id, amount, method, kind)} payKinds={payKinds} />
         </div>
         );
       })}

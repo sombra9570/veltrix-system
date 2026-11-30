@@ -8,7 +8,7 @@ import type { DictKey } from '../../i18n/es';
 import { moneyWhole } from '../format';
 import { useStaff } from '../staff-context';
 import { MenuTile } from '../collector/tiles';
-import { freqOf, type Credit, type Freq } from '../collector/credit-card';
+import { freqOf, type Credit, type Freq, type Method } from '../collector/credit-card';
 import { ShowMore } from '../paged';
 import { Credits } from '../collector/credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type ProfTab } from '../customer-profile';
@@ -26,7 +26,7 @@ type RouteLite = { id: string; name: string; collector: string | null; locked: b
 type Detail = {
   id: string; name: string; locked: boolean; collector: string | null; currency: string; balance: number; period: Period; portfolio: number;
   liquidations: { id: string; created_at: string; closing: number; difference: number }[];
-  can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean;
+  can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
 };
 const SUP_RATINGS = ['excellent', 'good', 'bad', 'clavo', 'volado', 'suspicious'] as const;
 const SR_TONE: Record<string, string> = {
@@ -186,6 +186,22 @@ export default function SupPanel() {
     catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic') }); }
   };
 
+  const pay = async (order: string, amount: number, method: Method, kind: 'installment' | 'partial' = 'installment') => {
+    const cid = d?.customers.find((c) => c.credits.some((k) => k.id === order))?.id;
+    if (!cid) return;
+    try {
+      await rpc('sup_register_payment', { p_route: rid, p_customer: cid, p_method: method, p_amount: amount, p_kind: kind, p_order: order, p_offline_uuid: crypto.randomUUID() });
+      const [row, tot] = await Promise.all([
+        rpc<(Omit<Cust, 'credits'> & { credits: RawCredit[] }) | null>('collector_customer_row', { p_route: rid, p_customer: cid }),
+        rpc<{ fund_balance: number; period: Period; portfolio: number }>('collector_route_totals', { p_route: rid }),
+      ]);
+      setD((x) => (x ? { ...x, balance: tot.fund_balance, period: tot.period, portfolio: tot.portfolio,
+        customers: x.customers.map((c) => (row && c.id === row.id ? { ...c, ...row, credits: (row.credits ?? []).map(toCredit) } : c)) } : x));
+      setSel((x) => (x && row && x.id === row.id ? { ...x, ...row, credits: (row.credits ?? []).map(toCredit) } : x));
+      setMsg({ ok: true, text: t('sp.done') }); }
+    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('excede') ? m : t('err.generic') }); }
+  };
+
   const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
     : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
   useEffect(() => { if (!msg?.ok) return; const id = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(id); }, [msg]);
@@ -311,7 +327,7 @@ export default function SupPanel() {
       {(screen === 'list' || screen === 'pending') && sel && (
         <div className="pb-24">
           <CustomerProfile c={sel} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
-            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={() => undefined} />}
+            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!d.supervising || !(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
             extra={<>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy} onClick={() => run(() => log('verify_customer', { customer: sel.name }), t('sp.done'))} className={`${ui.btnGhost} !py-2 text-xs`}>✔ {t('sp.verifyCust')}</button>

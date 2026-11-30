@@ -56,17 +56,21 @@ export function applyPayment(c: Credit, amount: number, at: string): Credit {
   return { ...c, installments };
 }
 
-export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse, liqs, tone = 'ok' }: {
+export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onReverse, liqs, tone = 'ok', payKinds }: {
   /** Estado de atraso del crédito (regla por frecuencia): pinta el borde interior */
   tone?: 'red' | 'amber' | 'ok';
   /** Fechas de las liquidaciones de la ruta: cada periodo entre liquidaciones lleva su color */
   liqs?: string[];
   credit: Credit; today: string; fmt: (n: number) => string;
-  onSave: (amount: number, method: Method) => void; readOnly?: boolean;
+  onSave: (amount: number, method: Method, kind?: 'installment' | 'partial') => void; readOnly?: boolean;
+  /** Solo el supervisor lo usa: qué tipos de cobro tiene permitidos (cuota completa / abono). Sin esto, ambos. */
+  payKinds?: { installment: boolean; partial: boolean };
   /** Borrar cuota = revertir un cobro ya hecho; solo si quien mira tiene ese permiso */
   onReverse?: (ns: number[]) => Promise<void> | void;
 }) {
   const { t, lang } = useT();
+  const canInst = payKinds?.installment !== false;
+  const canPart = payKinds?.partial !== false;
   const list = useMemo(() => [...credit.installments].sort((a, b) => a.n - b.n), [credit]);
   const firstOpen = list.findIndex((i) => bal(i) > 0);
   const [upTo, setUpTo] = useState(-1);          // índice de la última casilla seleccionada
@@ -126,7 +130,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           const edge = tone === 'red' ? 'border-red-500' : tone === 'amber' ? 'border-amber-400' : 'border-blue-500 dark:border-blue-400';
           const cell = (was && revSel.includes(i.n) ? cls : `${cls.replace(/(?:dark:)?border-(?:\[[^\]]+\]|[a-z]+-\d+(?:\/\d+)?)\s?/g, '')} ${edge}`);
           return (
-            <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={was && !onReverse}
+            <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={(was && !onReverse) || (!was && !canInst)}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
               className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
               {partial && !selected && !willFill && (
@@ -189,7 +193,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
                 </button>
               ))}
             </div>
-            <button type="button" disabled={invalid} onClick={() => { onSave(amount, method); reset(); }}
+            <button type="button" disabled={invalid} onClick={() => { onSave(amount, method, 'partial'); reset(); }}
               className={`${ui.btnPrimary} w-full text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>
           </div>
         </div>,
@@ -207,11 +211,11 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         </div>
       )}
 
-      {!readOnly && <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={firstOpen < 0} onClick={openAbono}
-          className={`${ui.btnGhost} !px-2 text-sm`}>➗ {t('card.abono')}</button>
-        <button type="button" disabled={invalid} onClick={() => { onSave(amount, method); reset(); }}
-          className={`${ui.btnPrimary} !px-2 text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>
+      {!readOnly && <div className={`grid gap-2 ${canInst && canPart ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {canPart && <button type="button" disabled={firstOpen < 0} onClick={openAbono}
+          className={`${ui.btnGhost} !px-2 text-sm`}>➗ {t('card.abono')}</button>}
+        {canInst && <button type="button" disabled={invalid} onClick={() => { onSave(amount, method, 'installment'); reset(); }}
+          className={`${ui.btnPrimary} !px-2 text-sm`}>💾 {t('card.save')}{invalid ? '' : ` ${fmt(amount)}`}</button>}
       </div>}
     </div>
   );
