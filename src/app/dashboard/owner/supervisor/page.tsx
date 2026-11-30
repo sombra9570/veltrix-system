@@ -8,11 +8,12 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile } from '../../collector/tiles';
+import { ReportsHub } from '../../reports-view';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
 type Sup = { membership_id: string; user_id: string; name: string; permissions: Record<string, boolean>; routes: string[] };
-type Rep = { id: string; route: string; at: string; body: string; author_id: string };
+type Rep = { id: string; route: string; at: string; body: string; author_id: string; author?: string | null };
 const PERMS = ['loans.customers', 'payments.record_installment', 'collector.delete_installments', 'loans.create', 'collector.delete_credits', 'payments.record_partial',
   'collector.delete_customers', 'loans.interest', 'routes.liquidate', 'collector.expenses', 'collector.delete_expenses', 'routes.invest'];
 const DUTIES = ['sv.d.rateCollector', 'sv.d.rateCustomers', 'sv.d.verify', 'sv.d.verifyAmounts', 'sv.d.fixLocation', 'sv.d.fixPhone', 'sv.d.report', 'sv.d.notes'] as const;
@@ -114,18 +115,7 @@ function SupervisorScreen() {
       )}
 
       {screen === 'reports' && (
-        <Card className="space-y-3">
-          {reps.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('sv.noReports')}</p> : (
-            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-              {reps.map((r) => (
-                <li key={r.id} className="space-y-1 py-3">
-                  <p className="text-xs"><b>🛵 {r.route}</b> · <span className={ui.muted}>{new Date(r.at).toLocaleString(lang)}</span></p>
-                  <p className="whitespace-pre-wrap text-sm">{r.body}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <ReportsHub mode="list" items={reps.map((r) => ({ id: r.id, kind: 'supervision' as const, route_id: r.route, route: r.route, at: r.at, who: r.author ?? null, currency: null, data: { body: r.body } }))} />
       )}
 
       {screen === 'duties' && (

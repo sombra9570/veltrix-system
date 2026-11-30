@@ -15,6 +15,7 @@ import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type ProfTab } 
 import { NewClient } from '../collector/new-client';
 import { LoanForm, type LoanPolicy } from '../collector/loan-form';
 import { SupExpenseForm, SupInvestForm, SupDeleteActions } from './sup-forms';
+import { ReportsHub, type FeedItem } from '../reports-view';
 import { CutForm, type Period } from '../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../delivery-map';
 import { useBackButton } from '../use-back';
@@ -38,7 +39,7 @@ const SR_TONE: Record<string, string> = {
   excellent: 'bg-emerald-600 text-white', good: 'bg-lime-500 text-white', bad: 'bg-orange-500 text-white',
   clavo: 'bg-red-600 text-white', volado: 'bg-slate-700 text-white', suspicious: 'bg-purple-600 text-white',
 };
-type Screen = 'home' | 'list' | 'pending' | 'newclient' | 'map' | 'info' | 'liq' | 'notes' | 'rate' | 'loan' | 'expense' | 'invest';
+type Screen = 'home' | 'list' | 'pending' | 'newclient' | 'map' | 'info' | 'liq' | 'notes' | 'rate' | 'loan' | 'expense' | 'invest' | 'reports';
 const toCredit = (k: RawCredit): Credit => ({
   id: k.id, created: k.created, total: k.total, every_days: k.every_days,
   installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
@@ -166,7 +167,7 @@ export default function SupPanel() {
     else if (rid) { setRid(null); loadList(); }
   };
   useBackButton((sel ? 1 : 0) + (sel && sheetTab === 'acc' && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0) + (rid ? 1 : 0), back);
-  const titles: Record<string, string> = { list: 'rt.list', pending: 'cx.pending', newclient: 'cx.newClient', map: 'rt.map', info: 'nav.routeInfo', loan: 'loan.title', expense: 'col.addExpense', invest: 'fund.invest', liq: 'rt.liq', notes: 'sp.notes', rate: 'sp.rateCollector' };
+  const titles: Record<string, string> = { list: 'rt.list', pending: 'cx.pending', newclient: 'cx.newClient', map: 'rt.map', info: 'nav.routeInfo', reports: 'nav.reports', loan: 'loan.title', expense: 'col.addExpense', invest: 'fund.invest', liq: 'rt.liq', notes: 'sp.notes', rate: 'sp.rateCollector' };
   useHeaderSlot({
     title: userName,
     subtitle: rid && d ? `${d.name}${screen !== 'home' ? ' · ' + (sel ? sel.name : t(titles[screen] as DictKey)) : ''}` : (routes ?? []).map((r) => r.name).join(' · '),
@@ -298,6 +299,7 @@ export default function SupPanel() {
                 const ch = supabase.channel(`route-lock:${rid}`);
                 ch.subscribe((st) => { if (st === 'SUBSCRIBED') void ch.send({ type: 'broadcast', event: 'lock', payload: {} }).finally(() => { void supabase.removeChannel(ch); }); });
               })} />
+            <MenuTile icon="receipt" label={t('nav.reports')} tone="plain" onClick={() => setScreen('reports')} />
             <MenuTile icon="clock" label={t('sp.notes')} tone="plain" onClick={() => setScreen('notes')} />
             <MenuTile icon="wallet" label={t('sp.rateCollector')} tone="plain" onClick={() => setScreen('rate')} />
           </div>
@@ -443,6 +445,8 @@ export default function SupPanel() {
         </Card>
       )}
 
+      {screen === 'reports' && <RouteReports routeId={d.id} />}
+
       {screen === 'liq' && d.can_liquidate && (
         <CutForm routeId={d.id} routeName={d.name} period={d.period} m={m} onCancel={() => setScreen('home')}
           onDone={async (text) => { try { await log('liquidate', { text }); } catch { /* el corte ya se hizo */ } setScreen('home'); await loadRoute(d.id); setMsg({ ok: true, text }); }}
@@ -460,4 +464,10 @@ export default function SupPanel() {
       {screen === 'rate' && rid && <RateCollector route={rid} collector={d.collector} />}
     </div>
   );
+}
+
+function RouteReports({ routeId }: { routeId: string }) {
+  const [items, setItems] = useState<FeedItem[] | null>(null);
+  useEffect(() => { rpc<FeedItem[]>('reports_feed', { p_route: routeId }).then((x) => setItems(x ?? [])).catch(() => setItems([])); }, [routeId]);
+  return <ReportsHub items={items} mode="route" />;
 }

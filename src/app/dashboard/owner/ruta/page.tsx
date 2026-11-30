@@ -9,6 +9,7 @@ import type { DictKey } from '../../../i18n/es';
 import { moneyWhole } from '../../format';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile } from '../../collector/tiles';
+import { ReportsHub, type FeedItem } from '../../reports-view';
 import { CreditCard, freqOf, type Credit } from '../../collector/credit-card';
 import { CutForm, type Period } from '../../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../../delivery-map';
@@ -17,7 +18,7 @@ import { useBackButton } from '../../use-back';
 import { IconClose } from '../../../icons';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
-type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq';
+type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
 type Cust = {
   id: string; name: string; phone: string | null; address: string | null; tax_id: string | null; lat: number | null; lng: number | null;
@@ -93,7 +94,7 @@ function RouteScreen() {
   useBackButton((sel ? 1 : 0) + (sel && sheetTab === 'acc' && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0), back);
   useHeaderSlot(route ? {
     title: route.name,
-    subtitle: sel ? sel.name : screen === 'home' ? (route.collector ?? '') : t(({ list: 'rt.list', map: 'rt.map', settings: 'rt.settings', info: 'nav.routeInfo', liq: 'rt.liq' } as Record<string, string>)[screen] as DictKey),
+    subtitle: sel ? sel.name : screen === 'home' ? (route.collector ?? '') : t(({ list: 'rt.list', map: 'rt.map', settings: 'rt.settings', info: 'nav.routeInfo', liq: 'rt.liq', reports: 'nav.reports' } as Record<string, string>)[screen] as DictKey),
     onBack: back,
   } : null, [route?.name, route?.collector, screen, sel?.id, lang]);
 
@@ -182,8 +183,11 @@ function RouteScreen() {
           <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
           <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />
           <MenuTile icon="sliders" label={t('rt.settings')} tone="plain" onClick={() => setScreen('settings')} />
+          <MenuTile icon="receipt" label={t('nav.reports')} tone="plain" onClick={() => setScreen('reports')} />
         </div>
       )}
+
+      {screen === 'reports' && <RouteReports routeId={rid} />}
 
       {screen === 'list' && !sel && (
         <div className="space-y-3">
@@ -368,4 +372,10 @@ function RouteScreen() {
 
 export default function RoutePage() {
   return <Suspense fallback={null}><RouteScreen /></Suspense>;
+}
+
+function RouteReports({ routeId }: { routeId: string }) {
+  const [items, setItems] = useState<FeedItem[] | null>(null);
+  useEffect(() => { rpc<FeedItem[]>('reports_feed', { p_route: routeId }).then((x) => setItems(x ?? [])).catch(() => setItems([])); }, [routeId]);
+  return <ReportsHub items={items} mode="route" />;
 }
