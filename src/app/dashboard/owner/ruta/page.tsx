@@ -43,6 +43,7 @@ function RouteScreen() {
   const router = useRouter();
   const rid = useSearchParams().get('r') ?? '';
   const { orgId } = useOwner();
+  useEffect(() => { if (!rid) router.replace('/dashboard/owner/rutas'); }, [rid, router]);
   const [screen, setScreen] = useState<Screen>('home');
   const [route, setRoute] = useState<RouteRow | null | undefined>(undefined);
   const [custs, setCusts] = useState<Cust[]>([]);
