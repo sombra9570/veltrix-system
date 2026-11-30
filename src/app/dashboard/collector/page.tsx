@@ -597,7 +597,7 @@ export default function CollectorPage() {
 
       {screen === 'home' && (
         <>
-          {route.locked && <p className="mb-3 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.lockedInfo')}</p>}
+          {route.locked && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.locked')}</p>}
           <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 desk:max-w-4xl desk:grid-cols-4">
             <MenuTile icon="pin" tone="blue" label={`${t('cx.nearby')}${nearCount === null ? '' : ` (${nearCount})`}`} onClick={() => go('near')} />
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />
