@@ -155,7 +155,7 @@ export default function RegistroPage() {
   const [pass2, setPass2] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Invitación de otro negocio (?ref=CODIGO): 30 días gratis en vez de 14
+  // Invitación de otro negocio (?ref=CODIGO): 7 días gratis, igual que todos
   const [referred, setReferred] = useState(false);
   useEffect(() => {
     try {

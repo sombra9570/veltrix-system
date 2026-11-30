@@ -149,7 +149,7 @@ async function finishRegistration(details: NewCompany, email: string) {
     const mods = details.categories?.length ? Array.from(new Set([...suggestedModules(details.categories), 'finance'])) : null;
     await rpc('bootstrap_company', { p_company: comp.id, p_modules: mods });
   }
-  // Si lo invitó otro negocio: 30 días de prueba y premio para quien invitó cuando pague
+  // Si lo invitó otro negocio: 7 días de prueba y premio para quien invitó cuando pague
   try {
     const ref = localStorage.getItem('vx_ref');
     if (ref) { await rpc('apply_referral', { p_code: ref }); localStorage.removeItem('vx_ref'); }
