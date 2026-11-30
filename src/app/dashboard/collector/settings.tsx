@@ -149,14 +149,6 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleL
         <RegionSelectors stacked />
       </Card>
 
-      {canLoan && (
-        <Card className="space-y-2">
-          <p className="font-bold">{saleLabel ? '🛍️' : '💸'} {t(saleLabel ? 'cx.newSale' : 'cx.set.loans')}</p>
-          {!saleLabel && <p className={`text-xs ${ui.muted}`}>{t('cx.set.loansHint')}</p>}
-          <button type="button" onClick={onLoan} disabled={!online} className={ui.btnGhost}>{t(saleLabel ? 'cx.newSale' : 'cx.newLoan')}</button>
-        </Card>
-      )}
-
       <Card className="space-y-2">
         <p className="font-bold">📋 {t('cx.set.reports')}</p>
         {liqs === null ? (
