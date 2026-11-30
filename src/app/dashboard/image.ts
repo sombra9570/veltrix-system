@@ -1,11 +1,11 @@
 /**
  * Comprime una foto en el mismo teléfono antes de subirla:
- * lado mayor 1600 px, WebP (o JPEG si el navegador no sabe WebP), calidad 0.8.
- * Una foto de 4–5 MB queda en ~150–300 KB y se sigue leyendo nítida.
+ * lado mayor 1280 px, WebP (o JPEG si el navegador no sabe WebP), calidad 0.72, tope ~250 KB.
+ * Una foto de 4–5 MB queda en ~80–200 KB y un documento de identidad se sigue leyendo.
  */
-export const MAX_UPLOAD_BYTES = 800_000; // los buckets aceptan 1 MB: se deja margen
+export const MAX_UPLOAD_BYTES = 250_000; // los buckets aceptan 1 MB: este es el objetivo de peso, no el límite
 
-export async function compressImage(file: File, maxSide = 1600, quality = 0.8, maxBytes = MAX_UPLOAD_BYTES): Promise<Blob> {
+export async function compressImage(file: File, maxSide = 1280, quality = 0.72, maxBytes = MAX_UPLOAD_BYTES): Promise<Blob> {
   let bitmap: ImageBitmap | HTMLImageElement;
   try { bitmap = await loadImage(file); } catch { throw new Error('PHOTO_UNREADABLE'); }
   let side = maxSide;

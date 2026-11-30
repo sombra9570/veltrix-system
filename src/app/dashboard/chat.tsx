@@ -125,7 +125,7 @@ export function ChatScreen() {
     try {
       let path: string | null = null;
       if (photoFile) {
-        const blob = await compressImage(photoFile, 1280, 0.75);
+        const blob = await compressImage(photoFile, 1024, 0.7);
         path = `${me.org}/${active.id}/${clientId}.${extFor(blob)}`;
         const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false });
         if (error) throw new Error(error.message);

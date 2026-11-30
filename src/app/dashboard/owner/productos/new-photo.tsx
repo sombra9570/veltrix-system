@@ -33,7 +33,7 @@ export function NewPhotoField({ onFile }: { onFile: (f: File | null) => void }) 
 
 /** Comprime (máx. 1200 px, menos de 800 KB) y sube la foto grande y su miniatura. Devuelve la ruta guardada. */
 export async function uploadNewPhoto(orgId: string, companyId: string, key: string, file: File) {
-  const blob = await compressImage(file, 1200, 0.8);
+  const blob = await compressImage(file, 1024, 0.75);
   const path = `${orgId}/${companyId}/p-${key}-${Date.now()}.${extFor(blob)}`;
   const up = await supabase.storage.from('store-images').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
   if (up.error) throw new Error(up.error.message);

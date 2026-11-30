@@ -30,7 +30,7 @@ export function ProductPhotoEditor({ item, onChanged, flash }: {
     if (!item.org_id || !item.company_id) return;
     setBusy(true);
     try {
-      const blob = await compressImage(file, 1200, 0.8);
+      const blob = await compressImage(file, 1024, 0.75);
       const path = `${item.org_id}/${item.company_id}/p-${item.id}-${Date.now()}.${extFor(blob)}`;
       const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (up.error) throw new Error(up.error.message);

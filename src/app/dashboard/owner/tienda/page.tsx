@@ -90,7 +90,7 @@ export default function StoreAdminPage() {
   };
 
   const upload = async (file: File, name: string, maxSide: number) => {
-    const blob = await compressImage(file, maxSide, 0.8);
+    const blob = await compressImage(file, maxSide, 0.75);
     const path = `${orgId}/${companyId}/${name}-${Date.now()}.${extFor(blob)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
     if (error) throw new Error(error.message);

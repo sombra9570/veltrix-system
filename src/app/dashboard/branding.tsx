@@ -81,7 +81,7 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
         cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
         const png = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
         const webp = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/webp', 0.9));
-        if (png && png.size <= 800_000) { blob = png; ext = 'png'; }
+        if (png && png.size <= 150_000) { blob = png; ext = 'png'; }
         else if (webp && webp.type === 'image/webp') { blob = webp; ext = 'webp'; }
         else throw new Error('big');
         tag = '-t';
