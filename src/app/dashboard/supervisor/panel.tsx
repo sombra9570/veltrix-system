@@ -188,6 +188,7 @@ export default function SupPanel() {
 
   const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
     : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
+  useEffect(() => { if (!msg?.ok) return; const id = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(id); }, [msg]);
   const flash = msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${box(msg.ok)}`}>{msg.text}</p>;
 
   // ---- Lista de rutas asignadas ----
@@ -337,12 +338,12 @@ export default function SupPanel() {
         <Card>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {([
-              [t('cx.sum.prev'), Number(d.period.opening), ''],
-              [t('cx.sum.collected'), Number(d.period.collected_cash) + Number(d.period.collected_digital), 'text-emerald-600 dark:text-emerald-400'],
-              [t('cx.sum.lent'), Number(d.period.lent), 'text-violet-600 dark:text-violet-400'],
-              [t('cx.sum.expenses'), Number(d.period.collector_expenses), 'text-red-600 dark:text-red-400'],
-              [t('cx.sum.current'), Number(d.balance), ''],
-              [t('cx.sum.portfolio'), Number(d.balance) + Number(d.portfolio), ''],
+              [t('cx.sum.prev'), Number(d.period.opening), 'text-blue-700 dark:text-blue-300'],
+              [t('cx.sum.collected'), Number(d.period.collected_cash) + Number(d.period.collected_digital), 'text-blue-700 dark:text-blue-300'],
+              [t('cx.sum.lent'), Number(d.period.lent), 'text-blue-700 dark:text-blue-300'],
+              [t('cx.sum.expenses'), Number(d.period.collector_expenses), 'text-blue-700 dark:text-blue-300'],
+              [t('cx.sum.current'), Number(d.balance), 'text-blue-700 dark:text-blue-300'],
+              [t('cx.sum.portfolio'), Number(d.balance) + Number(d.portfolio), 'text-blue-700 dark:text-blue-300'],
             ] as [string, number, string][]).map(([label, v, cls]) => (
               <li key={label} className="flex items-center justify-between gap-3 py-2.5"><span className={`text-sm ${ui.muted}`}>{label}</span><b className={`text-lg ${cls}`}>{m(v)}</b></li>
             ))}

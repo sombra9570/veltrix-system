@@ -102,7 +102,7 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
         <p><span className={ui.muted}>📅 {t('day.today')} · {t('col.cash')}</span><br /><b>{m(today?.cash ?? 0)}</b></p>
-        <p><span className={ui.muted}>📅 {t('day.today')} · {t('loan.lent')}</span><br /><b className="text-violet-600 dark:text-violet-400">{m(today?.lent ?? 0)}</b></p>
+        <p><span className={ui.muted}>📅 {t('day.today')} · {t('loan.lent')}</span><br /><b className="text-blue-700 dark:text-blue-300">{m(today?.lent ?? 0)}</b></p>
         <p><span className={ui.muted}>{t('day.sinceLiqShort')} · {t('col.cash')}</span><br /><b>{m(tot.cash)}</b></p>
         <p><span className={ui.muted}>{t('day.sinceLiqShort')} · {t('loan.lent')}</span><br /><b>{m(tot.lent)}</b></p>
         <p><span className={ui.muted}>{t('fund.lentOpen')}</span><br /><b>{m(r.lent_open)}</b></p>
