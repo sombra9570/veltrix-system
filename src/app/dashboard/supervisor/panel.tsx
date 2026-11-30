@@ -13,6 +13,8 @@ import { ShowMore } from '../paged';
 import { Credits } from '../collector/credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type ProfTab } from '../customer-profile';
 import { NewClient } from '../collector/new-client';
+import { LoanForm, type LoanPolicy } from '../collector/loan-form';
+import { SupExpenseForm, SupInvestForm, SupDeleteActions } from './sup-forms';
 import { CutForm, type Period } from '../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../delivery-map';
 import { useBackButton } from '../use-back';
@@ -27,6 +29,8 @@ type Detail = {
   id: string; name: string; locked: boolean; collector: string | null; currency: string; balance: number; period: Period; portfolio: number;
   liquidations: { id: string; created_at: string; closing: number; difference: number }[];
   days?: { day: string; expenses: number }[];
+  can_loan?: boolean; can_interest?: boolean; can_expenses?: boolean; can_invest?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean;
+  policy?: LoanPolicy; max_loan?: number;
   can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
 };
 const SUP_RATINGS = ['excellent', 'good', 'bad', 'clavo', 'volado', 'suspicious'] as const;
@@ -34,7 +38,7 @@ const SR_TONE: Record<string, string> = {
   excellent: 'bg-emerald-600 text-white', good: 'bg-lime-500 text-white', bad: 'bg-orange-500 text-white',
   clavo: 'bg-red-600 text-white', volado: 'bg-slate-700 text-white', suspicious: 'bg-purple-600 text-white',
 };
-type Screen = 'home' | 'list' | 'pending' | 'newclient' | 'map' | 'info' | 'liq' | 'notes' | 'rate';
+type Screen = 'home' | 'list' | 'pending' | 'newclient' | 'map' | 'info' | 'liq' | 'notes' | 'rate' | 'loan' | 'expense' | 'invest';
 const toCredit = (k: RawCredit): Credit => ({
   id: k.id, created: k.created, total: k.total, every_days: k.every_days,
   installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
@@ -159,7 +163,7 @@ export default function SupPanel() {
     else if (rid) { setRid(null); loadList(); }
   };
   useBackButton((sel ? 1 : 0) + (sel && sheetTab === 'acc' && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0) + (rid ? 1 : 0), back);
-  const titles: Record<string, string> = { list: 'rt.list', pending: 'cx.pending', newclient: 'cx.newClient', map: 'rt.map', info: 'nav.routeInfo', liq: 'rt.liq', notes: 'sp.notes', rate: 'sp.rateCollector' };
+  const titles: Record<string, string> = { list: 'rt.list', pending: 'cx.pending', newclient: 'cx.newClient', map: 'rt.map', info: 'nav.routeInfo', loan: 'loan.title', expense: 'col.addExpense', invest: 'fund.invest', liq: 'rt.liq', notes: 'sp.notes', rate: 'sp.rateCollector' };
   useHeaderSlot({
     title: userName,
     subtitle: rid && d ? `${d.name}${screen !== 'home' ? ' · ' + (sel ? sel.name : t(titles[screen] as DictKey)) : ''}` : (routes ?? []).map((r) => r.name).join(' · '),
@@ -278,6 +282,9 @@ export default function SupPanel() {
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
             <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
             <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
+            {d.supervising && d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => setScreen('loan')} />}
+            {d.supervising && d.can_expenses && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
+            {d.supervising && d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
             {d.can_liquidate && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
             <MenuTile icon="sliders" label={d.locked ? t('sp.unlock') : t('sp.lock')} tone="plain" disabled={busy}
               onClick={() => run(async () => {
@@ -348,6 +355,11 @@ export default function SupPanel() {
                   className={`${ui.btnPrimary} shrink-0 !px-3 text-xs`}>{t('sp.savePhone')}</button>
               </div>
               <button type="button" disabled={busy} onClick={() => setLoc(sel)} className={`${ui.btnGhost} w-full !py-2 text-xs`}>📍 {t('sp.setLoc')}</button>
+              {d.supervising && (
+                <SupDeleteActions routeId={d.id} customerId={sel.id} credits={sel.credits} canCredits={!!d.can_delete_credits} canCustomer={!!d.can_delete_customers}
+                  onError={(text) => setMsg({ ok: false, text })}
+                  onDone={async (what) => { setMsg({ ok: true, text: t('sp.done') }); if (what === 'customer') setSel(null); await loadRoute(d.id); }} />
+              )}
             </>} />
           <ProfileTabs tab={sheetTab} canChange={false} onTab={(k) => { setSheetTab(k); setSheetAcct(null); }} />
         </div>
@@ -388,6 +400,32 @@ export default function SupPanel() {
             </ul>
           </Card>
         </>
+      )}
+
+      {screen === 'loan' && d.supervising && d.can_loan && d.policy && (
+        <Card>
+          <LoanForm routeId={d.id} today={d.today} policy={d.policy} canInterest={!!d.can_interest} canCustomers={d.can_customers !== false}
+            fmt={m} online localCustomers={[]} fund={Number(d.balance)} maxLoan={Number(d.max_loan ?? 0)} onQueue={() => undefined} createFn="sup_create_loan"
+            onDone={async (text, ok) => { setMsg({ ok, text }); if (ok) { setScreen('home'); await loadRoute(d.id); } }} />
+        </Card>
+      )}
+
+      {screen === 'expense' && d.supervising && d.can_expenses && (
+        <Card>
+          <SupExpenseForm onDone={(amount, description) => void run(async () => {
+            await rpc('sup_expense', { p_route: d.id, p_amount: amount, p_description: description, p_offline_uuid: crypto.randomUUID() });
+            setScreen('home'); await loadRoute(d.id);
+          }, t('sp.done'))} />
+        </Card>
+      )}
+
+      {screen === 'invest' && d.supervising && d.can_invest && (
+        <Card>
+          <SupInvestForm onDone={(amount, note) => void run(async () => {
+            await rpc('sup_fund_invest', { p_route: d.id, p_amount: amount, p_note: note || null });
+            setScreen('home'); await loadRoute(d.id);
+          }, t('fund.saved'))} />
+        </Card>
       )}
 
       {screen === 'liq' && d.can_liquidate && (

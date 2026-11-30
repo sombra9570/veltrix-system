@@ -28,11 +28,11 @@ export const RATING_DOT: Record<string, string> = {
 const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer }: {
+export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer, createFn = 'create_street_loan_v2' }: {
   routeId: string; today: string; policy: LoanPolicy; canInterest: boolean; canCustomers: boolean;
   fmt: (n: number) => string; onDone: (text: string, ok: boolean, customerId?: string) => void;
   online: boolean; localCustomers: RouteCustomer[]; fund: number | null; maxLoan: number; onQueue: (op: LoanOp) => void;
-  fixedCustomer?: { id: string; name: string };
+  fixedCustomer?: { id: string; name: string }; createFn?: string;
 }) {
   const { t, lang } = useT();
   const [customers, setCustomers] = useState<RouteCustomer[]>(localCustomers);
@@ -89,7 +89,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
           p_route: routeId, p_name: newC.name, p_phone: newC.phone || null, p_address: newC.address || null, p_tax_id: newC.doc || null,
         });
       }
-      const r = await rpc<{ approval: string; reasons: string[] }>('create_street_loan_v2', {
+      const r = await rpc<{ approval: string; reasons: string[] }>(createFn, {
         p_route: routeId, p_customer: customer, p_principal: p, p_interest: canInterest ? i : null,
         p_count: n, p_every_days: every, p_first_due: first, p_notes: notes || null, p_offline_uuid: opId,
       });
