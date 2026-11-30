@@ -122,10 +122,13 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
             : partial ? 'border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-300 dark:bg-amber-500/25 dark:text-amber-200'
             : late ? 'border-red-500 bg-white text-red-600 dark:bg-slate-950/70 dark:text-red-400'
             : 'border-blue-500 bg-white text-blue-900 dark:border-blue-400/60 dark:bg-slate-950/70 dark:text-blue-100';
+          // El borde de todos los cuadros sigue la regla de atrasos de la tarjeta (azul / amarillo / rojo) y no cambia con el color de la liquidación
+          const edge = tone === 'red' ? 'border-red-500' : tone === 'amber' ? 'border-amber-400' : 'border-blue-500 dark:border-blue-400';
+          const cell = (was && revSel.includes(i.n) ? cls : `${cls.replace(/(?:dark:)?border-(?:\[[^\]]+\]|[a-z]+-\d+(?:\/\d+)?)\s?/g, '')} ${edge}`);
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={was && !onReverse}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cls}`}>
+              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
