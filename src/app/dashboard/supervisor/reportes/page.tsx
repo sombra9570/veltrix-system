@@ -13,7 +13,11 @@ type Item = { id: string; at: string; route: string; body: string; kind?: string
 function SupReports() {
   const { t, lang } = useT();
   const [list, setList] = useState<Item[] | null>(null);
-  useEffect(() => { rpc<{ sent: Item[] }>('sup_reports').then((d) => setList(d.sent ?? [])).catch(() => setList([])); }, []);
+  const [team, setTeam] = useState<(Item & { author?: string })[]>([]);
+  useEffect(() => {
+    rpc<{ sent: Item[] }>('sup_reports').then((d) => setList(d.sent ?? [])).catch(() => setList([]));
+    rpc<(Item & { author?: string })[]>('sup_reports_team').then((x) => setTeam(x ?? [])).catch(() => setTeam([]));
+  }, []);
   return (
     <div className="mx-auto max-w-2xl space-y-3">
       <h1 className="text-xl font-extrabold">📈 {t('rep.sent')}{list ? ` · ${list.length}` : ''}</h1>
@@ -28,6 +32,21 @@ function SupReports() {
             </li>
           ))}
         </ul>
+      )}
+      {team.length > 0 && (
+        <>
+          <h2 className="pt-2 text-lg font-extrabold">📝 {t('rep.supTitle')} · {team.length}</h2>
+          <ul className="space-y-2">
+            {team.map((r) => (
+              <li key={r.id}>
+                <Card className="space-y-1">
+                  <p className="text-xs font-bold">🛵 {r.route}{r.author ? ` · ${r.author}` : ''} · <span className={ui.muted}>{new Date(r.at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}</span></p>
+                  <p className="whitespace-pre-wrap text-sm">{r.body}</p>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );

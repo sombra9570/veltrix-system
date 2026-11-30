@@ -144,8 +144,10 @@ export default function SupPanel() {
     rpc<NonNullable<typeof info>>('sup_route_info', { p_route: rid }).then(setInfo).catch(() => setInfo(null));
   }, [screen, rid, d]);
 
+  const [sentToday, setSentToday] = useState<string[]>([]);
   const loadList = useCallback(async () => {
     try { setRoutes((await rpc<RouteLite[]>('sup_my_routes')) ?? []); } catch { setRoutes([]); }
+    try { setSentToday((await rpc<string[]>('sup_reports_sent_today')) ?? []); } catch { /* sin dato: no se marca */ }
   }, []);
   const loadRoute = useCallback(async (id: string) => {
     try {
@@ -232,6 +234,7 @@ export default function SupPanel() {
                   <p className="font-bold">🛵 {r.name}</p>
                   <p className={`text-xs ${ui.muted}`}>{t('sp.collector', { name: r.collector ?? '—' })} · {t('sp.nCust', { n: r.customers })}</p>
                   <div className="flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    {sentToday.includes(r.id) && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-700 dark:bg-red-500/15 dark:text-red-300">{t('rep.sent')}</span>}
                     {r.supervising && <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{t('sp.supervising')}</span>}
                     {r.locked && <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-700 dark:bg-red-500/15 dark:text-red-300">🔒 {t('sp.locked')}</span>}
                   </div>
@@ -259,7 +262,7 @@ export default function SupPanel() {
     if (!window.confirm(t('sp.finishConfirm'))) return;
     setBusy(true); setMsg(null);
     try { await rpc('sup_finish', { p_route: rid }); setRid(null); await loadList(); setMsg({ ok: true, text: t('sp.finished') }); }
-    catch (e) { setMsg({ ok: false, text: (e as Error).message.includes('SUPERVISION_NOT_STARTED') ? t('err.generic') : (e as Error).message }); }
+    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('SUPERVISION_NOT_STARTED') ? t('err.generic') : m }); await loadList(); }
     finally { setBusy(false); }
   };
   const setLoc = (c: Cust) => {
@@ -297,7 +300,9 @@ export default function SupPanel() {
             <MenuTile icon="clock" label={t('sp.notes')} tone="plain" onClick={() => setScreen('notes')} />
             <MenuTile icon="wallet" label={t('sp.rateCollector')} tone="plain" onClick={() => setScreen('rate')} />
           </div>
-          <button type="button" disabled={busy} onClick={finish} className={`${ui.btnPrimary} w-full max-w-xl py-3`}>✅ {t('sp.finish')}</button>
+          {rid && sentToday.includes(rid)
+            ? <button type="button" disabled className="w-full max-w-xl rounded-xl bg-red-600 px-4 py-3 font-bold text-white opacity-90">🔴 {t('sp.finish')} · {t('rep.sent')}</button>
+            : <button type="button" disabled={busy} onClick={finish} className={`${ui.btnPrimary} w-full max-w-xl py-3`}>✅ {t('sp.finish')}</button>}
         </>
       )}
 
