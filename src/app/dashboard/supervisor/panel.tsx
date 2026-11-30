@@ -26,6 +26,7 @@ type RouteLite = { id: string; name: string; collector: string | null; locked: b
 type Detail = {
   id: string; name: string; locked: boolean; collector: string | null; currency: string; balance: number; period: Period; portfolio: number;
   liquidations: { id: string; created_at: string; closing: number; difference: number }[];
+  days?: { day: string; expenses: number }[];
   can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
 };
 const SUP_RATINGS = ['excellent', 'good', 'bad', 'clavo', 'volado', 'suspicious'] as const;
@@ -132,6 +133,12 @@ export default function SupPanel() {
   useEffect(() => { setSheetTab('info'); setSheetAcct(null); }, [sel?.id]);
   const [limit, setLimit] = useState(25);
   useEffect(() => { setLimit(25); }, [freq, q, rid]);
+  const [infoFreq, setInfoFreq] = useState<'daily' | 'weekly'>('daily');
+  const [info, setInfo] = useState<{ split: { daily?: { collected: number; lent: number }; weekly?: { collected: number; lent: number } }; commission_pct: number } | null>(null);
+  useEffect(() => {
+    if (screen !== 'info' || !rid) return;
+    rpc<NonNullable<typeof info>>('sup_route_info', { p_route: rid }).then(setInfo).catch(() => setInfo(null));
+  }, [screen, rid, d]);
 
   const loadList = useCallback(async () => {
     try { setRoutes((await rpc<RouteLite[]>('sup_my_routes')) ?? []); } catch { setRoutes([]); }
@@ -351,20 +358,36 @@ export default function SupPanel() {
       )}
 
       {screen === 'info' && (
-        <Card>
-          <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-            {([
-              [t('cx.sum.prev'), Number(d.period.opening), 'text-blue-700 dark:text-blue-300'],
-              [t('cx.sum.collected'), Number(d.period.collected_cash) + Number(d.period.collected_digital), 'text-blue-700 dark:text-blue-300'],
-              [t('cx.sum.lent'), Number(d.period.lent), 'text-blue-700 dark:text-blue-300'],
-              [t('cx.sum.expenses'), Number(d.period.collector_expenses), 'text-blue-700 dark:text-blue-300'],
-              [t('cx.sum.current'), Number(d.balance), 'text-blue-700 dark:text-blue-300'],
-              [t('cx.sum.portfolio'), Number(d.balance) + Number(d.portfolio), 'text-blue-700 dark:text-blue-300'],
-            ] as [string, number, string][]).map(([label, v, cls]) => (
-              <li key={label} className="flex items-center justify-between gap-3 py-2.5"><span className={`text-sm ${ui.muted}`}>{label}</span><b className={`text-lg ${cls}`}>{m(v)}</b></li>
+        <>
+          <div className="mb-2 grid grid-cols-2 gap-2">
+            {(['daily', 'weekly'] as const).map((f) => (
+              <button key={f} type="button" onClick={() => setInfoFreq(f)} aria-pressed={infoFreq === f} className={infoFreq === f ? ui.btnPrimary : ui.btnGhost}>
+                {t(f === 'daily' ? 'card.f.daily' : 'card.f.weekly')}
+              </button>
             ))}
-          </ul>
-        </Card>
+          </div>
+          <Card>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {(() => {
+                const sp = info?.split?.[infoFreq] ?? { collected: 0, lent: 0 };
+                const pct = Number(info?.commission_pct ?? 3);
+                const exp = infoFreq === 'daily' ? Number(d.days?.find((x) => x.day === d.today)?.expenses ?? 0) : Number(d.period.collector_expenses);
+                const blue = 'text-blue-700 dark:text-blue-300';
+                return ([
+                  [t('cx.sum.prev'), Number(d.period.opening), blue],
+                  [t('cx.sum.collected'), Number(sp.collected), blue],
+                  [t('cx.sum.lent'), Number(sp.lent), blue],
+                  [t('cx.sum.expenses'), exp, blue],
+                  [t('rt.commission', { pct }), Number(sp.collected) * pct / 100, blue],
+                  [t('cx.sum.current'), Number(d.balance), blue],
+                  [t('cx.sum.portfolio'), Number(d.balance) + Number(d.portfolio), blue],
+                ] as [string, number, string][]).map(([label, v, cls]) => (
+                  <li key={label} className="flex items-center justify-between gap-3 py-2.5"><span className={`text-sm ${ui.muted}`}>{label}</span><b className={`text-lg ${cls}`}>{m(v)}</b></li>
+                ));
+              })()}
+            </ul>
+          </Card>
+        </>
       )}
 
       {screen === 'liq' && d.can_liquidate && (
