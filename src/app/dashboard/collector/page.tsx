@@ -799,8 +799,8 @@ function PayForm({ c, fmt, onDone }: { c: Customer; fmt: (n: number) => string; 
         <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} className={`${ui.input} text-2xl font-bold`} />
         {!Number.isNaN(n) && n > Number(c.balance) && <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{t('cash.exceeds')}</p>}
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {(['cash', 'qr_transfer', 'card'] as Method[]).map((m) => (
+      <div className="grid grid-cols-2 gap-2">
+        {(['cash', 'qr_transfer'] as Method[]).map((m) => (
           <button key={m} type="button" onClick={() => setMethod(m)}
             className={`rounded-xl px-2 py-2.5 text-xs font-bold transition cursor-pointer ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
             {t(`cash.m.${m}` as DictKey)}
