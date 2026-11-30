@@ -47,7 +47,7 @@ function GrowthCard() {
   const [gran, setGran] = useState<'day' | 'week'>('week');
   const [scope, setScope] = useState('all');
   const [per, setPer] = useState<GPeriods[]>([]);
-  useEffect(() => { if (orgId) rpc<GPeriods[]>('route_growth_periods', { p_org: orgId }).then((r) => setPer(r ?? [])).catch(() => setPer([])); }, [orgId]);
+  useEffect(() => { if (orgId) rpc<GPeriods[]>('route_growth_periods', { p_org: orgId, p_n: 3 }).then((r) => setPer(r ?? [])).catch(() => setPer([])); }, [orgId]);
   useEffect(() => { if (orgId) rpc<GRoute[]>('route_growth', { p_org: orgId }).then((r) => setData(r ?? [])).catch(() => setData([])); }, [orgId]);
   if (!data || data.length === 0) return null;
   const cur = data[0].currency;

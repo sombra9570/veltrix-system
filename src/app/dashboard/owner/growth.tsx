@@ -25,7 +25,7 @@ function fmtMoney(v: number, cur: string, lang: string) {
 
 /** Curvas de crecimiento del negocio: por día, semana o mes. Solo muestra lo que el negocio realmente mueve. */
 export function GrowthCurves() {
-  const { orgId } = useOwner();
+  const { orgId, cobranza } = useOwner();
   const { t, lang } = useT();
   const [gran, setGran] = useState<'day' | 'week' | 'month'>('day');
   const [data, setData] = useState<Cur[] | null>(null);
@@ -37,10 +37,40 @@ export function GrowthCurves() {
     if (!orgId) return;
     let live = true;
     setData(null); setPick(null);
+    // Cobranza: la "semana" es el periodo de liquidación a liquidación (desde que abre la ruta hasta la primera liquidación y así sucesivamente)
+    if (cobranza && gran === 'week') {
+      type P = { id: string; currency: string; periods: { at: string | null; collected: number; lent: number; expenses: number }[] };
+      const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
+      rpc<P[]>('route_growth_periods', { p_org: orgId, p_n: 12 })
+        .then((rs) => {
+          if (!live) return;
+          const today = new Date().toLocaleDateString('en-CA');
+          const byCur = new Map<string, P[]>();
+          for (const r of rs ?? []) byCur.set(r.currency, [...(byCur.get(r.currency) ?? []), r]);
+          const out: Cur[] = [...byCur.entries()].map(([currency, list]) => {
+            const n = Math.max(1, ...list.map((r) => r.periods.length));
+            const rows: Row[] = [];
+            for (let i = n - 1; i >= 0; i--) {   // i = 0 es el periodo en curso
+              let collected = 0, lent = 0, expenses = 0, d = '';
+              for (const r of list) {
+                const p = r.periods[r.periods.length - 1 - i];
+                if (!p) continue;
+                collected += Number(p.collected); lent += Number(p.lent); expenses += Number(p.expenses);
+                const pd = p.at ? dayOf(p.at) : today;
+                if (pd > d) d = pd;
+              }
+              rows.push({ d: d || today, sales: 0, orders: 0, collected, expenses, lent });
+            }
+            return { currency, rows };
+          });
+          setData(out);
+        }).catch(() => { if (live) setData([]); });
+      return () => { live = false; };
+    }
     rpc<Cur[]>('business_growth', { p_org: orgId, p_gran: gran, p_n: gran === 'day' ? 14 : gran === 'week' ? 12 : 12 })
       .then((r) => { if (live) setData(r ?? []); }).catch(() => { if (live) setData([]); });
     return () => { live = false; };
-  }, [orgId, gran]);
+  }, [orgId, gran, cobranza]);
 
   const sel = useMemo(() => (data ?? []).find((c) => c.currency === cur) ?? data?.[0], [data, cur]);
   const used = useMemo(() => METRICS.filter((m) => (sel?.rows ?? []).some((r) => Number(r[m.key]) !== 0)), [sel]);
@@ -53,7 +83,7 @@ export function GrowthCurves() {
       <h2 className="font-bold">📈 {t('gr2.title')}</h2>
       <div className="grid grid-cols-3 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
         {(['day', 'week', 'month'] as const).map((g) => (
-          <button key={g} type="button" className={seg(gran === g)} onClick={() => setGran(g)}>{t(g === 'day' ? 'cx.sum.day' : g === 'week' ? 'cx.sum.week' : 'gr2.month')}</button>
+          <button key={g} type="button" className={seg(gran === g)} onClick={() => setGran(g)}>{t(g === 'day' ? 'cx.sum.day' : g === 'week' ? (cobranza ? 'day.sinceLiqShort' : 'cx.sum.week') : 'gr2.month')}</button>
         ))}
       </div>
     </div>
