@@ -533,7 +533,7 @@ export default function CollectorPage() {
   const shownAllQ = qn ? shownAll.filter((c) => c.name.toLowerCase().includes(qn) || (c.tax_id ?? '').toLowerCase().includes(qn)) : shownAll;
   const shownQ = shownAllQ.slice(0, limit);
   const pendingCustomers = route.customers
-    .filter((c) => !c.paid_today && Number(c.overdue) + Number(c.due_today) > 0.004)
+    .filter((c) => !c.paid_today)
     .sort((x, y) => Number(y.overdue) - Number(x.overdue));
   const unread = Number(route.notices_unread ?? 0);
   const openCustomer = (id: string) => { const c = route.customers.find((x) => x.id === id); if (c) { setSel(c); setPanel(null); } };

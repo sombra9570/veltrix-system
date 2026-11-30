@@ -251,7 +251,7 @@ export default function SupPanel() {
   const byFreq = freq === 'all' ? d.customers : d.customers.filter((c) => c.credits.some((k) => freqOf(k) === freq));
   const listAll = byFreq.filter((c) => !sq || c.name.toLowerCase().includes(sq) || (c.address ?? '').toLowerCase().includes(sq) || (c.tax_id ?? '').toLowerCase().includes(sq));
   const list = listAll.slice(0, limit);
-  const pending = d.customers.filter((c) => !c.paid_today && Number(c.overdue) + Number(c.due_today) > 0.004).sort((x, y) => Number(y.overdue) - Number(x.overdue));
+  const pending = d.customers.filter((c) => !c.paid_today).sort((x, y) => Number(y.overdue) - Number(x.overdue));
   const dot = (c: Cust) => c.paid_today ? '✅' : Number(c.overdue) > 0 ? '🔴' : Number(c.due_today) > 0 ? '🟡' : '⚪';
   const points: MapPoint[] = d.customers.filter((c) => c.lat != null && c.lng != null).map((c) => ({ lat: Number(c.lat), lng: Number(c.lng), label: c.name, icon: Number(c.overdue) > 0 ? '🔴' : '📍' }));
 
@@ -278,7 +278,7 @@ export default function SupPanel() {
         <>
           <div className="grid max-w-xl grid-cols-2 gap-3">
             <MenuTile icon="users" label={`${t('rt.list')} (${d.customers.length})`} tone="blue" onClick={() => setScreen('list')} />
-            <MenuTile icon="clock" label={`${t('cx.pending')} (${d.customers.filter((c) => !c.paid_today && Number(c.overdue) + Number(c.due_today) > 0.004).length})`} tone="amber" onClick={() => setScreen('pending')} />
+            <MenuTile icon="clock" label={`${t('cx.pending')} (${d.customers.filter((c) => !c.paid_today).length})`} tone="amber" onClick={() => setScreen('pending')} />
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
             <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
             <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
