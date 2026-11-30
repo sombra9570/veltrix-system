@@ -10,6 +10,7 @@ import { moneyWhole } from '../../format';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../reports-view';
+import { ExpenseList } from '../../expense-list';
 import { CreditCard, freqOf, type Credit } from '../../collector/credit-card';
 import { CutForm, type Period } from '../../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../../delivery-map';
@@ -31,7 +32,7 @@ type Fund = {
   moves: { at: string; type: string; amount: number; note: string | null }[];
 };
 const PERMS = ['loans.create', 'loans.customers', 'loans.interest', 'routes.liquidate', 'routes.invest', 'collector.expenses', 'collector.pay_out', 'collector.portfolio',
-  'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'loans.no_photo', 'loans.no_id_photo', 'customers.photo_gallery', 'customers.change_location'];
+  'collector.delete_installments', 'collector.delete_expenses', 'collector.delete_credits', 'collector.delete_customers', 'loans.no_photo', 'loans.no_id_photo', 'customers.photo_gallery', 'customers.change_location'];
 const NUMS: [string, string, number | null][] = [['commission_pct', 'rt.commPct', 3], ['max_loan', 'rt.maxLoan', null], ['max_cards', 'rt.maxCards', null]];
 
 const toCredit = (k: RawCredit): Credit => ({
@@ -345,6 +346,8 @@ function RouteScreen() {
           })()}
         </Card>
       )}
+
+      {screen === 'info' && <ExpenseList routeId={rid} fmt={m} onChanged={load} onError={(text) => setMsg({ ok: false, text })} />}
 
       {screen === 'liq' && fund && (
         <div className="space-y-3">

@@ -16,6 +16,7 @@ import { NewClient } from '../collector/new-client';
 import { LoanForm, type LoanPolicy } from '../collector/loan-form';
 import { SupExpenseForm, SupInvestForm, SupDeleteActions } from './sup-forms';
 import { ReportsHub, type FeedItem } from '../reports-view';
+import { ExpenseList } from '../expense-list';
 import { CutForm, type Period } from '../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../delivery-map';
 import { useBackButton } from '../use-back';
@@ -30,7 +31,7 @@ type Detail = {
   id: string; name: string; locked: boolean; collector: string | null; currency: string; balance: number; period: Period; portfolio: number;
   liquidations: { id: string; created_at: string; closing: number; difference: number }[];
   days?: { day: string; expenses: number }[];
-  can_loan?: boolean; can_interest?: boolean; can_expenses?: boolean; can_invest?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean;
+  can_loan?: boolean; can_interest?: boolean; can_expenses?: boolean; can_delete_expenses?: boolean; can_invest?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean;
   policy?: LoanPolicy; max_loan?: number;
   can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
 };
@@ -288,7 +289,7 @@ export default function SupPanel() {
             <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
             <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
             {d.supervising && d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => setScreen('loan')} />}
-            {d.supervising && d.can_expenses && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
+            {d.supervising && (d.can_expenses || d.can_delete_expenses) && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
             {d.supervising && d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
             {d.can_liquidate && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
             <MenuTile icon="sliders" label={d.locked ? t('sp.unlock') : t('sp.lock')} tone="plain" disabled={busy}
@@ -427,13 +428,16 @@ export default function SupPanel() {
         </Card>
       )}
 
-      {screen === 'expense' && d.supervising && d.can_expenses && (
-        <Card>
+      {screen === 'expense' && d.supervising && (d.can_expenses || d.can_delete_expenses) && (
+        <>
+        {d.can_expenses && <Card>
           <SupExpenseForm onDone={(amount, description) => void run(async () => {
             await rpc('sup_expense', { p_route: d.id, p_amount: amount, p_description: description, p_offline_uuid: crypto.randomUUID() });
             setScreen('home'); await loadRoute(d.id);
           }, t('sp.done'))} />
-        </Card>
+        </Card>}
+        <ExpenseList routeId={d.id} fmt={m} onChanged={() => loadRoute(d.id)} onError={(text) => setMsg({ ok: false, text })} />
+        </>
       )}
 
       {screen === 'invest' && d.supervising && d.can_invest && (

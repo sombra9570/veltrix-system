@@ -22,6 +22,7 @@ import { NearbyScreen, NEAR_METERS, distanceM } from './nearby';
 import { NewClient, GpsButton, type CustomerOp } from './new-client';
 import { getFile, delFile } from './offline-files';
 import { extFor } from '../image';
+import { ExpenseList } from '../expense-list';
 import { Credits } from './credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../customer-profile';
 import { SettingsScreen, payQrUrl } from './settings';
@@ -695,6 +696,7 @@ export default function CollectorPage() {
                 setPanel(null);
               }} />
             )}
+            {panel === 'expense' && online && <ExpenseList routeId={route.id} fmt={fmt} onChanged={() => patch(route.id, { totals: true })} onError={(text) => flash(false, text)} />}
             {panel === 'loan' && merch && (
               <CreditSaleForm routeId={route.id} today={route.today} fmt={fmt} online={online} localCustomers={localCust(route)} fixedCustomer={loanFor ?? undefined}
                 onQueue={(op) => enqueue(op)}
