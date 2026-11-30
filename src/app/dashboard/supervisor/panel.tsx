@@ -272,7 +272,7 @@ export default function SupPanel() {
   return (
     <div className="space-y-4">
       {flash}
-      {d.locked && screen === 'home' && <p className="w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.collectorLocked')}</p>}
+      {d.locked && screen === 'home' && <p className="w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {d.collector ?? '—'} · {t('sp.locked')}</p>}
 
       {screen === 'home' && (
         <>
