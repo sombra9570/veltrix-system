@@ -2530,6 +2530,7 @@ const it: Record<DictKey, string> = {
   "sp.lock": "Blocca incassatore",
   "sp.unlock": "Sblocca incassatore",
   "sp.lockedInfo": "L'incassatore vede il giro in sola lettura: non può modificare né registrare.",
+  "sp.collectorLocked": "Incassatore bloccato",
   "sp.notes": "Note",
   "sp.notesHint": "Scrivi le novità del giro. Finiscono nel rapporto.",
   "sp.noteSaved": "✅ Nota salvata nel rapporto.",

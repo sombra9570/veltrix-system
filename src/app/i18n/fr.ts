@@ -2530,6 +2530,7 @@ const fr: Record<DictKey, string> = {
   "sp.lock": "Bloquer le collecteur",
   "sp.unlock": "Débloquer le collecteur",
   "sp.lockedInfo": "Le collecteur voit sa tournée en lecture seule : aucune modification.",
+  "sp.collectorLocked": "Collecteur bloqué",
   "sp.notes": "Notes",
   "sp.notesHint": "Écrivez les nouveautés de la tournée. Elles vont dans le rapport.",
   "sp.noteSaved": "✅ Note enregistrée dans le rapport.",

@@ -2530,6 +2530,7 @@ const hi: Record<DictKey, string> = {
   "sp.lock": "कलेक्टर लॉक करें",
   "sp.unlock": "कलेक्टर अनलॉक करें",
   "sp.lockedInfo": "कलेक्टर रूट केवल देख सकता है, बदल या दर्ज नहीं कर सकता।",
+  "sp.collectorLocked": "कलेक्टर लॉक है",
   "sp.notes": "नोट्स",
   "sp.notesHint": "रूट की ख़बरें लिखें। रिपोर्ट में जाएँगी।",
   "sp.noteSaved": "✅ नोट रिपोर्ट में सहेजा गया।",

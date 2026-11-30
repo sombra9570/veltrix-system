@@ -2530,6 +2530,7 @@ const ko: Record<DictKey, string> = {
   "sp.lock": "수금원 잠금",
   "sp.unlock": "수금원 잠금 해제",
   "sp.lockedInfo": "수금원은 조회만 가능하며 수정·기록할 수 없습니다.",
+  "sp.collectorLocked": "수금원 잠김",
   "sp.notes": "메모",
   "sp.notesHint": "경로의 특이사항을 적으세요. 보고서에 포함됩니다.",
   "sp.noteSaved": "✅ 메모가 보고서에 저장되었습니다.",

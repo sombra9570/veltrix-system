@@ -2539,6 +2539,7 @@ const es = {
   "sp.lock": "Bloquear cobrador",
   "sp.unlock": "Desbloquear cobrador",
   'sp.lockedInfo': 'El cobrador visualiza su ruta solo para consulta: no puede editar ni registrar.',
+  'sp.collectorLocked': 'Cobrador bloqueado',
   "sp.notes": "Notas",
   'sp.notesHint': 'Registre las novedades de la ruta. Quedan en el reporte.',
   "sp.noteSaved": "✅ Nota guardada en el reporte.",

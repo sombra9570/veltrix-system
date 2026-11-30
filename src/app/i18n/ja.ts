@@ -2530,6 +2530,7 @@ const ja: Record<DictKey, string> = {
   "sp.lock": "集金担当をロック",
   "sp.unlock": "集金担当のロック解除",
   "sp.lockedInfo": "集金担当は閲覧のみで、編集や記録はできません。",
+  "sp.collectorLocked": "集金担当をロック中",
   "sp.notes": "メモ",
   "sp.notesHint": "ルートの変化を記入。報告に含まれます。",
   "sp.noteSaved": "✅ メモを報告に保存しました。",

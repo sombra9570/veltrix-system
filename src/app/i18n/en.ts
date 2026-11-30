@@ -2530,6 +2530,7 @@ const en: Record<DictKey, string> = {
   "sp.lock": "Lock collector",
   "sp.unlock": "Unlock collector",
   "sp.lockedInfo": "The collector sees the route read-only: cannot edit or record anything.",
+  "sp.collectorLocked": "Collector locked",
   "sp.notes": "Notes",
   "sp.notesHint": "Write any news about the route. They go in the report.",
   "sp.noteSaved": "✅ Note saved in the report.",

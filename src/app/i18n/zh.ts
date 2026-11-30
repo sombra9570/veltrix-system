@@ -2530,6 +2530,7 @@ const zh: Record<DictKey, string> = {
   "sp.lock": "锁定收款员",
   "sp.unlock": "解锁收款员",
   "sp.lockedInfo": "收款员仅可查看路线，不能编辑或记录。",
+  "sp.collectorLocked": "收款员已锁定",
   "sp.notes": "备注",
   "sp.notesHint": "记录路线的新情况，会写入报告。",
   "sp.noteSaved": "✅ 备注已保存到报告。",

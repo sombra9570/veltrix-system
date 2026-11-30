@@ -2530,6 +2530,7 @@ const pt: Record<DictKey, string> = {
   "sp.lock": "Bloquear cobrador",
   "sp.unlock": "Desbloquear cobrador",
   "sp.lockedInfo": "O cobrador vê a rota só para consulta: não pode editar nem registrar nada.",
+  "sp.collectorLocked": "Cobrador bloqueado",
   "sp.notes": "Notas",
   "sp.notesHint": "Escreva as novidades da rota. Ficam no relatório.",
   "sp.noteSaved": "✅ Nota salva no relatório.",

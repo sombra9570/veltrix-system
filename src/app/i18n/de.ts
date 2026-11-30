@@ -2530,6 +2530,7 @@ const de: Record<DictKey, string> = {
   "sp.lock": "Inkassant sperren",
   "sp.unlock": "Inkassant entsperren",
   "sp.lockedInfo": "Der Inkassant sieht die Route nur lesend: keine Änderungen möglich.",
+  "sp.collectorLocked": "Inkassant gesperrt",
   "sp.notes": "Notizen",
   "sp.notesHint": "Neuigkeiten zur Route notieren. Sie landen im Bericht.",
   "sp.noteSaved": "✅ Notiz im Bericht gespeichert.",

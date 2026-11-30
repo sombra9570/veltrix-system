@@ -2530,6 +2530,7 @@ const ar: Record<DictKey, string> = {
   "sp.lock": "قفل المحصّل",
   "sp.unlock": "فتح قفل المحصّل",
   "sp.lockedInfo": "يرى المحصّل مساره للاطلاع فقط ولا يمكنه التعديل أو التسجيل.",
+  "sp.collectorLocked": "المحصّل محظور",
   "sp.notes": "ملاحظات",
   "sp.notesHint": "اكتب مستجدات المسار. ستظهر في التقرير.",
   "sp.noteSaved": "✅ تم حفظ الملاحظة في التقرير.",
