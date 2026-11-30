@@ -36,7 +36,7 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
             <p className="text-xs font-bold text-blue-700 dark:text-blue-300">💳 {t('card.creditN', { n: all.indexOf(k) + 1, total: all.length })}</p>
           )}
           {/* Encabezado como la tarjeta de papel: fecha, valor de cada cuota y total */}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-950/60">
             <p><span className={ui.muted}>{t('card.hDate')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{new Date(k.created).toLocaleDateString(lang)}</span></p>
             <p className="text-right"><span className={ui.muted}>{t('card.hValue')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(k.installments[0]?.amount ?? 0))}</span></p>
             <p className="col-span-2"><span className={ui.muted}>{t('loan.count')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{k.installments.length}</span><span className={ui.muted}> · {t(`card.f.${f}` as DictKey)} · </span><span className="font-bold">{fmt(Number(k.total))}</span></p>
