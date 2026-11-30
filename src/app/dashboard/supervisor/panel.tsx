@@ -145,6 +145,7 @@ export default function SupPanel() {
   }, [screen, rid, d]);
 
   const [sentToday, setSentToday] = useState<string[]>([]);
+  const [askFinish, setAskFinish] = useState(false);
   const loadList = useCallback(async () => {
     try { setRoutes((await rpc<RouteLite[]>('sup_my_routes')) ?? []); } catch { setRoutes([]); }
     try { setSentToday((await rpc<string[]>('sup_reports_sent_today')) ?? []); } catch { /* sin dato: no se marca */ }
@@ -259,7 +260,7 @@ export default function SupPanel() {
   const points: MapPoint[] = d.customers.filter((c) => c.lat != null && c.lng != null).map((c) => ({ lat: Number(c.lat), lng: Number(c.lng), label: c.name, icon: Number(c.overdue) > 0 ? '🔴' : '📍' }));
 
   const finish = async () => {
-    if (!window.confirm(t('sp.finishConfirm'))) return;
+    setAskFinish(false);
     setBusy(true); setMsg(null);
     try { await rpc('sup_finish', { p_route: rid }); setRid(null); await loadList(); setMsg({ ok: true, text: t('sp.finished') }); }
     catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('SUPERVISION_NOT_STARTED') ? t('err.generic') : m }); await loadList(); }
@@ -302,7 +303,16 @@ export default function SupPanel() {
           </div>
           {rid && sentToday.includes(rid)
             ? <button type="button" disabled className="w-full max-w-xl rounded-xl bg-red-600 px-4 py-3 font-bold text-white opacity-90">🔴 {t('sp.finish')} · {t('rep.sent')}</button>
-            : <button type="button" disabled={busy} onClick={finish} className={`${ui.btnPrimary} w-full max-w-xl py-3`}>✅ {t('sp.finish')}</button>}
+            : askFinish ? (
+              <Card className="w-full max-w-xl space-y-3">
+                <p className="text-sm">{t('sp.finishConfirm')}</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setAskFinish(false)} className={ui.btnGhost}>{t('card.cancel')}</button>
+                  <button type="button" disabled={busy} onClick={finish} className={ui.btnPrimary}>✅ {t('sp.finish')}</button>
+                </div>
+              </Card>
+            ) : <button type="button" disabled={busy} onClick={() => { setMsg(null); setAskFinish(true); }} className={`${ui.btnPrimary} w-full max-w-xl py-3`}>✅ {t('sp.finish')}</button>}
+          {screen === 'home' && flash}
         </>
       )}
 
