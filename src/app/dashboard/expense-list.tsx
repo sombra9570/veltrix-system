@@ -5,7 +5,7 @@ import { Card } from './shell';
 import { ui } from '../site-header';
 import { useT } from '../i18n';
 
-type Item = { id: string; amount: number; description: string | null; at: string; by: string | null; voided: boolean };
+type Item = { id: string; amount: number; description: string | null; at: string; by: string | null };
 
 /** Gastos del período abierto de una ruta. Quien tenga el permiso "Eliminar gastos" puede anular uno (antes de la liquidación). */
 export function ExpenseList({ routeId, fmt, onChanged, onError }: {
@@ -34,13 +34,13 @@ export function ExpenseList({ routeId, fmt, onChanged, onError }: {
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {data.items.map((x) => (
           <li key={x.id} className="py-2">
-            <div className={`flex items-center justify-between gap-3 ${x.voided ? 'line-through opacity-50' : ''}`}>
+            <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 text-sm">
                 <span className="block truncate font-semibold">{x.description || '—'}</span>
                 <span className={`text-xs ${ui.muted}`}>{x.by ?? '—'} · {new Date(x.at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' })}</span>
               </span>
               <b className="shrink-0">{fmt(Number(x.amount))}</b>
-              {data.can_delete && !x.voided && (
+              {data.can_delete && (
                 <button type="button" disabled={busy} onClick={() => setAsk(x.id)} aria-label={t('perm.collector.delete_expenses')} className="shrink-0 cursor-pointer text-lg disabled:opacity-50">🗑️</button>
               )}
             </div>
