@@ -156,7 +156,7 @@ export default function SupPanel() {
     try {
       const raw = await rpc<Omit<Detail, 'customers'> & { customers: (Omit<Cust, 'credits'> & { credits: RawCredit[] })[] }>('sup_route_detail', { p_route: id });
       setD({ ...raw, customers: raw.customers.map((c) => ({ ...c, credits: (c.credits ?? []).map(toCredit) })) });
-    } catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    } catch (e) { setMsg({ ok: false, text: (e as Error).message.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : (e as Error).message }); }
   }, []);
   useEffect(() => { loadList(); }, [loadList]);
   useEffect(() => { if (rid) loadRoute(rid); else setD(null); }, [rid, loadRoute]);
@@ -179,7 +179,7 @@ export default function SupPanel() {
   const run = async (fn: () => Promise<unknown>, okText?: string, reload = false) => {
     setBusy(true); setMsg(null);
     try { await fn(); if (okText) setMsg({ ok: true, text: okText }); if (reload && rid) await loadRoute(rid); }
-    catch (e) { setMsg({ ok: false, text: (e as Error).message }); }
+    catch (e) { setMsg({ ok: false, text: (e as Error).message.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : (e as Error).message }); }
     finally { setBusy(false); }
   };
   const log = (action: string, detail: Record<string, unknown> = {}) => rpc('sup_log', { p_route: rid, p_action: action, p_detail: detail });
@@ -199,7 +199,7 @@ export default function SupPanel() {
       setD((x) => (x ? { ...x, balance: tot.fund_balance, period: tot.period, portfolio: tot.portfolio,
         customers: x.customers.map((c) => (row && c.id === row.id ? { ...c, ...row, credits: (row.credits ?? []).map(toCredit) } : c)) } : x));
       setMsg({ ok: true, text: t('card.delInstDone', { n: ns.join(', ') }) }); }
-    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic') }); }
+    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic') }); }
   };
 
   const pay = async (order: string, amount: number, method: Method, kind: 'installment' | 'partial' = 'installment') => {
@@ -215,7 +215,7 @@ export default function SupPanel() {
         customers: x.customers.map((c) => (row && c.id === row.id ? { ...c, ...row, credits: (row.credits ?? []).map(toCredit) } : c)) } : x));
       setSel((x) => (x && row && x.id === row.id ? { ...x, ...row, credits: (row.credits ?? []).map(toCredit) } : x));
       setMsg({ ok: true, text: t('sp.done') }); }
-    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('excede') ? m : t('err.generic') }); }
+    catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('excede') ? m : t('err.generic') }); }
   };
 
   const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'

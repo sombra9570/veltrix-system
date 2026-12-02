@@ -65,7 +65,7 @@ export function SupDeleteActions({ routeId, customerId, credits, canCredits, can
     try { await rpc(fn, args); onDone(what); }
     catch (e) {
       const m = (e as Error).message;
-      onError(m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('CUSTOMER_HAS_DEBT') ? t('col.delDebt') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('cobros') ? t('col.delPaid') : t('err.generic'));
+      onError(m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('CUSTOMER_HAS_DEBT') ? t('col.delDebt') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('cobros') ? t('col.delPaid') : t('err.generic'));
     } finally { setBusy(false); }
   };
   const cls = 'w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400';
