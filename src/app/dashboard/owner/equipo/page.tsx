@@ -140,10 +140,10 @@ export default function TeamPage() {
   };
 
   // Editar cargo, rol propio y sucursal de un trabajador
-  const [ed, setEd] = useState<{ row: Row; role: string; custom: string; branchId: string; name: string; email: string } | null>(null);
+  const [ed, setEd] = useState<{ row: Row; role: string; custom: string; branchId: string; name: string; email: string; pw: string } | null>(null);
   const [edBusy, setEdBusy] = useState(false);
   const [edMsg, setEdMsg] = useState<string | null>(null);
-  const openEdit = (r: Row) => { setEd({ row: r, role: r.roles[0] ?? 'cashier', custom: r.customRoleId ?? '', branchId: r.branchIds[0] ?? '', name: r.name, email: r.email }); setEdMsg(null); };
+  const openEdit = (r: Row) => { setEd({ row: r, role: r.roles[0] ?? 'cashier', custom: r.customRoleId ?? '', branchId: r.branchIds[0] ?? '', name: r.name, email: r.email, pw: '' }); setEdMsg(null); };
   const saveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ed) return;
@@ -151,17 +151,19 @@ export default function TeamPage() {
     try {
       // Cambia a la persona del cargo (nombre y correo de ingreso) sin tocar el historial: la cuenta es la misma
       const nm = ed.name.trim(); const em = ed.email.trim().toLowerCase();
-      if (nm && em && (nm !== ed.row.name || em !== ed.row.email.toLowerCase())) {
+      if (ed.pw && ed.pw.length < 8) throw new Error(t('val.passMin'));
+      // Nombre, correo y contraseña en un solo paso; al cambiar el ingreso, la persona anterior queda fuera
+      if (nm && em && (nm !== ed.row.name || em !== ed.row.email.toLowerCase() || ed.pw)) {
         const { data: s } = await supabase.auth.getSession();
         const res = await fetch('/api/workers/identity', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
-          body: JSON.stringify({ orgId, userId: ed.row.userId, name: nm, email: em }),
+          body: JSON.stringify({ orgId, userId: ed.row.userId, name: nm, email: em, ...(ed.pw ? { password: ed.pw } : {}) }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
           const m = String(body.error ?? '');
-          throw new Error(/ya está en uso/.test(m) ? t('team.emailTaken') : /más de una empresa/.test(m) ? t('team.pwShared') : /administrador/.test(m) ? t('team.pwOwner') : t('team.identityFail'));
+          throw new Error(/ya está en uso/.test(m) ? t('team.emailTaken') : /Contraseña/.test(m) ? t('val.passMin') : /más de una empresa/.test(m) ? t('team.pwShared') : /administrador/.test(m) ? t('team.pwOwner') : t('team.identityFail'));
         }
       }
       const single = ed.row.membershipIds.length === 1;
@@ -450,6 +452,11 @@ export default function TeamPage() {
                 <label className={ui.label}>{t('common.email')}</label>
                 <input required type="email" className={ui.input} value={ed.email} onChange={(e) => setEd({ ...ed, email: e.target.value })} />
               </div>
+            </div>
+            <div>
+              <label className={ui.label}>{t('team.pwNew')}</label>
+              <PasswordInput value={ed.pw} onChange={(v) => setEd({ ...ed, pw: v })} autoComplete="new-password" />
+              <p className={`mt-1 text-xs ${ui.muted}`}>{t('team.pwHint')}</p>
             </div>
             {!ed.custom && (
               <div>

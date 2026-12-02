@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token) return fail(401, 'Sesión no válida');
 
-  let body: { orgId?: string; userId?: string; name?: string; email?: string };
+  let body: { orgId?: string; userId?: string; name?: string; email?: string; password?: string };
   try { body = await request.json(); } catch { return fail(400, 'Datos inválidos'); }
   const { orgId, userId } = body;
   const name = (body.name ?? '').trim();
@@ -26,6 +26,8 @@ export async function POST(request: Request) {
   if (!name) return fail(400, 'Falta el nombre');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return fail(400, 'Correo inválido');
   if (name.length > 120) return fail(400, 'Nombre demasiado largo');
+  const password = body.password ?? '';
+  if (password && (password.length < 8 || password.length > 72)) return fail(400, 'Contraseña inválida');
 
   // 1) Quien llama debe ser el administrador de esa organización
   const asUser = createClient(url, anonKey, {
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
 
   // 3) Cambia el ingreso (correo) y el nombre; el id de la cuenta no cambia, así que el historial se conserva
   const { error } = await admin.auth.admin.updateUserById(userId, {
-    email, email_confirm: true, user_metadata: { full_name: name },
+    email, email_confirm: true, user_metadata: { full_name: name }, ...(password ? { password } : {}),
   });
   if (error) return fail(400, /already|registered|exists/i.test(error.message) ? 'Ese correo ya está en uso' : error.message);
   const { error: pErr } = await admin.from('profiles').update({ full_name: name, email }).eq('id', userId);
@@ -62,6 +64,17 @@ export async function POST(request: Request) {
     org_id: orgId, table_name: 'auth.users', row_id: userId, action: 'identity_change', actor_id: me.user.id,
     old_data: { full_name: before?.full_name ?? null, email: before?.email ?? null }, new_data: { full_name: name, email },
   });
+
+  // 4) Cambió el ingreso (correo o contraseña): la persona anterior queda fuera y su celular liberado
+  if (password || email !== (before?.email ?? '').toLowerCase()) {
+    const { error: lErr } = await admin.rpc('force_logout_user', { p_user: userId });
+    if (lErr) return fail(500, lErr.message);
+  }
+  if (password) {
+    await admin.from('audit_log').insert({
+      org_id: orgId, table_name: 'auth.users', row_id: userId, action: 'password_reset', actor_id: me.user.id, new_data: {},
+    });
+  }
 
   return Response.json({ ok: true });
 }

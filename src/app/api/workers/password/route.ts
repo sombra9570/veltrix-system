@@ -48,6 +48,9 @@ export async function POST(request: Request) {
   // 3) Cambio de contraseña + huella en la auditoría (sin guardar la contraseña)
   const { error } = await admin.auth.admin.updateUserById(userId, { password });
   if (error) return fail(400, error.message);
+  // La sesión anterior se cierra y su celular queda liberado
+  const { error: lErr } = await admin.rpc('force_logout_user', { p_user: userId });
+  if (lErr) return fail(500, lErr.message);
   await admin.from('audit_log').insert({
     org_id: orgId, table_name: 'auth.users', row_id: userId, action: 'password_reset', actor_id: me.user.id, new_data: {},
   });
