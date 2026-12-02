@@ -63,6 +63,11 @@ export default function PermissionsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [info, setInfo] = useState(false);
   const k = (key: string) => t(key as DictKey);
+  // Supervisor y gerente: textos propios (no tienen ruta ni cartera propia)
+  const pk = (role: string, key: string, suffix = '') => {
+    const own = `perm.sup.${key}${suffix}`;
+    return (role === 'supervisor' || role === 'manager') && k(own) !== own ? k(own) : k(`perm.${key}${suffix}`);
+  };
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -147,10 +152,10 @@ export default function PermissionsPage() {
                   {keys.map((key) => (
                     <li key={key} className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold">{k(`perm.${key}`)}</p>
-                        {k(`perm.${key}.d`) !== `perm.${key}.d` && <p className={`text-xs ${ui.muted}`}>{k(`perm.${key}.d`)}</p>}
+                        <p className="text-sm font-semibold">{pk(role, key)}</p>
+                        {pk(role, key, '.d') !== `perm.${key}.d` && <p className={`text-xs ${ui.muted}`}>{pk(role, key, '.d')}</p>}
                       </div>
-                      <Toggle on={!!d.roles[role]?.[key]} disabled={busy} label={k(`perm.${key}`)} onChange={(v) => setRole(role, key, v)} />
+                      <Toggle on={!!d.roles[role]?.[key]} disabled={busy} label={pk(role, key)} onChange={(v) => setRole(role, key, v)} />
                     </li>
                   ))}
                 </ul>
@@ -188,7 +193,7 @@ export default function PermissionsPage() {
                             return (
                               <li key={key} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <div className="min-w-0">
-                                  <p className="text-sm font-semibold">{k(`perm.${key}`)}</p>
+                                  <p className="text-sm font-semibold">{pk(u.role, key)}</p>
                                   <p className={`text-xs ${ui.muted}`}>{t('perm.roleSays', { v: inherited ? t('perm.yes') : t('perm.no') })}</p>
                                 </div>
                                 <div className="grid shrink-0 grid-cols-3 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
