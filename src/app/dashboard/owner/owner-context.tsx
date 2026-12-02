@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from '../../auth-system';
 import { supabase, rpc } from '../../../lib/supabase';
 import { AppShell, NavItem, navHas } from '../shell';
@@ -38,6 +38,10 @@ type Ctx = {
   refreshTeamRoles: () => Promise<void>;
   /** Empresa de cobranza en calle pura (sin tienda, restaurante ni taller) */
   cobranza: boolean;
+  /** Gerente de cobranza en calle usando el panel del administrador (solo con sus permisos) */
+  manager: boolean;
+  /** Para el gerente: si tiene el permiso; para el administrador siempre true */
+  mgrCan: (key: string) => boolean;
 };
 
 const OwnerContext = createContext<Ctx | null>(null);
@@ -81,6 +85,15 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner/ayuda', icon: '🎧', label: 'nav.help', group: 'nav.g.account' },
 ];
 
+// Gerente (cobranza en calle): pantallas del panel del administrador que puede abrir y el permiso que pide cada una
+const MANAGER_PAGES: { path: string; keys: string[] }[] = [
+  { path: '/dashboard/owner/rutas', keys: ['routes.assign'] },
+  { path: '/dashboard/owner/ruta', keys: ['routes.assign', 'loans.set_cap', 'perms.manage', 'reports.supervisors'] },
+  { path: '/dashboard/owner/supervisores', keys: ['routes.assign', 'perms.manage', 'reports.supervisors'] },
+  { path: '/dashboard/owner/supervisor', keys: ['routes.assign', 'perms.manage', 'reports.supervisors'] },
+  { path: '/dashboard/owner/permisos', keys: ['perms.manage'] },
+];
+
 const DAY = 86_400_000;
 
 /** Traduce los errores de la base (límites del plan, etc.) a un mensaje claro */
@@ -115,6 +128,17 @@ export function friendlyError(msg: string, t: (k: DictKey) => string): string {
   return t('err.generic');
 }
 
+/** Menú del gerente: sus rutas (panel de supervisión) + la gestión que el administrador le permitió */
+function managerNav(can: (k: string) => boolean, routes: { id: string; name: string }[], sups: { membership_id: string; name: string }[]): NavItem[] {
+  const out: NavItem[] = [{ href: '/dashboard/supervisor', icon: '🛵', label: 'sup.navRoutesOnly', group: 'nav.g.routesSup' }];
+  if (can('routes.assign')) out.push({ href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', group: 'nav.g.routesSup', children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) });
+  if (can('routes.assign') || can('perms.manage') || can('reports.supervisors')) out.push({ href: '/dashboard/owner/supervisores', icon: '🧑‍💼', label: 'nav.supervisors', group: 'nav.g.routesSup', children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) });
+  if (can('perms.manage')) out.push({ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' });
+  out.push({ href: '/dashboard/supervisor/reportes', icon: '📊', label: 'nav.reports', group: 'nav.g.reports' });
+  out.push({ href: '/dashboard/supervisor/mensajes', icon: '💬', label: 'nav.messages' });
+  return out;
+}
+
 export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { t } = useT();
@@ -128,10 +152,14 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<string[]>([]);
   const [routes, setRoutes] = useState<{ id: string; name: string }[]>([]);
   const [sups, setSups] = useState<{ membership_id: string; name: string }[]>([]);
+  const pathname = usePathname() ?? '';
+  const isMgr = session?.role === 'manager';
+  const [mgr, setMgr] = useState<Record<string, boolean> | null>(null);
+  const mgrCan = useCallback((key: string) => !isMgr || !!mgr?.[key], [isMgr, mgr]);
 
   // Solo se muestran las herramientas de los rubros que tiene activos la empresa
   useEffect(() => {
-    if (!session || session.role !== 'owner') return;
+    if (!session || (session.role !== 'owner' && session.role !== 'manager')) return;
     rpc<string[]>('my_modules').then((m) => setModules(m ?? [])).catch(() => setModules([]));
   }, [session]);
 
@@ -167,12 +195,29 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     if (!session) { router.replace('/ingresar'); return; }
     if (session.role !== 'owner') {
       // supervisores y demás: a su propio panel (el de supervisor llega en el siguiente paso)
-      if (session.role === 'supervisor' || session.role === 'manager') setDenied(true);
+      if (session.role === 'supervisor') setDenied(true);
+      else if (session.role === 'manager') return; // entra solo con lo que le permiten (ver más abajo)
       else router.replace(homeForRole(session.role));
     }
   }, [loaded, session, router]);
 
   const reload = useCallback(async () => {
+    if (session?.role === 'manager') {
+      // Gerente: su empresa y sus permisos de gestión (sin plan ni datos de la cuenta)
+      let id = orgId;
+      if (!id) {
+        const { data } = await supabase.from('profiles').select('org_id').eq('id', session.userId).single();
+        id = data?.org_id ?? '';
+        setOrgId(id);
+      }
+      if (id) {
+        try {
+          const a = await rpc<Record<string, boolean> | null>('manager_access', { p_org: id });
+          if (a) setMgr(a); else setDenied(true);
+        } catch { setDenied(true); }
+      }
+      return;
+    }
     if (!session || session.role !== 'owner') return;
     let id = orgId;
     if (!id) {
@@ -187,8 +232,16 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { reload(); }, [reload]);
 
+  // Gerente: solo las pantallas que sus permisos abren; si no tiene ninguna, vuelve a su panel de rutas
+  const mgrPages = MANAGER_PAGES.filter((p) => p.keys.some((k) => mgr?.[k]));
+  const mgrAllowed = mgrPages.some((p) => pathname === p.path || pathname.startsWith(p.path + '/'));
+  useEffect(() => {
+    if (!isMgr || !mgr || mgrAllowed) return;
+    router.replace(mgrPages.find((p) => p.path !== '/dashboard/owner/ruta' && p.path !== '/dashboard/owner/supervisor')?.path ?? '/dashboard/supervisor');
+  }, [isMgr, mgr, mgrAllowed, mgrPages, router]);
+
   // Quien no es el dueño no debe ver ni un instante el menú del administrador: pantalla de carga hasta que lo redirige
-  if (!loaded || !session || (session.role !== 'owner' && !denied)) return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
+  if (!loaded || !session || (session.role !== 'owner' && !denied && !(isMgr && mgr && mgrAllowed))) return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
 
   if (denied) {
     return (
@@ -239,9 +292,9 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   if (banner) banner = <Link href="/dashboard/owner/plan" className="block hover:opacity-95">{banner}</Link>;
 
   return (
-    <OwnerContext.Provider value={{ orgId, overview, reload, userName: session.name, modules, teamRoles, storeEnabled, categories, refreshTeamRoles, cobranza }}>
+    <OwnerContext.Provider value={{ orgId, overview, reload, userName: session.name, modules, teamRoles, storeEnabled, categories, refreshTeamRoles, cobranza, manager: isMgr, mgrCan }}>
       <AppShell
-        nav={NAV
+        nav={isMgr ? managerNav(mgrCan, routes, sups) : NAV
           .filter((n) => navHas(modules, n.module) && (!n.href.endsWith('/informes') || ['pro', 'enterprise', 'enterprise_plus'].includes(o?.plan_code ?? ''))
             && !(cobranza && ['/clientes', '/prestamos', '/caja'].some((x) => n.href.endsWith(x))))
           .filter((n) => !n.href.endsWith('/supervisores') || cobranza)
@@ -253,7 +306,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
         orgName={o?.name ?? ''}
         orgId={orgId}
         userName={session.name || session.email}
-        roleLabel={t('role.owner')}
+        roleLabel={t(isMgr ? 'role.manager' : 'role.owner')}
         onLogout={logout}
         help
         helpScope={{ cobranza, field: modules.includes('field_collection'), store: storeEnabled }}

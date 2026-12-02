@@ -55,7 +55,9 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 
 export default function PermissionsPage() {
   const { t } = useT();
-  const { orgId, modules, cobranza, teamRoles, storeEnabled } = useOwner();
+  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager } = useOwner();
+  // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
+  const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.'));
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
@@ -90,8 +92,8 @@ export default function PermissionsPage() {
 
   const [limits, setLimits] = useState<Record<string, Record<string, number>>>({});
   useEffect(() => {
-    if (orgId) rpc<{ roles: Record<string, Record<string, number>> }>('limits_admin', { p_org: orgId }).then((r) => setLimits(r?.roles ?? {})).catch(() => undefined);
-  }, [orgId]);
+    if (orgId && !manager) rpc<{ roles: Record<string, Record<string, number>> }>('limits_admin', { p_org: orgId }).then((r) => setLimits(r?.roles ?? {})).catch(() => undefined);
+  }, [orgId, manager]);
   const saveLimit = async (role: string, v: string) => {
     const n = Math.min(99, Math.max(0, parseFloat(v.replace(',', '.')) || 0));
     setBusy(true); setErr('');
@@ -100,7 +102,7 @@ export default function PermissionsPage() {
     finally { setBusy(false); }
   };
 
-  const users = useMemo(() => (d?.users ?? []).filter((u) => (d?.offered ?? ROLE_KEYS)[u.role]), [d]);
+  const users = useMemo(() => (d?.users ?? []).filter((u) => (d?.offered ?? ROLE_KEYS)[u.role] && (!manager || u.role === 'collector' || u.role === 'supervisor')), [d, manager]);
 
   return (
     <div className="space-y-5">
@@ -140,11 +142,11 @@ export default function PermissionsPage() {
             </div>
           </Card>}
 
-          {!cobranza && <CustomRoles keys={d.keys} />}
+          {!cobranza && !manager && <CustomRoles keys={d.keys} />}
 
           {/* Por rol */}
           <div className="grid gap-4 desk:grid-cols-3">
-            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => roleAvailable(role, modules) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role, allKeys]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
+            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => mgrRole(role) && roleAvailable(role, modules) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role, allKeys]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
               <Card key={role}>
                 <h2 className="font-bold">{k(`role.${role}`)}</h2>
                 <p className={`mb-3 text-xs ${ui.muted}`}>{t('perm.roleHint')}</p>

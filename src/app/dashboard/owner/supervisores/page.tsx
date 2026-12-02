@@ -12,11 +12,11 @@ const RATING_COLS = [['punctuality', 'rate.punctuality'], ['temperament', 'rate.
 
 export default function SupervisorsPage() {
   const { t } = useT();
-  const { orgId } = useOwner();
+  const { orgId, manager } = useOwner();
   const [ratings, setRatings] = useState<Rating[]>([]);
   const [list, setList] = useState<{ membership_id: string; name: string; routes: string[] }[] | null>(null);
   useEffect(() => { if (orgId) rpc<{ membership_id: string; name: string; routes: string[] }[]>('owner_supervisors', { p_org: orgId }).then((r) => setList(r ?? [])).catch(() => setList([])); }, [orgId]);
-  useEffect(() => { if (orgId) rpc<Rating[]>('owner_collector_ratings', { p_org: orgId }).then((r) => setRatings(r ?? [])).catch(() => setRatings([])); }, [orgId]);
+  useEffect(() => { if (orgId && !manager) rpc<Rating[]>('owner_collector_ratings', { p_org: orgId }).then((r) => setRatings(r ?? [])).catch(() => setRatings([])); }, [orgId, manager]);
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-extrabold sm:text-2xl">🧑‍💼 {t('nav.supervisors')}</h1>
@@ -29,7 +29,8 @@ export default function SupervisorsPage() {
           ))}
         </div>
       )}
-      <h2 className="pt-2 text-lg font-extrabold">⭐ {t('rate.title')}</h2>
+      {/* Las calificaciones de los cobradores solo las ve el administrador */}
+      {!manager && <><h2 className="pt-2 text-lg font-extrabold">⭐ {t('rate.title')}</h2>
       {ratings.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('rate.empty')}</p></Card> : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {ratings.map((r) => (
@@ -44,7 +45,7 @@ export default function SupervisorsPage() {
             </Card>
           ))}
         </div>
-      )}
+      )}</>}
     </div>
   );
 }

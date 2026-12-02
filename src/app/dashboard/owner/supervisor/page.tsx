@@ -22,7 +22,7 @@ function SupervisorScreen() {
   const { t, lang } = useT();
   const router = useRouter();
   const sid = useSearchParams().get('s') ?? '';
-  const { orgId } = useOwner();
+  const { orgId, mgrCan } = useOwner();
   const [screen, setScreen] = useState<Screen>('home');
   const [sup, setSup] = useState<Sup | null | undefined>(undefined);
   const [routes, setRoutes] = useState<{ id: string; name: string }[]>([]);
@@ -37,9 +37,9 @@ function SupervisorScreen() {
       const me = all.find((x) => x.membership_id === sid) ?? null;
       setSup(me);
       setRoutes(((await rpc<{ id: string; name: string }[]>('owner_routes', { p_org: orgId })) ?? []).map((r) => ({ id: r.id, name: r.name })));
-      if (me) setReps(((await rpc<Rep[]>('supervisor_reports_admin', { p_org: orgId })) ?? []).filter((r) => r.author_id === me.user_id));
+      if (me && mgrCan('reports.supervisors')) setReps(((await rpc<Rep[]>('supervisor_reports_admin', { p_org: orgId })) ?? []).filter((r) => r.author_id === me.user_id));
     } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [orgId, sid, t]);
+  }, [orgId, sid, t, mgrCan]);
   useEffect(() => { setScreen('home'); setSup(undefined); load(); }, [load]);
 
   const back = () => { if (screen !== 'home') setScreen('home'); else router.push('/dashboard/owner/supervisores'); };
@@ -62,14 +62,14 @@ function SupervisorScreen() {
 
       {screen === 'home' && (
         <div className="grid max-w-xl grid-cols-2 gap-3">
-          <MenuTile icon="sliders" label={t('sv.permissions')} tone="blue" onClick={() => setScreen('perms')} />
-          <MenuTile icon="pin" label={t('sv.routes')} tone="blue" onClick={() => setScreen('routes')} />
-          <MenuTile icon="receipt" label={t('rep.supTitle')} tone="plain" onClick={() => setScreen('reports')} />
+          {mgrCan('perms.manage') && <MenuTile icon="sliders" label={t('sv.permissions')} tone="blue" onClick={() => setScreen('perms')} />}
+          {mgrCan('routes.assign') && <MenuTile icon="pin" label={t('sv.routes')} tone="blue" onClick={() => setScreen('routes')} />}
+          {mgrCan('reports.supervisors') && <MenuTile icon="receipt" label={t('rep.supTitle')} tone="plain" onClick={() => setScreen('reports')} />}
           <MenuTile icon="clock" label={t('sv.duties')} tone="amber" onClick={() => setScreen('duties')} />
         </div>
       )}
 
-      {screen === 'perms' && (
+      {screen === 'perms' && mgrCan('perms.manage') && (
         <Card className="space-y-3">
           <ul className="space-y-3">
             {PERMS.map((key) => {
@@ -92,7 +92,7 @@ function SupervisorScreen() {
         </Card>
       )}
 
-      {screen === 'routes' && (
+      {screen === 'routes' && mgrCan('routes.assign') && (
         <Card className="space-y-3">
           <p className={`text-xs ${ui.muted}`}>{t('sv.routesHint')}</p>
           {routes.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p> : (
@@ -114,7 +114,7 @@ function SupervisorScreen() {
         </Card>
       )}
 
-      {screen === 'reports' && (
+      {screen === 'reports' && mgrCan('reports.supervisors') && (
         <ReportsHub mode="list" items={reps.map((r) => ({ id: r.id, kind: 'supervision' as const, route_id: r.route, route: r.route, at: r.at, who: r.author ?? null, currency: null, data: { body: r.body } }))} />
       )}
 

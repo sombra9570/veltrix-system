@@ -21,7 +21,8 @@ const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dar
 
 export default function RoutesPage() {
   const { t, lang } = useT();
-  const street = !!useOwner().overview?.street;
+  const own = useOwner();
+  const street = !!own.overview?.street || own.manager;
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState('');
   const [data, setData] = useState<Admin | null>(null);
