@@ -82,7 +82,8 @@ export default function RoutesPage() {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
             </select>
           )}
-          <button type="button" onClick={() => setForm({ id: null, name: '', collector: '' })} className={`${ui.btnPrimary} max-sm:w-full`}>+ {t('routes.add')}</button>
+          {/* Cobranza en calle: la ruta viene con el cobrador, no se crea suelta */}
+          {!street && <button type="button" onClick={() => setForm({ id: null, name: '', collector: '' })} className={`${ui.btnPrimary} max-sm:w-full`}>+ {t('routes.add')}</button>}
         </div>
       </div>
 
@@ -103,13 +104,13 @@ export default function RoutesPage() {
               <label className={ui.label}>{t('routes.name')}</label>
               <input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={ui.input} />
             </div>
-            <div>
+            {!street && <div>
               <label className={ui.label}>{t('routes.collector')}</label>
               <select value={form.collector} onChange={(e) => setForm({ ...form, collector: e.target.value })} className={ui.input}>
                 <option value="">{t('routes.noCollector')}</option>
                 {data?.collectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            </div>
+            </div>}
             <div className="flex items-end gap-2">
               <button type="button" onClick={() => setForm(null)} className={`${ui.btnGhost} flex-1`}>{t('prod.cancel')}</button>
               <button type="submit" className={`${ui.btnPrimary} flex-1`}>{t('prod.save')}</button>
@@ -133,7 +134,8 @@ export default function RoutesPage() {
       </div>
 
       {/* Asignar clientes a rutas */}
-      {data && data.routes.length > 0 && (
+      {/* Cobranza en calle: los clientes no se pasan de una ruta a otra */}
+      {!street && data && data.routes.length > 0 && (
         <Card className="space-y-3">
           <h2 className="font-bold">{t('routes.assignTitle')}</h2>
           <div className="grid gap-2 sm:grid-cols-2">
