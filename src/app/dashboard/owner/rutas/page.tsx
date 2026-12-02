@@ -104,13 +104,13 @@ export default function RoutesPage() {
               <label className={ui.label}>{t('routes.name')}</label>
               <input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={ui.input} />
             </div>
-            {!street && <div>
+            <div>
               <label className={ui.label}>{t('routes.collector')}</label>
               <select value={form.collector} onChange={(e) => setForm({ ...form, collector: e.target.value })} className={ui.input}>
                 <option value="">{t('routes.noCollector')}</option>
                 {data?.collectors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            </div>}
+            </div>
             <div className="flex items-end gap-2">
               <button type="button" onClick={() => setForm(null)} className={`${ui.btnGhost} flex-1`}>{t('prod.cancel')}</button>
               <button type="submit" className={`${ui.btnPrimary} flex-1`}>{t('prod.save')}</button>
