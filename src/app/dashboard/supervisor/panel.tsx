@@ -288,9 +288,9 @@ export default function SupPanel() {
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
             <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
             <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
-            {d.supervising && d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => setScreen('loan')} />}
-            {d.supervising && (d.can_expenses || d.can_delete_expenses) && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
-            {d.supervising && d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
+            {d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => setScreen('loan')} />}
+            {(d.can_expenses || d.can_delete_expenses) && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
+            {d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
             {d.can_liquidate && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
             <MenuTile icon="sliders" label={d.locked ? t('sp.unlock') : t('sp.lock')} tone="plain" disabled={busy}
               onClick={() => run(async () => {
@@ -359,7 +359,7 @@ export default function SupPanel() {
       {(screen === 'list' || screen === 'pending') && sel && (
         <div className="pb-24">
           <CustomerProfile c={sel} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
-            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!d.supervising || !(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
+            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
             extra={<>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy} onClick={() => run(() => log('verify_customer', { customer: sel.name }), t('sp.done'))} className={`${ui.btnGhost} !py-2 text-xs`}>✔ {t('sp.verifyCust')}</button>
@@ -373,7 +373,7 @@ export default function SupPanel() {
                   className={`${ui.btnPrimary} shrink-0 !px-3 text-xs`}>{t('sp.savePhone')}</button>
               </div>
               <button type="button" disabled={busy} onClick={() => setLoc(sel)} className={`${ui.btnGhost} w-full !py-2 text-xs`}>📍 {t('sp.setLoc')}</button>
-              {d.supervising && (
+              {(d.can_delete_credits || d.can_delete_customers) && (
                 <SupDeleteActions routeId={d.id} customerId={sel.id} credits={sel.credits} canCredits={!!d.can_delete_credits} canCustomer={!!d.can_delete_customers}
                   onError={(text) => setMsg({ ok: false, text })}
                   onDone={async (what) => { setMsg({ ok: true, text: t('sp.done') }); if (what === 'customer') setSel(null); await loadRoute(d.id); }} />
@@ -420,7 +420,7 @@ export default function SupPanel() {
         </>
       )}
 
-      {screen === 'loan' && d.supervising && d.can_loan && d.policy && (
+      {screen === 'loan' && d.can_loan && d.policy && (
         <Card>
           <LoanForm routeId={d.id} today={d.today} policy={d.policy} canInterest={!!d.can_interest} canCustomers={d.can_customers !== false}
             fmt={m} online localCustomers={[]} fund={Number(d.balance)} maxLoan={Number(d.max_loan ?? 0)} onQueue={() => undefined} createFn="sup_create_loan"
@@ -428,7 +428,7 @@ export default function SupPanel() {
         </Card>
       )}
 
-      {screen === 'expense' && d.supervising && (d.can_expenses || d.can_delete_expenses) && (
+      {screen === 'expense' && (d.can_expenses || d.can_delete_expenses) && (
         <>
         {d.can_expenses && <Card>
           <SupExpenseForm onDone={(amount, description) => void run(async () => {
@@ -440,7 +440,7 @@ export default function SupPanel() {
         </>
       )}
 
-      {screen === 'invest' && d.supervising && d.can_invest && (
+      {screen === 'invest' && d.can_invest && (
         <Card>
           <SupInvestForm onDone={(amount, note) => void run(async () => {
             await rpc('sup_fund_invest', { p_route: d.id, p_amount: amount, p_note: note || null });
