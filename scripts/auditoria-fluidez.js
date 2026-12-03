@@ -49,6 +49,16 @@
         if (txt && !out.cortados.includes(txt)) out.cortados.push(txt);
       }
     }
+    // Botones y pestañas con su texto cortado con "…": no se alcanza a leer qué hacen
+    for (const el of document.querySelectorAll('button, nav a, [role="tab"]')) {
+      for (const x of [el, ...el.querySelectorAll('*')]) {
+        const cs = getComputedStyle(x);
+        if (cs.textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 1 && x.getClientRects().length) {
+          const txt = (x.textContent || '').trim().slice(0, 25);
+          if (txt && !out.cortados.includes(txt)) out.cortados.push(txt + '…');
+        }
+      }
+    }
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const vistos = new Set();
     let n;

@@ -89,7 +89,7 @@ export function ProfileTabs({ tab, onTab, canChange }: { tab: ProfTab; onTab: (t
         {tabs.map(([k, ic, lk]) => (
           <button key={k} type="button" onClick={() => onTab(k)}
             className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 border-t-2 px-1 py-2 text-[11px] font-bold cursor-pointer ${tab === k ? 'border-blue-600 bg-blue-50/60 text-blue-600 dark:border-blue-400 dark:bg-blue-500/10 dark:text-blue-400' : `border-transparent ${ui.muted}`}`}>
-            <span className="text-2xl leading-none">{ic}</span><span className="max-w-full truncate">{t(lk as DictKey)}</span>
+            <span className="text-2xl leading-none">{ic}</span><span className="max-w-full text-center leading-tight">{t(lk as DictKey)}</span>
           </button>
         ))}
       </div>
