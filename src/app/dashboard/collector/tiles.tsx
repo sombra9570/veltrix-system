@@ -55,13 +55,14 @@ export function MenuTile({ icon, label, tone, onClick, disabled }: {
  * Si con su tamaño normal ya cabe, queda así. Si no cabe, los mosaicos se reparten el alto disponible;
  * con más de 8 que no quepan en 2 columnas, pasan a 3 columnas más compactas. Si la pantalla es tan baja que
  * quedarían demasiado chicos, se dejan de su tamaño normal y se puede bajar (nunca se aplastan).
+ * `cols={3}`: siempre 3 columnas compactas (por ejemplo, 3 accesos en una sola fila).
  * En computador: `deskCols` columnas de tamaño normal.
  */
-export function TileGrid({ children, deskCols = 2 }: { children: ReactNode; deskCols?: 2 | 4 }) {
+export function TileGrid({ children, deskCols = 2, cols: fixedCols }: { children: ReactNode; deskCols?: 2 | 4; cols?: 3 }) {
   const ref = useRef<HTMLDivElement>(null);
   const desk = useDesk();
   const n = Children.toArray(children).length;
-  const [lay, setLay] = useState<{ cols: number; h: number | null }>({ cols: 2, h: null });
+  const [lay, setLay] = useState<{ cols: number; h: number | null }>({ cols: fixedCols ?? 2, h: null });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || desk) { setLay({ cols: deskCols, h: null }); return; }
@@ -81,7 +82,7 @@ export function TileGrid({ children, deskCols = 2 }: { children: ReactNode; desk
         const rows = Math.ceil(n / c);
         return { rows, total: rows * (c === 3 ? w : w * 0.8) + GAP * (rows - 1) };
       };
-      const cols = n > 8 && natural(2).total > avail ? 3 : 2;
+      const cols = fixedCols ?? (n > 8 && natural(2).total > avail ? 3 : 2);
       const { rows, total } = natural(cols);
       const fits = total <= avail;
       const squeeze = !fits && (avail - GAP * (rows - 1)) / rows >= (cols === 3 ? 92 : 104);
@@ -96,7 +97,7 @@ export function TileGrid({ children, deskCols = 2 }: { children: ReactNode; desk
     ro.observe(document.body);
     window.addEventListener('resize', fit);
     return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
-  }, [desk, deskCols, n]);
+  }, [desk, deskCols, n, fixedCols]);
   const cols = desk ? deskCols : lay.cols;
   const rows = Math.max(1, Math.ceil(n / cols));
   const colCls = cols === 4 ? 'grid-cols-4' : cols === 3 ? 'grid-cols-3' : 'grid-cols-2';

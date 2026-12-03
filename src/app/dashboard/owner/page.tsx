@@ -3,7 +3,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { useOwner } from './owner-context';
-import { Card, UsageBar } from '../shell';
+import { Card, UsageBar, useHeaderSlot } from '../shell';
+import { MenuTile, TileGrid } from '../collector/tiles';
+import { useBackButton } from '../use-back';
+import { useScrollMemory } from '../scroll-memory';
+import type { DictKey } from '../../i18n/es';
 import { ApprovalsTray } from '../approvals';
 import { StoreOrdersBanner } from '../store-orders-alert';
 import { ui } from '../../site-header';
@@ -129,11 +133,18 @@ function GrowthCard() {
 }
 
 /** Inicio de una empresa de cobranza: cifras de todas las rutas juntas, por día o por semana */
+type HomeScreen = 'home' | 'curves' | 'routes' | 'brand';
+
+/**
+ * Inicio de una empresa de cobranza: en el celular cabe en una sola pantalla (las 4 cifras y tres botones);
+ * las curvas, las rutas y los datos de la empresa se abren aparte.
+ */
 function CobranzaHome() {
   const { userName, orgId } = useOwner();
   const { t, lang } = useT();
   const [funds, setFunds] = useState<CFund[] | null>(null);
   const [period, setPeriod] = useState<'day' | 'week'>('day');
+  const [screen, setScreen] = useState<HomeScreen>('home');
   useEffect(() => { if (orgId) rpc<CFund[]>('route_funds_admin', { p_org: orgId }).then((f) => setFunds(f ?? [])).catch(() => setFunds([])); }, [orgId]);
   // Sin rutas todavía: la moneda es la de la empresa (no dólares)
   const [baseCur, setBaseCur] = useState<string | null>(null);
@@ -142,6 +153,12 @@ function CobranzaHome() {
     supabase.from('companies').select('base_currency').eq('org_id', orgId).is('deleted_at', null).limit(1)
       .then(({ data }) => setBaseCur(data?.[0]?.base_currency ?? null));
   }, [orgId]);
+  const back = () => setScreen('home');
+  useBackButton(screen !== 'home' ? 1 : 0, back);
+  useScrollMemory(screen);
+  const titles: Record<Exclude<HomeScreen, 'home'>, DictKey> = { curves: 'gr2.title', routes: 'nav.routes', brand: 'brand.title' };
+  useHeaderSlot(screen === 'home' ? null : { title: t(titles[screen]), onBack: back }, [screen, lang]);
+
   const cur = funds?.[0]?.currency ?? baseCur ?? 'USD';
   const rows = (f: CFund) => period === 'day' ? (f.days ?? []).slice(0, 1) : (f.days ?? []);
   const collected = (f: CFund) => rows(f).reduce((a, d) => a + Number(d.cash) + Number(d.digital), 0);
@@ -149,6 +166,38 @@ function CobranzaHome() {
   const sum = (fn: (f: CFund) => number) => (funds ?? []).reduce((a, f) => a + fn(f), 0);
   const lbl = `text-xs font-semibold uppercase tracking-wide ${ui.muted}`;
   const per = period === 'day' ? t('cx.sum.day') : t('day.sinceLiqShort');
+  const periodToggle = (
+    <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
+      {(['day', 'week'] as const).map((p) => (
+        <button key={p} type="button" onClick={() => setPeriod(p)}
+          className={`rounded-lg px-4 py-1.5 text-sm font-semibold cursor-pointer ${period === p ? 'bg-blue-600 text-white' : ''}`}>{t(p === 'day' ? 'cx.sum.day' : 'day.sinceLiqShort')}</button>
+      ))}
+    </div>
+  );
+
+  if (screen === 'curves') return <div className="space-y-5"><GrowthCurves /><GrowthCard /></div>;
+  if (screen === 'brand') return orgId ? <BrandingCard orgId={orgId} /> : null;
+  if (screen === 'routes') {
+    return (
+      <div className="space-y-4">
+        <div className="flex justify-end">{periodToggle}</div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {funds === null ? <><Skel className="h-40" /><Skel className="h-40 max-sm:hidden" /></> : funds.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p></Card> : funds.map((f) => (
+            <Card key={f.id}>
+              <p className={`mb-2 text-xs font-bold ${ui.muted}`}>{f.name} · {per}</p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <p><span className={ui.muted}>{t('cx.sum.collected')}</span><br /><FitText className="text-base font-bold">{money(collected(f), f.currency, lang)}</FitText></p>
+                <p><span className={ui.muted}>{t('cx.sum.lent')}</span><br /><FitText className="text-base font-bold">{money(lent(f), f.currency, lang)}</FitText></p>
+                <p><span className={ui.muted}>{t('cx.sum.current')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance), f.currency, lang)}</FitText></p>
+                <p><span className={ui.muted}>{t('cx.sum.portfolio')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance) + Number(f.portfolio), f.currency, lang)}</FitText></p>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -156,12 +205,7 @@ function CobranzaHome() {
           <h1 className="text-xl font-extrabold sm:text-2xl">{t('owner.welcome', { name: userName.split(' ')[0] || '' })}</h1>
           <p className={`text-sm ${ui.muted}`}>{t('rep.cobSubtitle')}</p>
         </div>
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-slate-300 p-1 dark:border-slate-700">
-          {(['day', 'week'] as const).map((p) => (
-            <button key={p} type="button" onClick={() => setPeriod(p)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-semibold cursor-pointer ${period === p ? 'bg-blue-600 text-white' : ''}`}>{t(p === 'day' ? 'cx.sum.day' : 'day.sinceLiqShort')}</button>
-          ))}
-        </div>
+        {periodToggle}
       </div>
       <StoreOrdersBanner />
       <ApprovalsTray />
@@ -175,30 +219,22 @@ function CobranzaHome() {
         <Card><p className={lbl}>{t('cx.sum.portfolio')}</p>
           {funds === null ? <Skel className="mt-2 h-8 w-24" /> : <FitText className="mt-2 text-2xl font-extrabold">{money(sum((f) => Number(f.balance) + Number(f.portfolio)), cur, lang)}</FitText>}</Card>
       </div>
-      <GrowthCurves />
-      <GrowthCard />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {funds === null ? <><Skel className="h-40" /><Skel className="h-40 max-sm:hidden" /></> : funds.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p></Card> : funds.map((f) => (
-          <Card key={f.id}>
-            <p className={`mb-2 text-xs font-bold ${ui.muted}`}>{f.name} · {per}</p>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <p><span className={ui.muted}>{t('cx.sum.collected')}</span><br /><FitText className="text-base font-bold">{money(collected(f), f.currency, lang)}</FitText></p>
-              <p><span className={ui.muted}>{t('cx.sum.lent')}</span><br /><FitText className="text-base font-bold">{money(lent(f), f.currency, lang)}</FitText></p>
-              <p><span className={ui.muted}>{t('cx.sum.current')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance), f.currency, lang)}</FitText></p>
-              <p><span className={ui.muted}>{t('cx.sum.portfolio')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance) + Number(f.portfolio), f.currency, lang)}</FitText></p>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <TileGrid cols={3} deskCols={4}>
+        <MenuTile icon="refresh" tone="blue" label={t('gr2.title')} onClick={() => setScreen('curves')} />
+        <MenuTile icon="pin" tone="plain" label={t('nav.routes')} onClick={() => setScreen('routes')} />
+        {orgId && <MenuTile icon="sliders" tone="plain" label={t('brand.title')} onClick={() => setScreen('brand')} />}
+      </TileGrid>
     </div>
   );
 }
 
 export default function OwnerHome() {
   const { cobranza, orgId } = useOwner();
+  // Cobranza: los datos de la empresa se abren desde un botón del inicio (el inicio cabe en una pantalla)
+  if (cobranza) return <CobranzaHome />;
   return (
     <div className="space-y-6">
-      {cobranza ? <CobranzaHome /> : <GenericHome />}
+      <GenericHome />
       {orgId && <BrandingCard orgId={orgId} />}
     </div>
   );
