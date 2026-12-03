@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOwner, friendlyError } from '../owner-context';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui, PasswordInput } from '../../../site-header';
 import { rpc, supabase } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -35,6 +36,8 @@ export default function TeamPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [devs, setDevs] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
+  // Primera carga completa: hasta entonces se muestran huecos del mismo tamaño (al recargar después de guardar, la lista se queda)
+  const [ready, setReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ name: '', email: '', password: '', role: 'cashier', branchId: '' });
   const [ownerRoles, setOwnerRoles] = useState<string[]>([]);
@@ -101,7 +104,7 @@ export default function TeamPage() {
     setBranches(bs);
     setRows([...byUser.values()].sort((a, b2) => Number(b2.active) - Number(a.active) || a.name.localeCompare(b2.name)));
     setForm((f) => ({ ...f, branchId: f.branchId || bs[0]?.id || '' }));
-    setLoading(false);
+    setLoading(false); setReady(true);
   }, [orgId]);
 
   useEffect(() => { load(); }, [load]);
@@ -290,14 +293,14 @@ export default function TeamPage() {
       <Card>
         <h2 className="text-base font-extrabold">👤 {t('team.ownerRolesTitle')}</h2>
         <p className={`mb-3 text-sm ${ui.muted}`}>{t('team.ownerRolesHint')}</p>
-        <div className="flex flex-wrap gap-2">
+        {!ready ? <Skel className="h-9" /> : <div className="flex flex-wrap gap-2">
           {roles.filter((r) => r !== 'secretary' && r !== 'director').map((r) => (
             <button key={r} type="button" onClick={() => toggleOwnerRole(r)}
               className={`rounded-full border px-3 py-1.5 text-sm font-bold ${ownerRoles.includes(r) ? 'border-sky-600 bg-sky-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>
               {roleLabel(r)}
             </button>
           ))}
-        </div>
+        </div>}
       </Card>
 
       {full && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitUsers')}</p>}
@@ -395,8 +398,8 @@ export default function TeamPage() {
       )}
 
       <Card className="!p-0 overflow-hidden">
-        {loading ? (
-          <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+        {!ready ? (
+          <div className="space-y-3 p-5"><Skel className="h-14" /><Skel className="h-14" /><Skel className="h-14" /></div>
         ) : rows.length === 0 ? (
           <p className={`p-5 text-sm ${ui.muted}`}>{t('team.empty')}</p>
         ) : (

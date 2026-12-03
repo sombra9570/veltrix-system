@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
@@ -17,10 +18,11 @@ export default function InvitePage() {
   const isStreet = !!overview?.street;
   const [d, setD] = useState<Data | null>(null);
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     if (!orgId) return;
-    try { setD(await rpc<Data>('my_referrals', { p_org: orgId })); } catch { /* */ }
+    try { setD(await rpc<Data>('my_referrals', { p_org: orgId })); } catch { setFailed(true); }
   }, [orgId]);
   useEffect(() => { load(); }, [load]);
 
@@ -55,7 +57,7 @@ export default function InvitePage() {
             ))}
           </ol>
           {!isStreet && <p className="rounded-xl bg-amber-50 p-3 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">⚠️ {t('ref.rulePlan')}</p>}
-          {d && (
+          {!d ? (failed ? null : <Skel className="h-40" />) : (
             <>
               <div>
                 <label className={ui.label}>{t('ref.yourLink')}</label>

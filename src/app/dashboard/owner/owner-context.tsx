@@ -322,7 +322,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
         banner={banner}
       >
         {/* La franja del plan va siempre al pie, debajo de la pantalla: no sube y baja mientras carga cada pantalla */}
-        <div className="min-h-[calc(100dvh-9rem)]">{children}</div>
+        <div className="min-h-[calc(100dvh-5.5rem)]">{children}</div>
         {o && (
           <Link href="/dashboard/owner/plan"
             className="mt-8 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs text-slate-500 hover:border-blue-300 dark:border-slate-800">
