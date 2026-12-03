@@ -180,8 +180,8 @@ export function ChatScreen() {
           <h1 className="text-lg font-extrabold">💬 {t('chat.title')}</h1>
           <button type="button" onClick={() => setPicking(!picking)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>+ {t('chat.new')}</button>
         </div>
-        {!loadingList && days !== null && <p className={`border-b border-slate-200 p-3 text-xs ${ui.muted} dark:border-slate-800`}>ℹ️ {t('chat.retention', { n: days })}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto">
+          {!loadingList && days !== null && <p className={`border-b border-slate-200 p-3 text-xs ${ui.muted} dark:border-slate-800`}>ℹ️ {t('chat.retention', { n: days })}</p>}
           {loadingList ? (
             <div className="space-y-2 p-3"><Skel className="h-12" /><Skel className="h-12" /><Skel className="h-12" /></div>
           ) : picking ? (
