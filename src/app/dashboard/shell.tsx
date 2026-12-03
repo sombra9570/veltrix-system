@@ -16,6 +16,7 @@ import type { DictKey } from '../i18n/es';
 import { useLive } from './live';
 import { AiBubble } from './ia-bubble';
 import { IconBack, IconMenu } from '../icons';
+import { FitText } from './fit';
 
 /** Un ítem del menú puede pedir uno o varios módulos ("a,b" = basta con uno) */
 export const navHas = (modules: string[] | null, need?: string) =>
@@ -202,7 +203,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30">
-        <header className="relative z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] dark:border-slate-800 dark:bg-slate-950">
+        <header className="relative z-20 flex items-center gap-2 border-b border-slate-200 bg-white px-4 pb-3 sm:gap-3 pt-[calc(0.75rem+env(safe-area-inset-top))] dark:border-slate-800 dark:bg-slate-950">
           <button
             type="button"
             onClick={() => setOpen(true)}
@@ -219,10 +220,11 @@ export function AppShell({
           {(brand?.logo || brand?.logo_dark) && !slot?.title && <span className="relative h-10 w-14 shrink-0 desk:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={56} fit /></span></span>}
           <button type="button" onClick={slot?.onTitle} disabled={!slot?.onTitle}
             className={`min-w-0 text-left ${slot ? '' : 'desk:hidden'} ${slot?.onTitle ? 'cursor-pointer' : 'cursor-default'}`}>
-            <span className="block truncate text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? shownName}</span>
-            {slot?.subtitle && <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">{slot.subtitle}</span>}
+            {/* Si el nombre no cabe, la letra se achica un poco antes de cortarse con "…" */}
+            <FitText min={12} className="text-ellipsis text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? shownName}</FitText>
+            {slot?.subtitle && <FitText min={11} className="text-ellipsis text-[11px] text-slate-500 dark:text-slate-400">{slot.subtitle}</FitText>}
           </button>
-          <div className="ml-auto flex items-center gap-2 rtl:ml-0 rtl:mr-auto">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 rtl:ml-0 rtl:mr-auto">
             {slot?.extra}
             <div className="hidden sm:block"><RegionSelectors /></div>
             <StoreOrdersBell />
