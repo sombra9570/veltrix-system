@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
 import { Card, useHeaderSlot } from '../../shell';
+import { useScrollMemory } from '../../scroll-memory';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -53,6 +54,7 @@ function SupervisorScreen() {
     finally { setBusy(false); }
   };
 
+  useScrollMemory(`${sid}|${screen}`);
   if (sup === undefined) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
   if (sup === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('rt.notFound')}</p></Card>;
 

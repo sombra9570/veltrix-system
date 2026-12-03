@@ -1,5 +1,5 @@
 'use client';
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 
 /**
  * Desplazamiento de las pantallas internas (lista → cliente → cuenta…):
@@ -29,4 +29,17 @@ export function useScrollMemory(key: string, box?: RefObject<HTMLElement | null>
     target.addEventListener('scroll', onScroll, { passive: true });
     return () => target.removeEventListener('scroll', onScroll);
   }, [key, box]);
+}
+
+/**
+ * true en pantalla ancha de computador (lista y detalle lado a lado). Ahí abrir un detalle no mueve la página;
+ * en celular el detalle reemplaza a la lista y sí empieza arriba.
+ */
+export function useDesk() {
+  const q = '(min-width: 900px) and (orientation: landscape)';
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(q); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
+    () => window.matchMedia(q).matches,
+    () => false,
+  );
 }

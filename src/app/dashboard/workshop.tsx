@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../lib/supabase';
 import { Card } from './shell';
+import { useDesk, useScrollMemory } from './scroll-memory';
 import { ui } from '../site-header';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
@@ -79,6 +80,9 @@ export function WorkshopScreen() {
   const orders = useMemo(() => (board?.orders ?? []).filter((o) =>
     filter === 'open' ? !['delivered', 'cancelled'].includes(o.status) : o.status === filter), [board, filter]);
 
+  // En celular la orden reemplaza a la lista: empieza arriba y al cerrarla se vuelve al mismo punto
+  const desk = useDesk();
+  useScrollMemory(!desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
   if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 

@@ -1,6 +1,7 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Card } from './shell';
+import { useScrollMemory } from './scroll-memory';
 import { ui } from '../site-header';
 import { useT } from '../i18n';
 import { money } from './format';
@@ -92,6 +93,7 @@ export function ReportsHub({ items, mode }: { items: FeedItem[] | null; mode: 'a
     return [...g.values()].sort((a, b) => (a.last.at < b.last.at ? 1 : -1));
   }, [sup]);
 
+  useScrollMemory(open ? `o${open.id}` : typeof view === 'string' ? view : `r${view.route}`);
   if (open) return <Detail it={open} onBack={() => setOpen(null)} />;
   if (mode === 'list') return <ReportsFeed items={items} onOpen={setOpen} />;
   const back = <button type="button" onClick={() => setView('home')} className={`${ui.btnGhost} !py-2 text-sm`}>← {t('common.back')}</button>;

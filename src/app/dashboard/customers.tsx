@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card } from './shell';
+import { useDesk, useScrollMemory } from './scroll-memory';
 import { ui } from '../site-header';
 import { usePaged, ShowMore } from './paged';
 import { useT } from '../i18n';
@@ -165,6 +166,9 @@ export function CustomersScreen() {
   };
 
   const paged = usePaged(rows, 30, rows);
+  // En celular la ficha reemplaza a la lista: empieza arriba y al cerrarla se vuelve al mismo cliente de la lista
+  const desk = useDesk();
+  useScrollMemory(!desk && detail ? `d${detail.customer.id}` : 'list');
   if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 

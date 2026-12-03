@@ -4,6 +4,7 @@ import './globals.css';
 import { LanguageProvider } from './language-selector';
 import { LangSync } from './i18n';
 import { PwaRegister, NoZoom, SplashHide } from './pwa';
+import { FitGuard } from './fit-guard';
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -98,6 +99,7 @@ export default function RootLayout({
           <PwaRegister />
           <SplashHide />
           <NoZoom />
+          <FitGuard />
           {/* Franja bajo el reloj y la batería del iPhone (app instalada): siempre oscura para que se lean */}
           <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[env(safe-area-inset-top)] bg-white dark:bg-slate-950" />
           {children}
