@@ -27,7 +27,7 @@ const LAST = STEP_KEYS.length - 1;
 function Choice({ on, onClick, children, soft = false }: { on: boolean; onClick: () => void; children: React.ReactNode; soft?: boolean }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold cursor-pointer transition ${
+      className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold cursor-pointer transition short:py-2 ${
         on ? 'border-blue-600 bg-blue-600 text-white' : soft ? 'border-dashed border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300' : 'border-slate-300 hover:border-slate-400 dark:border-slate-700'}`}>
       {on ? '✓ ' : ''}{children}
     </button>
@@ -37,8 +37,8 @@ function Choice({ on, onClick, children, soft = false }: { on: boolean; onClick:
 function TriRow({ q, value, onChange, unsureLabel }: { q: string; value: Tri | null; onChange: (v: Tri) => void; unsureLabel: string }) {
   const qq = useQ();
   return (
-    <div className="mt-5 first:mt-0">
-      <h3 className="text-base font-bold">{q}</h3>
+    <div className="mt-5 first:mt-0 short:mt-3">
+      <h3 className="text-base font-bold short:text-sm">{q}</h3>
       <div className="mt-2 grid grid-cols-3 gap-2">
         <Choice on={value === 'yes'} onClick={() => onChange('yes')}>{qq('yes')}</Choice>
         <Choice on={value === 'no'} onClick={() => onChange('no')}>{qq('no')}</Choice>
@@ -123,6 +123,8 @@ export default function RegistroPage() {
   const changeCountry = useCountryChange();
 
   const [step, setStep] = useState(0);
+  // Cada paso se muestra en pantallas de una pregunta: todo cabe en el celular sin deslizar
+  const [part, setPart] = useState(0);
   const [helpMode, setHelpMode] = useState<null | 'auto' | 'manual'>(null);
 
   // 1) Qué vende, cuántos negocios y sucursales
@@ -233,6 +235,37 @@ export default function RegistroPage() {
   };
   const setGuideFor = (i: number, g: Group | 'ask' | null) => setGuide((p) => { const n = [...p]; while (n.length <= i) n.push(null); n[i] = g; return n; });
 
+  type Part = { key: 'sells' | 'biz' | 'team' | 'rubro' | 'branches' | 'specifics' | 'roles' | 'extras' | 'summary' | 'company' | 'owner'; i: number };
+  const partsOf = (s0: number): Part[] => {
+    if (s0 === 0) return streetOnly ? [{ key: 'sells', i: 0 }] : [{ key: 'sells', i: 0 }, { key: 'biz', i: 0 }];
+    if (s0 === 1) return [{ key: 'team', i: 0 }];
+    if (s0 === 2) return Array.from({ length: nBiz }, (_, i): Part[] => (streetOnly ? [{ key: 'rubro', i }] : [{ key: 'rubro', i }, { key: 'branches', i }])).flat();
+    if (s0 === 3) {
+      const ps: Part[] = [];
+      if (showTables || showDelivery || showCredit) ps.push({ key: 'specifics', i: 0 });
+      if (!solo && allowedRoles.length > 0) ps.push({ key: 'roles', i: 0 });
+      ps.push({ key: 'extras', i: 0 });
+      return ps;
+    }
+    if (s0 === 4) return [{ key: 'summary', i: 0 }];
+    return [{ key: 'company', i: 0 }, { key: 'owner', i: 0 }];
+  };
+  const parts = partsOf(step);
+  const pi = Math.min(part, parts.length - 1);
+  const cur = parts[pi];
+  const partError = (pp: Part): string => {
+    switch (pp.key) {
+      case 'sells': return sells ? '' : qq('val.sells');
+      case 'biz': return bizCount ? '' : qq('val.biz');
+      case 'rubro': return catsOf(pp.i).length || rubroUnsure[pp.i] ? '' : qq('rubro.missing');
+      case 'branches': return bizBranches[pp.i] ? '' : qq('val.br');
+      case 'specifics': return (showTables && !tables) || (showDelivery && !delivery) || (showCredit && !credit) ? qq('det.missing') : '';
+      case 'extras': return !invoice || wantAi === null ? qq('det.missing') : '';
+      case 'company': return !compName.trim() ? t('val.companyName') : !taxId.trim() ? t('val.taxId', { taxId: country.taxIdName }) : '';
+      default: return '';
+    }
+  };
+
   const stepError = (): string => {
     if (step === 0) {
       if (!sells) return qq('val.sells');
@@ -259,12 +292,20 @@ export default function RegistroPage() {
   };
 
   const next = async () => {
+    // Pantalla intermedia del paso: se revisa su pregunta y se pasa a la siguiente
+    if (pi < parts.length - 1) {
+      const m = partError(cur);
+      setError(m);
+      if (!m) setPart(pi + 1);
+      return;
+    }
     const msg = stepError();
     setError(msg);
     if (msg) return;
     if (step < LAST) {
       // Muchas dudas, o ningún rubro claro: lo atendemos en persona en vez de armarle algo que no necesita
       if (step <= 3 && (unsureList.length >= UNSURE_LIMIT || (step >= 2 && allCats.length === 0))) { setHelpMode('auto'); return; }
+      setPart(0);
       return setStep(step + 1);
     }
 
@@ -296,7 +337,13 @@ export default function RegistroPage() {
     if (ok) router.push('/dashboard/owner');
   };
 
-  const back = () => { setError(''); setStep(Math.max(0, step - 1)); };
+  const back = () => {
+    setError('');
+    if (pi > 0) { setPart(pi - 1); return; }
+    const ps = Math.max(0, step - 1);
+    setStep(ps);
+    setPart(Math.max(0, partsOf(ps).length - 1));
+  };
 
   // Alguien con sesión abierta no debe registrar otra empresa sin salir primero
   if (loaded && session) {
@@ -317,18 +364,21 @@ export default function RegistroPage() {
   const sellsOpts: { id: Sells; icon: string }[] = [{ id: 'products', icon: '📦' }, { id: 'services', icon: '🛠️' }, { id: 'both', icon: '🔀' }];
   const visibleCats = categoriesFor(sells);
 
+  // Iconos de los grupos de rubros (primera elección de la pantalla de rubro)
+  const GROUP_ICON: Record<Group, string> = { gastronomy: '🍽️', commerce: '🛒', distribution: '🚚', workshop: '🔧', care: '💆', lending: '💰', lodging: '🏨', transport: '🚌' };
+
   return (
     <main className="flex min-h-dvh flex-col">
       <SiteHeader showAuthButtons={false} />
 
-      <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-3 short:py-2 tiny:py-1.5 sm:py-10">
         <div className="text-center">
-          <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+          <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold tiny:hidden text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
             {t('reg.badge')}
           </span>
-          <h1 className="mt-4 text-2xl font-extrabold sm:text-3xl">{t('reg.title')}</h1>
+          <h1 className="mt-2 text-xl font-extrabold short:hidden sm:mt-4 sm:text-3xl">{t('reg.title')}</h1>
           {referred && (
-            <p className="mx-auto mt-3 max-w-md rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+            <p className="mx-auto mt-2 max-w-md rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
               🎁 {t('ref.invitedBanner')}
             </p>
           )}
@@ -336,7 +386,7 @@ export default function RegistroPage() {
 
         {!helpMode && (
           <>
-            <ol className="mt-8 grid grid-cols-6 gap-1.5">
+            <ol className="mt-3 grid grid-cols-6 gap-1.5 short:mt-2 sm:mt-8">
               {STEP_KEYS.map((s, i) => (
                 <li key={s}>
                   <div className={`h-1.5 rounded-full ${i <= step ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-800'}`} />
@@ -344,191 +394,211 @@ export default function RegistroPage() {
                 </li>
               ))}
             </ol>
-            <p className="mt-2 text-xs font-semibold text-blue-600 sm:hidden dark:text-blue-400">{step + 1}/{STEP_KEYS.length} · {qq(STEP_KEYS[step])}</p>
+            <p className="mt-1.5 text-xs font-semibold text-blue-600 short:mt-1 sm:hidden dark:text-blue-400">{step + 1}/{STEP_KEYS.length} · {qq(STEP_KEYS[step])}</p>
           </>
         )}
 
-        <section className={`mt-6 rounded-2xl p-4 sm:p-6 ${ui.card}`}>
+        <section className={`mt-3 flex flex-1 flex-col rounded-2xl p-4 short:mt-2 short:p-3 sm:mt-6 sm:flex-none sm:p-6 ${ui.card}`}>
           {helpMode && <HelpForm auto={helpMode === 'auto'} answers={quizAnswers()} onBack={() => setHelpMode(null)} />}
 
-          {!helpMode && step === 0 && (
+          <div className="flex-1">
+          {!helpMode && cur.key === 'sells' && (
             <>
-              <h2 className="text-lg font-bold">{qq('sells.q')}</h2>
-              <p className={`text-sm ${ui.muted}`}>{qq('sells.hint')}</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <h2 className="text-lg font-bold short:text-base">{qq('sells.q')}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{qq('sells.hint')}</p>
+              <div className="mt-3 grid gap-2 sm:mt-4 sm:grid-cols-3 sm:gap-3">
                 {sellsOpts.map((o) => (
                   <button key={o.id} type="button" aria-pressed={sells === o.id} onClick={() => { setSells(o.id); setError(''); }}
-                    className={`rounded-2xl border p-4 text-left transition cursor-pointer ${sells === o.id ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500/30 dark:bg-blue-950/40' : 'border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500'}`}>
-                    <p className="text-2xl">{o.icon}</p>
-                    <p className="mt-2 font-bold">{qq(`sells.${o.id}` as QKey)}</p>
-                    <p className={`mt-1 text-xs ${ui.muted}`}>{qq(`sells.${o.id}.d` as QKey)}</p>
+                    className={`flex items-center gap-3 rounded-2xl border p-3 text-left transition cursor-pointer short:p-2 sm:block sm:p-4 ${sells === o.id ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-500/30 dark:bg-blue-950/40' : 'border-slate-200 hover:border-slate-400 dark:border-slate-700 dark:hover:border-slate-500'}`}>
+                    <span className="block shrink-0 text-2xl">{o.icon}</span>
+                    <span className="block min-w-0">
+                      <span className="block font-bold sm:mt-2">{qq(`sells.${o.id}` as QKey)}</span>
+                      <span className={`mt-0.5 block text-xs tiny:hidden sm:mt-1 ${ui.muted}`}>{qq(`sells.${o.id}.d` as QKey)}</span>
+                    </span>
                   </button>
                 ))}
               </div>
-              <div className="mt-3"><Choice on={sells === 'unsure'} soft onClick={() => { setSells('unsure'); setError(''); }}>{qq('unsure')}</Choice></div>
+              <div className="mt-2 sm:mt-3"><Choice on={sells === 'unsure'} soft onClick={() => { setSells('unsure'); setError(''); }}>{qq('unsure')}</Choice></div>
+            </>
+          )}
 
-              {!streetOnly && (<>
-              <h2 className="mt-8 text-lg font-bold">{qq('biz.q')}</h2>
-              <p className={`text-sm ${ui.muted}`}>{qq('biz.hint')}</p>
+          {!helpMode && cur.key === 'biz' && (
+            <>
+              <h2 className="text-lg font-bold short:text-base">{qq('biz.q')}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{qq('biz.hint')}</p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {(['1', '2', '3'] as const).map((v) => <Choice key={v} on={bizCount === v} onClick={() => { setBizCount(v); setError(''); }}>{qq(`biz.${v}` as QKey)}</Choice>)}
               </div>
               <div className="mt-2"><Choice on={bizCount === 'unsure'} soft onClick={() => { setBizCount('unsure'); setError(''); }}>{qq('unsure')}</Choice></div>
-              </>)}
             </>
           )}
 
-          {!helpMode && step === 2 && (
-            <>
-              {Array.from({ length: nBiz }, (_, i) => {
-                const sel = catsOf(i);
-                const taken = new Set(Array.from({ length: nBiz }, (_, j) => (j === i ? [] : catsOf(j))).flat());
-                const g = guide[i] ?? null;
-                const pool = visibleCats.filter((c) => !taken.has(c.id) && (g && g !== 'ask' ? groupsOf(c.id).includes(g) : true));
-                const groupIds = g && g !== 'ask' ? [g] : GROUPS.filter((gg) => pool.some((c) => primaryGroup(c.id) === gg));
-                return (
-                  <div key={i} className={i > 0 ? 'mt-8 border-t border-slate-200 pt-6 dark:border-slate-800' : ''}>
-                    <h2 className="text-lg font-bold">{nBiz === 1 ? qq('rubro.q1') : qq('rubro.qn', { n: i + 1 })}</h2>
-                    <p className={`text-sm ${ui.muted}`}>{nBiz === 1 ? qq('rubro.hint1') : qq('rubro.hintn')}</p>
+          {!helpMode && cur.key === 'rubro' && (() => {
+            const i = cur.i;
+            const sel = catsOf(i);
+            const taken = new Set(Array.from({ length: nBiz }, (_, j) => (j === i ? [] : catsOf(j))).flat());
+            const g = guide[i] ?? null;
+            const free = visibleCats.filter((c) => !taken.has(c.id));
+            const pool = free.filter((c) => (g && g !== 'ask' ? groupsOf(c.id).includes(g) : true));
+            const groupsAvail = GROUPS.filter((gg) => free.some((c) => groupsOf(c.id).includes(gg)));
+            return (
+              <>
+                <h2 className="text-lg font-bold short:text-base">{nBiz === 1 ? qq('rubro.q1') : qq('rubro.qn', { n: i + 1 })}</h2>
+                <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{nBiz === 1 ? qq('rubro.hint1') : qq('rubro.hintn')}</p>
 
-                    {g === 'ask' ? (
-                      <div className="mt-4">
-                        <p className="font-semibold">{qq('rubro.guideQ')}</p>
-                        <p className={`text-sm ${ui.muted}`}>{qq('rubro.guideHint')}</p>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {ACTIVITIES.map((a) => <Choice key={a.id} on={false} onClick={() => setGuideFor(i, a.group)}>{qq(`a.${a.id}` as QKey)}</Choice>)}
-                        </div>
-                        <button type="button" onClick={() => setGuideFor(i, null)} className="mt-3 text-sm font-semibold text-blue-600 underline cursor-pointer dark:text-blue-400">{qq('rubro.guideBack')}</button>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="mt-4 space-y-4">
-                          {groupIds.map((gg) => {
-                            const items = pool.filter((c) => (g ? true : primaryGroup(c.id) === gg));
-                            if (!items.length) return null;
-                            return (
-                              <div key={gg}>
-                                <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{qq(`g.${gg}` as QKey)}</p>
-                                <div className="mt-2 flex flex-wrap gap-2">
-                                  {items.map((c) => {
-                                    const on = sel.includes(c.id);
-                                    const ok = canJoin(sel, c.id) || (c.id === STREET && !sel.some(isStreet));
-                                    return (
-                                      <button key={c.id} type="button" disabled={!ok} aria-pressed={on} title={ok ? undefined : qq('rubro.lock')} onClick={() => toggleCat(i, c.id)}
-                                        className={`rounded-full border px-3.5 py-2 text-sm font-semibold transition ${on ? 'border-blue-500 bg-blue-600 text-white cursor-pointer' : ok ? 'border-slate-300 text-slate-700 hover:border-slate-400 cursor-pointer dark:border-slate-700 dark:text-slate-300' : 'border-slate-200 text-slate-400 opacity-45 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'}`}>
-                                        {on ? '✓ ' : ''}{c.icon} {t(catKey(c.id))}
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                        {pool.some((c) => c.id === STREET) && (
-                          <p className={`mt-3 text-xs ${ui.muted}`}>ℹ️ {qq('rubro.streetOnly')}</p>
-                        )}
-                        {sel.length > 0 && !sel.some(isStreet) && sel.length < pool.length && pool.some((c) => !canJoin(sel, c.id)) && (
-                          <p className={`mt-3 text-xs ${ui.muted}`}>🔒 {qq('rubro.lock')}</p>
-                        )}
-                        {sel.length > 0 && (
-                          <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs dark:border-emerald-500/30 dark:bg-emerald-500/10">
-                            <p className="font-bold text-emerald-700 dark:text-emerald-300">{qq('rubro.picked')}</p>
-                            <p className="mt-1 text-emerald-800 dark:text-emerald-200">{modulesFor(sel, sp).map((m) => t(modKey(m))).join(' · ')}</p>
-                          </div>
-                        )}
-                        {sel.length === 0 && (
-                          <div className="mt-4 flex flex-wrap gap-2">
-                            <Choice on={false} soft onClick={() => setGuideFor(i, 'ask')}>🧭 {qq('rubro.dontKnow')}</Choice>
-                            <Choice on={!!rubroUnsure[i]} soft onClick={() => setUnsureRubro(i)}>{qq('unsure')}</Choice>
-                          </div>
-                        )}
-                      </>
-                    )}
-                    {!streetOnly && (
-                      <div className="mt-6">
-                        <h3 className="text-base font-bold">{nBiz === 1 ? qq('br.q') : qq('br.qn', { n: i + 1 })}</h3>
-                        <p className={`text-sm ${ui.muted}`}>{nBiz === 1 ? qq('br.hint') : qq('br.hintn')}</p>
-                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                          {BRANCH_SIZES.map((z) => <Choice key={z.id} on={bizBranches[i] === z.id} onClick={() => { setBizBranches((p) => { const n = [...p]; while (n.length <= i) n.push(null); n[i] = z.id; return n; }); setError(''); }}>{t(`need.br.${z.id}` as DictKey)}</Choice>)}
-                        </div>
-                        <div className="mt-2"><Choice on={bizBranches[i] === 'unsure'} soft onClick={() => { setBizBranches((p) => { const n = [...p]; while (n.length <= i) n.push(null); n[i] = 'unsure'; return n; }); setError(''); }}>{qq('unsure')}</Choice></div>
+                {g === 'ask' ? (
+                  <div className="mt-3">
+                    <p className="font-semibold">{qq('rubro.guideQ')}</p>
+                    <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{qq('rubro.guideHint')}</p>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {ACTIVITIES.map((a) => <Choice key={a.id} on={false} onClick={() => setGuideFor(i, a.group)}>{qq(`a.${a.id}` as QKey)}</Choice>)}
+                    </div>
+                    <button type="button" onClick={() => setGuideFor(i, null)} className="mt-2 text-sm font-semibold text-blue-600 underline cursor-pointer dark:text-blue-400">{qq('rubro.guideBack')}</button>
+                  </div>
+                ) : g === null ? (
+                  /* Primero el grupo: así cada pantalla muestra pocas opciones y no hay que deslizar */
+                  <>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      {groupsAvail.map((gg) => {
+                        const n = sel.filter((id) => groupsOf(id).includes(gg)).length;
+                        return (
+                          <button key={gg} type="button" onClick={() => setGuideFor(i, gg)}
+                            className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-1.5 short:min-h-11 tiny:min-h-10 tiny:px-2 tiny:text-xs text-left text-sm font-semibold cursor-pointer transition ${n ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300' : 'border-slate-300 hover:border-slate-400 dark:border-slate-700'}`}>
+                            <span className="text-xl short:text-lg tiny:hidden">{GROUP_ICON[gg]}</span>
+                            <span className="min-w-0 leading-tight">{qq(`g.${gg}` as QKey)}{n ? ` · ✓ ${n}` : ''}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {sel.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs short:mt-2 short:p-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                        <p className="font-bold text-emerald-700 dark:text-emerald-300">{qq('rubro.picked')}</p>
+                        <p className="mt-1 text-emerald-800 dark:text-emerald-200">{sel.map((id) => t(catKey(id))).join(' · ')}</p>
                       </div>
                     )}
+                    {sel.length === 0 && (
+                      <div className="mt-3 grid grid-cols-2 gap-2 short:mt-2">
+                        <Choice on={false} soft onClick={() => setGuideFor(i, 'ask')}>🧭 {qq('rubro.dontKnow')}</Choice>
+                        <Choice on={!!rubroUnsure[i]} soft onClick={() => setUnsureRubro(i)}>{qq('unsure')}</Choice>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-3 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{GROUP_ICON[g]} {qq(`g.${g}` as QKey)}</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {pool.map((c) => {
+                        const on = sel.includes(c.id);
+                        const ok = canJoin(sel, c.id) || (c.id === STREET && !sel.some(isStreet));
+                        return (
+                          <button key={c.id} type="button" disabled={!ok} aria-pressed={on} title={ok ? undefined : qq('rubro.lock')} onClick={() => toggleCat(i, c.id)}
+                            className={`rounded-full border px-3.5 py-2 text-sm font-semibold transition short:py-1.5 tiny:px-3 tiny:text-xs ${on ? 'border-blue-500 bg-blue-600 text-white cursor-pointer' : ok ? 'border-slate-300 text-slate-700 hover:border-slate-400 cursor-pointer dark:border-slate-700 dark:text-slate-300' : 'border-slate-200 text-slate-400 opacity-45 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'}`}>
+                            {on ? '✓ ' : ''}{c.icon} {t(catKey(c.id))}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {pool.some((c) => c.id === STREET) && <p className={`mt-2 text-xs ${ui.muted}`}>ℹ️ {qq('rubro.streetOnly')}</p>}
+                    {sel.length > 0 && !sel.some(isStreet) && pool.some((c) => !canJoin(sel, c.id) && !sel.includes(c.id)) && (
+                      <p className={`mt-2 text-xs ${ui.muted}`}>🔒 {qq('rubro.lock')}</p>
+                    )}
+                    {sel.length > 0 && (
+                      <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-xs short:mt-2 short:p-2 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                        <p className="font-bold text-emerald-700 dark:text-emerald-300">{qq('rubro.picked')}</p>
+                        <p className="mt-1 text-emerald-800 dark:text-emerald-200">{modulesFor(sel, sp).map((m) => t(modKey(m))).join(' · ')}</p>
+                      </div>
+                    )}
+                    <button type="button" onClick={() => setGuideFor(i, null)} className="mt-3 text-sm font-semibold text-blue-600 underline cursor-pointer short:mt-2 short:text-xs dark:text-blue-400">← {qq('rubro.guideBack')}</button>
+                  </>
+                )}
+              </>
+            );
+          })()}
+
+          {!helpMode && cur.key === 'branches' && (
+            <>
+              <h2 className="text-lg font-bold short:text-base">{nBiz === 1 ? qq('br.q') : qq('br.qn', { n: cur.i + 1 })}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{nBiz === 1 ? qq('br.hint') : qq('br.hintn')}</p>
+              {nBiz > 1 && <p className="mt-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{catsOf(cur.i).map((c) => t(catKey(c))).join(' · ')}</p>}
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {BRANCH_SIZES.map((z) => <Choice key={z.id} on={bizBranches[cur.i] === z.id} onClick={() => { setBizBranches((p) => { const n = [...p]; while (n.length <= cur.i) n.push(null); n[cur.i] = z.id; return n; }); setError(''); }}>{t(`need.br.${z.id}` as DictKey)}</Choice>)}
+              </div>
+              <div className="mt-2"><Choice on={bizBranches[cur.i] === 'unsure'} soft onClick={() => { setBizBranches((p) => { const n = [...p]; while (n.length <= cur.i) n.push(null); n[cur.i] = 'unsure'; return n; }); setError(''); }}>{qq('unsure')}</Choice></div>
+            </>
+          )}
+
+          {!helpMode && cur.key === 'team' && (
+            <>
+              <h2 className="text-lg font-bold short:text-base">{qq('team.q')}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{qq('team.hint')}</p>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {TEAM_SIZES.map((z) => <Choice key={z.id} on={teamSize === z.id} onClick={() => { setTeamSize(z.id); setError(''); }}>{qq(`team.${z.id}` as QKey)}</Choice>)}
+              </div>
+              <div className="mt-2"><Choice on={teamSize === 'unsure'} soft onClick={() => { setTeamSize('unsure'); setError(''); }}>{qq('unsure')}</Choice></div>
+
+              {teamSize === 's0' && <p className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">🙋 {qq('team.solo')}</p>}
+              {(teamSize === 's1' || teamSize === 's2') && <p className="mt-4 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">💡 {qq('team.small')}</p>}
+            </>
+          )}
+
+          {!helpMode && cur.key === 'specifics' && (
+            <>
+              <h2 className="text-lg font-bold short:text-base">{qq('det.title')}</h2>
+              <div className="mt-3">
+                {showTables && <TriRow q={qq('det.tables')} value={tables} onChange={(v) => { setTables(v); setError(''); if (v === 'yes') addRoles(['waiter', 'kitchen'], hasRestaurant); if (v === 'no') dropRoles(['waiter']); }} unsureLabel={qq('unsure')} />}
+                {showDelivery && <TriRow q={qq('det.delivery')} value={delivery} onChange={(v) => { setDelivery(v); setError(''); if (v === 'yes') addRoles(['delivery'], (c) => hasRestaurant(c) || hasSales(c)); if (v === 'no') dropRoles(['delivery']); }} unsureLabel={qq('unsure')} />}
+                {showCredit && <TriRow q={qq('det.credit')} value={credit} onChange={(v) => { setCredit(v); setError(''); if (v === 'yes') addRoles(['collector'], hasSales); if (v === 'no') dropRoles(['collector']); }} unsureLabel={qq('unsure')} />}
+              </div>
+            </>
+          )}
+
+          {!helpMode && cur.key === 'roles' && (
+            <>
+              <h2 className="text-lg font-bold short:text-base">{qq('team.rolesQ')}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{qq('team.rolesHint')}</p>
+              {Array.from({ length: nBiz }, (_, i) => {
+                const list = allowedFor(i);
+                if (!list.length) return null;
+                return (
+                  <div key={i} className="mt-3">
+                    {nBiz > 1 && <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{qq('biz.name', { n: i + 1 })} · {catsOf(i).map((c) => t(catKey(c))).join(' · ')}</p>}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {list.map((r) => {
+                        const on = shownBy(i).includes(r);
+                        return (
+                          <button key={r} type="button" aria-pressed={on} onClick={() => toggleRole(i, r)}
+                            className={`rounded-full border px-3 py-1.5 text-sm font-semibold cursor-pointer ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>
+                            {on ? '✓ ' : ''}{t(`role.${r}` as DictKey)}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })}
             </>
           )}
 
-          {!helpMode && step === 1 && (
+          {!helpMode && cur.key === 'extras' && (
             <>
-              <h2 className="text-lg font-bold">{qq('team.q')}</h2>
-              <p className={`text-sm ${ui.muted}`}>{qq('team.hint')}</p>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {TEAM_SIZES.map((z) => <Choice key={z.id} on={teamSize === z.id} onClick={() => { setTeamSize(z.id); setError(''); }}>{qq(`team.${z.id}` as QKey)}</Choice>)}
+              <h3 className="text-base font-bold">{qq('det.invoice')}</h3>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <Choice on={invoice === 'yes'} onClick={() => { setInvoice('yes'); setError(''); }}>{qq('yes')}</Choice>
+                <Choice on={invoice === 'no'} onClick={() => { setInvoice('no'); setError(''); }}>{qq('no')}</Choice>
+                <Choice on={invoice === 'later'} soft onClick={() => { setInvoice('later'); setError(''); }}>{qq('later')}</Choice>
               </div>
-              <div className="mt-2"><Choice on={teamSize === 'unsure'} soft onClick={() => { setTeamSize('unsure'); setError(''); }}>{qq('unsure')}</Choice></div>
 
-              {teamSize === 's0' && <p className="mt-6 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">🙋 {qq('team.solo')}</p>}
-              {(teamSize === 's1' || teamSize === 's2') && <p className="mt-6 rounded-xl border border-blue-300 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200">💡 {qq('team.small')}</p>}
+              <h3 className="mt-5 text-base font-bold short:mt-3">{qq('det.ai')}</h3>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Choice on={wantAi === true} onClick={() => { setWantAi(true); setError(''); }}>{qq('aiyes')}</Choice>
+                <Choice on={wantAi === false} onClick={() => { setWantAi(false); setError(''); }}>{qq('aino')}</Choice>
+              </div>
+              <p className={`mt-5 rounded-xl border border-slate-200 p-3 text-sm short:mt-3 short:p-2 short:text-xs dark:border-slate-800 ${ui.muted}`}>💬 {solo ? t('need.chatSolo') : t('need.chatTeam')}</p>
             </>
           )}
-
-          {!helpMode && step === 3 && (
+          {!helpMode && cur.key === 'summary' && (
             <>
-              <h2 className="text-lg font-bold">{qq('det.title')}</h2>
-              <div className="mt-4">
-                {showTables && <TriRow q={qq('det.tables')} value={tables} onChange={(v) => { setTables(v); setError(''); if (v === 'yes') addRoles(['waiter', 'kitchen'], hasRestaurant); if (v === 'no') dropRoles(['waiter']); }} unsureLabel={qq('unsure')} />}
-                {showDelivery && <TriRow q={qq('det.delivery')} value={delivery} onChange={(v) => { setDelivery(v); setError(''); if (v === 'yes') addRoles(['delivery'], (c) => hasRestaurant(c) || hasSales(c)); if (v === 'no') dropRoles(['delivery']); }} unsureLabel={qq('unsure')} />}
-                {showCredit && <TriRow q={qq('det.credit')} value={credit} onChange={(v) => { setCredit(v); setError(''); if (v === 'yes') addRoles(['collector'], hasSales); if (v === 'no') dropRoles(['collector']); }} unsureLabel={qq('unsure')} />}
-              {!solo && allowedRoles.length > 0 && (
-                <>
-                  <h2 className="mt-6 text-lg font-bold">{qq('team.rolesQ')}</h2>
-                  <p className={`text-sm ${ui.muted}`}>{qq('team.rolesHint')}</p>
-                  {Array.from({ length: nBiz }, (_, i) => {
-                    const list = allowedFor(i);
-                    if (!list.length) return null;
-                    return (
-                      <div key={i} className="mt-3">
-                        {nBiz > 1 && <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{qq('biz.name', { n: i + 1 })} · {catsOf(i).map((c) => t(catKey(c))).join(' · ')}</p>}
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {list.map((r) => {
-                            const on = shownBy(i).includes(r);
-                            return (
-                              <button key={r} type="button" aria-pressed={on} onClick={() => toggleRole(i, r)}
-                                className={`rounded-full border px-3 py-1.5 text-sm font-semibold cursor-pointer ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>
-                                {on ? '✓ ' : ''}{t(`role.${r}` as DictKey)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </>
-              )}
-
-                <h3 className="mt-5 text-base font-bold first:mt-0">{qq('det.invoice')}</h3>
-                <div className="mt-2 grid grid-cols-3 gap-2">
-                  <Choice on={invoice === 'yes'} onClick={() => { setInvoice('yes'); setError(''); }}>{qq('yes')}</Choice>
-                  <Choice on={invoice === 'no'} onClick={() => { setInvoice('no'); setError(''); }}>{qq('no')}</Choice>
-                  <Choice on={invoice === 'later'} soft onClick={() => { setInvoice('later'); setError(''); }}>{qq('later')}</Choice>
-                </div>
-
-                <h3 className="mt-5 text-base font-bold">{qq('det.ai')}</h3>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Choice on={wantAi === true} onClick={() => { setWantAi(true); setError(''); }}>{qq('aiyes')}</Choice>
-                  <Choice on={wantAi === false} onClick={() => { setWantAi(false); setError(''); }}>{qq('aino')}</Choice>
-                </div>
-              </div>
-              <p className={`mt-6 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800 ${ui.muted}`}>💬 {solo ? t('need.chatSolo') : t('need.chatTeam')}</p>
-            </>
-          )}
-
-          {!helpMode && step === 4 && (
-            <>
-              <h2 className="text-lg font-bold">{qq('sum.title')}</h2>
+              <h2 className="text-lg font-bold short:text-base">{qq('sum.title')}</h2>
               <div className="mt-3 space-y-3 text-sm">
                 {Array.from({ length: nBiz }, (_, i) => (
                   <div key={i} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
@@ -585,16 +655,16 @@ export default function RegistroPage() {
             </>
           )}
 
-          {!helpMode && step === LAST && (
+          {!helpMode && cur.key === 'company' && (
             <>
-              <h2 className="text-lg font-bold">{t('reg.companyData')}</h2>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+              <h2 className="text-lg font-bold short:text-base">{t('reg.companyData')}</h2>
+              <div className="mt-3 grid grid-cols-2 gap-3 short:gap-2">
+                <div className="col-span-2">
                   <label className={ui.label}>{t('reg.companyName')}</label>
                   <input className={ui.input} value={compName} onChange={(e) => setCompName(e.target.value)}
                     placeholder={t('reg.companyNamePh')} />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className={ui.label}>{t('common.country')}</label>
                   <select className={ui.input} value={country.code}
                     onChange={(e) => changeCountry(e.target.value as CountryCode)}>
@@ -603,28 +673,28 @@ export default function RegistroPage() {
                     ))}
                   </select>
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className={ui.label}>{t('reg.taxIdRequired', { taxId: country.taxIdName })} *</label>
                   <input className={ui.input} required value={taxId} onChange={(e) => setTaxId(e.target.value)}
                     placeholder={t('reg.taxIdPh', { taxId: country.taxIdName })} />
                 </div>
               </div>
-              <p className={`mt-3 text-xs ${ui.muted}`}>
+              <p className={`mt-3 text-xs short:mt-2 ${ui.muted}`}>
                 {t('reg.currencyInfo', { currency: country.currency, taxName: country.taxName, taxRate: country.taxRate })}
               </p>
             </>
           )}
 
-          {!helpMode && step === LAST && (
+          {!helpMode && cur.key === 'owner' && (
             <>
-              <h2 className="mt-8 text-lg font-bold">{t('reg.ownerTitle')}</h2>
-              <p className={`text-sm ${ui.muted}`}>{t('reg.ownerHint')}</p>
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
+              <h2 className="text-lg font-bold short:text-base">{t('reg.ownerTitle')}</h2>
+              <p className={`text-sm short:text-xs short:leading-snug tiny:hidden ${ui.muted}`}>{t('reg.ownerHint')}</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 short:gap-2">
+                <div className="col-span-2">
                   <label className={ui.label}>{t('reg.ownerName')}</label>
                   <input className={ui.input} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} autoComplete="name" />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <label className={ui.label}>{t('common.email')}</label>
                   <input className={ui.input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
                 </div>
@@ -646,8 +716,8 @@ export default function RegistroPage() {
             </div>
           )}
 
-          {!helpMode && step === LAST && (
-            <label className={`mt-5 flex cursor-pointer items-start gap-2 text-xs ${ui.muted}`}>
+          {!helpMode && cur.key === 'owner' && (
+            <label className={`mt-4 flex cursor-pointer items-start gap-2 text-xs short:mt-2 ${ui.muted}`}>
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {t('legal.acceptCheck')} (
@@ -658,27 +728,30 @@ export default function RegistroPage() {
             </label>
           )}
 
+          </div>
+
           {!helpMode && (
             <>
-              <div className="mt-6 flex items-center justify-between gap-3">
+              <div className="mt-5 flex items-center justify-between gap-3 short:mt-3 tiny:mt-2">
                 {step > 0 ? (
                   <button type="button" onClick={back} className={ui.btnGhost}>{qq('btn.back')}</button>
                 ) : (
                   <Link href="/ingresar" className={`text-xs font-semibold ${ui.muted} hover:underline`}>{t('reg.haveAccount')}</Link>
                 )}
                 <button type="button" onClick={next} disabled={busy} className={ui.btnPrimary}>
-                  {busy ? t('reg.creating') : step === LAST ? t('reg.create') : qq('btn.next')}
+                  {busy ? t('reg.creating') : step === LAST && pi === parts.length - 1 ? t('reg.create') : qq('btn.next')}
                 </button>
               </div>
-              <p className="mt-5 text-center">
-                <button type="button" onClick={() => setHelpMode('manual')} className="text-sm font-semibold text-blue-600 underline cursor-pointer dark:text-blue-400">🤝 {qq('help.link')}</button>
+              <p className="mt-3 text-center short:mt-2 tiny:mt-1 sm:mt-5">
+                <button type="button" onClick={() => setHelpMode('manual')} className="text-sm font-semibold text-blue-600 underline cursor-pointer short:text-xs dark:text-blue-400">🤝 {qq('help.link')}</button>
               </p>
             </>
           )}
         </section>
       </div>
 
-      <SiteFooter />
+      {/* En el celular el registro ocupa la pantalla justa: el pie va solo en pantallas grandes */}
+      <div className="max-sm:hidden"><SiteFooter /></div>
     </main>
   );
 }

@@ -5,6 +5,10 @@
 /* Modo escritorio: pantalla horizontal y ancha (PC o tablet girada). Celular y tablet vertical usan el diseño de celular */
 @custom-variant desk (@media (min-width: 900px) and (orientation: landscape));
 @custom-variant notdesk (@media not ((min-width: 900px) and (orientation: landscape)));
+/* Celular bajo (p. ej. iPhone 8 o SE): pantallas compactas para que todo quepa sin deslizar */
+@custom-variant short (@media (max-height: 740px) and (max-width: 640px));
+/* Celular muy bajo (p. ej. iPhone SE de primera generación): además se ocultan las explicaciones largas */
+@custom-variant tiny (@media (max-height: 600px) and (max-width: 640px));
 
 :root {
   --background: #f8fafc;
