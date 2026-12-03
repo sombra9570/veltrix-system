@@ -31,18 +31,9 @@ export function Pill({ tone = 'neutral', children }: { tone?: Tone; children: Re
   return <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${TONES[tone]}`}>{children}</span>;
 }
 
-/** Esqueleto de carga: liviano (sin sombras ni desenfoque) y sin animación si el equipo pide menos movimiento */
-export function Loading({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="space-y-2" role="status" aria-busy="true">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-14 animate-pulse rounded-2xl bg-slate-200 motion-reduce:animate-none dark:bg-slate-800" style={{ opacity: 1 - i * 0.18 }} />
-      ))}
-    </div>
-  );
-}
+/** Carga: bloques grises (ver `fit.tsx`). También `Skel` (hueco gris) y `FitText` (cifra en una línea). */
+export { Loading, Skel, FitText } from './fit';
 
-/** Pantalla o lista vacía: icono + texto + acción opcional */
 export function Empty({ icon = '📭', title, hint, action }: { icon?: string; title: string; hint?: string; action?: React.ReactNode }) {
   return (
     <div className={`rounded-2xl p-6 text-center ${ui.card}`}>

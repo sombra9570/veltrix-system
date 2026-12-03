@@ -28,17 +28,24 @@ export function FitText({ children, className = '', min = 12 }: { children: Reac
 
 /** Hueco gris del mismo tamaño que lo que va a llegar: la pantalla no salta al cargar */
 export function Skel({ className = '' }: { className?: string }) {
-  return <span aria-hidden className={`block animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800 ${className}`} />;
+  return <span aria-hidden className={`block animate-pulse rounded-lg bg-slate-200 motion-reduce:animate-none dark:bg-slate-800 ${className}`} />;
 }
 
 /**
  * Carga de una pantalla o de una lista: bloques grises en vez de "Un momento…".
  * Todas las pantallas cargan igual y el contenido aparece en el mismo lugar.
+ * Sin opciones: pantalla completa (título + bloques). `list` o `rows`: filas de una lista.
  */
-export function Loading({ list = false, className = '' }: { list?: boolean; className?: string }) {
-  if (list) return <div aria-busy className={`space-y-2 ${className}`}><Skel className="h-14" /><Skel className="h-14" /><Skel className="h-14" /></div>;
+export function Loading({ list = false, rows, className = '' }: { list?: boolean; rows?: number; className?: string }) {
+  if (list || rows) {
+    return (
+      <div role="status" aria-busy="true" className={`space-y-2 ${className}`}>
+        {Array.from({ length: rows ?? 3 }, (_, i) => <Skel key={i} className="h-14 rounded-2xl" />)}
+      </div>
+    );
+  }
   return (
-    <div aria-busy className={`space-y-4 ${className}`}>
+    <div role="status" aria-busy="true" className={`space-y-4 ${className}`}>
       <Skel className="h-12 w-2/3" />
       <Skel className="h-32 rounded-2xl" />
       <Skel className="h-32 rounded-2xl" />

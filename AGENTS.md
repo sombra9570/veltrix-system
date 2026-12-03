@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Veltrix: pantallas
+
+Toda pantalla nueva o cambiada sigue `BRAND_KIT.md` (sección "Pantallas fluidas") y se comprueba con `scripts/auditoria-fluidez.js` antes de darla por terminada.

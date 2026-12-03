@@ -14,3 +14,16 @@ Geist (con Arial de respaldo). Título de página `ui.title` (20 → 24 px, extr
 Tarjetas `rounded-2xl` · campos y botones `rounded-xl` · píldoras `rounded-full`. Entre bloques `space-y-4`, dentro de listas `space-y-2`. Contenido `max-w-5xl`, formularios `max-w-xl`.
 ## Equipos modestos y pantallas distintas
 Sin desenfoques ni sombras pesadas; sin animación si el equipo pide menos movimiento; campos de 16 px en celular; contenido que nunca se desborda a los lados; se prueba desde 320 px de ancho.
+## Pantallas fluidas (obligatorio en toda pantalla, también en las nuevas)
+Ninguna pantalla se cuelga, salta, se parte, se pixela ni se sale de los lados, en celular de 320 px, celular común, tablet y computador.
+- **Cargando:** nunca "Un momento…" suelto ni cifras en 0 mientras llegan los datos. Usar `Loading` (pantalla), `Loading list` (lista) o `Skel` (un hueco gris del mismo tamaño que lo que va a llegar) de `dashboard/kit`. Lo que aparece después ocupa el mismo lugar: la pantalla no salta.
+- **Estados:** distinguir "cargando" de "vacío" (`undefined`/`null` = cargando, `[]` = vacío). Si la carga falla, mostrar el mensaje, no dejar el hueco gris para siempre.
+- **Cifras y montos grandes:** `FitText` (una sola línea; la letra se achica si no cabe). Además, `FitGuard` (en `app/layout.tsx`) evita en toda la app que una cifra, título o texto en negrita se parta a la mitad de una palabra.
+- **Pantallas internas** (lista → cliente → cuenta, menú de mosaicos → sección): `useScrollMemory(clave)` de `dashboard/scroll-memory`. Cada pantalla nueva empieza arriba y al volver se regresa al mismo punto. En pantallas con lista y detalle lado a lado en computador, usar `useDesk()` para no mover la página ahí.
+- **Hojas y paneles fijos:** mientras están abiertos, la pantalla de atrás no se mueve (`Sheet` ya lo hace).
+- **Avisos que llegan después** (prueba, pagos, retención): no deben empujar lo que ya se ve. Mostrarlos junto con el contenido o dentro de él.
+- **Al cambiar un filtro o periodo:** se queda lo anterior (atenuado) hasta que llega lo nuevo; la tarjeta no se encoge.
+- **Cuadrículas:** una cuadrícula sin columnas en celular queda en una columna firme (regla de `globals.css`). No usar anchos fijos mayores a 300 px.
+- **Imágenes:** con su tamaño fijo y suficiente resolución (logos de 512 px).
+
+**Cómo se comprueba:** abrir la app con el rol a revisar en tamaño celular (360 × 780 y 320 × 640), pegar `scripts/auditoria-fluidez.js` en la consola. Toda pantalla debe salir ✅: salto < 0,05, nada fuera de los lados, ninguna palabra partida, ninguna imagen pixelada, sin errores, sin pausas > 200 ms.

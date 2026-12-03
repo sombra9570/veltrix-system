@@ -1,0 +1,87 @@
+/*
+ * Auditoría de fluidez de pantallas de Veltrix.
+ *
+ * Uso: abrir la app con sesión iniciada (del rol que se quiera revisar), poner el navegador en tamaño celular
+ * (por ejemplo 360 × 780 y también 320 × 640), abrir la consola y pegar este archivo completo. Recorre todas
+ * las pantallas del menú de ese rol, una por una, sin recargar (como lo hace una persona) y al final muestra
+ * una tabla. También se puede llamar con una lista propia: vxAuditar(['/dashboard/owner', '/dashboard/owner/rutas']).
+ *
+ * Qué mide en cada pantalla (límite para aprobar):
+ *   salto  — cuánto se mueve lo que ya se veía mientras carga (CLS). Debe ser < 0.05
+ *   lados  — píxeles que la pantalla se sale hacia los lados. Debe ser 0
+ *   partidas — palabras o cifras cortadas a la mitad entre dos líneas. Ninguna
+ *   pixeladas — imágenes mostradas más grandes que su resolución real. Ninguna
+ *   errores — errores en la consola. Ninguno
+ *   pausa  — tarea más larga del navegador en ms (la pantalla no responde mientras dura). Debe ser < 200
+ */
+(() => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const errores = [];
+  if (!window.__vxErrHook) {
+    window.__vxErrHook = true;
+    const ce = console.error;
+    console.error = (...a) => { errores.push(location.pathname + ' ' + a.map(String).join(' ').slice(0, 160)); ce(...a); };
+    window.addEventListener('error', (e) => errores.push(location.pathname + ' ' + e.message));
+    window.addEventListener('unhandledrejection', (e) => errores.push(location.pathname + ' ' + (e.reason?.message || e.reason)));
+  }
+
+  function revisar() {
+    const out = { lados: Math.max(0, document.documentElement.scrollWidth - innerWidth), partidas: [], pixeladas: [] };
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const vistos = new Set();
+    let n;
+    while ((n = tw.nextNode())) {
+      const txt = n.textContent;
+      const pe = n.parentElement;
+      if (!txt || !txt.trim() || !pe || pe.closest('script,style,svg') || !pe.getClientRects().length) continue;
+      const re = /\S{2,}/g;
+      let m;
+      while ((m = re.exec(txt))) {
+        if (m[0].length > 24 || /[@/]/.test(m[0])) continue;
+        const rg = document.createRange();
+        rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+        const rects = [...rg.getClientRects()].filter((x) => x.width > 0);
+        if (rects.length > 1 && new Set(rects.map((x) => Math.round(x.top))).size > 1 && !vistos.has(m[0])) { vistos.add(m[0]); out.partidas.push(m[0]); }
+      }
+    }
+    for (const img of document.images) {
+      const r = img.getBoundingClientRect();
+      if (r.width && img.naturalWidth && img.naturalWidth < r.width * devicePixelRatio * 0.75) out.pixeladas.push(img.src.slice(-50));
+    }
+    return out;
+  }
+
+  async function rutasDelMenu() {
+    const boton = document.querySelector('header button[aria-label]');
+    boton?.click();
+    await wait(400);
+    const rutas = [...new Set([...document.querySelectorAll('aside a[href^="/dashboard"]')].map((a) => a.getAttribute('href')))];
+    document.querySelector('.fixed.inset-x-0.top-0.z-40 .absolute.inset-0')?.click();
+    return rutas;
+  }
+
+  window.vxAuditar = async (rutas) => {
+    rutas = rutas ?? (await rutasDelMenu());
+    const filas = [];
+    for (const ruta of rutas) {
+      let salto = 0, pausa = 0;
+      const po = new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) salto += e.value; });
+      po.observe({ type: 'layout-shift' });
+      const pl = new PerformanceObserver((l) => { for (const e of l.getEntries()) pausa = Math.max(pausa, e.duration); });
+      try { pl.observe({ type: 'longtask' }); } catch { /* navegador sin esta medición */ }
+      const antes = errores.length;
+      window.next?.router?.push(ruta);
+      await wait(3000);
+      po.disconnect(); pl.disconnect();
+      const r = revisar();
+      const ok = salto < 0.05 && r.lados === 0 && !r.partidas.length && !r.pixeladas.length && errores.length === antes && pausa < 200;
+      filas.push({ pantalla: ruta, ok: ok ? '✅' : '❌', salto: +salto.toFixed(3), lados: r.lados, partidas: r.partidas.join(', '), pixeladas: r.pixeladas.length, errores: errores.length - antes, pausa: Math.round(pausa) });
+    }
+    console.table(filas);
+    if (errores.length) console.log('Errores:', errores);
+    return filas;
+  };
+
+  console.log('Recorriendo las pantallas del menú…');
+  window.vxAuditar();
+})();
