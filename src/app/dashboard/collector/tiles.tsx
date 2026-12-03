@@ -37,7 +37,8 @@ export function MenuTile({ icon, label, tone, onClick, disabled }: {
       <span className={`grid h-12 w-12 place-items-center rounded-2xl ${tone === 'plain' ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300' : 'bg-white/20'}`}>
         <Icon name={icon} />
       </span>
-      <span className="break-words text-base font-bold leading-tight">{label}</span>
+      {/* En celulares angostos la letra baja un punto para que ninguna palabra se parta; si aun así no cabe, se corta con guion */}
+      <span className="hyphens-auto break-words text-base font-bold leading-tight max-[359px]:text-sm">{label}</span>
     </button>
   );
 }

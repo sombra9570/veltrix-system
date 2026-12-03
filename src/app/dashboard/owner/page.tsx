@@ -182,10 +182,10 @@ function CobranzaHome() {
           <Card key={f.id}>
             <p className={`mb-2 text-xs font-bold ${ui.muted}`}>{f.name} · {per}</p>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <p><span className={ui.muted}>{t('cx.sum.collected')}</span><br /><b className="text-base">{money(collected(f), f.currency, lang)}</b></p>
-              <p><span className={ui.muted}>{t('cx.sum.lent')}</span><br /><b className="text-base">{money(lent(f), f.currency, lang)}</b></p>
-              <p><span className={ui.muted}>{t('cx.sum.current')}</span><br /><b className="text-base">{money(Number(f.balance), f.currency, lang)}</b></p>
-              <p><span className={ui.muted}>{t('cx.sum.portfolio')}</span><br /><b className="text-base">{money(Number(f.balance) + Number(f.portfolio), f.currency, lang)}</b></p>
+              <p><span className={ui.muted}>{t('cx.sum.collected')}</span><br /><FitText className="text-base font-bold">{money(collected(f), f.currency, lang)}</FitText></p>
+              <p><span className={ui.muted}>{t('cx.sum.lent')}</span><br /><FitText className="text-base font-bold">{money(lent(f), f.currency, lang)}</FitText></p>
+              <p><span className={ui.muted}>{t('cx.sum.current')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance), f.currency, lang)}</FitText></p>
+              <p><span className={ui.muted}>{t('cx.sum.portfolio')}</span><br /><FitText className="text-base font-bold">{money(Number(f.balance) + Number(f.portfolio), f.currency, lang)}</FitText></p>
             </div>
           </Card>
         ))}
