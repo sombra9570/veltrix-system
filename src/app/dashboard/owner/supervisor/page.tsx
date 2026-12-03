@@ -8,7 +8,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner, friendlyError } from '../owner-context';
-import { MenuTile } from '../../collector/tiles';
+import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub } from '../../reports-view';
 import { Loading } from '../../fit';
 
@@ -64,12 +64,12 @@ function SupervisorScreen() {
       {msg && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">{msg.text}</p>}
 
       {screen === 'home' && (
-        <div className="grid max-w-xl grid-cols-2 gap-3">
+        <TileGrid>
           {mgrCan('perms.manage') && <MenuTile icon="sliders" label={t('sv.permissions')} tone="blue" onClick={() => setScreen('perms')} />}
           {mgrCan('routes.assign') && <MenuTile icon="pin" label={t('sv.routes')} tone="blue" onClick={() => setScreen('routes')} />}
           {mgrCan('reports.supervisors') && <MenuTile icon="receipt" label={t('rep.supTitle')} tone="plain" onClick={() => setScreen('reports')} />}
           <MenuTile icon="clock" label={t('sv.duties')} tone="amber" onClick={() => setScreen('duties')} />
-        </div>
+        </TileGrid>
       )}
 
       {screen === 'perms' && mgrCan('perms.manage') && (

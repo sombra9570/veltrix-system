@@ -17,7 +17,7 @@ import { LoanForm, type LoanPolicy } from './loan-form';
 import { DaysTable, type DayRow } from './days-table';
 import { CutForm } from './cut-form';
 import { SignalButton } from './signal';
-import { MenuTile } from './tiles';
+import { MenuTile, TileGrid } from './tiles';
 import { NearbyScreen, NEAR_METERS, distanceM } from './nearby';
 import { NewClient, GpsButton, type CustomerOp } from './new-client';
 import { getFile, delFile } from './offline-files';
@@ -613,7 +613,7 @@ export default function CollectorPage() {
       {screen === 'home' && (
         <>
           {route.locked && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.locked')}</p>}
-          <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 desk:max-w-4xl desk:grid-cols-4">
+          <TileGrid deskCols={4}>
             <MenuTile icon="pin" tone="blue" label={`${t('cx.nearby')}${nearCount === null ? '' : ` (${nearCount})`}`} onClick={() => go('near')} />
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />
             <MenuTile icon="users" tone="plain" label={`${t('cx.list')} (${route.customers.length})`} onClick={() => go('list')} />
@@ -622,7 +622,7 @@ export default function CollectorPage() {
             {canExpenses && <MenuTile icon="receipt" tone="amber" label={t('cx.expenses')} onClick={() => { setSel(null); setPanel('expense'); }} disabled={!!route.locked} />}
             {route.can_liquidate && <MenuTile icon="refresh" tone="blue" label={t('cx.settle')} onClick={() => { setSel(null); setPanel('settle'); }} disabled={!!route.locked} />}
             <MenuTile icon="sliders" tone="plain" label={`${t('cx.settings')}${unread > 0 ? ` (${unread})` : ''}`} onClick={() => go('settings')} />
-          </div>
+          </TileGrid>
         </>
       )}
 

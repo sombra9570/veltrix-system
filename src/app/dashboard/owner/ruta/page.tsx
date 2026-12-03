@@ -9,7 +9,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { moneyWhole } from '../../format';
 import { useOwner, friendlyError } from '../owner-context';
-import { MenuTile } from '../../collector/tiles';
+import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../reports-view';
 import { ExpenseList } from '../../expense-list';
 import { freqOf, type Credit, type Method } from '../../collector/credit-card';
@@ -199,14 +199,14 @@ function RouteScreen() {
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${box(msg.ok)}`}>{msg.text}</p>}
 
       {screen === 'home' && (
-        <div className="grid max-w-xl grid-cols-2 gap-3">
+        <TileGrid>
           <MenuTile icon="users" label={t('rt.list')} tone="blue" onClick={() => setScreen('list')} />
           <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
           <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
           {mgrCan('routes.liquidate') && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
           {mgrCan('perms.manage') && <MenuTile icon="sliders" label={t('rt.settings')} tone="plain" onClick={() => setScreen('settings')} />}
           {mgrCan('reports.supervisors') && <MenuTile icon="receipt" label={t('nav.reports')} tone="plain" onClick={() => setScreen('reports')} />}
-        </div>
+        </TileGrid>
       )}
 
       {screen === 'reports' && mgrCan('reports.supervisors') && <RouteReports routeId={rid} />}

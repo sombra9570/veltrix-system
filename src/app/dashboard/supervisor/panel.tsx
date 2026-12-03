@@ -8,7 +8,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { moneyWhole } from '../format';
 import { useStaff } from '../staff-context';
-import { MenuTile } from '../collector/tiles';
+import { MenuTile, TileGrid } from '../collector/tiles';
 import { freqOf, type Credit, type Freq, type Method } from '../collector/credit-card';
 import { ShowMore } from '../paged';
 import { Credits } from '../collector/credits';
@@ -285,7 +285,7 @@ export default function SupPanel() {
 
       {screen === 'home' && (
         <>
-          <div className="grid max-w-xl grid-cols-2 gap-3">
+          <TileGrid>
             <MenuTile icon="users" label={`${t('rt.list')} (${d.customers.length})`} tone="blue" onClick={() => setScreen('list')} />
             <MenuTile icon="clock" label={`${t('cx.pending')} (${d.customers.filter((c) => !c.paid_today).length})`} tone="amber" onClick={() => setScreen('pending')} />
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
@@ -307,7 +307,7 @@ export default function SupPanel() {
             <MenuTile icon="clock" label={t('sp.notes')} tone="plain" onClick={() => setScreen('notes')} />
             {/* Calificar al cobrador y enviar el informe de ruta supervisada: solo el supervisor de la ruta */}
             {d.can_report && <MenuTile icon="wallet" label={t('sp.rateCollector')} tone="plain" onClick={() => setScreen('rate')} />}
-          </div>
+          </TileGrid>
           {!d.can_report ? null : rid && sentToday.includes(rid)
             ? <button type="button" disabled className="w-full max-w-xl rounded-xl bg-red-600 px-4 py-3 font-bold text-white opacity-90">🔴 {t('sp.finish')} · {t('rep.sent')}</button>
             : askFinish ? (
