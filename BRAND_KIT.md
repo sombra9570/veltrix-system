@@ -20,6 +20,7 @@ Ninguna pantalla se cuelga, salta, se parte, se pixela ni se sale de los lados, 
 - **Estados:** distinguir "cargando" de "vacío" (`undefined`/`null` = cargando, `[]` = vacío). Si la carga falla, mostrar el mensaje, no dejar el hueco gris para siempre.
 - **Cifras y montos grandes:** `FitText` (una sola línea; la letra se achica si no cabe). Además, `FitGuard` (en `app/layout.tsx`) evita en toda la app que una cifra, título o texto en negrita se parta a la mitad de una palabra.
 - **Pantallas internas** (lista → cliente → cuenta, menú de mosaicos → sección): `useScrollMemory(clave)` de `dashboard/scroll-memory`. Cada pantalla nueva empieza arriba y al volver se regresa al mismo punto. En pantallas con lista y detalle lado a lado en computador, usar `useDesk()` para no mover la página ahí.
+- **Menús principales de mosaicos:** siempre dentro de `TileGrid` (`dashboard/collector/tiles`). Todo el menú cabe en la pantalla del celular sin bajar (hasta 320 × 568): si no entra con su tamaño normal, los mosaicos se reparten el alto, y con más de 8 pasan a 3 columnas. Las listas, formularios y reportes sí bajan, porque su largo depende de los datos.
 - **Hojas y paneles fijos:** mientras están abiertos, la pantalla de atrás no se mueve (`Sheet` ya lo hace).
 - **Avisos que llegan después** (prueba, pagos, retención): no deben empujar lo que ya se ve. Mostrarlos junto con el contenido o dentro de él.
 - **Al cambiar un filtro o periodo:** se queda lo anterior (atenuado) hasta que llega lo nuevo; la tarjeta no se encoge.
