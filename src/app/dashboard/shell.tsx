@@ -202,7 +202,7 @@ export function AppShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="sticky top-0 z-30">
-        <header className="relative z-20 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+        <header className="relative z-20 flex items-center gap-3 border-b border-slate-200 bg-white px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] dark:border-slate-800 dark:bg-slate-950">
           <button
             type="button"
             onClick={() => setOpen(true)}

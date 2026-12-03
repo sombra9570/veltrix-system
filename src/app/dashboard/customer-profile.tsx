@@ -84,7 +84,7 @@ export function ProfileTabs({ tab, onTab, canChange }: { tab: ProfTab; onTab: (t
   const { t } = useT();
   const tabs: [ProfTab, string, string][] = [['info', '👤', 'cx.tab.info'], ['acc', '💳', 'cx.tab.accounts'], ['loc', '📍', 'cx.tab.loc'], ...(canChange ? [['chg', '🎯', 'cx.tab.changeLoc'] as [ProfTab, string, string]] : [])];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] dark:border-slate-800 dark:bg-slate-900">
       <div className="mx-auto flex max-w-xl desk:max-w-5xl">
         {tabs.map(([k, ic, lk]) => (
           <button key={k} type="button" onClick={() => onTab(k)}

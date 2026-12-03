@@ -109,7 +109,7 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
   const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
-    <header className="safe-top sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-slate-800/80 dark:bg-slate-950/90">
+    <header className="safe-top sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-slate-800/80 dark:bg-slate-950">
       <div className="mx-auto flex max-w-7xl 2xl:max-w-[1440px] items-center justify-between gap-3 px-4 py-3">
         <Logo />
 

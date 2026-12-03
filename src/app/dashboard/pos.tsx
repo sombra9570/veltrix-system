@@ -621,7 +621,7 @@ export function PosScreen() {
 
       {/* Celular: barra inferior con el total y hoja con el pedido */}
       {cart.length > 0 && !sheet && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur desk:hidden dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] desk:hidden dark:border-slate-800 dark:bg-slate-950">
           <button type="button" onClick={() => setSheet(true)} className={`${ui.btnPrimary} w-full justify-between py-3 text-base`}>
             <span>🧾 {t('pos.viewCart')} · {units}</span>
             <span>{fmt(total)}</span>

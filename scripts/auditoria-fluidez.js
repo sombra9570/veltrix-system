@@ -9,6 +9,7 @@
  * Qué mide en cada pantalla (límite para aprobar):
  *   salto  — cuánto se mueve lo que ya se veía mientras carga (CLS). Debe ser < 0.05
  *   lados  — píxeles que la pantalla se sale hacia los lados. Debe ser 0
+ *   cortados — botones, textos o bloques que quedan recortados por el borde de su tarjeta. Ninguno
  *   partidas — palabras o cifras cortadas a la mitad entre dos líneas. Ninguna
  *   pixeladas — imágenes mostradas más grandes que su resolución real. Ninguna
  *   errores — errores en la consola. Ninguno
@@ -26,7 +27,28 @@
   }
 
   function revisar() {
-    const out = { lados: Math.max(0, document.documentElement.scrollWidth - innerWidth), partidas: [], pixeladas: [] };
+    const out = { lados: Math.max(0, document.documentElement.scrollWidth - innerWidth), partidas: [], pixeladas: [], cortados: [] };
+    // Elementos que se salen de la tarjeta o caja que los recorta (overflow oculto): quedan cortados y no se pueden ver
+    for (const el of document.querySelectorAll('main *, body > div *')) {
+      if (out.cortados.length >= 8) break;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      const cs = getComputedStyle(el);
+      if (cs.position === 'fixed' || cs.textOverflow === 'ellipsis') continue;
+      let p = el.parentElement;
+      while (p && p !== document.body) {
+        const ps = getComputedStyle(p);
+        if (/(auto|scroll)/.test(ps.overflowX)) { p = null; break; }
+        if (/(hidden|clip)/.test(ps.overflowX)) break;
+        p = p.parentElement;
+      }
+      if (!p || p === document.body) continue;
+      const b = p.getBoundingClientRect();
+      if (r.left < b.left - 1 || r.right > b.right + 1) {
+        const txt = (el.textContent || '').trim().slice(0, 25);
+        if (txt && !out.cortados.includes(txt)) out.cortados.push(txt);
+      }
+    }
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const vistos = new Set();
     let n;
@@ -74,8 +96,8 @@
       await wait(3000);
       po.disconnect(); pl.disconnect();
       const r = revisar();
-      const ok = salto < 0.05 && r.lados === 0 && !r.partidas.length && !r.pixeladas.length && errores.length === antes && pausa < 200;
-      filas.push({ pantalla: ruta, ok: ok ? '✅' : '❌', salto: +salto.toFixed(3), lados: r.lados, partidas: r.partidas.join(', '), pixeladas: r.pixeladas.length, errores: errores.length - antes, pausa: Math.round(pausa) });
+      const ok = salto < 0.05 && r.lados === 0 && !r.cortados.length && !r.partidas.length && !r.pixeladas.length && errores.length === antes && pausa < 200;
+      filas.push({ pantalla: ruta, ok: ok ? '✅' : '❌', salto: +salto.toFixed(3), lados: r.lados, cortados: r.cortados.join(', '), partidas: r.partidas.join(', '), pixeladas: r.pixeladas.length, errores: errores.length - antes, pausa: Math.round(pausa) });
     }
     window.vxUltimo = filas;
     console.table(filas);

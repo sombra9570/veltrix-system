@@ -417,21 +417,22 @@ export default function TeamPage() {
                   <p className={`truncate text-xs ${ui.muted}`}>
                     {(() => { const c = r.customRoleId ? customRoles.find((x) => x.id === r.customRoleId) : undefined; return c ? `🧩 ${c.name} (${coverage(c)})` : r.roles.map(roleLabel).join(', '); })()} · {r.branchIds.map(branchName).join(', ')}
                   </p>
+                  <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${r.active
+                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
+                    {r.active ? t('team.active') : t('team.inactive')}
+                  </span>
                 </div>
-                <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${r.active
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}>
-                  {r.active ? t('team.active') : t('team.inactive')}
-                </span>
-                {(devs[r.userId] ?? 0) > 0 && <button type="button" onClick={() => releaseDevices(r)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>📵 {t('team.devRelease')}</button>}
-                <button type="button" onClick={() => openEdit(r)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>✏️ {t('team.edit')}</button>
-                <button type="button" onClick={() => { setPw({ row: r, value: '' }); setPwMsg(null); }} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🔑 {t('team.pwChange')}</button>
-                <button type="button" onClick={() => toggle(r)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>
-                  {r.active ? t('team.deactivate') : t('team.activate')}
+                {/* Acciones: en celular, cuadrícula de 3 botones iguales (ninguno queda cortado); en pantalla grande, en fila */}
+                <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto sm:items-center sm:justify-end">
+                {(devs[r.userId] ?? 0) > 0 && <button type="button" onClick={() => releaseDevices(r)} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}><span aria-hidden>📵</span><span>{t('team.devRelease')}</span></button>}
+                <button type="button" onClick={() => openEdit(r)} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}><span aria-hidden>✏️</span><span>{t('team.edit')}</span></button>
+                <button type="button" onClick={() => { setPw({ row: r, value: '' }); setPwMsg(null); }} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}><span aria-hidden>🔑</span><span>{t('team.pwChange')}</span></button>
+                <button type="button" onClick={() => toggle(r)} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}>
+                  <span aria-hidden>{r.active ? '⏸️' : '▶️'}</span><span>{r.active ? t('team.deactivate') : t('team.activate')}</span>
                 </button>
-                {rows.length > 1 && <button type="button" onClick={() => { setTr({ row: r, to: '' }); setTrMsg(null); }} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🔁 {t('team.transfer')}</button>}
-                <button type="button" onClick={() => setRm(r)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🗑️ {t('team.remove')}</button>
+                {rows.length > 1 && <button type="button" onClick={() => { setTr({ row: r, to: '' }); setTrMsg(null); }} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}><span aria-hidden>🔁</span><span>{t('team.transfer')}</span></button>}
+                <button type="button" onClick={() => setRm(r)} className={`${ui.btnGhost} !min-h-14 flex-col !gap-0.5 !px-1.5 !py-2 text-center text-xs leading-tight sm:!min-h-10 sm:flex-row sm:!gap-2 sm:!px-3 sm:!py-1.5`}><span aria-hidden>🗑️</span><span>{t('team.remove')}</span></button>
                 </div>
               </li>
             ))}

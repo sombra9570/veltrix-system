@@ -2,13 +2,13 @@
 import { useEffect } from 'react';
 
 /**
- * Guardia de toda la app (pantallas actuales y futuras): ninguna cifra, título o botón en negrita
+ * Guardia de toda la app (pantallas actuales y futuras): ninguna cifra, título, botón o texto en negrita
  * se parte a la mitad de una palabra ("100,00 B / OB"). Si una palabra no cabe en su espacio,
  * la letra de ese elemento se achica lo justo para que entre. Correos y enlaces largos sí pueden cortarse.
  */
 const SEL = [
   '[class*="text-lg"]', '[class*="text-xl"]', '[class*="text-2xl"]', '[class*="text-3xl"]', '[class*="text-4xl"]', '[class*="text-5xl"]',
-  '.font-bold', '.font-extrabold', '.font-black', 'b', 'strong', 'h1', 'h2', 'h3',
+  '.font-bold', '.font-extrabold', '.font-black', 'b', 'strong', 'h1', 'h2', 'h3', 'button', 'button > span',
 ].join(',');
 const MIN = 11;
 

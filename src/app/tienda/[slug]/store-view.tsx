@@ -179,7 +179,7 @@ export function StoreView({ slug }: { slug: string }) {
 .vx-theme .bg-blue-50,.vx-theme [class*="dark:bg-blue-500/10"]{background-color:color-mix(in srgb,var(--sa) 12%,transparent)}
 .vx-theme .text-blue-600,.vx-theme [class*="dark:text-blue-400"]{color:var(--sa)}`}</style>
       {/* Encabezado de la tienda */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-slate-800 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)] dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {logo ? <img src={logo} alt="" className="h-11 w-11 rounded-xl object-cover" /> : <span className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 text-xl text-white">🏪</span>}
@@ -274,7 +274,7 @@ export function StoreView({ slug }: { slug: string }) {
 
       {/* Barra del carrito */}
       {cart.length > 0 && !open && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-950">
           <button type="button" onClick={() => setOpen(true)} className={`${ui.btnPrimary} mx-auto w-full max-w-xl justify-between py-3 text-base`}>
             <span>🛒 {t('shop2.cart')} · {units}</span><span>{fmt(total)}</span>
           </button>
