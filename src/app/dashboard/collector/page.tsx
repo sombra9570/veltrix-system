@@ -182,7 +182,7 @@ export default function CollectorPage() {
     try { await rpc('collector_delete_installments', { p_order: order, p_numbers: ns }); await patch(routeId, { customers: [customerId], totals: true }); flash(true, t('card.delInstDone', { n: ns.join(', ') })); }
     catch (e) {
       const m = (e as Error).message;
-      flash(false, m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('ROUTE_LOCKED') ? t('sp.lockedInfo') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
+      flash(false, m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('ROUTE_LOCKED') ? t('sp.locked') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
     }
   };
 

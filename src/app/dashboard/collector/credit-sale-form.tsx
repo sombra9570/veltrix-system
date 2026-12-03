@@ -81,7 +81,7 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
       const m = (e as Error).message;
       if (isNetworkError(m)) { queueIt(opId); return; }
       setErr(m.includes('SALE_NO_PERMISSION') ? t('sale.e.perm') : m.includes('LOAN_OTHER_ROUTE') ? t('loan.e.otherRoute')
-        : m.includes('ROUTE_LOCKED') ? t('sp.lockedInfo') : /fetch|network|Failed/i.test(m) ? t('loan.e.offline') : m);
+        : m.includes('ROUTE_LOCKED') ? t('sp.locked') : /fetch|network|Failed/i.test(m) ? t('loan.e.offline') : m);
     } finally { setBusy(false); }
   };
 

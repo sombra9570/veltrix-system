@@ -8,7 +8,8 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
-type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number };
+type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
+  opening?: number; collected_cash?: number; collected_digital?: number; lent?: number; collector_expenses?: number; op_expenses?: number; notes?: string | null };
 
 /** URL temporal (3 días) de la imagen del QR de pago, para verla y mandarla por WhatsApp */
 export async function payQrUrl(path: string, seconds = 3 * 86400): Promise<string | null> {
@@ -82,6 +83,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleL
     payQrUrl(payQr, 3600).then(setQrUrl).catch(() => setQrUrl(null));
   }, [payQr, online]);
 
+  const [openLiq, setOpenLiq] = useState<string | null>(null);
   const loadLiqs = async () => {
     try { setLiqs(await rpc<Liq[]>('route_liquidations_list', { p_route: routeId, p_limit: 50 })); } catch { setLiqs([]); }
   };
@@ -157,10 +159,33 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleL
           <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             {liqs.map((l) => (
               <li key={l.id} className="py-1.5">
-                <div className="flex justify-between"><span className={ui.muted}>{new Date(l.created_at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}</span><b>{fmt(Number(l.closing))}</b></div>
-                <p className={`text-[11px] ${Number(l.difference) < 0 ? 'text-red-600 dark:text-red-400' : ui.muted}`}>
-                  {t('liq.lineSummary', { expected: fmt(Number(l.expected)), counted: fmt(Number(l.counted)), diff: fmt(Number(l.difference)) })}
-                </p>
+                {/* Al tocar una liquidación se abre su detalle */}
+                <button type="button" onClick={() => setOpenLiq((x) => (x === l.id ? null : l.id))} className="w-full cursor-pointer text-start">
+                  <div className="flex justify-between"><span className={ui.muted}>{new Date(l.created_at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}</span><b>{fmt(Number(l.closing))} {openLiq === l.id ? '▴' : '▾'}</b></div>
+                  <p className={`text-[11px] ${Number(l.difference) < 0 ? 'text-red-600 dark:text-red-400' : ui.muted}`}>
+                    {t('liq.lineSummary', { expected: fmt(Number(l.expected)), counted: fmt(Number(l.counted)), diff: fmt(Number(l.difference)) })}
+                  </p>
+                </button>
+                {openLiq === l.id && (
+                  <ul className="mt-2 divide-y divide-slate-100 rounded-xl bg-slate-50 px-3 dark:divide-slate-800 dark:bg-slate-800/50">
+                    {([
+                      [t('cx.sum.prev'), Number(l.opening ?? 0)],
+                      [t('cx.sum.collected'), Number(l.collected_cash ?? 0) + Number(l.collected_digital ?? 0)],
+                      [t('cx.sum.lent'), Number(l.lent ?? 0)],
+                      [t('cx.sum.expenses'), Number(l.collector_expenses ?? 0) + Number(l.op_expenses ?? 0)],
+                      [t('liq.expected'), Number(l.expected)],
+                      [t('liq.counted'), Number(l.counted)],
+                      [t('liq.diff'), Number(l.difference)],
+                      [t('cx.sum.current'), Number(l.closing)],
+                    ] as [string, number][]).map(([label, v]) => (
+                      <li key={label} className="flex justify-between py-1.5">
+                        <span className={ui.muted}>{label}</span>
+                        <b className={label === t('liq.diff') && v < 0 ? 'text-red-600 dark:text-red-400' : 'text-blue-700 dark:text-blue-300'}>{fmt(v)}</b>
+                      </li>
+                    ))}
+                    {l.notes && <li className={`py-1.5 text-xs ${ui.muted}`}>{l.notes}</li>}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
