@@ -100,6 +100,9 @@ const DAY = 86_400_000;
 /** Traduce los errores de la base (límites del plan, etc.) a un mensaje claro */
 export function friendlyError(msg: string, t: (k: DictKey) => string): string {
   if (msg.includes('PERM_DENIED')) return t('err.permDenied');
+  if (msg.includes('AFTER_CLOSE')) return t('col.delClosed');
+  if (msg.includes('LOAN_NO_PERMISSION')) return t('loan.e.perm');
+  if (msg.includes('REPORT_ALREADY_SENT')) return t('rep.sent');
   if (msg.includes('PLAN_LIMIT_BRANCHES')) return t('err.limitBranches');
   if (msg.includes('STREET_COLLECTORS_LIMIT')) return t('err.streetCollectors');
   if (msg.includes('ROUTE_LOCKED')) return t('err.routeLocked');

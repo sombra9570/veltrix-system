@@ -207,6 +207,25 @@ begin
     street_supervisors_allowed(o) = (select coalesce(sum(ceil(street_workers_in_branch(o, b0.id)::numeric / 3))::int, 0) from branches b0 where b0.org_id = o and b0.deleted_at is null and b0.is_active), null);
   insert into t_res values ('un solo gerente por sucursal', pg_temp.try(format('update memberships set role = ''manager'' where id = %L', colm)) like '%STREET_MANAGER%', null);
 
+  -- ============ 8. Avisos al cobrador ============
+  -- Lo que apuntan o borran el administrador y el gerente le llega al cobrador; lo del cobrador y el supervisor no.
+  update organizations set role_permissions = coalesce(role_permissions, '{}'::jsonb) - 'manager' where id = o;
+  update collection_routes set locked_by = null where id = r;
+  n := (select count(*) from route_notices where route_id = r and kind = 'activity');
+  perform pg_temp.as_user(ownr);
+  perform pg_temp.try(format('select sup_register_payment(%L, %L, ''cash'', 5, ''partial'', %L, gen_random_uuid())', r, c, ord));
+  insert into t_res values ('aviso al cobrador: cobro del administrador', (select count(*) from route_notices where route_id = r and kind = 'activity') = n + 1, null);
+  insert into t_res values ('administrador no abre supervisión', not exists (select 1 from route_supervisions where supervisor_id = ownr and ended_at is null), null);
+  perform pg_temp.as_user(mgr);
+  perform pg_temp.try(format('select sup_expense(%L, 4, ''PRUEBA3'', gen_random_uuid())', r));
+  insert into t_res values ('aviso al cobrador: gasto del gerente', (select count(*) from route_notices where route_id = r and kind = 'activity') = n + 2, null);
+  n := (select count(*) from route_notices where route_id = r and kind = 'activity');
+  perform pg_temp.as_user(col);
+  perform pg_temp.try(format('select collector_expense(%L, 1, ''x'', gen_random_uuid())', r));
+  perform pg_temp.as_user(sup);
+  perform pg_temp.try(format('select sup_expense(%L, 1, ''x'', gen_random_uuid())', r));
+  insert into t_res values ('sin aviso por lo del cobrador y el supervisor', (select count(*) from route_notices where route_id = r and kind = 'activity') = n, null);
+
   -- ---------- resultado ----------
   select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;
   select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok;

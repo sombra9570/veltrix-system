@@ -11,7 +11,9 @@ import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../reports-view';
 import { ExpenseList } from '../../expense-list';
-import { CreditCard, freqOf, type Credit } from '../../collector/credit-card';
+import { freqOf, type Credit, type Method } from '../../collector/credit-card';
+import { Credits } from '../../collector/credits';
+import { SupDeleteActions } from '../../supervisor/sup-forms';
 import { CutForm, type Period } from '../../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../../delivery-map';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type FreqFilter, type ProfTab } from '../../customer-profile';
@@ -78,6 +80,22 @@ function RouteScreen() {
       setFund((funds ?? []).find((f) => f.id === rid) ?? null);
     } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
   }, [orgId, rid, t]);
+
+  // La ficha abierta se actualiza con lo que devuelve el servidor tras cada movimiento
+  useEffect(() => { setSel((cur) => (cur ? custs.find((x) => x.id === cur.id) ?? null : cur)); }, [custs]);
+  const pay = async (order: string, amount: number, method: Method, kind: 'installment' | 'partial' = 'installment') => {
+    if (!sel || !rid) return;
+    setMsg(null);
+    try {
+      await rpc('sup_register_payment', { p_route: rid, p_customer: sel.id, p_method: method, p_amount: amount, p_kind: kind, p_order: order, p_offline_uuid: crypto.randomUUID() });
+      await load(); setMsg({ ok: true, text: t('sp.done') });
+    } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
+  };
+  const reverse = async (order: string, ns: number[]) => {
+    setMsg(null);
+    try { await rpc('collector_delete_installments', { p_order: order, p_numbers: ns }); await load(); setMsg({ ok: true, text: t('card.delInstDone', { n: ns.join(', ') }) }); }
+    catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
+  };
   // Tras mover dinero solo cambia el fondo de la ruta: se pide eso, no toda la pantalla
   const loadFund = useCallback(async () => {
     if (!orgId || !rid) return;
@@ -201,12 +219,17 @@ function RouteScreen() {
       {screen === 'list' && sel && (
         <div className="pb-24">
           <CustomerProfile c={{ ...sel, credits: sel.credits.map(toCredit) }} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
-            renderCards={(only) => <>{sel.credits.filter((k) => k.id === only).map((k) => (
-              <Card key={k.id}>
-                <p className={`mb-2 text-xs ${ui.muted}`}>{new Date(k.created).toLocaleDateString(lang)} · {m(k.total)}</p>
-                <CreditCard credit={toCredit(k)} liqs={(fund?.liquidations ?? []).map((l) => l.created_at)} today={today} fmt={m} onSave={() => undefined} readOnly />
-              </Card>
-            ))}</>}
+            renderCards={(only) => <>
+              {/* Administrador (siempre) y gerente (según sus permisos): cobrar, borrar cuotas y borrar el crédito. Cada movimiento le llega como aviso al cobrador. */}
+              <Credits only={only} liqs={(fund?.liquidations ?? []).map((l) => l.created_at)} c={{ credits: sel.credits.map(toCredit) }} filter="all" today={today} fmt={m}
+                locked={!(mgrCan('payments.record_installment') || mgrCan('payments.record_partial'))}
+                payKinds={{ installment: mgrCan('payments.record_installment'), partial: mgrCan('payments.record_partial') }}
+                onReverse={mgrCan('collector.delete_installments') ? reverse : undefined}
+                onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />
+              <SupDeleteActions routeId={rid} customerId={sel.id} credits={sel.credits.filter((k) => k.id === only)} canCredits={mgrCan('collector.delete_credits')} canCustomer={false}
+                onDone={async () => { await load(); setSheetAcct(null); setMsg({ ok: true, text: t('sp.done') }); }}
+                onError={(text) => setMsg({ ok: false, text })} />
+            </>}
             extra={<>
             {edit && (
                 <div className="space-y-2 pt-2">
