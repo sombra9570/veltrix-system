@@ -61,7 +61,7 @@ export function useHeaderSlot(slot: HeaderSlot | null, deps: unknown[]) {
  * barra superior y contenido al centro.
  */
 export function AppShell({
-  nav, orgName, orgId, userName, roleLabel, onLogout, children, banner, help = false, helpScope,
+  nav, orgName, orgId, userName, roleLabel, onLogout, children, banner, help = false, helpScope, fill = false,
 }: {
   nav: NavItem[];
   orgName: string;
@@ -73,6 +73,8 @@ export function AppShell({
   banner?: React.ReactNode;
   help?: boolean;
   helpScope?: HelpScope;
+  /** El contenido ocupa todo el alto disponible (lo último queda siempre al pie) */
+  fill?: boolean;
 }) {
   const pathname = usePathname();
   const { t } = useT();
@@ -240,7 +242,7 @@ export function AppShell({
         <NetBanner />
         <AnnouncementsBanner />
         {banner}
-        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 md:p-8">{children}</main>
+        <main className={`mx-auto w-full min-w-0 max-w-[1600px] flex-1 ${fill ? 'flex flex-col' : ''} px-4 pt-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6 md:p-8`}>{children}</main>
       </div>
       <AiBubble />
     </div>
