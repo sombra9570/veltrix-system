@@ -77,6 +77,7 @@
       const ok = salto < 0.05 && r.lados === 0 && !r.partidas.length && !r.pixeladas.length && errores.length === antes && pausa < 200;
       filas.push({ pantalla: ruta, ok: ok ? '✅' : '❌', salto: +salto.toFixed(3), lados: r.lados, partidas: r.partidas.join(', '), pixeladas: r.pixeladas.length, errores: errores.length - antes, pausa: Math.round(pausa) });
     }
+    window.vxUltimo = filas;
     console.table(filas);
     if (errores.length) console.log('Errores:', errores);
     return filas;
