@@ -9,6 +9,7 @@ import { StoreOrdersBanner } from '../store-orders-alert';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { GrowthCurves } from './growth';
+import { FitText, Skel } from '../fit';
 import { BrandingCard } from '../branding';
 
 function money(amount: number, currency: string, lang: string) {
@@ -49,7 +50,8 @@ function GrowthCard() {
   const [per, setPer] = useState<GPeriods[]>([]);
   useEffect(() => { if (orgId) rpc<GPeriods[]>('route_growth_periods', { p_org: orgId, p_n: 3 }).then((r) => setPer(r ?? [])).catch(() => setPer([])); }, [orgId]);
   useEffect(() => { if (orgId) rpc<GRoute[]>('route_growth', { p_org: orgId }).then((r) => setData(r ?? [])).catch(() => setData([])); }, [orgId]);
-  if (!data || data.length === 0) return null;
+  if (!data) return <Card className="space-y-4"><Skel className="h-8 w-40" /><Skel className="h-10" /><Skel className="h-4 w-32" /><Skel className="h-28" /></Card>;
+  if (data.length === 0) return null;
   const cur = data[0].currency;
   const val = (d: GRoute['days'][number]) => (metric === 'collect' ? Number(d.cash) + Number(d.digital) : Number(d.lent));
   const series = (rs: GRoute[]) => {
@@ -165,18 +167,18 @@ function CobranzaHome() {
       <ApprovalsTray />
       <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
         <Card><p className={lbl}>{t('cx.sum.collected')} · {per}</p>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{money(sum(collected), cur, lang)}</p></Card>
+          {funds === null ? <Skel className="mt-2 h-8 w-24" /> : <FitText className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">{money(sum(collected), cur, lang)}</FitText>}</Card>
         <Card><p className={lbl}>{t('cx.sum.lent')} · {per}</p>
-          <p className="mt-2 text-2xl font-extrabold text-violet-600 dark:text-violet-400">{money(sum(lent), cur, lang)}</p></Card>
+          {funds === null ? <Skel className="mt-2 h-8 w-24" /> : <FitText className="mt-2 text-2xl font-extrabold text-violet-600 dark:text-violet-400">{money(sum(lent), cur, lang)}</FitText>}</Card>
         <Card><p className={lbl}>{t('cx.sum.current')}</p>
-          <p className="mt-2 text-2xl font-extrabold">{money(sum((f) => Number(f.balance)), cur, lang)}</p></Card>
+          {funds === null ? <Skel className="mt-2 h-8 w-24" /> : <FitText className="mt-2 text-2xl font-extrabold">{money(sum((f) => Number(f.balance)), cur, lang)}</FitText>}</Card>
         <Card><p className={lbl}>{t('cx.sum.portfolio')}</p>
-          <p className="mt-2 text-2xl font-extrabold">{money(sum((f) => Number(f.balance) + Number(f.portfolio)), cur, lang)}</p></Card>
+          {funds === null ? <Skel className="mt-2 h-8 w-24" /> : <FitText className="mt-2 text-2xl font-extrabold">{money(sum((f) => Number(f.balance) + Number(f.portfolio)), cur, lang)}</FitText>}</Card>
       </div>
       <GrowthCurves />
       <GrowthCard />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {funds === null ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : funds.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p></Card> : funds.map((f) => (
+        {funds === null ? <><Skel className="h-40" /><Skel className="h-40 max-sm:hidden" /></> : funds.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p></Card> : funds.map((f) => (
           <Card key={f.id}>
             <p className={`mb-2 text-xs font-bold ${ui.muted}`}>{f.name} · {per}</p>
             <div className="grid grid-cols-2 gap-2 text-xs">

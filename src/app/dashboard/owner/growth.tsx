@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { Card } from '../shell';
+import { FitText, Skel } from '../fit';
 import { ui } from '../../site-header';
 import { useT, type TFunction } from '../../i18n';
 
@@ -32,11 +33,13 @@ export function GrowthCurves() {
   const [cur, setCur] = useState('');
   const [metric, setMetric] = useState<Metric | ''>('');
   const [pick, setPick] = useState<number | null>(null);
+  // Al cambiar día/periodo/mes se queda la curva anterior (atenuada) hasta que llega la nueva: la tarjeta no se encoge ni salta
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!orgId) return;
     let live = true;
-    setData(null); setPick(null);
+    setPick(null); setBusy(true);
     // Cobranza: la "semana" es el periodo de liquidación a liquidación (desde que abre la ruta hasta la primera liquidación y así sucesivamente)
     if (cobranza && gran === 'week') {
       type P = { id: string; currency: string; periods: { at: string | null; collected: number; lent: number; expenses: number }[] };
@@ -63,12 +66,12 @@ export function GrowthCurves() {
             }
             return { currency, rows };
           });
-          setData(out);
-        }).catch(() => { if (live) setData([]); });
+          setData(out); setBusy(false);
+        }).catch(() => { if (live) { setData([]); setBusy(false); } });
       return () => { live = false; };
     }
     rpc<Cur[]>('business_growth', { p_org: orgId, p_gran: gran, p_n: gran === 'day' ? 14 : gran === 'week' ? 12 : 12 })
-      .then((r) => { if (live) setData(r ?? []); }).catch(() => { if (live) setData([]); });
+      .then((r) => { if (live) { setData(r ?? []); setBusy(false); } }).catch(() => { if (live) { setData([]); setBusy(false); } });
     return () => { live = false; };
   }, [orgId, gran, cobranza]);
 
@@ -76,7 +79,6 @@ export function GrowthCurves() {
   const used = useMemo(() => METRICS.filter((m) => (sel?.rows ?? []).some((r) => Number(r[m.key]) !== 0)), [sel]);
   const active = used.find((m) => m.key === metric) ?? used[0];
 
-  if (data === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>;
   const seg = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm font-semibold cursor-pointer ${on ? 'bg-blue-600 text-white' : ''}`;
   const head = (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -87,6 +89,10 @@ export function GrowthCurves() {
         ))}
       </div>
     </div>
+  );
+  if (data === null) return (
+    <Card className="space-y-4">{head}<Skel className="h-7 w-48" /><div className="space-y-1"><Skel className="h-8 w-36" /><Skel className="h-4 w-28" /></div>
+      <Skel className="h-40" /><Skel className="h-3" /><div className="grid grid-cols-2 gap-3"><Skel className="h-9" /><Skel className="h-9" /></div></Card>
   );
   if (!sel || !active) return <Card className="space-y-3">{head}<p className={`text-sm ${ui.muted}`}>{t('gr2.empty')}</p></Card>;
 
@@ -110,7 +116,7 @@ export function GrowthCurves() {
   const step = Math.ceil(vals.length / 7);
 
   return (
-    <Card className="space-y-4">
+    <Card className={`space-y-4 transition-opacity ${busy ? 'opacity-60' : ''}`}>
       {head}
       <div className="flex flex-wrap items-center gap-2">
         {used.map((m) => (
@@ -125,7 +131,7 @@ export function GrowthCurves() {
         )}
       </div>
       <div>
-        <p className="text-2xl font-extrabold sm:text-3xl">{show(vals[shown])}</p>
+        <FitText className="text-2xl font-extrabold sm:text-3xl">{show(vals[shown])}</FitText>
         <p className={`text-xs ${ui.muted}`}>
           {full(sel.rows[shown].d)}
           {pick === null && pct !== null && <> · {pct >= 0 ? <b className="text-emerald-600 dark:text-emerald-400">{t('gr.up', { pct })}</b> : <b className="text-red-600 dark:text-red-400">{t('gr.down', { pct: Math.abs(pct) })}</b>}</>}
