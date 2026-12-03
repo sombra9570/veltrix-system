@@ -44,6 +44,14 @@ export function StaffProvider({
     rpc<Record<string, boolean> | null>('manager_access', { p_org: mgrOrg }).then((a) => setMgr(a ?? null)).catch(() => setMgr(null));
   }, [session?.role, mgrOrg]);
   useEffect(() => {
+    if (!mgr) return;
+    try {
+      if (sessionStorage.getItem('vx-mgr-home')) return;
+      sessionStorage.setItem('vx-mgr-home', '1');
+    } catch { /* sin almacenamiento: igual lo llevamos a gestión */ }
+    if (window.location.pathname === '/dashboard/supervisor') router.replace('/dashboard/owner/rutas');
+  }, [mgr, router]);
+  useEffect(() => {
     if (!uid) return;
     rpc<string[]>('my_modules').then((m) => setModules(m ?? [])).catch(() => setModules([]));
   }, [uid]);
@@ -91,11 +99,11 @@ export function StaffProvider({
     return [...mine.map((n) => ({ ...n, group: `role.${session.role}` as DictKey })), ...extra, ...chat];
   })();
   const mgrItems: NavItem[] = !mgr ? [] : [
-    ...(mgr['routes.assign'] ? [{ href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', group: 'nav.g.routesSup' } as NavItem] : []),
+    { href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', group: 'nav.g.routesSup' } as NavItem,
     ...(mgr['routes.assign'] || mgr['perms.manage'] || mgr['reports.supervisors'] ? [{ href: '/dashboard/owner/supervisores', icon: '🧑‍💼', label: 'nav.supervisors', group: 'nav.g.routesSup' } as NavItem] : []),
     ...(mgr['perms.manage'] ? [{ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' } as NavItem] : []),
   ];
-  const menu = [...menuRaw, ...mgrItems].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk)
+  const menu = [...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk)
     // Cada rol ve solo lo de su rubro. Supervisor de cobranza en calle: únicamente sus rutas, reportes, mensajes y ajustes
     // (lista cerrada, no de exclusión: así nada de otros rubros se cuela, ni siquiera mientras carga el rubro).
     .filter((n) => {

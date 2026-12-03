@@ -1424,6 +1424,7 @@ const pt: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "Adicionar clientes novos à carteira das rotas que supervisiona.",
   "perm.sup.loans.create.d": "Criar empréstimos para clientes das rotas atribuídas (dentro das regras; o resto fica pendente).",
   "perm.sup.collectors.rate.d": "Permite avaliar os cobradores, uma vez por mês, enquanto supervisiona a rota. Só o administrador vê as avaliações.",
+  "perm.sup.customers.edit.d": "Corrigir os dados dos clientes das rotas (nome, telefone, endereço e documento).",
   "perm.loans.interest": "Alterar juros",
   "perm.loans.interest.d": "Usar juros diferentes do padrão em cada empréstimo.",
   "perm.loans.cancel": "Anular empréstimos",

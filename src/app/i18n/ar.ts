@@ -1424,6 +1424,7 @@ const ar: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "إضافة عملاء جدد إلى محفظة المسارات التي يشرف عليها.",
   "perm.sup.loans.create.d": "إنشاء قروض لعملاء المسارات المخصّصة (ضمن القواعد؛ والباقي ينتظر).",
   "perm.sup.collectors.rate.d": "يتيح تقييم المحصّلين مرة في الشهر أثناء الإشراف على المسار. المدير وحده يرى التقييمات.",
+  "perm.sup.customers.edit.d": "تصحيح بيانات عملاء المسارات (الاسم والهاتف والعنوان والهوية).",
   "perm.loans.interest": "تغيير الفائدة",
   "perm.loans.interest.d": "استخدام فائدة غير الافتراضية.",
   "perm.loans.cancel": "إلغاء القروض",

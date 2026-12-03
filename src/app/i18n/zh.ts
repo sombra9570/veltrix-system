@@ -1424,6 +1424,7 @@ const zh: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "向其监督的路线的客户群添加新客户。",
   "perm.sup.loans.create.d": "为分配路线的客户放贷（规则内；其余需审批）。",
   "perm.sup.collectors.rate.d": "可在监督路线期间每月给收款员评分一次。只有管理员能看到评分。",
+  "perm.sup.customers.edit.d": "修改路线客户的资料（姓名、电话、地址和证件）。",
   "perm.loans.interest": "修改利息",
   "perm.loans.interest.d": "每笔贷款可使用非默认利息。",
   "perm.loans.cancel": "取消贷款",

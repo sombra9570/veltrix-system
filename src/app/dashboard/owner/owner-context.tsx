@@ -87,8 +87,9 @@ const NAV: NavItem[] = [
 
 // Gerente (cobranza en calle): pantallas del panel del administrador que puede abrir y el permiso que pide cada una
 const MANAGER_PAGES: { path: string; keys: string[] }[] = [
-  { path: '/dashboard/owner/rutas', keys: ['routes.assign'] },
-  { path: '/dashboard/owner/ruta', keys: ['routes.assign', 'loans.set_cap', 'perms.manage', 'reports.supervisors'] },
+  // Rutas: siempre (es su panel de gestión); cada acción dentro de la ruta pide su permiso
+  { path: '/dashboard/owner/rutas', keys: [] },
+  { path: '/dashboard/owner/ruta', keys: [] },
   { path: '/dashboard/owner/supervisores', keys: ['routes.assign', 'perms.manage', 'reports.supervisors'] },
   { path: '/dashboard/owner/supervisor', keys: ['routes.assign', 'perms.manage', 'reports.supervisors'] },
   { path: '/dashboard/owner/permisos', keys: ['perms.manage'] },
@@ -130,12 +131,14 @@ export function friendlyError(msg: string, t: (k: DictKey) => string): string {
 
 /** Menú del gerente: sus rutas (panel de supervisión) + la gestión que el administrador le permitió */
 function managerNav(can: (k: string) => boolean, routes: { id: string; name: string }[], sups: { membership_id: string; name: string }[]): NavItem[] {
-  const out: NavItem[] = [{ href: '/dashboard/supervisor', icon: '🛵', label: 'sup.navRoutesOnly', group: 'nav.g.routesSup' }];
-  if (can('routes.assign')) out.push({ href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', group: 'nav.g.routesSup', children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) });
+  const out: NavItem[] = [];
+  out.push({ href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', group: 'nav.g.routesSup', children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) });
   if (can('routes.assign') || can('perms.manage') || can('reports.supervisors')) out.push({ href: '/dashboard/owner/supervisores', icon: '🧑‍💼', label: 'nav.supervisors', group: 'nav.g.routesSup', children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) });
   if (can('perms.manage')) out.push({ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' });
   out.push({ href: '/dashboard/supervisor/reportes', icon: '📊', label: 'nav.reports', group: 'nav.g.reports' });
   out.push({ href: '/dashboard/supervisor/mensajes', icon: '💬', label: 'nav.messages' });
+  // Sus rutas en la calle (supervisar, bloquear cobradores) según sus permisos
+  out.push({ href: '/dashboard/supervisor', icon: '📍', label: 'sp.title', group: 'nav.g.routesSup' });
   return out;
 }
 
@@ -233,7 +236,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => { reload(); }, [reload]);
 
   // Gerente: solo las pantallas que sus permisos abren; si no tiene ninguna, vuelve a su panel de rutas
-  const mgrPages = MANAGER_PAGES.filter((p) => p.keys.some((k) => mgr?.[k]));
+  const mgrPages = MANAGER_PAGES.filter((p) => p.keys.length === 0 || p.keys.some((k) => mgr?.[k]));
   const mgrAllowed = mgrPages.some((p) => pathname === p.path || pathname.startsWith(p.path + '/'));
   useEffect(() => {
     if (!isMgr || !mgr || mgrAllowed) return;

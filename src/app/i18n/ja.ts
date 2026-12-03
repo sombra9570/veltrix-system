@@ -1424,6 +1424,7 @@ const ja: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "監督するルートの担当に新しい顧客を追加。",
   "perm.sup.loans.create.d": "担当ルートの顧客に貸付（ルール内、それ以外は承認待ち）。",
   "perm.sup.collectors.rate.d": "ルートを監督している間、月に1回集金担当を評価できます。評価を見られるのは管理者のみです。",
+  "perm.sup.customers.edit.d": "ルートの顧客情報（氏名・電話・住所・身分証）を修正。",
   "perm.loans.interest": "利息を変更",
   "perm.loans.interest.d": "標準以外の利息を使う。",
   "perm.loans.cancel": "貸付を取消",

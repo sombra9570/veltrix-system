@@ -1433,6 +1433,7 @@ const es = {
   "perm.sup.loans.customers.d": "Agregar clientes nuevos a la cartera de las rutas que supervisa.",
   "perm.sup.loans.create.d": "Crear préstamos para clientes de las rutas asignadas (dentro de las reglas; lo demás queda pendiente).",
   "perm.sup.collectors.rate.d": "Permite calificar a los cobradores, una vez al mes, mientras supervisa la ruta del cobrador. Solo el administrador ve las calificaciones.",
+  "perm.sup.customers.edit.d": "Corregir los datos de los clientes de las rutas (nombre, teléfono, dirección y documento).",
   'perm.loans.interest': 'Modificar el interés',
   'perm.loans.interest.d': 'Aplicar un interés distinto al predeterminado en cada préstamo.',
   "perm.loans.cancel": "Anular préstamos",

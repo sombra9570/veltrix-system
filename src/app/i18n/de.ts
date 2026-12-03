@@ -1424,6 +1424,7 @@ const de: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "Neue Kunden zum Portfolio der beaufsichtigten Touren hinzufügen.",
   "perm.sup.loans.create.d": "Darlehen für Kunden der zugewiesenen Touren anlegen (innerhalb der Regeln; der Rest wartet).",
   "perm.sup.collectors.rate.d": "Erlaubt, Kassierer einmal im Monat zu bewerten, während die Route beaufsichtigt wird. Nur der Administrator sieht die Bewertungen.",
+  "perm.sup.customers.edit.d": "Daten der Tourkunden korrigieren (Name, Telefon, Adresse und Ausweis).",
   "perm.loans.interest": "Zins ändern",
   "perm.loans.interest.d": "Einen anderen als den Standardzins verwenden.",
   "perm.loans.cancel": "Darlehen stornieren",

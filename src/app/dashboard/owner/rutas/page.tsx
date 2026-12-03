@@ -128,7 +128,7 @@ export default function RoutesPage() {
               <Link href={`/dashboard/owner/ruta?r=${r.id}`} className="block truncate font-bold hover:underline">{r.name}</Link>
               <p className={`truncate text-xs ${ui.muted}`}>🛵 {r.collector ?? t('routes.noCollector')} · {t('routes.customers', { n: r.customers })}</p>
             </div>
-            <button type="button" onClick={() => setForm({ id: r.id, name: r.name, collector: r.collector_id ?? '' })} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>{t('prod.edit')}</button>
+            {own.mgrCan('routes.assign') && <button type="button" onClick={() => setForm({ id: r.id, name: r.name, collector: r.collector_id ?? '' })} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>{t('prod.edit')}</button>}
           </Card>
         ))}
         {data && data.routes.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('routes.empty')}</p></Card>}

@@ -1424,6 +1424,7 @@ const fr: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "Ajouter de nouveaux clients au portefeuille des tournées qu'il supervise.",
   "perm.sup.loans.create.d": "Créer des prêts pour les clients des tournées attribuées (dans les règles ; le reste attend).",
   "perm.sup.collectors.rate.d": "Permet de noter les collecteurs, une fois par mois, pendant la supervision de la tournée. Seul l'administrateur voit les notes.",
+  "perm.sup.customers.edit.d": "Corriger les données des clients des tournées (nom, téléphone, adresse et pièce d'identité).",
   "perm.loans.interest": "Changer l'intérêt",
   "perm.loans.interest.d": "Utiliser un intérêt différent du défaut.",
   "perm.loans.cancel": "Annuler des prêts",

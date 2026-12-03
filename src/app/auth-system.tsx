@@ -444,6 +444,7 @@ export function useVeltrixAuth() {
     // Libera este dispositivo; sin conexión no alcanza y el dueño lo libera desde Equipo
     try { if (navigator.onLine) await supabase.rpc('release_device', { p_device: deviceId() }); } catch { /* */ }
     await supabase.auth.signOut();
+    try { sessionStorage.removeItem('vx-mgr-home'); } catch { /* */ }
     setSession(null);
     if (typeof window !== 'undefined') window.location.href = '/';
   };

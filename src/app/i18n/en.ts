@@ -1424,6 +1424,7 @@ const en: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "Add new customers to the portfolio of the routes they supervise.",
   "perm.sup.loans.create.d": "Create loans for customers on the assigned routes (within the rules; the rest waits for approval).",
   "perm.sup.collectors.rate.d": "Lets them rate collectors, once a month, while supervising the route. Only the administrator sees the ratings.",
+  "perm.sup.customers.edit.d": "Correct the details of route customers (name, phone, address and ID).",
   "perm.loans.interest": "Change interest",
   "perm.loans.interest.d": "Use a different interest than the default on each loan.",
   "perm.loans.cancel": "Cancel loans",

@@ -1424,6 +1424,7 @@ const ko: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "감독하는 노선의 고객 목록에 새 고객 추가.",
   "perm.sup.loans.create.d": "배정된 노선 고객에게 대출 (규칙 내, 그 외는 승인 대기).",
   "perm.sup.collectors.rate.d": "경로를 감독하는 동안 한 달에 한 번 수금 담당자를 평가할 수 있습니다. 평가는 관리자만 볼 수 있습니다.",
+  "perm.sup.customers.edit.d": "노선 고객 정보(이름, 전화, 주소, 신분증) 수정.",
   "perm.loans.interest": "이자 변경",
   "perm.loans.interest.d": "대출마다 기본과 다른 이자 사용.",
   "perm.loans.cancel": "대출 취소",

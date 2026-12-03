@@ -1424,6 +1424,7 @@ const it: Record<DictKey, string> = {
   "perm.sup.loans.customers.d": "Aggiungere nuovi clienti al portafoglio dei giri che supervisiona.",
   "perm.sup.loans.create.d": "Creare prestiti per clienti dei giri assegnati (entro le regole; il resto attende).",
   "perm.sup.collectors.rate.d": "Consente di valutare gli incaricati, una volta al mese, mentre supervisiona il giro. Solo l'amministratore vede le valutazioni.",
+  "perm.sup.customers.edit.d": "Correggere i dati dei clienti dei giri (nome, telefono, indirizzo e documento).",
   "perm.loans.interest": "Cambiare l'interesse",
   "perm.loans.interest.d": "Usare un interesse diverso dal predefinito.",
   "perm.loans.cancel": "Annullare prestiti",

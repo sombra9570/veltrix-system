@@ -74,18 +74,16 @@ function RouteScreen() {
       if (!r) return;
       setPerms(r.permissions ?? {});
       setCusts((await rpc<Cust[]>('route_customers_admin', { p_route: rid })) ?? []);
-      // La caja de la ruta es del administrador; el gerente la maneja desde su panel de rutas según sus permisos
-      if (manager) return;
       const funds = await rpc<Fund[]>('route_funds_admin', { p_org: orgId });
       setFund((funds ?? []).find((f) => f.id === rid) ?? null);
     } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [orgId, rid, t, manager]);
+  }, [orgId, rid, t]);
   // Tras mover dinero solo cambia el fondo de la ruta: se pide eso, no toda la pantalla
   const loadFund = useCallback(async () => {
-    if (!orgId || !rid || manager) return;
+    if (!orgId || !rid) return;
     const funds = await rpc<Fund[]>('route_funds_admin', { p_org: orgId });
     setFund((funds ?? []).find((f) => f.id === rid) ?? null);
-  }, [orgId, rid, manager]);
+  }, [orgId, rid]);
   useEffect(() => { setScreen('home'); setSel(null); setMv(null); setRoute(undefined); load(); }, [load]);
 
   const back = () => {
@@ -183,8 +181,8 @@ function RouteScreen() {
         <div className="grid max-w-xl grid-cols-2 gap-3">
           <MenuTile icon="users" label={t('rt.list')} tone="blue" onClick={() => setScreen('list')} />
           <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
-          {!manager && <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />}
-          {!manager && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
+          <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
+          {mgrCan('routes.liquidate') && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
           {mgrCan('perms.manage') && <MenuTile icon="sliders" label={t('rt.settings')} tone="plain" onClick={() => setScreen('settings')} />}
           {mgrCan('reports.supervisors') && <MenuTile icon="receipt" label={t('nav.reports')} tone="plain" onClick={() => setScreen('reports')} />}
         </div>
@@ -222,11 +220,11 @@ function RouteScreen() {
                   </div>
                 </div>
               )}
-              {!edit && !manager && (
+              {!edit && (mgrCan('customers.edit') || mgrCan('collector.delete_customers')) && (
                 <div className="grid grid-cols-2 gap-2 pt-2">
-                  <button type="button" onClick={() => setEdit({ name: sel.name, phone: sel.phone ?? '', address: sel.address ?? '', tax_id: sel.tax_id ?? '' })} className={`${ui.btnGhost} text-sm`}>✏️ {t('cust.editTitle')}</button>
-                  <button type="button" onClick={() => removeCust(sel)}
-                    className="rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCustomer')}</button>
+                  {mgrCan('customers.edit') && <button type="button" onClick={() => setEdit({ name: sel.name, phone: sel.phone ?? '', address: sel.address ?? '', tax_id: sel.tax_id ?? '' })} className={`${ui.btnGhost} text-sm`}>✏️ {t('cust.editTitle')}</button>}
+                  {mgrCan('collector.delete_customers') && <button type="button" onClick={() => removeCust(sel)}
+                    className="rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCustomer')}</button>}
                 </div>
               )}
               <p className="pt-1 font-bold">{t('rt.owes', { amount: m(sel.balance) })}{Number(sel.overdue) > 0 && <span className="text-red-600 dark:text-red-400"> · {t('rt.late', { amount: m(sel.overdue) })}</span>}</p>
@@ -339,7 +337,7 @@ function RouteScreen() {
                     </div>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
+                  mgrCan('routes.invest') && <div className="flex gap-2">
                     <button type="button" onClick={() => setMv({ type: 'investment', amount: '', note: '' })} className={`${ui.btnGhost} !py-1.5 text-xs`}>➕ {t('fund.invest')}</button>
                   </div>
                 )}
@@ -351,7 +349,7 @@ function RouteScreen() {
 
       {screen === 'info' && <ExpenseList routeId={rid} fmt={m} onChanged={load} onError={(text) => setMsg({ ok: false, text })} />}
 
-      {screen === 'liq' && fund && (
+      {screen === 'liq' && fund && mgrCan('routes.liquidate') && (
         <div className="space-y-3">
           <CutForm routeId={rid} routeName={route.name} period={fund.period} m={m} onCancel={() => setScreen('home')}
             onDone={async (text) => { await load(); setScreen('home'); setMsg({ ok: true, text }); window.dispatchEvent(new Event('vx-routes-changed')); }}
