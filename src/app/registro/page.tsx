@@ -257,6 +257,7 @@ export default function RegistroPage() {
     switch (pp.key) {
       case 'sells': return sells ? '' : qq('val.sells');
       case 'biz': return bizCount ? '' : qq('val.biz');
+      case 'team': return teamSize ? '' : qq('val.team');
       case 'rubro': return catsOf(pp.i).length || rubroUnsure[pp.i] ? '' : qq('rubro.missing');
       case 'branches': return bizBranches[pp.i] ? '' : qq('val.br');
       case 'specifics': return (showTables && !tables) || (showDelivery && !delivery) || (showCredit && !credit) ? qq('det.missing') : '';
@@ -291,20 +292,35 @@ export default function RegistroPage() {
     return '';
   };
 
+  // Primera pregunta sin responder de los pasos 0–3 (se puede avanzar sin responder para ver todo antes)
+  const firstMissing = (): { s: number; p: number; m: string } | null => {
+    for (let s0 = 0; s0 <= 3; s0++) {
+      const ps = partsOf(s0);
+      for (let j = 0; j < ps.length; j++) { const m = partError(ps[j]); if (m) return { s: s0, p: j, m }; }
+    }
+    return null;
+  };
+
   const next = async () => {
-    // Pantalla intermedia del paso: se revisa su pregunta y se pasa a la siguiente
+    const asking = step <= 3; // preguntas: se avanza aunque falte responder; todo se revisa antes del resumen
+    // Pantalla intermedia del paso: se pasa a la siguiente
     if (pi < parts.length - 1) {
-      const m = partError(cur);
+      const m = asking ? '' : partError(cur);
       setError(m);
       if (!m) setPart(pi + 1);
       return;
     }
-    const msg = stepError();
+    if (step === 3) {
+      const miss = firstMissing();
+      if (miss) { setStep(miss.s); setPart(miss.p); setError(miss.m); return; }
+    }
+    const msg = asking ? '' : stepError();
     setError(msg);
     if (msg) return;
     if (step < LAST) {
       // Muchas dudas, o ningún rubro claro: lo atendemos en persona en vez de armarle algo que no necesita
-      if (step <= 3 && (unsureList.length >= UNSURE_LIMIT || (step >= 2 && allCats.length === 0))) { setHelpMode('auto'); return; }
+      const allUnsureRubro = Array.from({ length: nBiz }, (_, i) => !!rubroUnsure[i]).every(Boolean);
+      if (step <= 3 && (unsureList.length >= UNSURE_LIMIT || (step >= 2 && allCats.length === 0 && allUnsureRubro))) { setHelpMode('auto'); return; }
       setPart(0);
       return setStep(step + 1);
     }
@@ -733,7 +749,7 @@ export default function RegistroPage() {
           {!helpMode && (
             <>
               <div className="mt-5 flex items-center justify-between gap-3 short:mt-3 tiny:mt-2">
-                {step > 0 ? (
+                {step > 0 || pi > 0 ? (
                   <button type="button" onClick={back} className={ui.btnGhost}>{qq('btn.back')}</button>
                 ) : (
                   <Link href="/ingresar" className={`text-xs font-semibold ${ui.muted} hover:underline`}>{t('reg.haveAccount')}</Link>
