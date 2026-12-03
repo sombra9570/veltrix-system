@@ -151,6 +151,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const { loaded, session, logout } = useVeltrixAuth();
   const [orgId, setOrgId] = useState<string>('');
   const [overview, setOverview] = useState<Overview | null>(null);
+  // El panel aparece ya con su aviso de suscripción: el contenido no baja después de mostrarse
+  const [ovReady, setOvReady] = useState(false);
   const [denied, setDenied] = useState(false);
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
@@ -225,18 +227,22 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!session || session.role !== 'owner') return;
-    let id = orgId;
-    if (!id) {
-      const { data } = await supabase.from('profiles').select('org_id').eq('id', session.userId).single();
-      id = data?.org_id ?? '';
-      setOrgId(id);
-    }
-    if (id) {
-      try { setOverview(await rpc<Overview>('owner_overview', { p_org: id })); } catch { /* sin conexión */ }
-    }
+    try {
+      let id = orgId;
+      if (!id) {
+        const { data } = await supabase.from('profiles').select('org_id').eq('id', session.userId).single();
+        id = data?.org_id ?? '';
+        setOrgId(id);
+      }
+      if (id) {
+        try { setOverview(await rpc<Overview>('owner_overview', { p_org: id })); } catch { /* sin conexión */ }
+      }
+    } finally { setOvReady(true); }
   }, [session, orgId]);
 
   useEffect(() => { reload(); }, [reload]);
+  // Con internet muy lento no se espera más de 2,5 s: se muestra el panel y el aviso llega después
+  useEffect(() => { const h = setTimeout(() => setOvReady(true), 2500); return () => clearTimeout(h); }, []);
 
   // Gerente: solo las pantallas que sus permisos abren; si no tiene ninguna, vuelve a su panel de rutas
   const mgrPages = MANAGER_PAGES.filter((p) => p.keys.length === 0 || p.keys.some((k) => mgr?.[k]));
@@ -247,7 +253,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   }, [isMgr, mgr, mgrAllowed, mgrPages, router]);
 
   // Quien no es el dueño no debe ver ni un instante el menú del administrador: pantalla de carga hasta que lo redirige
-  if (!loaded || !session || (session.role !== 'owner' && !denied && !(isMgr && mgr && mgrAllowed))) return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
+  if (!loaded || !session || (session.role === 'owner' && !ovReady) || (session.role !== 'owner' && !denied && !(isMgr && mgr && mgrAllowed))) return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
 
   if (denied) {
     return (
