@@ -2,11 +2,11 @@
 // Cobranza: reportes enviados del supervisor. Otros rubros: misma pantalla del dueño (lo que puede ver lo decide el servidor)
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useStaff } from '../../staff-context';
 import OwnerReports from '../../owner/reportes/page';
 import { ReportsHub, type FeedItem } from '../../reports-view';
+import { Loading } from '../../fit';
 
 function SupReports() {
   const { t } = useT();
@@ -22,8 +22,7 @@ function SupReports() {
 
 export default function Page() {
   const { modules } = useStaff();
-  const { t } = useT();
-  if (modules === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (modules === null) return <Loading />;
   const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
   return cobranza ? <SupReports /> : <OwnerReports />;
 }

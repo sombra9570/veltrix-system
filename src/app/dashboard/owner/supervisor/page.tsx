@@ -10,6 +10,7 @@ import type { DictKey } from '../../../i18n/es';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile } from '../../collector/tiles';
 import { ReportsHub } from '../../reports-view';
+import { Loading } from '../../fit';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
@@ -55,7 +56,7 @@ function SupervisorScreen() {
   };
 
   useScrollMemory(`${sid}|${screen}`);
-  if (sup === undefined) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (sup === undefined) return <Loading />;
   if (sup === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('rt.notFound')}</p></Card>;
 
   return (

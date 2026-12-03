@@ -8,6 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
+import { Loading } from '../../fit';
 
 type Data = {
   keys: string[];
@@ -121,7 +122,7 @@ export default function PermissionsPage() {
       )}
       {err && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">{err}</p>}
 
-      {!d ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : (
+      {!d ? <Loading list /> : (
         <>
           {/* Topes */}
           {!cobranza && <Card>

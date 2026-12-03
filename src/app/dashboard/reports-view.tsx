@@ -6,6 +6,7 @@ import { ui } from '../site-header';
 import { useT } from '../i18n';
 import { money } from './format';
 import { MenuTile } from './collector/tiles';
+import { Loading } from './fit';
 
 /* Reportes de rutas: liquidadas (nombre del cobrador) y supervisadas (nombre del supervisor).
    Cada reporte sale en una lista y al tocarlo se abre su información. Los datos vienen de reports_feed. */
@@ -53,7 +54,7 @@ function Detail({ it, onBack }: { it: FeedItem; onBack: () => void }) {
 /** Lista de reportes; al tocar uno se abre su información */
 export function ReportsFeed({ items, onOpen }: { items: FeedItem[] | null; onOpen: (it: FeedItem) => void }) {
   const { t, lang } = useT();
-  if (items === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (items === null) return <Loading />;
   if (items.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('rep.none')}</p></Card>;
   return (
     <ul className="space-y-2">

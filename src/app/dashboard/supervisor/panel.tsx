@@ -21,6 +21,7 @@ import { ExpenseList } from '../expense-list';
 import { CutForm, type Period } from '../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../delivery-map';
 import { useBackButton } from '../use-back';
+import { Loading } from '../fit';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
@@ -231,7 +232,7 @@ export default function SupPanel() {
       <div className="space-y-4">
         <h1 className="text-xl font-extrabold sm:text-2xl">🛵 {t('sp.title')}</h1>
         {flash}
-        {routes === null ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : routes.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('sp.none')}</p></Card> : (
+        {routes === null ? <Loading list /> : routes.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('sp.none')}</p></Card> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {routes.map((r) => (
               <button key={r.id} type="button" onClick={() => { setScreen('home'); setSel(null); setMsg(null); setRid(r.id); }} className="text-start cursor-pointer">
@@ -252,7 +253,7 @@ export default function SupPanel() {
     );
   }
 
-  if (!d) return <p className={`text-sm ${ui.muted}`}>{msg?.text ?? t('common.wait')}</p>;
+  if (!d) return msg?.text ? <p className={`text-sm ${ui.muted}`}>{msg.text}</p> : <Loading />;
   const m = (n: number) => moneyWhole(Number(n), d.currency, lang);
   const today = d.today ?? new Date().toISOString().slice(0, 10);
   const sq = q.trim().toLowerCase();

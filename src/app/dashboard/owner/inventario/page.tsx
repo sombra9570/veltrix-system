@@ -15,6 +15,7 @@ import { TransferForm } from './transfer';
 import { AccountsCard, PaySheet, useAccounts } from './payments';
 import { ModelStock } from './model-stock';
 import { IconClose } from '../../../icons';
+import { Loading } from '../../fit';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -222,7 +223,7 @@ export default function InventoryPage() {
               <input type="checkbox" checked={onlyLow} onChange={(e) => setOnlyLow(e.target.checked)} className="h-4 w-4" /> {t('inv.onlyLow')}
             </label>
           </div>
-          {!data ? <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+          {!data ? <Loading list className="p-5" />
             : items.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{data.items.length === 0 ? t('inv.empty') : t('inv.noMatch')}</p>
             : (
               <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -345,7 +346,7 @@ export default function InventoryPage() {
       {/* MOVIMIENTOS (KARDEX) */}
       {tab === 'moves' && (
         <Card className="!p-0 overflow-hidden">
-          {moves === null ? <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+          {moves === null ? <Loading list className="p-5" />
             : moves.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{t('inv.noMoves')}</p>
             : (
               <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -413,7 +414,7 @@ export default function InventoryPage() {
               )}
               <Card className="!p-0 overflow-hidden">
                 <h2 className="border-b border-slate-200 p-4 font-bold dark:border-slate-800">{t('inv.purchases')}</h2>
-                {purchases === null ? <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+                {purchases === null ? <Loading list className="p-5" />
                   : purchases.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{t('inv.noPurchases')}</p> : (
                   <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                     {purchases.map((p) => (

@@ -6,6 +6,7 @@ import { ui, RegionSelectors } from '../../site-header';
 import { compressImage, extFor } from '../image';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
+import { Loading } from '../fit';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
@@ -107,7 +108,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleL
 
       <Card className="space-y-2">
         <p className="font-bold">🔔 {t('cx.set.notices')}</p>
-        {notices === null ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>
+        {notices === null ? <Loading list />
           : notices.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('cx.set.noNotices')}</p> : (
             <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
               {notices.map((n) => (

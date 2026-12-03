@@ -5,6 +5,7 @@ import { Card } from './shell';
 import { ui } from '../site-header';
 import { useT } from '../i18n';
 import { compressImage, extFor } from './image';
+import { Loading } from './fit';
 
 type Me = { name: string | null; phone: string | null; email: string | null; pay_qr: string | null; pay_qr_note: string | null; org_id: string | null; branch_id: string | null };
 
@@ -52,7 +53,7 @@ export function StaffSettings() {
     finally { setBusy(false); }
   };
 
-  if (!me) return <p className={`text-sm ${ui.muted}`}>{msg?.text ?? t('common.wait')}</p>;
+  if (!me) return msg?.text ? <p className={`text-sm ${ui.muted}`}>{msg.text}</p> : <Loading />;
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-xl font-extrabold">⚙️ {t('nav.settings')}</h1>

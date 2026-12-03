@@ -9,6 +9,7 @@ import type { DictKey } from '../i18n/es';
 import { money, parseAmount } from './format';
 import { WorkshopFiles } from './sale-files';
 import { IconClose } from '../icons';
+import { Loading } from './fit';
 
 type Branch = { id: string; name: string; currency: string };
 type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
@@ -83,7 +84,7 @@ export function WorkshopScreen() {
   // En celular la orden reemplaza a la lista: empieza arriba y al cerrarla se vuelve al mismo punto
   const desk = useDesk();
   useScrollMemory(!desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   return (

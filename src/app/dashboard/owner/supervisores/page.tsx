@@ -6,6 +6,7 @@ import { Card } from '../../shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
+import { Loading } from '../../fit';
 
 type Rating = { id: string; period: string; collector: string | null; rated_by: string | null; route: string | null; overall: number; punctuality: number; temperament: number; efficiency: number; responsibility: number; communication: number; condition: number; vehicle_care: number; notes: string | null };
 const RATING_COLS = [['punctuality', 'rate.punctuality'], ['temperament', 'rate.temperament'], ['efficiency', 'rate.efficiency'], ['responsibility', 'rate.responsibility'], ['communication', 'rate.communication'], ['condition', 'rate.condition'], ['vehicle_care', 'rate.vehicle']] as const;
@@ -20,7 +21,7 @@ export default function SupervisorsPage() {
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-extrabold sm:text-2xl">🧑‍💼 {t('nav.supervisors')}</h1>
-      {list === null ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : list.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('sv.none')}</p></Card> : (
+      {list === null ? <Loading list /> : list.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('sv.none')}</p></Card> : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((s) => (
             <Link key={s.membership_id} href={`/dashboard/owner/supervisor?s=${s.membership_id}`} className="block">

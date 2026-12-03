@@ -10,6 +10,7 @@ import { friendlyError, useOwner } from '../owner-context';
 import { ModelForm } from './model-form';
 import { NewPhotoField, uploadNewPhoto, useCanPhoto } from './new-photo';
 import { photoErrorKey } from '../../photo-picker';
+import { Loading } from '../../fit';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -225,7 +226,7 @@ export default function ProductsPage() {
 
       <Card className="!p-0 overflow-hidden">
         {!data ? (
-          <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+          <Loading list className="p-5" />
         ) : list.length === 0 ? (
           <p className={`p-5 text-sm ${ui.muted}`}>{t('prod.empty')}</p>
         ) : (

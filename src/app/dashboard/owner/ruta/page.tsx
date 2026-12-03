@@ -20,6 +20,7 @@ import { DeliveryMap, type MapPoint } from '../../delivery-map';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type FreqFilter, type ProfTab } from '../../customer-profile';
 import { useBackButton } from '../../use-back';
 import { IconClose } from '../../../icons';
+import { Loading } from '../../fit';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
@@ -145,7 +146,7 @@ function RouteScreen() {
     finally { setBusy(false); }
   };
 
-  if (route === undefined) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (route === undefined) return <Loading />;
   if (route === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('rt.notFound')}</p></Card>;
 
   const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
@@ -326,7 +327,7 @@ function RouteScreen() {
 
       {screen === 'info' && (
         <Card className="space-y-3">
-          {!fund ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : (() => {
+          {!fund ? <Loading list /> : (() => {
             const p = fund.period;
             const pct = typeof perms.commission_pct === 'number' ? perms.commission_pct : 3;
             const rows: [string, number, string?][] = [

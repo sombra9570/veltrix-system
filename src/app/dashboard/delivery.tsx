@@ -15,6 +15,7 @@ import { QrRequests } from './table-qr';
 import Link from 'next/link';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
+import { Loading } from './fit';
 
 type Flash = (ok: boolean, text: string) => void;
 type Req = {
@@ -341,7 +342,7 @@ export function DeliveryScreen() {
   }, []);
   const flash: Flash = (ok, text) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   const br = branches?.find((b) => b.id === branchId);
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
   return (
     <div className="space-y-4">

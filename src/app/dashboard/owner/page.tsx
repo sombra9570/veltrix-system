@@ -9,7 +9,7 @@ import { StoreOrdersBanner } from '../store-orders-alert';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { GrowthCurves } from './growth';
-import { FitText, Skel } from '../fit';
+import { FitText, Skel, Loading } from '../fit';
 import { BrandingCard } from '../branding';
 
 function money(amount: number, currency: string, lang: string) {
@@ -210,7 +210,7 @@ function GenericHome() {
   const firstName = userName.split(' ')[0] || '';
 
   if (!overview) {
-    return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+    return <Loading />;
   }
   const u = overview.usage;
   const plan = overview.org.plan_name;

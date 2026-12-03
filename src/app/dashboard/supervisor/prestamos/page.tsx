@@ -8,6 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { money } from '../../format';
 import { RATING_DOT } from '../../collector/loan-form';
 import { useBoard, type SLoan } from '../board';
+import { Loading } from '../../fit';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
@@ -18,7 +19,7 @@ export default function SupervisorLoans() {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  if (!board) return <Card><p className={`text-sm ${ui.muted}`}>{error || t('common.wait')}</p></Card>;
+  if (!board) return error ? <Card><p className={`text-sm ${ui.muted}`}>{error}</p></Card> : <Loading />;
   const canApprove = (l: SLoan) => board.branches.find((b) => b.id === l.branch_id)?.can_approve;
   const pending = board.loans.filter((l) => l.approval === 'pending_supervisor' && l.status === 'confirmed');
   const others = board.loans.filter((l) => !(l.approval === 'pending_supervisor' && l.status === 'confirmed'));

@@ -9,6 +9,7 @@ import { money, shortTime } from '../../format';
 import { Sheet, BranchOpt, isoDay } from '../../sheet';
 import { friendlyError } from '../owner-context';
 import { SkuTag } from '../../sku-tag';
+import { Loading } from '../../fit';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';
@@ -192,7 +193,7 @@ export default function SalesPage() {
 
       <Card className="!p-0 overflow-hidden">
         {!data ? (
-          <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+          <Loading list className="p-5" />
         ) : data.orders.length === 0 ? (
           <p className={`p-5 text-sm ${ui.muted}`}>{t('sales.empty')}</p>
         ) : (

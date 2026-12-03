@@ -15,6 +15,7 @@ import {
   savePending, saveRejected, type PendingSale, type RejectedSale,
 } from './offline-sales';
 import { IconClose } from '../icons';
+import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null };
@@ -322,7 +323,7 @@ export function PosScreen() {
     }
   };
 
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   const cartPanel = (

@@ -13,6 +13,7 @@ import { SkuTag } from '../sku-tag';
 import { Sheet } from '../sheet';
 import { ReceiptButtons } from '../receipt-buttons';
 import { IconClose } from '../../icons';
+import { Loading } from '../fit';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
 type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
@@ -106,7 +107,7 @@ export default function CashierPage() {
     setTimeout(() => setMsg(null), 5000);
   };
 
-  if (!home) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (!home) return <Loading />;
 
   const s = home.shift;
   const wide = !mods || mods.length === 0;

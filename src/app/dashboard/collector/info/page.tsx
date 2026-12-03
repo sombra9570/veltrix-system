@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { moneyWhole } from '../../format';
 import { useStaff } from '../../staff-context';
 import { PageTitle, Pill, Empty } from '../../kit';
+import { Loading } from '../../fit';
 
 /* Información de la ruta: cifras del período abierto (desde el último cierre o liquidación hasta el próximo).
    Lee lo guardado en el teléfono (sirve sin internet) y se actualiza si hay señal. */
@@ -79,7 +80,7 @@ export default function RouteInfoPage() {
     return { clients: cl, credits: cr };
   }, [r, freq]);
 
-  if (!r) return <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>;
+  if (!r) return <Loading />;
 
   const fmt = (n: number) => moneyWhole(Number(n), r.currency, lang);
   const sp = split[r.id]?.[freq] ?? { collected: 0, lent: 0 };

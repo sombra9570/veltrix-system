@@ -12,6 +12,7 @@ import { compressImage, extFor } from './image';
 import { PhotoPicker } from './photo-picker';
 import { useVeltrixAuth } from '../auth-system';
 import { IconClose } from '../icons';
+import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Row = {
@@ -169,7 +170,7 @@ export function CustomersScreen() {
   // En celular la ficha reemplaza a la lista: empieza arriba y al cerrarla se vuelve al mismo cliente de la lista
   const desk = useDesk();
   useScrollMemory(!desk && detail ? `d${detail.customer.id}` : 'list');
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   const statusPill = (r: { credit_status: Row['credit_status']; overdue: number }) =>

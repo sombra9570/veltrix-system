@@ -5,6 +5,7 @@ import { Card, UsageBar } from './shell';
 import { ui } from '../site-header';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
+import { Loading } from './fit';
 
 type Status = { allowed: boolean; reason?: string; quota?: number; used?: number; day_quota?: number; day_used?: number; resets?: string };
 type Offer = { price_usd: number | null; monthly_quota: number | null; requested: boolean };
@@ -75,7 +76,7 @@ export default function AiPage() {
     }
   };
 
-  if (!status) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (!status) return <Loading />;
   if (!status.allowed) return <Card><p className={`text-sm ${ui.muted}`}>{t(status.reason === 'AI_ADDON_REQUIRED' ? 'ai.addonRequired' : 'ai.noPermission')}</p></Card>;
 
   const quota = status.quota ?? 0;

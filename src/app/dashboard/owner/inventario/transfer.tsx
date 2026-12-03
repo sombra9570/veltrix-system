@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { parseAmount } from '../../format';
 import { friendlyError } from '../owner-context';
 import { IconClose } from '../../../icons';
+import { Loading } from '../../fit';
 
 type Target = { id: string; name: string; company: string };
 type StockItem = { id: string; name: string; unit: string; qty: number };
@@ -57,7 +58,7 @@ export function TransferForm({ branchId, items, flash, onDone }: {
     } finally { setBusy(false); }
   };
 
-  if (targets === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>;
+  if (targets === null) return <Loading />;
   if (targets.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('tr.noTargets')}</p></Card>;
 
   return (

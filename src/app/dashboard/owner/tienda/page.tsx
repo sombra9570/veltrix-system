@@ -18,6 +18,7 @@ type Admin = {
 
 import { COLOR_GRID, resolveAdminBg } from '../../../store-theme';
 import { SkuTag } from '../../sku-tag';
+import { Loading } from '../../fit';
 const BUCKET = 'store-images';
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
@@ -199,7 +200,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
     } catch { /* cancelado */ }
   };
 
-  if (!data || !form) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (!data || !form) return <Loading />;
   const pm = data.perms ?? { photo: true, publish: true, edit: true };
   const pe = pm.edit;
   const showForm = pe && (editing || !data.store.whatsapp);

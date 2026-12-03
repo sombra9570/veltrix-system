@@ -9,6 +9,7 @@ import { useT } from '../../../i18n';
 import { money, shortTime } from '../../format';
 import { Sheet, BranchOpt } from '../../sheet';
 import { friendlyError, useOwnerOptional } from '../owner-context';
+import { Loading } from '../../fit';
 
 type OpenShift = { id: string; cashier: string | null; opened_at: string; opening: number; expected: number; cash_in: number; digital_in: number; count: number };
 type Register = { id: string; name: string; active: boolean; shift: OpenShift | null };
@@ -160,7 +161,7 @@ export default function CashPage() {
       {/* Cajas */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {!data ? (
-          <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>
+          <Loading list />
         ) : data.registers.map((r) => (
           <Card key={r.id} className={r.active ? '' : 'opacity-60'}>
             <div className="flex items-start justify-between gap-2">

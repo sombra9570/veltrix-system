@@ -8,6 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../format';
 import { Sheet } from '../../sheet';
 import { friendlyError } from '../owner-context';
+import { Loading } from '../../fit';
 
 export type Account = { id: string; name: string; type: 'cash' | 'bank' | 'wallet'; currency: string; active: boolean; paid: number };
 const TYPES = ['cash', 'bank', 'wallet'] as const;
@@ -72,7 +73,7 @@ export function AccountsCard({ companyId, accounts, reload, fmt, flash, canEdit 
           </div>
         </form>
       )}
-      {accounts === null ? <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+      {accounts === null ? <Loading list className="p-5" />
         : accounts.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{t('acc.empty')}</p> : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {accounts.map((a) => (

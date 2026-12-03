@@ -7,6 +7,7 @@ import { useSync } from './sync';
 import { useT } from '../i18n';
 import { money } from './format';
 import { ReceiptButtons } from './receipt-buttons';
+import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Sale = { id: string; at: string; status: string; total: number; currency: string; items: number; condition: string; customer: string | null; paid: boolean };
@@ -44,7 +45,7 @@ export function MySalesScreen() {
   const fmt = (n: number, c = cur) => money(Number(n), c, lang);
   const quick = (n: number) => { setFrom(daysAgo(n)); setTo(daysAgo(0)); };
 
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   return (
@@ -90,7 +91,7 @@ export function MySalesScreen() {
       {err && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">{t('err.generic')}</p>}
 
       <Card className="!p-0 overflow-hidden">
-        {!data ? <p className={`p-5 text-sm ${ui.muted}`}>{t('common.wait')}</p>
+        {!data ? <Loading list className="p-5" />
           : data.sales.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{t('ms.empty')}</p> : (
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
               {data.sales.map((s) => {

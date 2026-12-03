@@ -30,3 +30,18 @@ export function FitText({ children, className = '', min = 12 }: { children: Reac
 export function Skel({ className = '' }: { className?: string }) {
   return <span aria-hidden className={`block animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800 ${className}`} />;
 }
+
+/**
+ * Carga de una pantalla o de una lista: bloques grises en vez de "Un momento…".
+ * Todas las pantallas cargan igual y el contenido aparece en el mismo lugar.
+ */
+export function Loading({ list = false, className = '' }: { list?: boolean; className?: string }) {
+  if (list) return <div aria-busy className={`space-y-2 ${className}`}><Skel className="h-14" /><Skel className="h-14" /><Skel className="h-14" /></div>;
+  return (
+    <div aria-busy className={`space-y-4 ${className}`}>
+      <Skel className="h-12 w-2/3" />
+      <Skel className="h-32 rounded-2xl" />
+      <Skel className="h-32 rounded-2xl" />
+    </div>
+  );
+}

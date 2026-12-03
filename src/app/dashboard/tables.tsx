@@ -12,6 +12,7 @@ import { DeliveryRequests, DeliveryBoard, DeliverySetup, CashReceive, CourierBoa
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
 import { IconClose } from '../icons';
+import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Table = {
@@ -78,7 +79,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     } catch { flash(false, t('err.generic')); }
   };
 
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   const areas = Array.from(new Set(tables.filter((x) => x.active).map((x) => x.area ?? '')));
@@ -492,7 +493,7 @@ export function KitchenScreen() {
     return Array.from(m.values());
   }, [items]);
 
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
 
   return (
     <div className="space-y-5">

@@ -16,6 +16,7 @@ import { StoreOrdersBanner } from '../store-orders-alert';
 import SupPanel from './panel';
 import { useBoard, type SRoute, type SBranch } from './board';
 import { IconClose } from '../../icons';
+import { Loading } from '../fit';
 
 // Panel del supervisor: cajas de ruta de sus sucursales, cobrado y prestado por día,
 // cierre de caja e inversión según los permisos que le dio el administrador.
@@ -33,8 +34,8 @@ function BranchBoard() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 6000); };
 
-  if (noRoutes) return <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>;
-  if (!board) return <Card><p className={`text-sm ${ui.muted}`}>{error || t('common.wait')}</p></Card>;
+  if (noRoutes) return <Loading />;
+  if (!board) return error ? <Card><p className={`text-sm ${ui.muted}`}>{error}</p></Card> : <Loading />;
   const pending = board.loans.filter((l) => l.approval === 'pending_supervisor' && l.status === 'confirmed').length;
 
   return (
@@ -139,8 +140,7 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
 
 export default function SupervisorHome() {
   const { modules } = useStaff();
-  const { t } = useT();
-  if (modules === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p></Card>;
+  if (modules === null) return <Loading />;
   const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
   return cobranza ? <SupPanel /> : <BranchBoard />;
 }

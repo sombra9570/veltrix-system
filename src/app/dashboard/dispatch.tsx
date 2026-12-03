@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { money } from './format';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
+import { Loading } from './fit';
 
 type MBranch = { id: string; name: string; company: string };
 type DOrder = {
@@ -57,7 +58,7 @@ export function DispatchScreen() {
   const when = (s: string) => new Date(s).toLocaleString(lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const qty = (n: number) => Number(n).toLocaleString(lang, { maximumFractionDigits: 3 });
 
-  if (branches === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   return (
@@ -94,7 +95,7 @@ export function DispatchScreen() {
             ))}
           </div>
 
-          {!q ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>
+          {!q ? <Loading list />
             : q.orders.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{done ? t('dsp.noneDone') : t('dsp.none')}</p></Card>
             : (
               <ul className="space-y-3">
