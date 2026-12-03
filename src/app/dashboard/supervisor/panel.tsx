@@ -33,7 +33,7 @@ type Detail = {
   days?: { day: string; expenses: number }[];
   can_loan?: boolean; can_interest?: boolean; can_expenses?: boolean; can_delete_expenses?: boolean; can_invest?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean;
   policy?: LoanPolicy; max_loan?: number;
-  can_liquidate: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
+  can_liquidate: boolean; can_lock?: boolean; can_report?: boolean; supervising: boolean; customers: Cust[]; org_id: string; today: string; can_customers: boolean; can_delete_installments: boolean; can_record_installment?: boolean; can_record_partial?: boolean;
 };
 const SUP_RATINGS = ['excellent', 'good', 'bad', 'clavo', 'volado', 'suspicious'] as const;
 const SR_TONE: Record<string, string> = {
@@ -292,19 +292,20 @@ export default function SupPanel() {
             {(d.can_expenses || d.can_delete_expenses) && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
             {d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
             {d.can_liquidate && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
-            <MenuTile icon="sliders" label={d.locked ? t('sp.unlock') : t('sp.lock')} tone="plain" disabled={busy}
+            {d.can_lock && <MenuTile icon="sliders" label={d.locked ? t('sp.unlock') : t('sp.lock')} tone="plain" disabled={busy}
               onClick={() => run(async () => {
                 await rpc('sup_set_lock', { p_route: rid, p_lock: !d.locked });
                 setD((x) => (x ? { ...x, locked: !x.locked } : x));
                 // Aviso en vivo al cobrador: su teléfono se actualiza al instante
                 const ch = supabase.channel(`route-lock:${rid}`);
                 ch.subscribe((st) => { if (st === 'SUBSCRIBED') void ch.send({ type: 'broadcast', event: 'lock', payload: {} }).finally(() => { void supabase.removeChannel(ch); }); });
-              })} />
+              })} />}
             <MenuTile icon="receipt" label={t('nav.reports')} tone="plain" onClick={() => setScreen('reports')} />
             <MenuTile icon="clock" label={t('sp.notes')} tone="plain" onClick={() => setScreen('notes')} />
-            <MenuTile icon="wallet" label={t('sp.rateCollector')} tone="plain" onClick={() => setScreen('rate')} />
+            {/* Calificar al cobrador y enviar el informe de ruta supervisada: solo el supervisor de la ruta */}
+            {d.can_report && <MenuTile icon="wallet" label={t('sp.rateCollector')} tone="plain" onClick={() => setScreen('rate')} />}
           </div>
-          {rid && sentToday.includes(rid)
+          {!d.can_report ? null : rid && sentToday.includes(rid)
             ? <button type="button" disabled className="w-full max-w-xl rounded-xl bg-red-600 px-4 py-3 font-bold text-white opacity-90">🔴 {t('sp.finish')} · {t('rep.sent')}</button>
             : askFinish ? (
               <Card className="w-full max-w-xl space-y-3">
@@ -465,7 +466,7 @@ export default function SupPanel() {
         </Card>
       )}
 
-      {screen === 'rate' && rid && <RateCollector route={rid} collector={d.collector} />}
+      {screen === 'rate' && rid && d.can_report && <RateCollector route={rid} collector={d.collector} />}
     </div>
   );
 }

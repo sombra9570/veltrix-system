@@ -1137,6 +1137,8 @@ const it: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "Consente di vedere i rapporti di attività dei supervisori.",
   "perm.collectors.rate": "Valutare i collettori",
   "perm.collectors.rate.d": "Consente di valutare gli incaricati, una volta al mese, mentre supervisiona il giro. Solo l'amministratore vede le valutazioni.",
+  "perm.collectors.lock": "Bloccare gli esattori",
+  "perm.collectors.lock.d": "Bloccare e sbloccare il giro dell'esattore; mentre è bloccato, l'esattore può solo consultare.",
   "perm.customers.photo_gallery": "Foto del cliente dalla galleria",
   "perm.customers.photo_gallery.d": "Se disattivato, l'incaricato non vede i pulsanti di caricamento e può solo scattare la foto con la fotocamera del telefono.",
   "cap.label": "Tetto di credito del cliente",

@@ -1137,6 +1137,8 @@ const pt: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "Permite ver os relatórios de atividade dos supervisores.",
   "perm.collectors.rate": "Avaliar cobradores",
   "perm.collectors.rate.d": "Permite avaliar os cobradores, uma vez por mês, enquanto supervisiona a rota. Só o administrador vê as avaliações.",
+  "perm.collectors.lock": "Bloquear cobradores",
+  "perm.collectors.lock.d": "Bloquear e desbloquear a rota do cobrador; enquanto bloqueada, o cobrador só pode consultar.",
   "perm.customers.photo_gallery": "Fotos do cliente da galeria",
   "perm.customers.photo_gallery.d": "Se desligar, o cobrador não vê os botões de envio e só pode tirar a foto com a câmera do celular.",
   "cap.label": "Teto de crédito do cliente",

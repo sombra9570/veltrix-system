@@ -32,7 +32,7 @@ const ROLE_KEYS: Record<string, string[]> = {
 };
 
 // Permisos del supervisor en cobranza (los mismos que se ajustan por supervisor en su pantalla)
-const COBRANZA_SUPERVISOR = ['loans.customers', 'payments.record_installment', 'payments.record_partial', 'loans.create', 'loans.interest', 'routes.invest', 'routes.liquidate', 'collector.expenses', 'collector.pay_out', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses'];
+const COBRANZA_SUPERVISOR = ['loans.customers', 'payments.record_installment', 'payments.record_partial', 'loans.create', 'loans.interest', 'routes.invest', 'routes.liquidate', 'collector.expenses', 'collector.pay_out', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses', 'collectors.lock'];
 const COBRANZA_SUPERVISOR_ALL = [...COBRANZA_SUPERVISOR, 'collectors.rate'];
 const COBRANZA_MANAGER = [...COBRANZA_SUPERVISOR, 'customers.edit', 'perms.manage', 'routes.assign', 'reports.supervisors', 'loans.set_cap'];
 

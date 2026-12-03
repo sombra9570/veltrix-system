@@ -1137,6 +1137,8 @@ const fr: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "Permet de voir les rapports d'activité des superviseurs.",
   "perm.collectors.rate": "Évaluer les collecteurs",
   "perm.collectors.rate.d": "Permet de noter les collecteurs, une fois par mois, pendant la supervision de la tournée. Seul l'administrateur voit les notes.",
+  "perm.collectors.lock": "Bloquer les encaisseurs",
+  "perm.collectors.lock.d": "Bloquer et débloquer la tournée de l'encaisseur ; tant qu'elle est bloquée, il peut seulement consulter.",
   "perm.customers.photo_gallery": "Photos du client depuis la galerie",
   "perm.customers.photo_gallery.d": "Si désactivé, le collecteur ne voit pas les boutons d'envoi et ne peut prendre la photo qu'avec l'appareil photo du téléphone.",
   "cap.label": "Plafond de crédit du client",

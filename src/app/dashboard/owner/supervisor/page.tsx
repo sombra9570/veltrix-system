@@ -15,7 +15,7 @@ type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
 type Sup = { membership_id: string; user_id: string; name: string; permissions: Record<string, boolean>; routes: string[] };
 type Rep = { id: string; route: string; at: string; body: string; author_id: string; author?: string | null };
 const PERMS = ['loans.customers', 'payments.record_installment', 'collector.delete_installments', 'loans.create', 'collector.delete_credits', 'payments.record_partial',
-  'collector.delete_customers', 'loans.interest', 'routes.liquidate', 'collector.expenses', 'collector.delete_expenses', 'routes.invest'];
+  'collector.delete_customers', 'loans.interest', 'routes.liquidate', 'collector.expenses', 'collector.delete_expenses', 'routes.invest', 'collectors.lock'];
 const DUTIES = ['sv.d.rateCollector', 'sv.d.rateCustomers', 'sv.d.verify', 'sv.d.verifyAmounts', 'sv.d.fixLocation', 'sv.d.fixPhone', 'sv.d.report', 'sv.d.notes'] as const;
 
 function SupervisorScreen() {

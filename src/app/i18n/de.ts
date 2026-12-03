@@ -1137,6 +1137,8 @@ const de: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "Erlaubt, die Aktivitätsberichte der Supervisoren zu sehen.",
   "perm.collectors.rate": "Kassierer bewerten",
   "perm.collectors.rate.d": "Erlaubt, Kassierer einmal im Monat zu bewerten, während die Route beaufsichtigt wird. Nur der Administrator sieht die Bewertungen.",
+  "perm.collectors.lock": "Kassierer sperren",
+  "perm.collectors.lock.d": "Tour des Kassierers sperren und entsperren; solange gesperrt, kann er nur ansehen.",
   "perm.customers.photo_gallery": "Kundenfotos aus der Galerie",
   "perm.customers.photo_gallery.d": "Wenn aus, sieht der Kassierer keine Upload-Schaltflächen und kann das Foto nur mit der Handykamera aufnehmen.",
   "cap.label": "Kreditlimit des Kunden",

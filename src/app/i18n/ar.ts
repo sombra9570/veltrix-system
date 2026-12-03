@@ -1137,6 +1137,8 @@ const ar: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "يتيح عرض تقارير نشاط المشرفين.",
   "perm.collectors.rate": "تقييم المحصّلين",
   "perm.collectors.rate.d": "يتيح تقييم المحصّلين مرة في الشهر أثناء الإشراف على المسار. المدير وحده يرى التقييمات.",
+  "perm.collectors.lock": "قفل المحصّلين",
+  "perm.collectors.lock.d": "قفل وفتح مسار المحصّل؛ أثناء القفل يمكن للمحصّل الاطلاع فقط.",
   "perm.customers.photo_gallery": "صور العميل من المعرض",
   "perm.customers.photo_gallery.d": "عند الإيقاف لا يرى المحصّل أزرار الرفع ويمكنه التصوير بكاميرا الهاتف فقط.",
   "cap.label": "سقف ائتمان العميل",

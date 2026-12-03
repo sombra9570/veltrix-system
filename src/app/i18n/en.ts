@@ -1137,6 +1137,8 @@ const en: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "Lets them see the supervisors' activity reports.",
   "perm.collectors.rate": "Rate collectors",
   "perm.collectors.rate.d": "Lets them rate collectors, once a month, while supervising the route. Only the administrator sees the ratings.",
+  "perm.collectors.lock": "Lock collectors",
+  "perm.collectors.lock.d": "Lock and unlock the collector's route; while locked, the collector can only view.",
   "perm.customers.photo_gallery": "Customer photos from the gallery",
   "perm.customers.photo_gallery.d": "If off, the collector does not see the upload buttons and can only take the photo with the phone camera.",
   "cap.label": "Customer credit cap",

@@ -1137,6 +1137,8 @@ const zh: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "可查看主管的活动报告。",
   "perm.collectors.rate": "评价收款员",
   "perm.collectors.rate.d": "可在监督路线期间每月给收款员评分一次。只有管理员能看到评分。",
+  "perm.collectors.lock": "锁定收款员",
+  "perm.collectors.lock.d": "锁定和解锁收款员的路线；锁定期间收款员只能查看。",
   "perm.customers.photo_gallery": "从相册上传客户照片",
   "perm.customers.photo_gallery.d": "关闭后，收款员看不到上传按钮，只能用手机相机拍照。",
   "cap.label": "客户信用额度",

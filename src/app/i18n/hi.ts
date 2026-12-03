@@ -1137,6 +1137,8 @@ const hi: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "सुपरवाइज़रों की गतिविधि रिपोर्ट देखने देता है।",
   "perm.collectors.rate": "वसूली कर्मियों का मूल्यांकन करें",
   "perm.collectors.rate.d": "रूट की निगरानी के दौरान महीने में एक बार कलेक्टर को रेट करने देता है। रेटिंग केवल एडमिन देखता है।",
+  "perm.collectors.lock": "कलेक्टर को लॉक करना",
+  "perm.collectors.lock.d": "कलेक्टर का रूट लॉक और अनलॉक करना; लॉक रहते कलेक्टर केवल देख सकता है।",
   "perm.customers.photo_gallery": "गैलरी से ग्राहक की फ़ोटो",
   "perm.customers.photo_gallery.d": "बंद करने पर कलेक्टर को अपलोड बटन नहीं दिखेंगे और वह केवल फ़ोन के कैमरे से फ़ोटो ले सकेगा।",
   "cap.label": "ग्राहक की क्रेडिट सीमा",

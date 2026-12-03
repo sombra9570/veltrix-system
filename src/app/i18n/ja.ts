@@ -1137,6 +1137,8 @@ const ja: Record<DictKey, string> = {
   "perm.reports.supervisors.d": "監督者の活動レポートを閲覧できます。",
   "perm.collectors.rate": "集金担当を評価",
   "perm.collectors.rate.d": "ルートを監督している間、月に1回集金担当を評価できます。評価を見られるのは管理者のみです。",
+  "perm.collectors.lock": "集金係をロック",
+  "perm.collectors.lock.d": "集金係のルートをロック・解除。ロック中は閲覧のみ可能。",
   "perm.customers.photo_gallery": "ギャラリーからの顧客写真",
   "perm.customers.photo_gallery.d": "オフにすると、集金担当はアップロードボタンが表示されず、スマホのカメラで撮影のみ可能になります。",
   "cap.label": "顧客の与信上限",

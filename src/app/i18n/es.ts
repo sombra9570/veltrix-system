@@ -1146,6 +1146,8 @@ const es = {
   "perm.reports.supervisors.d": "Permite ver los reportes de actividad de los supervisores.",
   "perm.collectors.rate": "Calificar cobradores",
   "perm.collectors.rate.d": "Permite calificar a los cobradores, una vez al mes, mientras supervisa su ruta. Solo el administrador ve las calificaciones.",
+  "perm.collectors.lock": "Bloquear cobradores",
+  "perm.collectors.lock.d": "Bloquear y desbloquear la ruta del cobrador; mientras está bloqueada, el cobrador solo puede consultar.",
   "perm.customers.photo_gallery": "Fotos del cliente desde la galería",
   "perm.customers.photo_gallery.d": "Si lo apagas, el cobrador no ve los botones para subir archivos y solo puede tomar la foto con la cámara del celular.",
   "cap.label": "Tope de crédito del cliente",
