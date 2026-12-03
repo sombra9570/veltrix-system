@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -99,7 +100,7 @@ export default function PlanPage() {
     setBusy(null);
   };
 
-  if (!b) return <p className={`text-sm ${ui.muted}`}>{t('addon.saving')}</p>;
+  if (!b) return <div className="space-y-5"><Skel className="h-12 w-64" /><Skel className="h-72 rounded-2xl" /><Skel className="h-56 rounded-2xl" /></div>;
 
   const current = b.plans.find((p) => p.code === b.plan_code);
   const trialLeft = b.trial_ends_at ? Math.ceil((new Date(b.trial_ends_at).getTime() - Date.now()) / 86_400_000) : 0;

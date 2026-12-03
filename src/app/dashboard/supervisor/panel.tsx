@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { Card, useHeaderSlot } from '../shell';
+import { useScrollMemory } from '../scroll-memory';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
@@ -168,6 +169,7 @@ export default function SupPanel() {
     else if (rid) { setRid(null); loadList(); }
   };
   useBackButton((sel ? 1 : 0) + (sel && sheetTab === 'acc' && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0) + (rid ? 1 : 0), back);
+  useScrollMemory(`${rid ?? ''}|${screen}|${sel?.id ?? ''}|${sel ? sheetTab : ''}|${sheetAcct ?? ''}`);
   const titles: Record<string, string> = { list: 'rt.list', pending: 'cx.pending', newclient: 'cx.newClient', map: 'rt.map', info: 'nav.routeInfo', reports: 'nav.reports', loan: 'loan.title', expense: 'col.addExpense', invest: 'fund.invest', liq: 'rt.liq', notes: 'sp.notes', rate: 'sp.rateCollector' };
   useHeaderSlot({
     title: userName,

@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
 import { Card, useHeaderSlot } from '../../shell';
+import { useScrollMemory } from '../../scroll-memory';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -111,6 +112,7 @@ function RouteScreen() {
     else router.push('/dashboard/owner/rutas');
   };
   useBackButton((sel ? 1 : 0) + (sel && sheetTab === 'acc' && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0), back);
+  useScrollMemory(`${rid}|${screen}|${sel?.id ?? ''}|${sel ? sheetTab : ''}|${sheetAcct ?? ''}`);
   useHeaderSlot(route ? {
     title: route.name,
     subtitle: sel ? sel.name : screen === 'home' ? (route.collector ?? '') : t(({ list: 'rt.list', map: 'rt.map', settings: 'rt.settings', info: 'nav.routeInfo', liq: 'rt.liq', reports: 'nav.reports' } as Record<string, string>)[screen] as DictKey),

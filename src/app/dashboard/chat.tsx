@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card } from './shell';
+import { Skel } from './fit';
 import { ui } from '../site-header';
 import { useSync } from './sync';
 import { useT } from '../i18n';
@@ -30,6 +31,8 @@ export function ChatScreen() {
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [err, setErr] = useState('');
   const [days, setDays] = useState<number | null>(null);
+  // La lista y el aviso de cuántos días se guardan aparecen juntos: la lista no baja después de mostrarse
+  const [metaDone, setMetaDone] = useState(false);
   // Conversación que se está abriendo: evita mostrar mensajes de la anterior y descarta respuestas tardías
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const openId = useRef<string | null>(null);
@@ -48,11 +51,12 @@ export function ChatScreen() {
         const d = Array.isArray(pl) ? pl[0]?.chat_retention_days : pl?.chat_retention_days;
         if (d) setDays(d);
       }
+      setMetaDone(true);
       names.current.set(u.user.id, p?.full_name ?? '');
       const ppl = await rpc<Person[]>('chat_people').catch(() => []);
       setPeople(ppl ?? []);
       (ppl ?? []).forEach((x) => names.current.set(x.id, x.name));
-    })();
+    })().catch(() => undefined).finally(() => setMetaDone(true));
   }, []);
 
   const loadChannels = useCallback(async () => {
@@ -166,7 +170,7 @@ export function ChatScreen() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [msgs, lang]);
 
-  if (channels === null) return <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p>;
+  const loadingList = channels === null || !metaDone;
 
   return (
     <div className="grid h-[calc(100dvh-9rem)] min-h-[28rem] gap-4 desk:grid-cols-3">
@@ -176,9 +180,11 @@ export function ChatScreen() {
           <h1 className="text-lg font-extrabold">💬 {t('chat.title')}</h1>
           <button type="button" onClick={() => setPicking(!picking)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>+ {t('chat.new')}</button>
         </div>
-        {days !== null && <p className={`border-b border-slate-200 p-3 text-xs ${ui.muted} dark:border-slate-800`}>ℹ️ {t('chat.retention', { n: days })}</p>}
+        {!loadingList && days !== null && <p className={`border-b border-slate-200 p-3 text-xs ${ui.muted} dark:border-slate-800`}>ℹ️ {t('chat.retention', { n: days })}</p>}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {picking ? (
+          {loadingList ? (
+            <div className="space-y-2 p-3"><Skel className="h-12" /><Skel className="h-12" /><Skel className="h-12" /></div>
+          ) : picking ? (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {people.length === 0 && <li className={`p-4 text-sm ${ui.muted}`}>{t('chat.noPeople')}</li>}
               {people.map((p) => (
@@ -195,7 +201,7 @@ export function ChatScreen() {
             </ul>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-              {channels.map((c) => (
+              {(channels ?? []).map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => openChannel(c)}
                     className={`flex w-full items-center gap-3 p-3 text-left transition cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50 ${active?.id === c.id ? 'bg-blue-50 dark:bg-blue-500/10' : ''}`}>

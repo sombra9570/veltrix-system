@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOwner, friendlyError } from '../owner-context';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { COUNTRIES, CountryCode, LANGUAGES } from '../../../language-selector';
@@ -125,7 +126,7 @@ export default function BranchesPage() {
         </p>
       )}
 
-      {loading ? <p className={`text-sm ${ui.muted}`}>{t('common.wait')}</p> : companies.map((c) => {
+      {loading ? <Skel className="h-64 rounded-2xl" /> : companies.map((c) => {
         const country = countryOf(c.country_code);
         const list = branches.filter((b) => b.company_id === c.id);
         return (

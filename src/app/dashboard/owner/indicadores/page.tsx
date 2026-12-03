@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { useT, countryName } from '../../../i18n';
 import { COUNTRIES } from '../../../language-selector';
@@ -35,8 +36,8 @@ export default function IndicatorsPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [country, setCountry] = useState<string>('');
-  const [fx, setFx] = useState<Fx[]>([]);
-  const [holidays, setHolidays] = useState<Holiday[]>([]);
+  const [fx, setFx] = useState<Fx[] | null>(null);
+  const [holidays, setHolidays] = useState<Holiday[] | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(id); }, []);
@@ -71,7 +72,7 @@ export default function IndicatorsPage() {
     ? countryBranches.map((b) => ({ key: b.id, label: b.name, tz: b.timezone }))
     : (cfg?.timezones ?? []).map((z) => ({ key: z.tz, label: z.label, tz: z.tz }));
 
-  const base = fx.find((f) => f.currency === local);
+  const base = (fx ?? []).find((f) => f.currency === local);
   const cross = (f: Fx) => {
     // 1 unidad de la moneda extranjera expresada en moneda local
     if (!f.rate || !base?.rate) return null;
@@ -83,13 +84,13 @@ export default function IndicatorsPage() {
   };
   const num = (v: number) => new Intl.NumberFormat(cfg?.locale ?? lang, { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 6 }).format(v);
   const ccyName = (code: string) => { try { return new Intl.DisplayNames([lang], { type: 'currency' }).of(code) ?? code; } catch { return code; } };
-  const fxDay = base?.day ?? fx.find((f) => f.day)?.day ?? null;
+  const fxDay = base?.day ?? (fx ?? []).find((f) => f.day)?.day ?? null;
   const longDate = (d: Date, tz?: string) => d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long', timeZone: tz });
   const dayOnly = (s: string) => new Date(s + 'T12:00:00Z');
   const todayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   const mainTz = zones[0]?.tz ?? 'UTC';
   const today = todayIn(mainTz);
-  const holidayToday = holidays.find((h) => h.day === today);
+  const holidayToday = (holidays ?? []).find((h) => h.day === today);
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: mainTz, weekday: 'short' }).format(now);
 
   return (
@@ -122,6 +123,7 @@ export default function IndicatorsPage() {
       <Card className="space-y-3">
         <h2 className="font-bold">🕒 {t('ind.localTime')}</h2>
         <ul className="grid gap-2 sm:grid-cols-2 desk:grid-cols-3">
+          {!country && <li><Skel className="h-[5.25rem]" /></li>}
           {zones.map((z) => (
             <li key={z.key} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <p className={`truncate text-xs font-semibold ${ui.muted}`}>{z.label}</p>
@@ -138,11 +140,13 @@ export default function IndicatorsPage() {
           <h2 className="font-bold">💱 {t('ind.fxTitle', { ccy: local })}</h2>
           {fxDay && <p className={`text-xs ${ui.muted}`}>{t('ind.fxUpdated', { date: dayOnly(fxDay).toLocaleDateString(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }) })}</p>}
         </div>
-        {!base?.rate ? (
+        {fx === null ? (
+          <div className="grid gap-2 sm:grid-cols-2 desk:grid-cols-4"><Skel className="h-36 sm:col-span-2" /><Skel className="h-28" /><Skel className="h-28" /></div>
+        ) : !base?.rate ? (
           <p className={`text-sm ${ui.muted}`}>{t('ind.fxNone')}</p>
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2 desk:grid-cols-4">
-            {fx.filter((f) => f.currency !== local).map((f) => {
+            {(fx ?? []).filter((f) => f.currency !== local).map((f) => {
               const c = cross(f);
               if (!c) return null;
               const diff = c.p ? (c.v - c.p) / c.p * 100 : null;
@@ -169,7 +173,7 @@ export default function IndicatorsPage() {
         {/* Feriados */}
         <Card className="space-y-3">
           <h2 className="font-bold">📅 {t('ind.holidays')}</h2>
-          {holidays.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('ind.noHolidays')}</p> : (
+          {holidays === null ? <div className="space-y-2"><Skel className="h-14" /><Skel className="h-14" /><Skel className="h-14" /></div> : holidays.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('ind.noHolidays')}</p> : (
             <ul className="space-y-2">
               {holidays.map((h) => {
                 const days = Math.round((Date.parse(h.day) - Date.parse(today)) / 86400000);

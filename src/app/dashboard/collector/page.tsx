@@ -27,6 +27,7 @@ import { Credits } from './credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../customer-profile';
 import { SettingsScreen, payQrUrl } from './settings';
 import { useBackButton } from '../use-back';
+import { useScrollMemory } from '../scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './credit-ops';
 import { IconBack, IconMenu } from '../../icons';
 
@@ -518,6 +519,19 @@ export default function CollectorPage() {
     return () => { live = false; };
   }, [screen, nearList]);
 
+  // Cada pantalla empieza arriba y al volver se regresa al mismo punto; lo mismo dentro de la hoja del cliente
+  const sheetBox = useRef<HTMLDivElement | null>(null);
+  const sheetOpen = !!(sel || panel);
+  useScrollMemory(screen);
+  useScrollMemory(sheetOpen ? `${sel?.id ?? ''}|${panel ?? ''}|${sel && !panel ? sheetTab : ''}|${sheetAcct ?? ''}` : '', sheetBox);
+  // Con la hoja abierta, la pantalla de atrás no se mueve
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, [sheetOpen]);
+
   /* ---------- Pantallas ---------- */
   if (!day) {
     return <Card><p className={`text-sm ${ui.muted}`}>{online ? t('common.wait') : t('col.noDataOffline')}</p></Card>;
@@ -654,7 +668,7 @@ export default function CollectorPage() {
 
       {/* Hoja inferior: cliente / gasto / rendición */}
       {(sel || panel) && (
-        <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 dark:bg-slate-950">
+        <div ref={sheetBox} className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-slate-50 dark:bg-slate-950">
           <div className={`mx-auto max-w-xl px-4 desk:max-w-5xl ${sel && !panel ? 'pb-[calc(6rem+env(safe-area-inset-bottom))]' : 'pb-[calc(2rem+env(safe-area-inset-bottom))]'}`}>
             <div className="sticky top-0 z-10 -mx-4 mb-3 flex items-center gap-2 border-b border-slate-200 bg-white/90 px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
               <button type="button" onClick={() => { if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else { setSel(null); setPanel(null); } }} aria-label={t('cx.back')} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700"><IconBack /></button>

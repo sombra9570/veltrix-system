@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
+import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { usePlanMoney } from '../../../plan-money';
@@ -13,7 +14,7 @@ type State = { contracted: number; collectors_used: number; supervisors_allowed:
 export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: number | null) => void }) {
   const { t } = useT();
   const { street: money, isBo } = usePlanMoney();
-  const [s, setS] = useState<State | null>(null);
+  const [s, setS] = useState<State | null | undefined>(undefined);
   const [qty, setQty] = useState('1');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -23,6 +24,7 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
   }, [orgId, onPrice]);
   useEffect(() => { load(); }, [load]);
 
+  if (s === undefined) return <Skel className="h-72 rounded-2xl" />;
   if (!s) return null;
   const send = async () => {
     const q = Math.floor(Number(qty));
