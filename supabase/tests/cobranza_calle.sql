@@ -10,7 +10,7 @@ declare
   v_org_name text := 'Credi app';
   o uuid; ownr uuid; mgr uuid; sup uuid; col uuid; r uuid; b uuid; c uuid; ord uuid;
   supm uuid; colm uuid; mgrm uuid; ownm uuid; r2 uuid; col2 uuid; c2 uuid;
-  ui jsonb; k text; srv boolean; d jsonb; ex uuid; cur text; n int; sc int; tmp uuid;
+  ui jsonb; k text; srv boolean; d jsonb; ex uuid; cur text; n int; sc int; tmp uuid; e text;
   keys13 text[] := array['loans.customers','payments.record_installment','payments.record_partial','loans.create','loans.interest',
     'routes.invest','routes.liquidate','collector.expenses','collector.pay_out','collector.delete_installments',
     'collector.delete_credits','collector.delete_customers','collector.delete_expenses'];
@@ -31,7 +31,8 @@ begin
   select user_id, id into mgr, mgrm from memberships where org_id = o and role = 'manager' and is_active and deleted_at is null limit 1;
   select r0.id, r0.supervisor_id, r0.collector_id, r0.branch_id into r, sup, col, b
     from collection_routes r0 where r0.org_id = o and r0.deleted_at is null and r0.is_active and r0.supervisor_id is not null and r0.collector_id is not null
-     and exists (select 1 from memberships m where m.user_id = r0.collector_id and m.org_id = o and m.role = 'collector') limit 1;
+     and exists (select 1 from memberships m where m.user_id = r0.collector_id and m.org_id = o and m.role = 'collector')
+   order by (select count(*) from customers cu where cu.route_id = r0.id and cu.deleted_at is null) desc limit 1;
   select id into supm from memberships where org_id = o and user_id = sup and role = 'supervisor';
   select id into colm from memberships where org_id = o and user_id = col and role = 'collector';
   select cu.id, od.id into c, ord from customers cu join orders od on od.customer_id = cu.id and od.status = 'confirmed'
@@ -120,7 +121,9 @@ begin
   -- borrar gasto (real) y caja de rutas
   insert into cash_movements (org_id, branch_id, route_id, type, amount, description, created_by, currency)
     select org_id, branch_id, id, 'expense', 3, 'PRUEBA', mgr, cur from collection_routes where id = r returning id into ex;
-  insert into t_res values ('gerente: borrar gasto', pg_temp.try(format('select route_delete_expense(%L, %L)', r, ex)) = '' and not exists (select 1 from cash_movements where id = ex), null);
+  -- (la acción y la verificación van en instrucciones separadas: una misma instrucción ve los datos de antes)
+  e := pg_temp.try(format('select route_delete_expense(%L, %L)', r, ex));
+  insert into t_res values ('gerente: borrar gasto', e = '' and not exists (select 1 from cash_movements where id = ex), e);
   insert into t_res values ('gerente: ve la caja de las rutas', pg_temp.try(format('select route_funds_admin(%L)', o)) = '', null);
   -- sin permiso: apagado por el administrador
   update organizations set role_permissions = coalesce(role_permissions, '{}'::jsonb) || '{"manager":{"customers.edit":false,"loans.set_cap":false,"routes.assign":false,"perms.manage":false,"collectors.lock":false}}'::jsonb where id = o;
@@ -160,8 +163,21 @@ begin
   perform pg_temp.as_user(col);
   insert into t_res values ('cobrador: registrar gasto', pg_temp.try(format('select collector_expense(%L, 2, ''PRUEBA'', gen_random_uuid())', r)) = '', null);
   select id into ex from cash_movements where route_id = r and type = 'expense' and description = 'PRUEBA' order by created_at desc limit 1;
-  insert into t_res values ('cobrador: borrar gasto antes de liquidar', pg_temp.try(format('select route_delete_expense(%L, %L)', r, ex)) = '' and not exists (select 1 from cash_movements where id = ex), null);
+  e := pg_temp.try(format('select route_delete_expense(%L, %L)', r, ex));
+  insert into t_res values ('cobrador: borrar gasto antes de liquidar', e = '' and not exists (select 1 from cash_movements where id = ex), e);
   insert into t_res values ('no se borran movimientos que no son gastos', pg_temp.try(format('delete from cash_movements where route_id = %L and type <> ''expense''', r)) <> '', null);
+  -- borrar un cliente (antes de liquidar) borra sus créditos
+  update collection_routes set permissions = '{"collector.expenses":true,"collector.delete_expenses":true,"collector.delete_customers":true}'::jsonb where id = r;
+  select cu.id into c2 from customers cu where cu.route_id = r and cu.deleted_at is null and cu.id <> c
+    and exists (select 1 from loans l where l.customer_id = cu.id and l.cancelled_at is null and not liquidated(r, l.created_at)) limit 1;
+  if c2 is not null then
+    perform pg_temp.as_user(col);
+    e := pg_temp.try(format('select collector_delete_customer(%L)', c2));
+    insert into t_res values ('borrar cliente borra sus créditos', e = '' and (select deleted_at is not null from customers where id = c2)
+      and not exists (select 1 from loans where customer_id = c2 and cancelled_at is null), e);
+  else
+    insert into t_res values ('borrar cliente borra sus créditos (sin cliente con crédito abierto para probar)', null, 'agregue un crédito nuevo para probarlo');
+  end if;
   perform pg_temp.as_user(col);
   perform collector_expense(r, 2, 'PRUEBA2', gen_random_uuid());
   select id into ex from cash_movements where route_id = r and type = 'expense' and description = 'PRUEBA2' order by created_at desc limit 1;
@@ -174,19 +190,10 @@ begin
   perform pg_temp.as_user(ownr);
   insert into t_res values ('clientes fijos: NO se pasan a otra ruta', pg_temp.try(format('select set_customer_route(%L, %L)', c, r2)) like '%ROUTE_LOCKED%', null);
   insert into t_res values ('ruta suelta NO se crea (viene con el cobrador)', pg_temp.try(format('select save_route(null, %L, ''Suelta'', null, true)', b)) like '%STREET_ROUTE_WITH_COLLECTOR%', null);
-  insert into t_res values ('la ruta se entrega a otro cobrador', pg_temp.try(format('select save_route(%L, %L, (select name from collection_routes where id=%L), %L, true)', r2, b, r2, col)) = ''
-    and (select collector_id from collection_routes where id = r2) = col, null);
+  e := pg_temp.try(format('select save_route(%L, %L, (select name from collection_routes where id=%L), %L, true)', r2, b, r2, col));
+  insert into t_res values ('la ruta se entrega a otro cobrador', e = '' and (select collector_id from collection_routes where id = r2) = col, e);
   perform save_route(r2, b, (select name from collection_routes where id = r2), col2, true);
   -- borrar un cliente borra sus créditos
-  update collection_routes set permissions = '{"collector.delete_customers":true}'::jsonb where id = r2;
-  select cu.id into c2 from customers cu where cu.route_id = r2 and cu.deleted_at is null
-    and exists (select 1 from loans l where l.customer_id = cu.id and l.cancelled_at is null and not liquidated(r2, l.created_at)) limit 1;
-  if c2 is not null then
-    perform pg_temp.as_user(col2);
-    insert into t_res values ('borrar cliente borra sus créditos', pg_temp.try(format('select collector_delete_customer(%L)', c2)) = ''
-      and not exists (select 1 from loans where customer_id = c2 and cancelled_at is null), null);
-  end if;
-
   -- ============ 7. Cupos ============
   insert into t_res values ('rutas activas dentro del cupo contratado', street_routes_used(o) <= sc, street_routes_used(o) || ' de ' || sc);
   n := sc - street_routes_used(o);
@@ -201,7 +208,8 @@ begin
   insert into t_res values ('un solo gerente por sucursal', pg_temp.try(format('update memberships set role = ''manager'' where id = %L', colm)) like '%STREET_MANAGER%', null);
 
   -- ---------- resultado ----------
-  select count(*) filter (where ok), count(*) filter (where not ok or ok is null) into oks, nf from t_res;
-  select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok or ok is null;
+  select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;
+  select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok;
+  select fails || coalesce(E'\nSin probar: ' || string_agg(name, '; '), '') into fails from t_res where ok is null;
   raise exception E'RESULTADO ok=% fallas=%\n%', oks, nf, fails;
 end $test$;
