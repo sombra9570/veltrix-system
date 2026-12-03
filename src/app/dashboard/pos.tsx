@@ -103,6 +103,8 @@ export function PosScreen() {
       // El stock mostrado descuenta lo vendido sin internet que todavía no llegó al servidor
       const waiting = userId ? loadPending(userId).filter((q) => q.branchId === branchId) : [];
       const shown = (c ?? []).map((p) => {
+        // Plato marcado agotado por la cocina: no se puede vender hasta que lo vuelvan a activar
+        if ((p as Product & { sold_out?: boolean }).sold_out) return { ...p, stock: 0 };
         const used = waiting.reduce((n, q) => n + (q.items.find((i) => i.product_id === p.id)?.qty ?? 0), 0);
         return used && p.stock !== null ? { ...p, stock: Number(p.stock) - used } : p;
       });

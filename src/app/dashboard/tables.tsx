@@ -13,16 +13,18 @@ import { useLive } from './live';
 import { SkuTag } from './sku-tag';
 import { IconClose } from '../icons';
 import { Loading } from './fit';
+import { Sheet } from './sheet';
+import { useDesk, useScrollMemory } from './scroll-memory';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Table = {
   id: string; name: string; seats: number; area: string | null; active: boolean;
-  order_id: string | null; guests: number | null; opened_at: string | null; waiter: string | null;
+  order_id: string | null; guests: number | null; opened_at: string | null; waiter: string | null; mine?: boolean;
   total: number; ready: number; cooking: number;
 };
 type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null };
 type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[] };
-type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string };
+type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean };
 type Line = { product: Product; qty: number; notes: string };
 
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
@@ -34,6 +36,17 @@ const statusPill: Record<string, string> = {
   served: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
 };
 
+/** Errores del servidor del restaurante en palabras para quien atiende */
+function restError(m: string, t: (k: DictKey, v?: Record<string, string | number>) => string) {
+  const sold = m.match(/SOLD_OUT:(.+?)(?:$|\n|")/);
+  if (sold) return t('rest.soldOutErr', { name: sold[1].trim() });
+  if (m.includes('TABLE_BUSY')) return t('rest.busy');
+  if (m.includes('PERM_DENIED') || m.includes('TABLE_NOT_YOURS')) return t('err.permDenied');
+  const over = m.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
+  if (over) return t('pos.discountOver', { n: Number(over[1]) });
+  return t('err.generic');
+}
+
 /** Mesas del restaurante: lo usan el mesero, el cajero y el dueño (que además configura). */
 export function TablesScreen({ manage = false }: { manage?: boolean }) {
   const { t, lang } = useT();
@@ -43,10 +56,19 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [setup, setSetup] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Mesa libre que se está por abrir: se elige cuántas personas (sin la ventanita del navegador)
+  const [opening, setOpening] = useState<Table | null>(null);
+  const [guestsOther, setGuestsOther] = useState('');
+  // Lo que esta persona puede hacer en las mesas (según sus permisos)
+  const [perms, setPerms] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
+  useEffect(() => {
+    if (!branchId) return;
+    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setPerms(p ?? {})).catch(() => setPerms({}));
+  }, [branchId]);
   const branch = branches?.find((b) => b.id === branchId);
   const fmt = (n: number) => money(Number(n), branch?.currency ?? 'USD', lang);
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
@@ -66,23 +88,36 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   useSync(() => { loadBoard(); if (order?.id) loadOrder(order.id); }, 0);
   useLive('tables', () => { loadBoard(); if (order?.id) loadOrder(order.id); });
 
+  // En celular la comanda reemplaza al tablero: empieza arriba y al cerrarla se vuelve a la misma altura
+  const desk = useDesk();
+  useScrollMemory(!desk && order ? `o${order.id}` : 'board');
+
   const openTable = async (tb: Table) => {
+    if (tb.order_id) {
+      try { await loadOrder(tb.order_id); } catch { flash(false, t('err.generic')); }
+      return;
+    }
+    setGuestsOther('');
+    setOpening(tb);
+  };
+  const confirmOpen = async (guests: number | null) => {
+    const tb = opening;
+    setOpening(null);
+    if (!tb) return;
     try {
-      let id = tb.order_id;
-      if (!id) {
-        const g = window.prompt(t('rest.guestsPrompt'), String(Math.min(2, tb.seats)));
-        if (g === null) return;
-        id = await rpc<string>('open_table_order', { p_table: tb.id, p_guests: parseInt(g, 10) || null });
-      }
+      const id = await rpc<string>('open_table_order', { p_table: tb.id, p_guests: guests });
       await loadOrder(id);
       await loadBoard();
-    } catch { flash(false, t('err.generic')); }
+    } catch (e) { flash(false, restError((e as Error).message, t)); }
   };
 
   if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
   const areas = Array.from(new Set(tables.filter((x) => x.active).map((x) => x.area ?? '')));
+  const openTb = order ? tables.find((x) => x.order_id === order.id) : undefined;
+  // Mesa abierta por otro mozo sin permiso para atenderla: se ve, pero no se toca
+  const readOnly = !!openTb && openTb.mine === false && !perms['tables.others'];
 
   return (
     <div className="space-y-5">
@@ -130,12 +165,12 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
                     } ${order?.id && order.id === tb.order_id ? 'ring-4 ring-blue-500/30' : ''}`}>
                     <span className="flex items-start justify-between gap-1">
                       <span className="font-extrabold">{tb.name}</span>
-                      <span className={`text-[11px] ${ui.muted}`}>👤 {tb.guests ?? tb.seats}</span>
+                      <span className={`text-xs ${ui.muted}`}>👤 {tb.guests ?? tb.seats}</span>
                     </span>
                     {tb.order_id ? (
                       <span>
                         <span className="block text-lg font-extrabold">{fmt(tb.total)}</span>
-                        <span className="flex flex-wrap gap-1 text-[11px] font-bold">
+                        <span className="flex flex-wrap gap-1 text-xs font-bold">
                           {tb.cooking > 0 && <span className="rounded-full bg-amber-100 px-1.5 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">🔥 {tb.cooking}</span>}
                           {tb.ready > 0 && <span className="rounded-full bg-emerald-100 px-1.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">✅ {tb.ready}</span>}
                           {tb.waiter && <span className={`truncate font-normal ${ui.muted}`}>{tb.waiter}</span>}
@@ -153,7 +188,8 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
 
         {order && (
           <div className="min-w-0 desk:col-span-2">
-            <OrderPanel order={order} branchId={branchId} fmt={fmt}
+            <OrderPanel order={order} branchId={branchId} fmt={fmt} perms={perms} readOnly={readOnly} owner={openTb?.waiter ?? ''}
+              freeTables={tables.filter((x) => x.active && !x.order_id)}
               onClose={() => setOrder(null)}
               onChanged={async () => { await loadOrder(order.id); await loadBoard(); }}
               onClosed={async (total) => { flash(true, t('rest.sentToCash', { amount: fmt(total) })); setOrder(null); await loadBoard(); }}
@@ -161,13 +197,36 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
           </div>
         )}
       </div>
+
+      {/* Abrir mesa: cuántas personas */}
+      {opening && (
+        <Sheet onClose={() => setOpening(null)} label={t('pos.close')}>
+          <div className="space-y-4">
+            <div>
+              <h2 className="text-lg font-extrabold">{opening.name}</h2>
+              <p className={`text-sm ${ui.muted}`}>{t('rest.guestsPrompt')}</p>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <button key={n} type="button" onClick={() => confirmOpen(n)}
+                  className={`${ui.btnGhost} !min-h-14 !px-0 text-lg font-extrabold ${n === Math.min(2, opening.seats) ? '!border-blue-500 !text-blue-600 dark:!text-blue-300' : ''}`}>{n}</button>
+              ))}
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); const n = parseInt(guestsOther, 10); confirmOpen(n > 0 ? n : null); }} className="flex gap-2">
+              <input inputMode="numeric" value={guestsOther} onChange={(e) => setGuestsOther(e.target.value.replace(/\D/g, '').slice(0, 3))} placeholder="9+" className={ui.input} />
+              <button type="submit" className={`${ui.btnPrimary} shrink-0`}>{t('rest.open')}</button>
+            </form>
+          </div>
+        </Sheet>
+      )}
     </div>
   );
 }
 
 /* ---------- Comanda de una mesa ---------- */
-function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash }: {
+function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, onClose, onChanged, onClosed, flash }: {
   order: Order; branchId: string; fmt: (n: number) => string;
+  perms: Record<string, boolean>; readOnly: boolean; owner: string; freeTables: Table[];
   onClose: () => void; onChanged: () => Promise<void>; onClosed: (total: number) => Promise<void>;
   flash: (ok: boolean, text: string) => void;
 }) {
@@ -179,12 +238,17 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
   const [disc, setDisc] = useState('');
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState(false);
+  // Anular un plato ya enviado: se confirma tocando dos veces (sin ventanitas del navegador)
+  const [voidAsk, setVoidAsk] = useState<string | null>(null);
   // Identificador del envío a cocina: si se reintenta tras un corte de señal, el servidor no repite los platos
   const sendKey = useRef<{ k: string; sig: string } | null>(null);
+  const can = (k: string) => !readOnly && !!perms[k];
 
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId]);
+  useEffect(() => { setVoidAsk(null); setMoving(false); }, [order.id]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -193,7 +257,7 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
 
   const total = order.items.reduce((s, i) => s + Number(i.total), 0);
   const tipN = parseAmount(tip || '0');
-  const pct = Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0));
+  const pct = can('tables.discount') ? Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0)) : 0;
   const net = pct > 0 ? order.items.reduce((s, i) => s + Number(i.qty) * Math.round(Number(i.price) * (1 - pct / 100) * 100) / 100, 0) : total;
 
   const add = (p: Product) => setAdding((a) => {
@@ -220,10 +284,24 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
       sendKey.current = null;
       setAdding([]);
       await onChanged();
-    } catch { flash(false, t('err.generic')); } finally { setBusy(false); }
+    } catch (e) {
+      const m = (e as Error).message;
+      flash(false, restError(m, t));
+      // Si un plato se agotó mientras se pedía, la carta se vuelve a leer
+      if (m.includes('SOLD_OUT')) { sendKey.current = null; rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => undefined); }
+    } finally { setBusy(false); }
   };
   const act = async (fn: string, args: Record<string, unknown>) => {
-    try { await rpc(fn, args); await onChanged(); } catch { flash(false, t('err.generic')); }
+    try { await rpc(fn, args); await onChanged(); } catch (e) { flash(false, restError((e as Error).message, t)); }
+  };
+  const moveTo = async (tb: Table) => {
+    setBusy(true);
+    try {
+      await rpc('transfer_table', { p_order: order.id, p_table: tb.id });
+      setMoving(false);
+      flash(true, t('rest.transferred', { table: tb.name }));
+      await onChanged();
+    } catch (e) { flash(false, restError((e as Error).message, t)); } finally { setBusy(false); }
   };
   const close = async () => {
     if (Number.isNaN(tipN) || tipN < 0) return flash(false, t('cash.invalidAmount'));
@@ -232,101 +310,140 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
       await rpc('close_table', pct > 0 ? { p_order: order.id, p_tip: tipN, p_discount: pct } : { p_order: order.id, p_tip: tipN });
       await onClosed(net + tipN);
     } catch (e) {
-      const m = (e as Error).message;
-      const over = m.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
-      flash(false, over ? t('pos.discountOver', { n: Number(over[1]) }) : m.includes('PERM_DENIED') ? t('err.permDenied') : t('err.generic'));
+      flash(false, restError((e as Error).message, t));
     } finally { setBusy(false); }
   };
 
   return (
     <Card className="space-y-4 desk:sticky desk:top-24">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-lg font-extrabold">{order.table}</h2>
           {order.guests && <p className={`text-xs ${ui.muted}`}>👤 {order.guests}</p>}
         </div>
-        <button type="button" onClick={onClose} aria-label={t('pos.close')} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
+        <div className="flex shrink-0 items-center gap-2">
+          {can('tables.transfer') && (
+            <button type="button" onClick={() => setMoving(!moving)} aria-expanded={moving}
+              className={`${ui.btnGhost} !min-h-9 !px-3 !py-1.5 text-xs`}>🔀 {t('rest.transfer')}</button>
+          )}
+          <button type="button" onClick={onClose} aria-label={t('pos.close')} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
+        </div>
       </div>
+
+      {readOnly && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('rest.notYours', { name: owner })}</p>}
+
+      {/* Pasar la cuenta a otra mesa libre */}
+      {moving && (
+        <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
+          <p className="text-sm font-bold">{t('rest.transferPick')}</p>
+          {freeTables.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('rest.transferNone')}</p> : (
+            <div className="grid grid-cols-3 gap-2">
+              {freeTables.map((tb) => (
+                <button key={tb.id} type="button" disabled={busy} onClick={() => moveTo(tb)}
+                  className={`${ui.btnGhost} !min-h-11 !px-2 text-sm font-bold`}>{tb.name}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Lo que ya se pidió */}
       {order.items.length === 0 ? (
         <p className={`text-sm ${ui.muted}`}>{t('rest.emptyOrder')}</p>
       ) : (
         <ul className="space-y-2">
-          {order.items.map((i) => (
-            <li key={i.id} className="flex items-center gap-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{Number(i.qty)} × {i.description}</p>
-                {i.notes && <p className={`truncate text-xs ${ui.muted}`}>📝 {i.notes}</p>}
-              </div>
-              {i.kitchen && (
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${statusPill[i.kitchen] ?? ''}`}>{t(`rest.k.${i.kitchen}` as DictKey)}</span>
-              )}
-              {i.kitchen === 'ready' && (
-                <button type="button" onClick={() => act('set_kitchen_item_status', { p_item: i.id, p_status: 'served' })} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white cursor-pointer">{t('rest.serve')}</button>
-              )}
-              {(i.kitchen === null || i.kitchen === 'pending') && (
-                <button type="button" onClick={() => act('remove_table_item', { p_item: i.id })} aria-label={t('rest.remove')} className={`text-xs ${ui.muted} hover:text-red-600 cursor-pointer`}><IconClose /></button>
-              )}
-              <span className="w-20 shrink-0 text-right font-bold">{fmt(i.total)}</span>
-            </li>
-          ))}
+          {order.items.map((i) => {
+            const sent = i.kitchen !== null && i.kitchen !== 'pending';
+            return (
+              <li key={i.id} className="space-y-1">
+                <div className="flex items-center gap-2 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{Number(i.qty)} × {i.description}</p>
+                    {i.notes && <p className={`truncate text-xs ${ui.muted}`}>📝 {i.notes}</p>}
+                  </div>
+                  {i.kitchen && (
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${statusPill[i.kitchen] ?? ''}`}>{t(`rest.k.${i.kitchen}` as DictKey)}</span>
+                  )}
+                  {i.kitchen === 'ready' && !readOnly && (
+                    <button type="button" onClick={() => act('set_kitchen_item_status', { p_item: i.id, p_status: 'served' })} className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white cursor-pointer">{t('rest.serve')}</button>
+                  )}
+                  {!sent && can('tables.remove_item') && (
+                    <button type="button" onClick={() => act('remove_table_item', { p_item: i.id })} aria-label={t('rest.remove')} className={`shrink-0 text-xs ${ui.muted} hover:text-red-600 cursor-pointer`}><IconClose /></button>
+                  )}
+                  {sent && can('tables.void_sent') && voidAsk !== i.id && (
+                    <button type="button" onClick={() => setVoidAsk(i.id)} className="shrink-0 rounded-lg border border-red-300 px-2 py-1 text-xs font-bold text-red-700 cursor-pointer dark:border-red-500/40 dark:text-red-300">{t('rest.void')}</button>
+                  )}
+                  <span className="w-20 shrink-0 text-right font-bold">{fmt(i.total)}</span>
+                </div>
+                {voidAsk === i.id && (
+                  <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg bg-red-50 p-2 text-xs dark:bg-red-500/10">
+                    <span className="me-auto font-semibold text-red-700 dark:text-red-300">{t('rest.voidConfirm', { item: i.description })}</span>
+                    <button type="button" onClick={() => setVoidAsk(null)} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs`}>{t('prod.cancel')}</button>
+                    <button type="button" onClick={() => { setVoidAsk(null); void act('remove_table_item', { p_item: i.id }); }} className={`${ui.btnDanger} !min-h-9 !px-3 !py-1 text-xs`}>{t('rest.void')}</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {/* Agregar */}
-      <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-        <p className="text-sm font-bold">➕ {t('rest.addItems')}</p>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('pos.search')} className={ui.input} />
-        <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto">
-          {list.map((p) => {
-            const q = qtyOf(p.id);
-            return (
-              <div key={p.id} className="relative">
-                <button type="button" onClick={() => add(p)} disabled={p.stock !== null && Number(p.stock) <= 0}
-                  onContextMenu={(e) => { if (q > 0) { e.preventDefault(); sub(p); } }}
-                  className={`w-full rounded-xl border p-2 text-left text-sm transition cursor-pointer disabled:opacity-40 ${q > 0 ? 'border-blue-500 ring-1 ring-blue-500 pb-10' : 'border-slate-200 hover:border-blue-400 dark:border-slate-700'}`}>
-                  <span className={`line-clamp-2 font-semibold ${q > 0 ? 'ps-5' : ''}`}>{p.name}</span>
-                  <span className={`text-xs ${ui.muted}`}>{fmt(p.price)}</span>
-                </button>
-                {q > 0 && (
-                  <>
-                    <button type="button" onClick={() => sub(p, true)} aria-label={t('pos.removeItem')}
-                      className="absolute start-1 top-1 z-10 grid h-5 w-5 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer hover:bg-red-100 hover:text-red-700 dark:bg-slate-700 dark:text-slate-200"><IconClose /></button>
-                    <div className="absolute inset-x-1.5 bottom-1.5 z-10 flex items-center gap-1">
-                      <button type="button" onClick={() => sub(p)} aria-label="−" className="h-7 flex-1 rounded-md border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">−</button>
-                      <span className="w-6 text-center text-xs font-extrabold tabular-nums">{q}</span>
-                      <button type="button" onClick={() => add(p)} aria-label="+" className="h-7 flex-1 rounded-md bg-blue-600 font-bold text-white cursor-pointer">+</button>
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        {adding.length > 0 && (
-          <div className="space-y-2 border-t border-slate-200 pt-2 dark:border-slate-800">
-            {adding.map((l, k) => (
-              <div key={k} className="flex items-center gap-2">
-                <span className="w-6 text-center font-bold">{l.qty}</span>
-                <span className="min-w-0 flex-1 truncate text-sm">{l.product.name}</span>
-                <input value={l.notes} placeholder={t('rest.notes')} maxLength={120}
-                  onChange={(e) => setAdding((a) => a.map((x, j) => (j === k ? { ...x, notes: e.target.value } : x)))}
-                  className={`${ui.input} !w-32 !py-1.5 text-xs`} />
-                <button type="button" onClick={() => setAdding((a) => a.filter((_, j) => j !== k))} className={`text-xs ${ui.muted} cursor-pointer`}><IconClose /></button>
-              </div>
-            ))}
-            <button type="button" disabled={busy} onClick={send} className={`${ui.btnPrimary} w-full`}>🔥 {t('rest.send')}</button>
+      {!readOnly && (
+        <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+          <p className="text-sm font-bold">➕ {t('rest.addItems')}</p>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('pos.search')} className={ui.input} />
+          <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto">
+            {list.map((p) => {
+              const q = qtyOf(p.id);
+              const out = !!p.sold_out || (p.stock !== null && Number(p.stock) <= 0);
+              return (
+                <div key={p.id} className="relative">
+                  <button type="button" onClick={() => add(p)} disabled={out}
+                    onContextMenu={(e) => { if (q > 0) { e.preventDefault(); sub(p); } }}
+                    className={`w-full rounded-xl border p-2 text-left text-sm transition cursor-pointer disabled:opacity-40 ${q > 0 ? 'border-blue-500 ring-1 ring-blue-500 pb-10' : 'border-slate-200 hover:border-blue-400 dark:border-slate-700'}`}>
+                    <span className={`line-clamp-2 font-semibold ${q > 0 ? 'ps-5' : ''}`}>{p.name}</span>
+                    <span className={`text-xs ${p.sold_out ? 'font-bold text-red-600 dark:text-red-400' : ui.muted}`}>{p.sold_out ? t('rest.soldOut') : fmt(p.price)}</span>
+                  </button>
+                  {q > 0 && (
+                    <>
+                      <button type="button" onClick={() => sub(p, true)} aria-label={t('pos.removeItem')}
+                        className="absolute start-1 top-1 z-10 grid h-5 w-5 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700 cursor-pointer hover:bg-red-100 hover:text-red-700 dark:bg-slate-700 dark:text-slate-200"><IconClose /></button>
+                      <div className="absolute inset-x-1.5 bottom-1.5 z-10 flex items-center gap-1">
+                        <button type="button" onClick={() => sub(p)} aria-label="−" className="h-7 flex-1 rounded-md border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">−</button>
+                        <span className="w-6 text-center text-xs font-extrabold tabular-nums">{q}</span>
+                        <button type="button" onClick={() => add(p)} aria-label="+" className="h-7 flex-1 rounded-md bg-blue-600 font-bold text-white cursor-pointer">+</button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
-        )}
-      </div>
+          {adding.length > 0 && (
+            <div className="space-y-2 border-t border-slate-200 pt-2 dark:border-slate-800">
+              {adding.map((l, k) => (
+                <div key={k} className="flex items-center gap-2">
+                  <span className="w-6 text-center font-bold">{l.qty}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{l.product.name}</span>
+                  <input value={l.notes} placeholder={t('rest.notes')} maxLength={120}
+                    onChange={(e) => setAdding((a) => a.map((x, j) => (j === k ? { ...x, notes: e.target.value } : x)))}
+                    className={`${ui.input} !w-32 !py-1.5 text-xs`} />
+                  <button type="button" onClick={() => setAdding((a) => a.filter((_, j) => j !== k))} className={`text-xs ${ui.muted} cursor-pointer`}><IconClose /></button>
+                </div>
+              ))}
+              <button type="button" disabled={busy} onClick={send} className={`${ui.btnPrimary} w-full`}>🔥 {t('rest.send')}</button>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="flex items-baseline justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
         <span className="font-semibold">{t('pos.total')}</span>
         <span className="text-2xl font-extrabold">{fmt(total)}</span>
       </div>
 
-      {!closing ? (
+      {can('tables.close') && (!closing ? (
         <button type="button" disabled={order.items.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} w-full py-3`}>🧾 {t('rest.bill')}</button>
       ) : (
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
@@ -334,13 +451,15 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
             <label className={ui.label}>{t('rest.tip')}</label>
             <input inputMode="decimal" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" className={ui.input} />
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <label className={`${ui.label} !mb-0`} htmlFor="tbl-disc">🏷️ {t('pos.discount')}</label>
-            <div className="flex items-center gap-1">
-              <input id="tbl-disc" inputMode="decimal" value={disc} onChange={(e) => setDisc(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" className={`${ui.input} !w-20 text-right`} />
-              <span className="font-semibold">%</span>
+          {can('tables.discount') && (
+            <div className="flex items-center justify-between gap-3">
+              <label className={`${ui.label} !mb-0`} htmlFor="tbl-disc">🏷️ {t('pos.discount')}</label>
+              <div className="flex items-center gap-1">
+                <input id="tbl-disc" inputMode="decimal" value={disc} onChange={(e) => setDisc(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" className={`${ui.input} !w-20 text-right`} />
+                <span className="font-semibold">%</span>
+              </div>
             </div>
-          </div>
+          )}
           {pct > 0 && <p className={`text-right text-xs ${ui.muted}`}>{t('pos.discountSaved', { amount: fmt(total - net) })}</p>}
           <p className="text-sm font-semibold">{t('rest.billTotal', { amount: fmt(net + (Number.isNaN(tipN) ? 0 : tipN)) })}</p>
           <div className="grid grid-cols-2 gap-2">
@@ -348,7 +467,7 @@ function OrderPanel({ order, branchId, fmt, onClose, onChanged, onClosed, flash 
             <button type="button" disabled={busy} onClick={close} className={ui.btnPrimary}>{t('rest.closeBill')}</button>
           </div>
         </div>
-      )}
+      ))}
     </Card>
   );
 }
@@ -448,6 +567,11 @@ export function KitchenScreen() {
   const [branchId, setBranchId] = useState('');
   const [items, setItems] = useState<KItem[]>([]);
   const [now, setNow] = useState(0);
+  // Platos agotados: los marca la cocina (o el encargado) con su permiso
+  const [canSoldOut, setCanSoldOut] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<{ id: string; name: string; sold_out: boolean; station: string | null }[] | null>(null);
+  const [menuErr, setMenuErr] = useState('');
 
   useEffect(() => {
     // Dueño/supervisor: sus sucursales de venta. Cocina: las de su membresía (no vende).
@@ -481,6 +605,26 @@ export function KitchenScreen() {
   useSync(load, 0);
   useLive('tables', load);
 
+  useEffect(() => {
+    if (!branchId) return;
+    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setCanSoldOut(!!p?.['kitchen.sold_out'])).catch(() => setCanSoldOut(false));
+  }, [branchId]);
+  const loadMenu = useCallback(async () => {
+    if (!branchId) return;
+    try { setMenu((await rpc<{ id: string; name: string; sold_out: boolean; station: string | null }[]>('kitchen_menu', { p_branch: branchId })) ?? []); } catch { setMenu([]); }
+  }, [branchId]);
+  useEffect(() => { if (menuOpen) loadMenu(); }, [menuOpen, loadMenu]);
+  const toggleSoldOut = async (p: { id: string; sold_out: boolean }) => {
+    setMenuErr('');
+    // Cambia en pantalla al instante; si el servidor no lo acepta, vuelve atrás
+    setMenu((m) => (m ?? []).map((x) => (x.id === p.id ? { ...x, sold_out: !p.sold_out } : x)));
+    try { await rpc('set_product_sold_out', { p_product: p.id, p_value: !p.sold_out }); }
+    catch (e) {
+      setMenu((m) => (m ?? []).map((x) => (x.id === p.id ? { ...x, sold_out: p.sold_out } : x)));
+      setMenuErr((e as Error).message.includes('PERM_DENIED') ? t('err.permDenied') : t('err.generic'));
+    }
+  };
+
   const move = async (it: KItem) => {
     const next = it.kitchen_status === 'pending' ? 'preparing' : it.kitchen_status === 'preparing' ? 'ready' : 'served';
     try { await rpc('set_kitchen_item_status', { p_item: it.item_id, p_status: next }); await load(); } catch { /* */ }
@@ -502,12 +646,34 @@ export function KitchenScreen() {
           <h1 className="text-xl font-extrabold sm:text-2xl">🔥 {t('rest.kitchen')}</h1>
           <p className={`text-sm ${ui.muted}`}>{t('rest.kitchenSubtitle', { n: items.length })}</p>
         </div>
-        {branches.length > 1 && (
-          <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${ui.input} !w-auto`}>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
-        )}
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          {branches.length > 1 && (
+            <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${ui.input} !w-auto max-sm:!w-full`}>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          )}
+          {canSoldOut && <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className={`${ui.btnGhost} max-sm:w-full`}>🚫 {t('rest.soldOutTitle')}{menu && menu.some((x) => x.sold_out) ? ` (${menu.filter((x) => x.sold_out).length})` : ''}</button>}
+        </div>
       </div>
+      {menuOpen && canSoldOut && (
+        <Card className="space-y-3">
+          <div>
+            <h2 className="font-bold">🚫 {t('rest.soldOutTitle')}</h2>
+            <p className={`text-xs ${ui.muted}`}>{t('rest.soldOutHint')}</p>
+          </div>
+          {menuErr && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{menuErr}</p>}
+          {menu === null ? <Loading list /> : menu.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('prod.empty')}</p> : (
+            <div className="flex flex-wrap gap-2">
+              {menu.map((p) => (
+                <button key={p.id} type="button" onClick={() => toggleSoldOut(p)} aria-pressed={p.sold_out}
+                  className={`rounded-full border px-3 py-2 text-sm font-bold cursor-pointer ${p.sold_out ? 'border-red-500 bg-red-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>
+                  {p.sold_out ? `🚫 ${p.name} · ${t('rest.soldOut')}` : p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
       {groups.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('rest.kitchenEmpty')}</p></Card>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {groups.map((g) => {
