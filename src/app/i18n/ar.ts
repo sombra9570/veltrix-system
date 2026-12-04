@@ -2647,6 +2647,23 @@ const ar: Record<DictKey, string> = {
   "cash.reopened": "عاد الحساب إلى {table}.",
   "cash.reopenBusy": "لدى {table} حساب مفتوح بالفعل.",
   "cash.reopenPaid": "لهذا الحساب مدفوعات: لا يمكن إعادة فتحه.",
+  "rec.title": "وصفة {name}",
+  "rec.hint": "مكونات الحصة الواحدة. عند البيع تُخصم من المخزون.",
+  "rec.noIngredients": "أنشئ المكونات أولًا في المنتجات (النوع: مكوّن).",
+  "rec.ingredient": "مكوّن",
+  "rec.pick": "اختر مكوّنًا",
+  "rec.qty": "الكمية",
+  "rec.add": "مكوّن",
+  "rec.cost": "التكلفة",
+  "rec.price": "السعر",
+  "rec.margin": "الهامش",
+  "rec.noCost": "التكلفة تأتي من تكلفة كل مكوّن وتُحدَّث مع المشتريات.",
+  "rec.e.qty": "أدخل كمية كل مكوّن.",
+  "rec.saved": "تم حفظ الوصفة.",
+  "rec.btn": "الوصفة",
+  "rec.costPer": "التكلفة لكل {unit}",
+  "rec.ingredientType": "مكوّن",
+  "rec.ingredientHint": "لا يُباع: يُشترى ويُخصم عبر الوصفات.",
 };
 
 export default ar;

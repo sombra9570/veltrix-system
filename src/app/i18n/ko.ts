@@ -2647,6 +2647,23 @@ const ko: Record<DictKey, string> = {
   "cash.reopened": "계산서가 {table}(으)로 돌아갔습니다.",
   "cash.reopenBusy": "{table}에 이미 열린 계산서가 있습니다.",
   "cash.reopenPaid": "이 계산서는 이미 결제가 있어 다시 열 수 없습니다.",
+  "rec.title": "{name} 레시피",
+  "rec.hint": "1인분에 들어가는 재료입니다. 판매되면 재고에서 차감됩니다.",
+  "rec.noIngredients": "먼저 상품에서 재료(유형: 재료)를 만드세요.",
+  "rec.ingredient": "재료",
+  "rec.pick": "재료 선택",
+  "rec.qty": "수량",
+  "rec.add": "재료",
+  "rec.cost": "원가",
+  "rec.price": "가격",
+  "rec.margin": "마진",
+  "rec.noCost": "원가는 각 재료의 원가에서 계산되며 구매 시 갱신됩니다.",
+  "rec.e.qty": "각 재료의 수량을 입력하세요.",
+  "rec.saved": "레시피를 저장했습니다.",
+  "rec.btn": "레시피",
+  "rec.costPer": "{unit}당 원가",
+  "rec.ingredientType": "재료",
+  "rec.ingredientHint": "판매하지 않음: 구매해서 레시피로 차감합니다.",
 };
 
 export default ko;

@@ -2647,6 +2647,23 @@ const ja: Record<DictKey, string> = {
   "cash.reopened": "会計を {table} に戻しました。",
   "cash.reopenBusy": "{table} にはすでに開いている会計があります。",
   "cash.reopenPaid": "この会計には支払いがあるため開き直せません。",
+  "rec.title": "{name} のレシピ",
+  "rec.hint": "1人前に使う材料。販売時に在庫から差し引かれます。",
+  "rec.noIngredients": "先に「商品」で材料(種類:材料)を作成してください。",
+  "rec.ingredient": "材料",
+  "rec.pick": "材料を選ぶ",
+  "rec.qty": "数量",
+  "rec.add": "材料",
+  "rec.cost": "原価",
+  "rec.price": "価格",
+  "rec.margin": "利益率",
+  "rec.noCost": "原価は各材料の原価から計算され、仕入れで更新されます。",
+  "rec.e.qty": "各材料の数量を入力してください。",
+  "rec.saved": "レシピを保存しました。",
+  "rec.btn": "レシピ",
+  "rec.costPer": "{unit}あたりの原価",
+  "rec.ingredientType": "材料",
+  "rec.ingredientHint": "販売しません。仕入れてレシピで差し引きます。",
 };
 
 export default ja;

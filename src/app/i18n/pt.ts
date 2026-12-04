@@ -2647,6 +2647,23 @@ const pt: Record<DictKey, string> = {
   "cash.reopened": "A conta voltou para {table}.",
   "cash.reopenBusy": "{table} já tem uma conta aberta.",
   "cash.reopenPaid": "Esta conta já tem pagamentos: não pode ser reaberta.",
+  "rec.title": "Receita de {name}",
+  "rec.hint": "Insumos de uma porção. Ao vender, são descontados do estoque.",
+  "rec.noIngredients": "Primeiro crie os insumos em Produtos (tipo Insumo).",
+  "rec.ingredient": "Insumo",
+  "rec.pick": "Escolha um insumo",
+  "rec.qty": "Quantidade",
+  "rec.add": "Insumo",
+  "rec.cost": "Custo",
+  "rec.price": "Preço",
+  "rec.margin": "Margem",
+  "rec.noCost": "O custo vem do custo de cada insumo; as compras o atualizam.",
+  "rec.e.qty": "Informe a quantidade de cada insumo.",
+  "rec.saved": "Receita salva.",
+  "rec.btn": "Receita",
+  "rec.costPer": "Custo por {unit}",
+  "rec.ingredientType": "Insumo",
+  "rec.ingredientHint": "Não se vende: é comprado e descontado pelas receitas.",
 };
 
 export default pt;

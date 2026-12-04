@@ -2647,6 +2647,23 @@ const hi: Record<DictKey, string> = {
   "cash.reopened": "बिल {table} पर लौट गया।",
   "cash.reopenBusy": "{table} पर पहले से एक खुला बिल है।",
   "cash.reopenPaid": "इस बिल में भुगतान हो चुका है: इसे फिर नहीं खोला जा सकता।",
+  "rec.title": "{name} की रेसिपी",
+  "rec.hint": "एक हिस्से में लगने वाली सामग्री। बिकने पर इन्वेंटरी से घटती है।",
+  "rec.noIngredients": "पहले उत्पादों में सामग्री बनाएँ (प्रकार: सामग्री)।",
+  "rec.ingredient": "सामग्री",
+  "rec.pick": "सामग्री चुनें",
+  "rec.qty": "मात्रा",
+  "rec.add": "सामग्री",
+  "rec.cost": "लागत",
+  "rec.price": "कीमत",
+  "rec.margin": "मार्जिन",
+  "rec.noCost": "लागत हर सामग्री की लागत से निकलती है; खरीदारी से अपडेट होती है।",
+  "rec.e.qty": "हर सामग्री की मात्रा लिखें।",
+  "rec.saved": "रेसिपी सहेजी गई।",
+  "rec.btn": "रेसिपी",
+  "rec.costPer": "प्रति {unit} लागत",
+  "rec.ingredientType": "सामग्री",
+  "rec.ingredientHint": "बेची नहीं जाती: खरीदी जाती है और रेसिपी से घटती है।",
 };
 
 export default hi;

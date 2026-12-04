@@ -2647,6 +2647,23 @@ const fr: Record<DictKey, string> = {
   "cash.reopened": "L'addition est revenue à {table}.",
   "cash.reopenBusy": "{table} a déjà une addition ouverte.",
   "cash.reopenPaid": "Cette addition a déjà des paiements : impossible de la rouvrir.",
+  "rec.title": "Recette de {name}",
+  "rec.hint": "Ingrédients d'une portion. À la vente, ils sont déduits du stock.",
+  "rec.noIngredients": "Créez d'abord les ingrédients dans Produits (type Ingrédient).",
+  "rec.ingredient": "Ingrédient",
+  "rec.pick": "Choisissez un ingrédient",
+  "rec.qty": "Quantité",
+  "rec.add": "Ingrédient",
+  "rec.cost": "Coût",
+  "rec.price": "Prix",
+  "rec.margin": "Marge",
+  "rec.noCost": "Le coût vient du coût de chaque ingrédient ; les achats le mettent à jour.",
+  "rec.e.qty": "Indiquez la quantité de chaque ingrédient.",
+  "rec.saved": "Recette enregistrée.",
+  "rec.btn": "Recette",
+  "rec.costPer": "Coût par {unit}",
+  "rec.ingredientType": "Ingrédient",
+  "rec.ingredientHint": "Ne se vend pas : il est acheté et déduit par les recettes.",
 };
 
 export default fr;

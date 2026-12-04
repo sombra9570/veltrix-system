@@ -2647,6 +2647,23 @@ const en: Record<DictKey, string> = {
   "cash.reopened": "The check went back to {table}.",
   "cash.reopenBusy": "{table} already has an open check.",
   "cash.reopenPaid": "This check already has payments: it cannot be reopened.",
+  "rec.title": "Recipe for {name}",
+  "rec.hint": "Ingredients in one portion. When sold, they are deducted from inventory.",
+  "rec.noIngredients": "First create the ingredients in Products (type Ingredient).",
+  "rec.ingredient": "Ingredient",
+  "rec.pick": "Choose an ingredient",
+  "rec.qty": "Quantity",
+  "rec.add": "Ingredient",
+  "rec.cost": "Cost",
+  "rec.price": "Price",
+  "rec.margin": "Margin",
+  "rec.noCost": "The cost comes from each ingredient's cost; purchases keep it updated.",
+  "rec.e.qty": "Enter the quantity of each ingredient.",
+  "rec.saved": "Recipe saved.",
+  "rec.btn": "Recipe",
+  "rec.costPer": "Cost per {unit}",
+  "rec.ingredientType": "Ingredient",
+  "rec.ingredientHint": "Not sold: it is purchased and deducted through recipes.",
 };
 
 export default en;

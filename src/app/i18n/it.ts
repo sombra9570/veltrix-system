@@ -2647,6 +2647,23 @@ const it: Record<DictKey, string> = {
   "cash.reopened": "Il conto è tornato a {table}.",
   "cash.reopenBusy": "{table} ha già un conto aperto.",
   "cash.reopenPaid": "Questo conto ha già pagamenti: non si può riaprire.",
+  "rec.title": "Ricetta di {name}",
+  "rec.hint": "Ingredienti di una porzione. Alla vendita vengono scalati dal magazzino.",
+  "rec.noIngredients": "Crea prima gli ingredienti in Prodotti (tipo Ingrediente).",
+  "rec.ingredient": "Ingrediente",
+  "rec.pick": "Scegli un ingrediente",
+  "rec.qty": "Quantità",
+  "rec.add": "Ingrediente",
+  "rec.cost": "Costo",
+  "rec.price": "Prezzo",
+  "rec.margin": "Margine",
+  "rec.noCost": "Il costo deriva dal costo di ogni ingrediente; gli acquisti lo aggiornano.",
+  "rec.e.qty": "Indica la quantità di ogni ingrediente.",
+  "rec.saved": "Ricetta salvata.",
+  "rec.btn": "Ricetta",
+  "rec.costPer": "Costo per {unit}",
+  "rec.ingredientType": "Ingrediente",
+  "rec.ingredientHint": "Non si vende: si acquista e si scala con le ricette.",
 };
 
 export default it;

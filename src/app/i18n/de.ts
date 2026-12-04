@@ -2647,6 +2647,23 @@ const de: Record<DictKey, string> = {
   "cash.reopened": "Die Rechnung ist zurück bei {table}.",
   "cash.reopenBusy": "{table} hat bereits eine offene Rechnung.",
   "cash.reopenPaid": "Diese Rechnung hat bereits Zahlungen und kann nicht wieder geöffnet werden.",
+  "rec.title": "Rezept für {name}",
+  "rec.hint": "Zutaten einer Portion. Beim Verkauf werden sie vom Bestand abgebucht.",
+  "rec.noIngredients": "Legen Sie zuerst die Zutaten unter Produkte an (Typ Zutat).",
+  "rec.ingredient": "Zutat",
+  "rec.pick": "Zutat wählen",
+  "rec.qty": "Menge",
+  "rec.add": "Zutat",
+  "rec.cost": "Kosten",
+  "rec.price": "Preis",
+  "rec.margin": "Marge",
+  "rec.noCost": "Die Kosten ergeben sich aus den Kosten jeder Zutat; Einkäufe halten sie aktuell.",
+  "rec.e.qty": "Geben Sie die Menge jeder Zutat an.",
+  "rec.saved": "Rezept gespeichert.",
+  "rec.btn": "Rezept",
+  "rec.costPer": "Kosten pro {unit}",
+  "rec.ingredientType": "Zutat",
+  "rec.ingredientHint": "Wird nicht verkauft: wird eingekauft und über Rezepte abgebucht.",
 };
 
 export default de;

@@ -2656,6 +2656,23 @@ const es = {
   "cash.reopened": "La cuenta volvió a {table}.",
   "cash.reopenBusy": "{table} ya tiene una cuenta abierta.",
   "cash.reopenPaid": "Esta cuenta ya tiene cobros: no se puede reabrir.",
+  "rec.title": "Receta de {name}",
+  "rec.hint": "Insumos que lleva una porción. Al venderse, se descuentan del inventario.",
+  "rec.noIngredients": "Primero cree los insumos en Productos (tipo Insumo).",
+  "rec.ingredient": "Insumo",
+  "rec.pick": "Elija un insumo",
+  "rec.qty": "Cantidad",
+  "rec.add": "Insumo",
+  "rec.cost": "Costo",
+  "rec.price": "Precio",
+  "rec.margin": "Margen",
+  "rec.noCost": "El costo sale del costo de cada insumo; se actualiza con las compras.",
+  "rec.e.qty": "Indique la cantidad de cada insumo.",
+  "rec.saved": "Receta guardada.",
+  "rec.btn": "Receta",
+  "rec.costPer": "Costo por {unit}",
+  "rec.ingredientType": "Insumo",
+  "rec.ingredientHint": "No se vende: se compra y se descuenta con las recetas.",
 };
 
 export default es;

@@ -2647,6 +2647,23 @@ const zh: Record<DictKey, string> = {
   "cash.reopened": "账单已退回 {table}。",
   "cash.reopenBusy": "{table} 已有未结账单。",
   "cash.reopenPaid": "此账单已有收款,无法重新打开。",
+  "rec.title": "{name} 的配方",
+  "rec.hint": "一份所用的原料。售出时自动从库存扣减。",
+  "rec.noIngredients": "请先在“商品”中创建原料(类型:原料)。",
+  "rec.ingredient": "原料",
+  "rec.pick": "选择原料",
+  "rec.qty": "数量",
+  "rec.add": "原料",
+  "rec.cost": "成本",
+  "rec.price": "售价",
+  "rec.margin": "毛利率",
+  "rec.noCost": "成本来自各原料的成本,采购时会更新。",
+  "rec.e.qty": "请填写每种原料的数量。",
+  "rec.saved": "配方已保存。",
+  "rec.btn": "配方",
+  "rec.costPer": "每{unit}成本",
+  "rec.ingredientType": "原料",
+  "rec.ingredientHint": "不对外销售:采购后按配方扣减。",
 };
 
 export default zh;
