@@ -2600,6 +2600,9 @@ const de: Record<DictKey, string> = {
   'loan.queued': "Darlehen über {amount} gespeichert. Es wird gesendet, sobald wieder Empfang besteht.",
   'sale.queued': "Ratenverkauf über {amount} gespeichert. Er wird gesendet, sobald wieder Empfang besteht.",
   'loan.e.fundLocal': "Der Betrag übersteigt den verfügbaren Fonds der Route.",
+  "credit.title": "Verkauf auf Kredit",
+  "credit.hint": "Auf Kredit oder in Raten an registrierte Kunden verkaufen. Ausgeschaltet erscheint es weder unter Verkaufen noch unter Kunden.",
+  "err.creditOff": "Dieses Geschäft nutzt keine Kreditverkäufe. Der Administrator aktiviert sie unter Berechtigungen.",
 };
 
 export default de;

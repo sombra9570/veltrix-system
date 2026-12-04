@@ -6,6 +6,7 @@ import { ui } from '../../../site-header';
 import { usePaged, ShowMore } from '../../paged';
 import { useT } from '../../../i18n';
 import { money, shortTime } from '../../format';
+import { useOrgCredit } from '../../org-credit';
 import { Sheet, BranchOpt, isoDay } from '../../sheet';
 import { friendlyError } from '../owner-context';
 import { SkuTag } from '../../sku-tag';
@@ -45,6 +46,7 @@ function range(p: Period): [string, string] {
 
 export default function SalesPage() {
   const { t, lang } = useT();
+  const usesCredit = useOrgCredit() === true;
   const [branches, setBranches] = useState<BranchOpt[]>([]);
   const [branchId, setBranchId] = useState('');
   const [period, setPeriod] = useState<Period>('today');
@@ -159,7 +161,7 @@ export default function SalesPage() {
           [t('sales.total'), s ? fmt(s.total) : '—', t('sales.countN', { n: s?.count ?? 0 })],
           [t('sales.collected'), s ? fmt(s.paid) : '—', ''],
           [t('sales.pending'), s ? fmt(Math.max(0, Number(s.total) - Number(s.paid))) : '—', ''],
-          [t('sales.credit'), s ? fmt(s.credit_sales) : '—', s?.cancelled ? t('sales.cancelledN', { n: s.cancelled }) : ''],
+          ...(usesCredit ? [[t('sales.credit'), s ? fmt(s.credit_sales) : '—', s?.cancelled ? t('sales.cancelledN', { n: s.cancelled }) : '']] : []),
         ].map(([label, value, sub], i) => (
           <Card key={i} className="!p-4">
             <p className={`text-xs font-semibold ${ui.muted}`}>{label}</p>

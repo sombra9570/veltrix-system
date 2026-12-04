@@ -2600,6 +2600,9 @@ const it: Record<DictKey, string> = {
   'loan.queued': "Prestito di {amount} salvato. Verrà inviato al ritorno del segnale.",
   'sale.queued': "Vendita a rate di {amount} salvata. Verrà inviata al ritorno del segnale.",
   'loan.e.fundLocal': "L'importo supera il fondo disponibile del percorso.",
+  "credit.title": "Vendite a credito",
+  "credit.hint": "Vendere a credito o a rate ai clienti registrati. Se disattivato, non compare in Vendi né in Clienti.",
+  "err.creditOff": "Questa attività non usa le vendite a credito. L'amministratore le attiva in Permessi.",
 };
 
 export default it;

@@ -6,6 +6,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
+import { useOrgCredit } from '../../org-credit';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../fit';
@@ -59,7 +60,11 @@ export default function PermissionsPage() {
   const { orgId, modules, cobranza, teamRoles, storeEnabled, manager } = useOwner();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
-  const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.'));
+  // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
+  const credit0 = useOrgCredit();
+  const [credit, setCredit] = useState<boolean | null>(null);
+  useEffect(() => { setCredit(credit0); }, [credit0]);
+  const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true);
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -95,6 +100,12 @@ export default function PermissionsPage() {
   useEffect(() => {
     if (orgId && !manager) rpc<{ roles: Record<string, Record<string, number>> }>('limits_admin', { p_org: orgId }).then((r) => setLimits(r?.roles ?? {})).catch(() => undefined);
   }, [orgId, manager]);
+  const setOrgCredit = async (v: boolean) => {
+    setBusy(true); setErr('');
+    try { setCredit(await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v })); }
+    catch (e) { setErr(friendlyError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
   const saveLimit = async (role: string, v: string) => {
     const n = Math.min(99, Math.max(0, parseFloat(v.replace(',', '.')) || 0));
     setBusy(true); setErr('');
@@ -124,6 +135,17 @@ export default function PermissionsPage() {
 
       {!d ? <Loading list /> : (
         <>
+          {/* Ventas a crédito del negocio */}
+          {!cobranza && !manager && credit !== null && <Card>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="font-bold">💳 {t('credit.title')}</h2>
+                <p className={`text-xs ${ui.muted}`}>{t('credit.hint')}</p>
+              </div>
+              <Toggle on={credit} disabled={busy} label={t('credit.title')} onChange={setOrgCredit} />
+            </div>
+          </Card>}
+
           {/* Topes */}
           {!cobranza && <Card>
             <h2 className="font-bold">🏷️ {t('lim.title')}</h2>

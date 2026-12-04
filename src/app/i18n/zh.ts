@@ -2600,6 +2600,9 @@ const zh: Record<DictKey, string> = {
   'loan.queued': "{amount} 的贷款已保存，恢复信号后将自动发送。",
   'sale.queued': "{amount} 的分期销售已保存，恢复信号后将自动发送。",
   'loan.e.fundLocal': "金额超过路线的可用资金。",
+  "credit.title": "赊销",
+  "credit.hint": "向已登记的客户赊账或分期销售。关闭后,“销售”和“客户”中不显示。",
+  "err.creditOff": "本店未启用赊销。管理员可在“权限”中开启。",
 };
 
 export default zh;

@@ -2600,6 +2600,9 @@ const ja: Record<DictKey, string> = {
   'loan.queued': "{amount} の融資を保存しました。電波が戻ると送信されます。",
   'sale.queued': "{amount} の分割販売を保存しました。電波が戻ると送信されます。",
   'loan.e.fundLocal': "金額がルートの利用可能な資金を超えています。",
+  "credit.title": "掛け売り",
+  "credit.hint": "登録済みの顧客に掛け売り・分割払いで販売します。オフの場合、「販売」と「顧客」に表示されません。",
+  "err.creditOff": "この店舗は掛け売りを使用していません。管理者が「権限」で有効にします。",
 };
 
 export default ja;

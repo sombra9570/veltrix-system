@@ -8,6 +8,7 @@ import { usePaged, ShowMore } from './paged';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { money, parseAmount } from './format';
+import { useOrgCredit } from './org-credit';
 import { compressImage, extFor } from './image';
 import { PhotoPicker } from './photo-picker';
 import { useVeltrixAuth } from '../auth-system';
@@ -62,6 +63,7 @@ export function CustomersScreen() {
   const { session } = useVeltrixAuth();
   const readOnly = ['accountant', 'director', 'secretary'].includes(session?.role ?? ''); // el contador consulta saldos y mora, no edita clientes
   const { t, lang } = useT();
+  const usesCredit = useOrgCredit() === true; // sin ventas a crédito no se muestra nada de crédito
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [branchId, setBranchId] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
@@ -253,11 +255,11 @@ export function CustomersScreen() {
               <label className={ui.label}>{t('cust.address')}</label>
               <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className={ui.input} />
             </div>
-            <div>
+            {usesCredit && <div>
               <label className={ui.label}>{t('cust.limit')} ({branch?.currency})</label>
               <input inputMode="decimal" value={form.limit} onChange={(e) => setForm({ ...form, limit: e.target.value })} className={ui.input} />
               <p className={`mt-1 text-xs ${ui.muted}`}>{t('cust.limitHint')}</p>
-            </div>
+            </div>}
             <div>
               <label className={ui.label}>{t('cust.notes')}</label>
               <input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} className={ui.input} />
@@ -308,7 +310,7 @@ export function CustomersScreen() {
                       </div>
                       <div className="shrink-0 text-right">
                         <p className="text-sm font-bold text-blue-700 dark:text-blue-300">{fmt(r.balance)}</p>
-                        {statusPill(r)}
+                        {usesCredit && statusPill(r)}
                       </div>
                     </button>
                   </li>
@@ -337,6 +339,7 @@ export function CustomersScreen() {
                 </div>
               </div>
 
+              {usesCredit && (
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/50">
                   <p className={`text-[11px] font-semibold uppercase ${ui.muted}`}>{t('cust.balance')}</p>
@@ -351,7 +354,8 @@ export function CustomersScreen() {
                   <p className="font-extrabold">{fmt(detail.customer.credit_limit, detail.customer.currency)}</p>
                 </div>
               </div>
-              {statusPill(detail.customer)}
+              )}
+              {usesCredit && statusPill(detail.customer)}
 
               {detail.customer.doc_photo_path ? (
                 docUrl ? (
@@ -365,6 +369,7 @@ export function CustomersScreen() {
               )}
             </Card>
 
+            {usesCredit && (
             <Card className="space-y-3">
               <h3 className="font-bold">{t('cust.credits')}</h3>
               {detail.credits.length === 0 ? (
@@ -400,6 +405,7 @@ export function CustomersScreen() {
                 </div>
               ))}
             </Card>
+            )}
 
             {detail.payments.length > 0 && (
               <Card className="space-y-2">

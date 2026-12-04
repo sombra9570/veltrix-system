@@ -2600,6 +2600,9 @@ const en: Record<DictKey, string> = {
   'loan.queued': "Loan of {amount} saved. It will be sent when the signal returns.",
   'sale.queued': "Credit sale of {amount} saved. It will be sent when the signal returns.",
   'loan.e.fundLocal': "The amount exceeds the route's available fund.",
+  "credit.title": "Credit sales",
+  "credit.hint": "Sell on credit or in installments to registered customers. When off, it does not appear in Sell or Customers.",
+  "err.creditOff": "This business does not use credit sales. The administrator turns them on in Permissions.",
 };
 
 export default en;

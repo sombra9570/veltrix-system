@@ -2600,6 +2600,9 @@ const pt: Record<DictKey, string> = {
   'loan.queued': "Empréstimo de {amount} salvo. Será enviado quando o sinal voltar.",
   'sale.queued': "Venda a prazo de {amount} salva. Será enviada quando o sinal voltar.",
   'loan.e.fundLocal': "O valor excede o fundo disponível da rota.",
+  "credit.title": "Vendas a prazo",
+  "credit.hint": "Vender a prazo ou parcelado a clientes cadastrados. Desligado, não aparece em Vender nem em Clientes.",
+  "err.creditOff": "Este negócio não tem vendas a prazo. O administrador as ativa em Permissões.",
 };
 
 export default pt;

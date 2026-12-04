@@ -2600,6 +2600,9 @@ const fr: Record<DictKey, string> = {
   'loan.queued': "Prêt de {amount} enregistré. Il sera envoyé au retour du signal.",
   'sale.queued': "Vente à crédit de {amount} enregistrée. Elle sera envoyée au retour du signal.",
   'loan.e.fundLocal': "Le montant dépasse le fonds disponible de la tournée.",
+  "credit.title": "Ventes à crédit",
+  "credit.hint": "Vendre à crédit ou en plusieurs fois aux clients enregistrés. Désactivé, cela n'apparaît ni dans Vendre ni dans Clients.",
+  "err.creditOff": "Ce commerce n'utilise pas la vente à crédit. L'administrateur l'active dans Autorisations.",
 };
 
 export default fr;

@@ -24,10 +24,10 @@ const STEP_KEYS: QKey[] = ['step.sells', 'step.team', 'step.rubro', 'step.detail
 const LAST = STEP_KEYS.length - 1;
 
 /** Botón de opción: grande, claro, con marca de elegido. */
-function Choice({ on, onClick, children, soft = false }: { on: boolean; onClick: () => void; children: React.ReactNode; soft?: boolean }) {
+function Choice({ on, onClick, children, soft = false, tight = false }: { on: boolean; onClick: () => void; children: React.ReactNode; soft?: boolean; tight?: boolean }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold cursor-pointer transition short:py-2 ${
+      className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold cursor-pointer transition short:py-2 ${tight ? 'leading-tight short:px-2 short:py-1.5 short:text-xs tiny:py-1 ' : ''}${
         on ? 'border-blue-600 bg-blue-600 text-white' : soft ? 'border-dashed border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300' : 'border-slate-300 hover:border-slate-400 dark:border-slate-700'}`}>
       {on ? '✓ ' : ''}{children}
     </button>
@@ -37,12 +37,12 @@ function Choice({ on, onClick, children, soft = false }: { on: boolean; onClick:
 function TriRow({ q, value, onChange, unsureLabel }: { q: string; value: Tri | null; onChange: (v: Tri) => void; unsureLabel: string }) {
   const qq = useQ();
   return (
-    <div className="mt-5 first:mt-0 short:mt-3">
-      <h3 className="text-base font-bold short:text-sm">{q}</h3>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        <Choice on={value === 'yes'} onClick={() => onChange('yes')}>{qq('yes')}</Choice>
-        <Choice on={value === 'no'} onClick={() => onChange('no')}>{qq('no')}</Choice>
-        <Choice on={value === 'unsure'} soft onClick={() => onChange('unsure')}>{unsureLabel}</Choice>
+    <div className="mt-5 first:mt-0 short:mt-2.5 tiny:mt-2">
+      <h3 className="text-base font-bold short:text-sm short:leading-snug">{q}</h3>
+      <div className="mt-2 grid grid-cols-3 gap-2 short:mt-1.5">
+        <Choice tight on={value === 'yes'} onClick={() => onChange('yes')}>{qq('yes')}</Choice>
+        <Choice tight on={value === 'no'} onClick={() => onChange('no')}>{qq('no')}</Choice>
+        <Choice tight on={value === 'unsure'} soft onClick={() => onChange('unsure')}>{unsureLabel}</Choice>
       </div>
     </div>
   );
@@ -199,7 +199,7 @@ export default function RegistroPage() {
 
   const showTables = hasRestaurant(allCats);
   const showDelivery = showTables || hasSales(allCats);
-  const showCredit = hasSales(allCats);
+  const showCredit = hasSales(allCats) || showTables; // restaurante y comida rápida también responden si venden a crédito
 
   // Cuántas veces dijo "no estoy seguro" (solo cuenta preguntas que de verdad se le hicieron)
   const unsureList = useMemo(() => {
@@ -566,8 +566,8 @@ export default function RegistroPage() {
 
           {!helpMode && cur.key === 'specifics' && (
             <>
-              <h2 className="text-lg font-bold short:text-base">{qq('det.title')}</h2>
-              <div className="mt-3">
+              <h2 className="text-lg font-bold short:text-base tiny:hidden">{qq('det.title')}</h2>
+              <div className="mt-3 tiny:mt-0">
                 {showTables && <TriRow q={qq('det.tables')} value={tables} onChange={(v) => { setTables(v); setError(''); if (v === 'yes') addRoles(['waiter', 'kitchen'], hasRestaurant); if (v === 'no') dropRoles(['waiter']); }} unsureLabel={qq('unsure')} />}
                 {showDelivery && <TriRow q={qq('det.delivery')} value={delivery} onChange={(v) => { setDelivery(v); setError(''); if (v === 'yes') addRoles(['delivery'], (c) => hasRestaurant(c) || hasSales(c)); if (v === 'no') dropRoles(['delivery']); }} unsureLabel={qq('unsure')} />}
                 {showCredit && <TriRow q={qq('det.credit')} value={credit} onChange={(v) => { setCredit(v); setError(''); if (v === 'yes') addRoles(['collector'], hasSales); if (v === 'no') dropRoles(['collector']); }} unsureLabel={qq('unsure')} />}

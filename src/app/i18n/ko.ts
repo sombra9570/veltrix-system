@@ -2600,6 +2600,9 @@ const ko: Record<DictKey, string> = {
   'loan.queued': "{amount} 대출이 저장되었습니다. 신호가 돌아오면 전송됩니다.",
   'sale.queued': "{amount} 할부 판매가 저장되었습니다. 신호가 돌아오면 전송됩니다.",
   'loan.e.fundLocal': "금액이 노선의 사용 가능한 자금을 초과합니다.",
+  "credit.title": "외상 판매",
+  "credit.hint": "등록된 고객에게 외상 또는 할부로 판매합니다. 끄면 판매와 고객 화면에 표시되지 않습니다.",
+  "err.creditOff": "이 매장은 외상 판매를 사용하지 않습니다. 관리자가 권한에서 켤 수 있습니다.",
 };
 
 export default ko;

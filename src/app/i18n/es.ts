@@ -2609,6 +2609,9 @@ const es = {
   'loan.queued': "Préstamo de {amount} guardado. Se enviará al volver la señal.",
   'sale.queued': "Venta a plazos de {amount} guardada. Se enviará al volver la señal.",
   'loan.e.fundLocal': "El monto supera el fondo disponible de la ruta.",
+  "credit.title": "Ventas a crédito",
+  "credit.hint": "Vender a crédito o en cuotas a clientes registrados. Si está apagado, no aparece en Vender ni en Clientes.",
+  "err.creditOff": "Este negocio no tiene ventas a crédito. El administrador las activa en Permisos.",
 };
 
 export default es;

@@ -7,6 +7,7 @@ import { useSync } from './sync';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { money, shortTime } from './format';
+import { useOrgCredit } from './org-credit';
 import { ReceiptButtons } from './receipt-buttons';
 import { ShareStoreButton } from './share-store';
 import { useVeltrixAuth } from '../auth-system';
@@ -39,6 +40,7 @@ const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dar
 function posError(msg: string, t: (k: DictKey, v?: Record<string, string | number>) => string) {
   const over = msg.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
   if (over) return t('pos.discountOver', { n: Number(over[1]) });
+  if (/CREDIT_OFF/.test(msg)) return t('err.creditOff');
   if (/PERM_DENIED/.test(msg)) return t('err.permDenied');
   if (/Stock insuficiente/i.test(msg)) return t('pos.noStock');
   if (/suspendida/i.test(msg)) return t('err.suspended');
@@ -69,6 +71,9 @@ export function PosScreen() {
   // Venta a crédito
   const [mode, setMode] = useState<'cash' | 'credit'>('cash');
   const [canCredit, setCanCredit] = useState(true);   // permiso que da el dueño
+  const usesCredit = useOrgCredit();                  // el negocio vende a crédito (registro / Permisos)
+  const creditOk = canCredit && usesCredit === true;
+  useEffect(() => { if (!creditOk) setMode('cash'); }, [creditOk]);
   // El administrador con su caja abierta puede cobrar él mismo la venta (si no, va a "Por cobrar" como siempre)
   const [myShift, setMyShift] = useState<string | null>(null);
   const [payNow, setPayNow] = useState<'cash' | 'card'>('cash');
@@ -359,8 +364,8 @@ export function PosScreen() {
         </ul>
       )}
       {/* Contado o crédito */}
-      <div className={`grid gap-2 ${canCredit ? 'grid-cols-2' : 'grid-cols-1'}`}>
-        {(canCredit ? (['cash', 'credit'] as const) : (['cash'] as const)).map((m) => (
+      <div className={`grid gap-2 ${creditOk ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {(creditOk ? (['cash', 'credit'] as const) : (['cash'] as const)).map((m) => (
           <button key={m} type="button" onClick={() => setMode(m)}
             className={`rounded-xl px-3 py-2 text-sm font-semibold transition cursor-pointer ${mode === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
             {m === 'cash' ? `💵 ${t('pos.cashSale')}` : `📅 ${t('pos.creditSale')}`}
