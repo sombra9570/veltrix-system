@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { money, parseAmount } from './format';
 import { QrRequests, TableQrCard } from './table-qr';
+import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
 import { DeliveryRequests, DeliveryBoard, DeliverySetup, CashReceive, CourierBoard } from './delivery';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
@@ -24,8 +25,8 @@ type Table = {
 };
 type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null };
 type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[] };
-type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean };
-type Line = { product: Product; qty: number; notes: string };
+type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean; mods?: Mod[] };
+type Line = { product: Product; qty: number; notes: string; opts?: Picked | null };
 
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
@@ -40,6 +41,8 @@ const statusPill: Record<string, string> = {
 function restError(m: string, t: (k: DictKey, v?: Record<string, string | number>) => string) {
   const sold = m.match(/SOLD_OUT:(.+?)(?:$|\n|")/);
   if (sold) return t('rest.soldOutErr', { name: sold[1].trim() });
+  const opt = modsError(m, t);
+  if (opt) return opt;
   if (m.includes('TABLE_BUSY')) return t('rest.busy');
   if (m.includes('PERM_DENIED') || m.includes('TABLE_NOT_YOURS')) return t('err.permDenied');
   const over = m.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
@@ -267,10 +270,13 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   const pct = can('tables.discount') ? Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0)) : 0;
   const net = pct > 0 ? order.items.reduce((s, i) => s + Number(i.qty) * Math.round(Number(i.price) * (1 - pct / 100) * 100) / 100, 0) : total;
 
-  const add = (p: Product) => setAdding((a) => {
-    const ex = a.find((l) => l.product.id === p.id && !l.notes);
-    return ex ? a.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l)) : [...a, { product: p, qty: 1, notes: '' }];
+  // Plato con opciones (término, extras…): primero se eligen
+  const [picking, setPicking] = useState<Product | null>(null);
+  const addPicked = (p: Product, opts: Picked | null) => setAdding((a) => {
+    const ex = a.find((l) => l.product.id === p.id && !l.notes && pickedKey(l.opts) === pickedKey(opts));
+    return ex ? a.map((l) => (l === ex ? { ...l, qty: l.qty + 1 } : l)) : [...a, { product: p, qty: 1, notes: '', opts }];
   });
+  const add = (p: Product) => (p.mods?.length ? setPicking(p) : addPicked(p, null));
   // Quita uno (del último renglón de ese producto) o todos
   const sub = (p: Product, all = false) => setAdding((a) => {
     if (all) return a.filter((l) => l.product.id !== p.id);
@@ -284,7 +290,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
     if (!adding.length) return;
     setBusy(true);
     try {
-      const items = adding.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes }));
+      const items = adding.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}) }));
       const sig = order.id + JSON.stringify(items);
       if (!sendKey.current || sendKey.current.sig !== sig) sendKey.current = { k: crypto.randomUUID(), sig };
       await rpc('add_table_items', { p_order: order.id, p_client: sendKey.current.k, p_items: items });
@@ -295,7 +301,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       const m = (e as Error).message;
       flash(false, restError(m, t));
       // Si un plato se agotó mientras se pedía, la carta se vuelve a leer
-      if (m.includes('SOLD_OUT')) { sendKey.current = null; rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => undefined); }
+      if (m.includes('SOLD_OUT') || m.includes('OPTIONS_')) { sendKey.current = null; rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => undefined); }
     } finally { setBusy(false); }
   };
   const act = async (fn: string, args: Record<string, unknown>) => {
@@ -323,6 +329,10 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
 
   return (
     <Card className="space-y-4 desk:sticky desk:top-24">
+      {picking && (
+        <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
+          onClose={() => setPicking(null)} onPick={(o) => { addPicked(picking, o); setPicking(null); }} />
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-extrabold">{order.table}</h2>
@@ -432,7 +442,10 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
               {adding.map((l, k) => (
                 <div key={k} className="flex items-center gap-2">
                   <span className="w-6 text-center font-bold">{l.qty}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm">{l.product.name}</span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span className="block truncate">{l.product.name}</span>
+                    {l.opts?.label && <span className={`block truncate text-xs ${ui.muted}`}>{l.opts.label}</span>}
+                  </span>
                   <input value={l.notes} placeholder={t('rest.notes')} maxLength={120}
                     onChange={(e) => setAdding((a) => a.map((x, j) => (j === k ? { ...x, notes: e.target.value } : x)))}
                     className={`${ui.input} !w-32 !py-1.5 text-xs`} />

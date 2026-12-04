@@ -7,10 +7,13 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
+import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
 
-type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean };
+type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; mods?: Mod[] };
 type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[] };
-type Line = { p: Product; qty: number };
+type Line = { p: Product; qty: number; opts?: Picked | null };
+const lkey = (l: Line) => `${l.p.id}|${pickedKey(l.opts)}`;
+const lprice = (l: Line) => Number(l.p.price) + Number(l.opts?.delta ?? 0);
 type Status = { status: 'pending' | 'accepted' | 'rejected'; pay_method: 'qr' | 'cash' | null; reject_reason: string | null; total: number; has_qr: boolean; qr_note: string | null };
 
 /** Menú de la mesa: el cliente escanea el QR, arma su pedido y lo envía a caja. No necesita cuenta. */
@@ -71,23 +74,27 @@ export function TableMenu({ token }: { token: string }) {
     return s ? all.filter((p) => p.name.toLowerCase().includes(s) || (p.description ?? '').toLowerCase().includes(s)) : all;
   }, [menu, q]);
 
-  const add = (p: Product) => setCart((c) => {
-    const ex = c.find((l) => l.p.id === p.id);
-    return ex ? c.map((l) => (l.p.id === p.id ? { ...l, qty: Math.min(20, l.qty + 1) } : l)) : [...c, { p, qty: 1 }];
+  // Plato con opciones (término, tamaño, extras…): el cliente las elige antes de agregarlo
+  const [picking, setPicking] = useState<Product | null>(null);
+  const addLine = (p: Product, opts: Picked | null) => setCart((c) => {
+    const k = `${p.id}|${pickedKey(opts)}`;
+    return c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: Math.min(20, l.qty + 1) } : l)) : [...c, { p, qty: 1, opts }];
   });
-  const change = (id: string, d: number) => setCart((c) => c.map((l) => (l.p.id === id ? { ...l, qty: Math.min(20, l.qty + d) } : l)).filter((l) => l.qty > 0));
-  const total = cart.reduce((s, l) => s + l.qty * Number(l.p.price), 0);
+  const add = (p: Product) => (p.mods?.length ? setPicking(p) : addLine(p, null));
+  /** id = renglón (producto|opciones) */
+  const change = (id: string, d: number) => setCart((c) => c.map((l) => (lkey(l) === id ? { ...l, qty: Math.min(20, l.qty + d) } : l)).filter((l) => l.qty > 0));
+  const total = cart.reduce((s, l) => s + l.qty * lprice(l), 0);
   const units = cart.reduce((s, l) => s + l.qty, 0);
 
   const send = async () => {
     if (!cart.length || busy) return;
     setBusy(true); setErr('');
     const { data, error } = await supabase.rpc('public_table_order', {
-      p_token: token, p_items: cart.map((l) => ({ product_id: l.p.id, qty: l.qty })), p_notes: note, p_name: name, p_pay: pay,
+      p_token: token, p_items: cart.map((l) => ({ product_id: l.p.id, qty: l.qty, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}) })), p_notes: note, p_name: name, p_pay: pay,
     });
     setBusy(false);
     if (error) {
-      setErr(/PRODUCT_UNAVAILABLE/.test(error.message) ? t('tq.errUnavailable') : /TOO_MANY/.test(error.message) ? t('tq.errMany') : t('err.generic'));
+      setErr(/PRODUCT_UNAVAILABLE/.test(error.message) ? t('tq.errUnavailable') : /TOO_MANY/.test(error.message) ? t('tq.errMany') : modsError(error.message, t) ?? t('err.generic'));
       return;
     }
     const id = data as string;
@@ -150,6 +157,10 @@ export function TableMenu({ token }: { token: string }) {
 
   return (
     <main className="min-h-dvh bg-slate-50 pb-28 dark:bg-slate-950">
+      {picking && (
+        <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
+          onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />
+      )}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white pt-[env(safe-area-inset-top)] dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -170,7 +181,8 @@ export function TableMenu({ token }: { token: string }) {
             {list.map((p) => {
               const src = storeThumbUrl(p.photo);
               const full = storeImageUrl(p.photo);
-              const qty = cart.find((l) => l.p.id === p.id)?.qty ?? 0;
+              const qty = cart.filter((l) => l.p.id === p.id).reduce((n, l) => n + l.qty, 0);
+              const hasMods = !!p.mods?.length;
               return (
                 <article key={p.id} className={`flex flex-col overflow-hidden rounded-2xl ${ui.card}`}>
                   <div className="relative aspect-square bg-slate-100 dark:bg-slate-800">
@@ -182,14 +194,14 @@ export function TableMenu({ token }: { token: string }) {
                     <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
                     {p.description && <p className={`line-clamp-2 text-xs ${ui.muted}`}>{p.description}</p>}
                     <p className="mt-auto text-lg font-extrabold">{fmt(p.price)}</p>
-                    {qty > 0 ? (
+                    {qty > 0 && !hasMods ? (
                       <div className="flex items-center justify-between rounded-xl border border-blue-500">
-                        <button type="button" onClick={() => change(p.id, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
+                        <button type="button" onClick={() => change(`${p.id}|`, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
                         <span className="font-bold">{qty}</span>
-                        <button type="button" onClick={() => change(p.id, 1)} className="h-9 w-10 text-lg font-bold cursor-pointer">+</button>
+                        <button type="button" onClick={() => change(`${p.id}|`, 1)} className="h-9 w-10 text-lg font-bold cursor-pointer">+</button>
                       </div>
                     ) : (
-                      <button type="button" disabled={!p.available} onClick={() => add(p)} className={`${ui.btnPrimary} !py-2`}>{t('shop2.add')}</button>
+                      <button type="button" disabled={!p.available} onClick={() => add(p)} className={`${ui.btnPrimary} !py-2`}>{t('shop2.add')}{qty > 0 ? ` · ${qty}` : ''}</button>
                     )}
                   </div>
                 </article>
@@ -217,14 +229,17 @@ export function TableMenu({ token }: { token: string }) {
             </div>
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
               {cart.map((l) => (
-                <li key={l.p.id} className="flex items-center gap-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate font-semibold">{l.p.name}</span>
-                  <span className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700">
-                    <button type="button" onClick={() => change(l.p.id, -1)} className="h-8 w-8 font-bold cursor-pointer">−</button>
-                    <span className="w-6 text-center font-bold">{l.qty}</span>
-                    <button type="button" onClick={() => change(l.p.id, 1)} className="h-8 w-8 font-bold cursor-pointer">+</button>
+                <li key={lkey(l)} className="flex items-center gap-3 py-2 text-sm">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{l.p.name}</span>
+                    {l.opts?.label && <span className={`block truncate text-xs ${ui.muted}`}>{l.opts.label}</span>}
                   </span>
-                  <span className="w-20 text-right font-bold">{fmt(l.qty * Number(l.p.price))}</span>
+                  <span className="flex items-center rounded-lg border border-slate-300 dark:border-slate-700">
+                    <button type="button" onClick={() => change(lkey(l), -1)} className="h-8 w-8 font-bold cursor-pointer">−</button>
+                    <span className="w-6 text-center font-bold">{l.qty}</span>
+                    <button type="button" onClick={() => change(lkey(l), 1)} className="h-8 w-8 font-bold cursor-pointer">+</button>
+                  </span>
+                  <span className="w-20 text-right font-bold">{fmt(l.qty * lprice(l))}</span>
                 </li>
               ))}
             </ul>

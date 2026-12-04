@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { money, shortTime } from './format';
 import { useOrgCredit } from './org-credit';
+import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
 import { ReceiptButtons } from './receipt-buttons';
 import { ShareStoreButton } from './share-store';
 import { useVeltrixAuth } from '../auth-system';
@@ -19,9 +20,12 @@ import { IconClose } from '../icons';
 import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
-type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null };
+type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[] };
 type Sale = { id: string; at: string; total: number; currency: string; items: number; paid: boolean };
-type Line = { product: Product; qty: number };
+type Line = { product: Product; qty: number; opts?: Picked | null };
+/** Renglón del carrito: mismo producto con las mismas opciones */
+const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}`;
+const lprice = (l: Line) => Number(l.product.price) + Number(l.opts?.delta ?? 0);
 type Cust = { id: string; name: string; tax_id: string | null; credit_status: string; balance: number; credit_limit: number };
 const FREQS = [
   { days: 1, label: 'pos.daily' },
@@ -40,6 +44,8 @@ const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dar
 function posError(msg: string, t: (k: DictKey, v?: Record<string, string | number>) => string) {
   const over = msg.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
   if (over) return t('pos.discountOver', { n: Number(over[1]) });
+  const opt = modsError(msg, t);
+  if (opt) return opt;
   if (/CREDIT_OFF/.test(msg)) return t('err.creditOff');
   if (/PERM_DENIED/.test(msg)) return t('err.permDenied');
   if (/Stock insuficiente/i.test(msg)) return t('pos.noStock');
@@ -239,29 +245,38 @@ export function PosScreen() {
     return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
   }, [catalog, query]);
 
-  const inCart = (id: string) => cart.find((l) => l.product.id === id)?.qty ?? 0;
-  const add = (p: Product) => {
+  const inCart = (id: string) => cart.filter((l) => l.product.id === id).reduce((n, l) => n + l.qty, 0);
+  // Producto con opciones (término, tamaño, extras…): primero se eligen
+  const [picking, setPicking] = useState<Product | null>(null);
+  const addLine = (p: Product, opts: Picked | null) => {
     if (p.stock !== null && inCart(p.id) + 1 > Number(p.stock)) return;
-    setCart((c) => {
-      const ex = c.find((l) => l.product.id === p.id);
-      return ex ? c.map((l) => (l.product.id === p.id ? { ...l, qty: l.qty + 1 } : l)) : [...c, { product: p, qty: 1 }];
-    });
+    const k = `${p.id}|${pickedKey(opts)}`;
+    setCart((c) => (c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: l.qty + 1 } : l)) : [...c, { product: p, qty: 1, opts }]));
   };
+  const add = (p: Product) => (p.mods?.length ? setPicking(p) : addLine(p, null));
+  /** id = renglón (producto|opciones) o producto (en el producto: se cambia su último renglón, o se quitan todos) */
   const change = (id: string, delta: number) => {
-    setCart((c) =>
-      c
+    setCart((c) => {
+      let target = id;
+      if (!id.includes('|')) {
+        const mine = c.filter((l) => l.product.id === id);
+        if (delta < 0 && -delta >= mine.reduce((n, l) => n + l.qty, 0)) return c.filter((l) => l.product.id !== id);
+        if (!mine.length) return c;
+        target = lkey(mine[mine.length - 1]);
+      }
+      return c
         .map((l) => {
-          if (l.product.id !== id) return l;
-          const max = l.product.stock === null ? Infinity : Number(l.product.stock);
+          if (lkey(l) !== target) return l;
+          const max = l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
           return { ...l, qty: Math.min(max, l.qty + delta) };
         })
-        .filter((l) => l.qty > 0),
-    );
+        .filter((l) => l.qty > 0);
+    });
   };
 
-  const gross = cart.reduce((s, l) => s + l.qty * Number(l.product.price), 0);
+  const gross = cart.reduce((s, l) => s + l.qty * lprice(l), 0);
   const pct = mode === 'cash' ? Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0)) : 0;
-  const total = pct > 0 ? cart.reduce((s, l) => s + l.qty * Math.round(Number(l.product.price) * (1 - pct / 100) * 100) / 100, 0) : gross;
+  const total = pct > 0 ? cart.reduce((s, l) => s + l.qty * Math.round(lprice(l) * (1 - pct / 100) * 100) / 100, 0) : gross;
   const units = cart.reduce((s, l) => s + l.qty, 0);
   const nInst = Math.max(1, Math.min(120, parseInt(count, 10) || 1));
 
@@ -285,7 +300,7 @@ export function PosScreen() {
     if (mode === 'credit' && !online) return flash(false, t('pos.creditOffline'));
     setBusy(true);
     try {
-      const items = cart.map((l) => ({ product_id: l.product.id, qty: l.qty }));
+      const items = cart.map((l) => ({ product_id: l.product.id, qty: l.qty, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}) }));
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
           p_branch: branchId, p_customer: customer.id, p_items: items,
@@ -300,7 +315,7 @@ export function PosScreen() {
         // Cada venta lleva su identificador: si la señal falla al confirmar y se reintenta, no se duplica
         const sale: PendingSale = {
           id: crypto.randomUUID(), branchId, items, notes, discount: pct, at: new Date().toISOString(),
-          total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.product.name, qty: l.qty })),
+          total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.opts?.label ? `${l.product.name} · ${l.opts.label}` : l.product.name, qty: l.qty })),
         };
         try {
           const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at });
@@ -348,17 +363,18 @@ export function PosScreen() {
       ) : (
         <ul className="space-y-2">
           {cart.map((l) => (
-            <li key={l.product.id} className="flex items-center gap-2">
+            <li key={lkey(l)} className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{l.product.name}</p>
-                <p className={`text-xs ${ui.muted}`}>{fmt(l.product.price)}</p>
+                {l.opts?.label && <p className={`truncate text-xs ${ui.muted}`}>{l.opts.label}</p>}
+                <p className={`text-xs ${ui.muted}`}>{fmt(lprice(l))}</p>
               </div>
               <div className="flex items-center gap-1">
-                <button type="button" onClick={() => change(l.product.id, -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
+                <button type="button" onClick={() => change(lkey(l), -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
                 <span className="w-8 text-center font-bold">{l.qty}</span>
-                <button type="button" onClick={() => change(l.product.id, 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">+</button>
+                <button type="button" onClick={() => change(lkey(l), 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">+</button>
               </div>
-              <span className="w-20 shrink-0 text-right text-sm font-bold">{fmt(l.qty * l.product.price)}</span>
+              <span className="w-20 shrink-0 text-right text-sm font-bold">{fmt(l.qty * lprice(l))}</span>
             </li>
           ))}
         </ul>
@@ -462,6 +478,10 @@ export function PosScreen() {
 
   return (
     <div className="space-y-5 pb-24 desk:pb-0">
+      {picking && (
+        <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
+          onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold sm:text-2xl">🛒 {t('pos.title')}</h1>

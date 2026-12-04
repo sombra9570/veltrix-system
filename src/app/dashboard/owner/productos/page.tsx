@@ -11,6 +11,7 @@ import { ModelForm } from './model-form';
 import { NewPhotoField, uploadNewPhoto, useCanPhoto } from './new-photo';
 import { photoErrorKey } from '../../photo-picker';
 import { Loading } from '../../fit';
+import { ModsManager } from '../../mods';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -32,7 +33,10 @@ export default function ProductsPage() {
   const [data, setData] = useState<Admin | null>(null);
   const [branchId, setBranchId] = useState('');
   const [form, setForm] = useState<Form | null>(null);
-  const { categories, storeEnabled } = useOwner();
+  const { categories, storeEnabled, modules } = useOwner();
+  // Opciones de los platos (término, tamaño, extras): restaurante, comida rápida, cafetería y panadería
+  const food = modules.includes('restaurant') || categories.includes('bakery');
+  const [modsOpen, setModsOpen] = useState(false);
   const apparel = categories.includes('clothing');
   const [modelOpen, setModelOpen] = useState(false);
   const [inMenu, setInMenu] = useState(true);
@@ -124,11 +128,17 @@ export default function ProductsPage() {
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           {apparel && <button type="button" onClick={() => { setModelOpen(true); setForm(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>🏷️ {t('mod.new')}</button>}
+          {food && company && <button type="button" onClick={() => setModsOpen(true)} className={`${ui.btnGhost} max-sm:w-full`}>🧩 {t('mods.btn')}</button>}
           <button type="button" onClick={() => { setForm({ ...empty }); setPhoto(null); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
         </div>
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+
+      {modsOpen && company && (
+        <ModsManager companyId={company.id} currency={company.base_currency} onClose={() => setModsOpen(false)}
+          products={(data?.products ?? []).filter((x) => !x.model && x.active).map((x) => ({ id: x.id, name: x.name }))} />
+      )}
 
       {/* Empresa y sucursal (para ver y contar el stock) */}
       {(companies.length > 1 || (data?.branches.length ?? 0) > 1) && (
