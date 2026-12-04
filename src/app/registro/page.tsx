@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { rpc } from '../../lib/supabase';
+import { rpc, supabase } from '../../lib/supabase';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from '../auth-system';
@@ -348,6 +348,13 @@ export default function RegistroPage() {
         } });
       } catch { /* el diagnóstico es un extra: no frena el registro */ }
       try { await rpc('accept_terms', { p_version: TERMS_VERSION }); } catch { /* queda sin fecha; se pide de nuevo al entrar */ }
+      // Delivery: solo se enciende si respondió que sí lo hace (si dijo que no, queda apagado y no aparece)
+      if (showDelivery && delivery === 'yes') {
+        try {
+          const { data } = await supabase.from('branches').select('id').is('deleted_at', null).order('created_at').limit(1);
+          if (data?.[0]) await rpc('delivery_admin', { p_branch: data[0].id, p_enabled: true, p_zone: null });
+        } catch { /* se puede encender después en Mesas → Configurar */ }
+      }
     }
     setBusy(false);
     if (ok) router.push('/dashboard/owner');

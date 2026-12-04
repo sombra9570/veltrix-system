@@ -156,6 +156,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [denied, setDenied] = useState(false);
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
+  const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [routes, setRoutes] = useState<{ id: string; name: string }[]>([]);
@@ -175,6 +176,11 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     if (!orgId) return;
     rpc<boolean>('store_enabled', { p_org: orgId }).then((b) => setStoreEnabled(!!b)).catch(() => setStoreEnabled(false));
   }, [orgId]);
+  useEffect(() => {
+    if (!orgId || !modules.includes('restaurant')) return;
+    supabase.from('branches').select('id').eq('org_id', orgId).eq('delivery_enabled', true).is('deleted_at', null).limit(1)
+      .then(({ data }) => setDeliveryOn((data ?? []).length > 0));
+  }, [orgId, modules]);
 
   const refreshTeamRoles = useCallback(async () => {
     if (!orgId) return;
@@ -312,6 +318,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
             && !(cobranza && ['/clientes', '/prestamos', '/caja'].some((x) => n.href.endsWith(x))))
           .filter((n) => !n.href.endsWith('/supervisores') || cobranza)
           .filter((n) => !n.href.endsWith('/tienda') || storeEnabled)
+          .filter((n) => !n.href.endsWith('/entregas') || deliveryOn)
           .map((n) => (n.href.endsWith('/rutas') ? { ...n, children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) }
             : n.href.endsWith('/supervisores') ? { ...n, children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) } : n))
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))

@@ -70,6 +70,13 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setPerms(p ?? {})).catch(() => setPerms({}));
   }, [branchId]);
   const branch = branches?.find((b) => b.id === branchId);
+  // El delivery se muestra solo si está encendido en la sucursal (se enciende en ⚙️ Configurar)
+  const [deliveryOn, setDeliveryOn] = useState(false);
+  useEffect(() => {
+    if (!branchId) return;
+    supabase.from('branches').select('delivery_enabled').eq('id', branchId).maybeSingle()
+      .then(({ data }) => setDeliveryOn(!!data?.delivery_enabled));
+  }, [branchId, setup]);
   const fmt = (n: number) => money(Number(n), branch?.currency ?? 'USD', lang);
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
@@ -141,10 +148,10 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
       {manage && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} />}
 
       <QrRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />
-      <DeliveryRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />
-      <DeliveryBoard branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} />
-      <CashReceive branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} onChanged={loadBoard} />
-      {manage && <CourierBoard branchId={branchId} orgId="" currency={branch?.currency ?? 'USD'} flash={flash} manager />}
+      {deliveryOn && <DeliveryRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
+      {deliveryOn && <DeliveryBoard branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} />}
+      {deliveryOn && <CashReceive branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} onChanged={loadBoard} />}
+      {manage && deliveryOn && <CourierBoard branchId={branchId} orgId="" currency={branch?.currency ?? 'USD'} flash={flash} manager />}
 
       {tables.filter((x) => x.active).length === 0 && !setup && (
         <Card><p className={`text-sm ${ui.muted}`}>{manage ? t('rest.noTablesOwner') : t('rest.noTables')}</p></Card>
