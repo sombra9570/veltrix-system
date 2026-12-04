@@ -2633,6 +2633,20 @@ const en: Record<DictKey, string> = {
   "mods.e.range": "The minimum cannot be greater than the maximum or the number of options.",
   "mods.e.required": "Choose the options for {name}.",
   "mods.e.invalid": "The options for {name} changed. Choose them again.",
+  "perm.tables.split": "Split the check by items",
+  "perm.tables.split.d": "Move items of a table to a separate check that goes to the register.",
+  "perm.tables.reopen": "Reopen closed checks",
+  "perm.tables.reopen.d": "Send a check that went to the register and is still unpaid back to its table.",
+  "rest.split": "Split check",
+  "rest.splitHint": "Select the items for the separate check.",
+  "rest.splitSend": "Send to register · {amount}",
+  "rest.splitSent": "🧾 Separate check of {amount} sent to the register. The table stays open.",
+  "rest.splitAll": "To charge all items, use “Request the bill”.",
+  "cash.equalParts": "Equal parts",
+  "cash.reopen": "Reopen the check at the table",
+  "cash.reopened": "The check went back to {table}.",
+  "cash.reopenBusy": "{table} already has an open check.",
+  "cash.reopenPaid": "This check already has payments: it cannot be reopened.",
 };
 
 export default en;

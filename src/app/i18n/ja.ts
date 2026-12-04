@@ -2633,6 +2633,20 @@ const ja: Record<DictKey, string> = {
   "mods.e.range": "最小数は最大数やオプション数を超えられません。",
   "mods.e.required": "{name} のオプションを選んでください。",
   "mods.e.invalid": "{name} のオプションが変更されました。選び直してください。",
+  "perm.tables.split": "料理ごとに会計を分ける",
+  "perm.tables.split.d": "テーブルの一部の料理を別会計にしてレジへ送ります。",
+  "perm.tables.reopen": "締めた会計を開き直す",
+  "perm.tables.reopen.d": "レジへ送った未払いの会計をテーブルに戻します。",
+  "rest.split": "会計を分ける",
+  "rest.splitHint": "別会計にする料理を選んでください。",
+  "rest.splitSend": "レジへ送る · {amount}",
+  "rest.splitSent": "🧾 {amount} の別会計をレジへ送りました。テーブルは開いたままです。",
+  "rest.splitAll": "すべての料理を会計するには「会計をお願いする」を使ってください。",
+  "cash.equalParts": "均等割り",
+  "cash.reopen": "テーブルで会計を開き直す",
+  "cash.reopened": "会計を {table} に戻しました。",
+  "cash.reopenBusy": "{table} にはすでに開いている会計があります。",
+  "cash.reopenPaid": "この会計には支払いがあるため開き直せません。",
 };
 
 export default ja;

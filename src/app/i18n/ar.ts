@@ -2633,6 +2633,20 @@ const ar: Record<DictKey, string> = {
   "mods.e.range": "لا يمكن أن يتجاوز الحد الأدنى الحد الأقصى أو عدد الخيارات.",
   "mods.e.required": "اختر خيارات {name}.",
   "mods.e.invalid": "تغيّرت خيارات {name}. اخترها مرة أخرى.",
+  "perm.tables.split": "تقسيم الحساب حسب الأطباق",
+  "perm.tables.split.d": "فصل أطباق من طاولة في حساب مستقل يُرسل إلى الصندوق.",
+  "perm.tables.reopen": "إعادة فتح الحسابات المغلقة",
+  "perm.tables.reopen.d": "إرجاع حساب أُرسل إلى الصندوق ولم يُدفع بعد إلى الطاولة.",
+  "rest.split": "فصل الحساب",
+  "rest.splitHint": "حدّد أطباق الحساب المستقل.",
+  "rest.splitSend": "إرسال إلى الصندوق · {amount}",
+  "rest.splitSent": "🧾 أُرسل حساب مستقل بقيمة {amount} إلى الصندوق. تبقى الطاولة مفتوحة.",
+  "rest.splitAll": "لتحصيل كل الأطباق استخدم «طلب الحساب».",
+  "cash.equalParts": "أجزاء متساوية",
+  "cash.reopen": "إعادة فتح الحساب على الطاولة",
+  "cash.reopened": "عاد الحساب إلى {table}.",
+  "cash.reopenBusy": "لدى {table} حساب مفتوح بالفعل.",
+  "cash.reopenPaid": "لهذا الحساب مدفوعات: لا يمكن إعادة فتحه.",
 };
 
 export default ar;

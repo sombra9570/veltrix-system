@@ -2633,6 +2633,20 @@ const zh: Record<DictKey, string> = {
   "mods.e.range": "最少数量不能大于最多数量或选项数量。",
   "mods.e.required": "请为 {name} 选择选项。",
   "mods.e.invalid": "{name} 的选项已变更,请重新选择。",
+  "perm.tables.split": "按菜品分单",
+  "perm.tables.split.d": "把一桌的部分菜品分成单独账单送到收银台。",
+  "perm.tables.reopen": "重新打开已结账单",
+  "perm.tables.reopen.d": "把已送到收银台但未付款的账单退回餐桌。",
+  "rest.split": "分单",
+  "rest.splitHint": "勾选要单独结账的菜品。",
+  "rest.splitSend": "送到收银台 · {amount}",
+  "rest.splitSent": "🧾 {amount} 的单独账单已送到收银台,餐桌仍开着。",
+  "rest.splitAll": "要结算全部菜品,请使用“请求结账”。",
+  "cash.equalParts": "平均分摊",
+  "cash.reopen": "退回餐桌重新打开",
+  "cash.reopened": "账单已退回 {table}。",
+  "cash.reopenBusy": "{table} 已有未结账单。",
+  "cash.reopenPaid": "此账单已有收款,无法重新打开。",
 };
 
 export default zh;

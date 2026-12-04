@@ -2633,6 +2633,20 @@ const de: Record<DictKey, string> = {
   "mods.e.range": "Das Minimum darf weder das Maximum noch die Anzahl der Optionen übersteigen.",
   "mods.e.required": "Wählen Sie die Optionen für {name}.",
   "mods.e.invalid": "Die Optionen für {name} haben sich geändert. Bitte neu wählen.",
+  "perm.tables.split": "Rechnung nach Gerichten teilen",
+  "perm.tables.split.d": "Gerichte eines Tisches auf eine eigene Rechnung legen, die an die Kasse geht.",
+  "perm.tables.reopen": "Geschlossene Rechnungen wieder öffnen",
+  "perm.tables.reopen.d": "Eine an die Kasse gesendete, noch unbezahlte Rechnung an den Tisch zurückgeben.",
+  "rest.split": "Rechnung teilen",
+  "rest.splitHint": "Markieren Sie die Gerichte der getrennten Rechnung.",
+  "rest.splitSend": "An Kasse senden · {amount}",
+  "rest.splitSent": "🧾 Getrennte Rechnung über {amount} an die Kasse gesendet. Der Tisch bleibt offen.",
+  "rest.splitAll": "Um alle Gerichte zu kassieren, nutzen Sie „Rechnung anfordern“.",
+  "cash.equalParts": "Gleiche Teile",
+  "cash.reopen": "Rechnung am Tisch wieder öffnen",
+  "cash.reopened": "Die Rechnung ist zurück bei {table}.",
+  "cash.reopenBusy": "{table} hat bereits eine offene Rechnung.",
+  "cash.reopenPaid": "Diese Rechnung hat bereits Zahlungen und kann nicht wieder geöffnet werden.",
 };
 
 export default de;

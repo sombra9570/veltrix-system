@@ -346,8 +346,12 @@ function QueueTab({
   const [proof, setProof] = useState<File | null>(null);
   const [pay, setPay] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  // Cuenta de mesa enviada a caja: se puede reabrir (con permiso) mientras no tenga cobros
+  const [reopen, setReopen] = useState<{ can: boolean; table_busy?: boolean } | null>(null);
 
   const pick = async (row: QueueRow) => {
+    setReopen(null);
+    rpc<{ can: boolean; table_busy?: boolean }>('table_reopen_info', { p_order: row.order_id }).then(setReopen).catch(() => setReopen(null));
     setActive(row);
     setPay('');
     setDone(null);
@@ -380,6 +384,20 @@ function QueueTab({
   const got = parseAmount(received);
   const change = method === 'cash' && !Number.isNaN(got) ? got - toPay : 0;
   const short = method === 'cash' && received !== '' && (Number.isNaN(got) || got < toPay);
+
+  const reopenTable = async () => {
+    if (!active) return;
+    setBusy(true);
+    try {
+      await rpc('reopen_table_order', { p_order: active.order_id });
+      flash(true, t('cash.reopened', { table: active.customer_name }));
+      setActive(null);
+      await onDone();
+    } catch (err) {
+      const m = (err as Error).message;
+      flash(false, m.includes('TABLE_BUSY') ? t('cash.reopenBusy', { table: active.customer_name }) : m.includes('REOPEN_PAID') ? t('cash.reopenPaid') : m.includes('PERM_DENIED') ? t('err.permDenied') : cashError(m, t));
+    } finally { setBusy(false); }
+  };
 
   const charge = async () => {
     if (!active || short || badAmount) return;
@@ -470,6 +488,14 @@ function QueueTab({
             </div>
             <input inputMode="decimal" value={pay} onChange={(e) => setPay(e.target.value)} placeholder={String(balance)} className={ui.input} />
             {pay !== '' && badAmount && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('cash.amountInvalid')}</p>}
+            {/* Partes iguales: cobra la parte de cada persona; lo que falta queda por cobrar */}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className={`text-xs font-semibold ${ui.muted}`}>➗ {t('cash.equalParts')}</span>
+              {[2, 3, 4, 5, 6].map((n) => (
+                <button key={n} type="button" onClick={() => setPay(String(Math.ceil((balance / n) * 100) / 100))}
+                  className="h-8 min-w-9 rounded-lg border border-slate-300 px-2 text-sm font-bold text-blue-700 cursor-pointer hover:border-blue-400 dark:border-slate-700 dark:text-blue-300">{n}</button>
+              ))}
+            </div>
           </div>
 
           <div>
@@ -510,6 +536,9 @@ function QueueTab({
           <button type="button" onClick={charge} disabled={busy || short || badAmount} className={`${ui.btnPrimary} w-full py-3 text-base`}>
             {busy ? t('common.wait') : `${t('cash.confirm')} · ${fmt(badAmount ? balance : toPay)}`}
           </button>
+          {reopen?.can && Number(active.balance) >= Number(active.total) && (
+            <button type="button" onClick={reopenTable} disabled={busy} className={`${ui.btnGhost} w-full`}>↩️ {t('cash.reopen')}</button>
+          )}
         </Card>
       )}
     </div>

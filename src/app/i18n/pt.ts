@@ -2633,6 +2633,20 @@ const pt: Record<DictKey, string> = {
   "mods.e.range": "O mínimo não pode ser maior que o máximo nem que a quantidade de opções.",
   "mods.e.required": "Escolha as opções de {name}.",
   "mods.e.invalid": "As opções de {name} mudaram. Escolha-as novamente.",
+  "perm.tables.split": "Dividir a conta por itens",
+  "perm.tables.split.d": "Separar itens de uma mesa numa conta à parte que vai para o caixa.",
+  "perm.tables.reopen": "Reabrir contas fechadas",
+  "perm.tables.reopen.d": "Devolver à mesa uma conta enviada ao caixa e ainda não paga.",
+  "rest.split": "Separar conta",
+  "rest.splitHint": "Marque os itens da conta à parte.",
+  "rest.splitSend": "Enviar ao caixa · {amount}",
+  "rest.splitSent": "🧾 Conta à parte de {amount} enviada ao caixa. A mesa continua aberta.",
+  "rest.splitAll": "Para cobrar todos os itens, use «Pedir a conta».",
+  "cash.equalParts": "Partes iguais",
+  "cash.reopen": "Reabrir a conta na mesa",
+  "cash.reopened": "A conta voltou para {table}.",
+  "cash.reopenBusy": "{table} já tem uma conta aberta.",
+  "cash.reopenPaid": "Esta conta já tem pagamentos: não pode ser reaberta.",
 };
 
 export default pt;

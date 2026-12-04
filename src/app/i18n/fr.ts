@@ -2633,6 +2633,20 @@ const fr: Record<DictKey, string> = {
   "mods.e.range": "Le minimum ne peut pas dépasser le maximum ni le nombre d'options.",
   "mods.e.required": "Choisissez les options de {name}.",
   "mods.e.invalid": "Les options de {name} ont changé. Choisissez-les à nouveau.",
+  "perm.tables.split": "Diviser l'addition par plats",
+  "perm.tables.split.d": "Séparer des plats d'une table dans une addition à part envoyée en caisse.",
+  "perm.tables.reopen": "Rouvrir des additions fermées",
+  "perm.tables.reopen.d": "Renvoyer à la table une addition envoyée en caisse et pas encore payée.",
+  "rest.split": "Séparer l'addition",
+  "rest.splitHint": "Cochez les plats de l'addition à part.",
+  "rest.splitSend": "Envoyer en caisse · {amount}",
+  "rest.splitSent": "🧾 Addition à part de {amount} envoyée en caisse. La table reste ouverte.",
+  "rest.splitAll": "Pour encaisser tous les plats, utilisez « Demander l'addition ».",
+  "cash.equalParts": "Parts égales",
+  "cash.reopen": "Rouvrir l'addition à la table",
+  "cash.reopened": "L'addition est revenue à {table}.",
+  "cash.reopenBusy": "{table} a déjà une addition ouverte.",
+  "cash.reopenPaid": "Cette addition a déjà des paiements : impossible de la rouvrir.",
 };
 
 export default fr;

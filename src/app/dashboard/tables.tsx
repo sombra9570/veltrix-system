@@ -249,6 +249,9 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  // Separar cuenta: se marcan los platos que se cobran aparte
+  const [splitting, setSplitting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
   // Anular un plato ya enviado: se confirma tocando dos veces (sin ventanitas del navegador)
   const [voidAsk, setVoidAsk] = useState<string | null>(null);
   // Identificador del envío a cocina: si se reintenta tras un corte de señal, el servidor no repite los platos
@@ -258,7 +261,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId]);
-  useEffect(() => { setVoidAsk(null); setMoving(false); }, [order.id]);
+  useEffect(() => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); }, [order.id]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -316,6 +319,23 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       await onChanged();
     } catch (e) { flash(false, restError((e as Error).message, t)); } finally { setBusy(false); }
   };
+  const live = order.items.filter((i) => i.kitchen !== 'cancelled');
+  const splitSum = order.items.filter((i) => picked.includes(i.id)).reduce((s2, i) => s2 + Number(i.total), 0);
+  const splitNet = pct > 0 ? order.items.filter((i) => picked.includes(i.id)).reduce((s2, i) => s2 + Number(i.qty) * Math.round(Number(i.price) * (1 - pct / 100) * 100) / 100, 0) : splitSum;
+  const splitSend = async () => {
+    if (!picked.length) return;
+    if (Number.isNaN(tipN) || tipN < 0) return flash(false, t('cash.invalidAmount'));
+    setBusy(true);
+    try {
+      await rpc('close_table_split', { p_order: order.id, p_items: picked, p_tip: tipN, p_discount: pct });
+      flash(true, t('rest.splitSent', { amount: fmt(splitNet + tipN) }));
+      setSplitting(false); setPicked([]); setTip(''); setDisc('');
+      await onChanged();
+    } catch (e) {
+      const m = (e as Error).message;
+      flash(false, m.includes('SPLIT_ALL') ? t('rest.splitAll') : restError(m, t));
+    } finally { setBusy(false); }
+  };
   const close = async () => {
     if (Number.isNaN(tipN) || tipN < 0) return flash(false, t('cash.invalidAmount'));
     setBusy(true);
@@ -335,13 +355,13 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       )}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-extrabold">{order.table}</h2>
+          <h2 className="truncate text-lg font-extrabold">{order.table}</h2>
           {order.guests && <p className={`text-xs ${ui.muted}`}>👤 {order.guests}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {can('tables.transfer') && (
             <button type="button" onClick={() => setMoving(!moving)} aria-expanded={moving}
-              className={`${ui.btnGhost} !min-h-9 !px-3 !py-1.5 text-xs`}>🔀 {t('rest.transfer')}</button>
+              aria-label={t('rest.transfer')} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1.5 text-xs`}>🔀<span className="max-sm:hidden"> {t('rest.transfer')}</span></button>
           )}
           <button type="button" onClick={onClose} aria-label={t('pos.close')} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
         </div>
@@ -373,24 +393,38 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
             const sent = i.kitchen !== null && i.kitchen !== 'pending';
             return (
               <li key={i.id} className="space-y-1">
-                <div className="flex items-center gap-2 text-sm">
+                {/* Nombre y precio arriba; estado y acciones debajo (en celulares angostos no se parte nada) */}
+                <div className="flex items-start gap-2 text-sm">
+                  {splitting && i.kitchen !== 'cancelled' && (
+                    <button type="button" role="checkbox" aria-checked={picked.includes(i.id)} aria-label={i.description}
+                      onClick={() => setPicked((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id]))}
+                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold cursor-pointer ${picked.includes(i.id) ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>
+                      {picked.includes(i.id) ? '✓' : ''}
+                    </button>
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{Number(i.qty)} × {i.description}</p>
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 font-semibold [overflow-wrap:anywhere]">{Number(i.qty)} × {i.description}</p>
+                      <span className="shrink-0 text-right font-bold">{fmt(i.total)}</span>
+                    </div>
                     {i.notes && <p className={`truncate text-xs ${ui.muted}`}>📝 {i.notes}</p>}
+                    {(i.kitchen || (!sent && can('tables.remove_item')) || (sent && can('tables.void_sent'))) && (
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {i.kitchen && (
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${statusPill[i.kitchen] ?? ''}`}>{t(`rest.k.${i.kitchen}` as DictKey)}</span>
+                        )}
+                        {i.kitchen === 'ready' && !readOnly && (
+                          <button type="button" onClick={() => act('set_kitchen_item_status', { p_item: i.id, p_status: 'served' })} className="rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white cursor-pointer">{t('rest.serve')}</button>
+                        )}
+                        {!sent && can('tables.remove_item') && (
+                          <button type="button" onClick={() => act('remove_table_item', { p_item: i.id })} className={`inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-0.5 text-xs font-semibold ${ui.muted} hover:text-red-600 cursor-pointer dark:border-slate-700`}><IconClose /> {t('rest.remove')}</button>
+                        )}
+                        {sent && can('tables.void_sent') && voidAsk !== i.id && (
+                          <button type="button" onClick={() => setVoidAsk(i.id)} className="rounded-lg border border-red-300 px-2 py-0.5 text-xs font-bold text-red-700 cursor-pointer dark:border-red-500/40 dark:text-red-300">{t('rest.void')}</button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  {i.kitchen && (
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${statusPill[i.kitchen] ?? ''}`}>{t(`rest.k.${i.kitchen}` as DictKey)}</span>
-                  )}
-                  {i.kitchen === 'ready' && !readOnly && (
-                    <button type="button" onClick={() => act('set_kitchen_item_status', { p_item: i.id, p_status: 'served' })} className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-bold text-white cursor-pointer">{t('rest.serve')}</button>
-                  )}
-                  {!sent && can('tables.remove_item') && (
-                    <button type="button" onClick={() => act('remove_table_item', { p_item: i.id })} aria-label={t('rest.remove')} className={`shrink-0 text-xs ${ui.muted} hover:text-red-600 cursor-pointer`}><IconClose /></button>
-                  )}
-                  {sent && can('tables.void_sent') && voidAsk !== i.id && (
-                    <button type="button" onClick={() => setVoidAsk(i.id)} className="shrink-0 rounded-lg border border-red-300 px-2 py-1 text-xs font-bold text-red-700 cursor-pointer dark:border-red-500/40 dark:text-red-300">{t('rest.void')}</button>
-                  )}
-                  <span className="w-20 shrink-0 text-right font-bold">{fmt(i.total)}</span>
                 </div>
                 {voidAsk === i.id && (
                   <div className="flex flex-wrap items-center justify-end gap-2 rounded-lg bg-red-50 p-2 text-xs dark:bg-red-500/10">
@@ -463,9 +497,37 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
         <span className="text-2xl font-extrabold">{fmt(total)}</span>
       </div>
 
-      {can('tables.close') && (!closing ? (
-        <button type="button" disabled={order.items.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} w-full py-3`}>🧾 {t('rest.bill')}</button>
-      ) : (
+      {splitting ? (
+        <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
+          <p className="text-sm font-bold">✂️ {t('rest.splitHint')}</p>
+          <div>
+            <label className={ui.label}>{t('rest.tip')}</label>
+            <input inputMode="decimal" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" className={ui.input} />
+          </div>
+          {can('tables.discount') && (
+            <div className="flex items-center justify-between gap-3">
+              <label className={`${ui.label} !mb-0`} htmlFor="tbl-sdisc">🏷️ {t('pos.discount')}</label>
+              <div className="flex items-center gap-1">
+                <input id="tbl-sdisc" inputMode="decimal" value={disc} onChange={(e) => setDisc(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="0" className={`${ui.input} !w-20 text-right`} />
+                <span className="font-semibold">%</span>
+              </div>
+            </div>
+          )}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => { setSplitting(false); setPicked([]); }} className={`${ui.btnGhost} max-sm:order-2`}>{t('prod.cancel')}</button>
+            <button type="button" disabled={busy || picked.length === 0} onClick={splitSend} className={ui.btnPrimary}>
+              {t('rest.splitSend', { amount: fmt(splitNet + (Number.isNaN(tipN) ? 0 : tipN)) })}
+            </button>
+          </div>
+        </div>
+      ) : !closing && (can('tables.close') || (can('tables.split') && live.length > 1)) ? (
+        <div className={`grid gap-2 ${can('tables.close') && can('tables.split') && live.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {can('tables.close') && <button type="button" disabled={order.items.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} py-3`}>🧾 {t('rest.bill')}</button>}
+          {can('tables.split') && live.length > 1 && <button type="button" onClick={() => { setSplitting(true); setPicked([]); }} className={`${ui.btnGhost} py-3`}>✂️ {t('rest.split')}</button>}
+        </div>
+      ) : null}
+
+      {can('tables.close') && closing && !splitting && (!closing ? null : (
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
           <div>
             <label className={ui.label}>{t('rest.tip')}</label>

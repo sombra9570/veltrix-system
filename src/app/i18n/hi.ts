@@ -2633,6 +2633,20 @@ const hi: Record<DictKey, string> = {
   "mods.e.range": "न्यूनतम, अधिकतम या विकल्पों की संख्या से अधिक नहीं हो सकता।",
   "mods.e.required": "{name} के विकल्प चुनें।",
   "mods.e.invalid": "{name} के विकल्प बदल गए हैं। फिर से चुनें।",
+  "perm.tables.split": "व्यंजनों के अनुसार बिल बाँटना",
+  "perm.tables.split.d": "टेबल के कुछ व्यंजनों को अलग बिल में बाँटकर कैश काउंटर भेजना।",
+  "perm.tables.reopen": "बंद बिल फिर से खोलना",
+  "perm.tables.reopen.d": "कैश काउंटर भेजा गया पर अभी न चुकाया गया बिल टेबल पर लौटाना।",
+  "rest.split": "बिल अलग करें",
+  "rest.splitHint": "अलग बिल के व्यंजन चुनें।",
+  "rest.splitSend": "कैश काउंटर भेजें · {amount}",
+  "rest.splitSent": "🧾 {amount} का अलग बिल कैश काउंटर भेजा गया। टेबल खुली रहेगी।",
+  "rest.splitAll": "सभी व्यंजनों का भुगतान लेने के लिए «बिल माँगें» का उपयोग करें।",
+  "cash.equalParts": "बराबर हिस्से",
+  "cash.reopen": "टेबल पर बिल फिर खोलें",
+  "cash.reopened": "बिल {table} पर लौट गया।",
+  "cash.reopenBusy": "{table} पर पहले से एक खुला बिल है।",
+  "cash.reopenPaid": "इस बिल में भुगतान हो चुका है: इसे फिर नहीं खोला जा सकता।",
 };
 
 export default hi;

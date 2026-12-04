@@ -2642,6 +2642,20 @@ const es = {
   "mods.e.range": "El mínimo no puede ser mayor que el máximo ni que la cantidad de opciones.",
   "mods.e.required": "Elija las opciones de {name}.",
   "mods.e.invalid": "Las opciones de {name} cambiaron. Vuelva a elegirlas.",
+  "perm.tables.split": "Dividir la cuenta por platos",
+  "perm.tables.split.d": "Separar platos de una mesa en una cuenta aparte que va a caja.",
+  "perm.tables.reopen": "Reabrir cuentas cerradas",
+  "perm.tables.reopen.d": "Devolver a la mesa una cuenta enviada a caja que aún no se cobró.",
+  "rest.split": "Separar cuenta",
+  "rest.splitHint": "Marque los platos de la cuenta aparte.",
+  "rest.splitSend": "Enviar a caja · {amount}",
+  "rest.splitSent": "🧾 Cuenta aparte de {amount} enviada a caja. La mesa sigue abierta.",
+  "rest.splitAll": "Para cobrar todos los platos, use «Solicitar la cuenta».",
+  "cash.equalParts": "Partes iguales",
+  "cash.reopen": "Reabrir la cuenta en la mesa",
+  "cash.reopened": "La cuenta volvió a {table}.",
+  "cash.reopenBusy": "{table} ya tiene una cuenta abierta.",
+  "cash.reopenPaid": "Esta cuenta ya tiene cobros: no se puede reabrir.",
 };
 
 export default es;

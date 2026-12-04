@@ -2633,6 +2633,20 @@ const ko: Record<DictKey, string> = {
   "mods.e.range": "최소 수는 최대 수나 옵션 수보다 클 수 없습니다.",
   "mods.e.required": "{name}의 옵션을 선택하세요.",
   "mods.e.invalid": "{name}의 옵션이 바뀌었습니다. 다시 선택하세요.",
+  "perm.tables.split": "메뉴별로 계산서 나누기",
+  "perm.tables.split.d": "테이블의 일부 메뉴를 별도 계산서로 나눠 계산대로 보냅니다.",
+  "perm.tables.reopen": "닫은 계산서 다시 열기",
+  "perm.tables.reopen.d": "계산대로 보냈지만 아직 결제되지 않은 계산서를 테이블로 되돌립니다.",
+  "rest.split": "계산서 나누기",
+  "rest.splitHint": "따로 계산할 메뉴를 선택하세요.",
+  "rest.splitSend": "계산대로 보내기 · {amount}",
+  "rest.splitSent": "🧾 {amount} 별도 계산서를 계산대로 보냈습니다. 테이블은 계속 열려 있습니다.",
+  "rest.splitAll": "모든 메뉴를 계산하려면 '계산서 요청'을 사용하세요.",
+  "cash.equalParts": "균등 분할",
+  "cash.reopen": "테이블에서 계산서 다시 열기",
+  "cash.reopened": "계산서가 {table}(으)로 돌아갔습니다.",
+  "cash.reopenBusy": "{table}에 이미 열린 계산서가 있습니다.",
+  "cash.reopenPaid": "이 계산서는 이미 결제가 있어 다시 열 수 없습니다.",
 };
 
 export default ko;
