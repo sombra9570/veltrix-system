@@ -4,6 +4,7 @@ import { rpc } from '../../lib/supabase';
 import { Card } from './shell';
 import { ui } from '../site-header';
 import { useSync } from './sync';
+import { useLive } from './live';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { money, shortTime } from './format';
@@ -20,7 +21,7 @@ import { IconClose } from '../icons';
 import { Loading } from './fit';
 
 type Branch = { id: string; name: string; company: string; currency: string };
-type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[] };
+type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null };
 type Sale = { id: string; at: string; total: number; currency: string; items: number; paid: boolean };
 type Line = { product: Product; qty: number; opts?: Picked | null };
 /** Renglón del carrito: mismo producto con las mismas opciones */
@@ -223,6 +224,20 @@ export function PosScreen() {
     setRejected(loadRejected(userId));
   };
 
+  // Comida rápida: pedidos de mostrador con todo listo en cocina/bar, para llamar por su número y entregar
+  const kitchenOn = catalog.some((p) => p.station);
+  const [ready, setReady] = useState<{ id: string; no: number | null }[]>([]);
+  const loadReady = useCallback(async () => {
+    if (!branchId || !kitchenOn) { setReady([]); return; }
+    try { setReady((await rpc<{ id: string; no: number | null }[]>('ready_orders', { p_branch: branchId })) ?? []); } catch { /* sin señal */ }
+  }, [branchId, kitchenOn]);
+  useEffect(() => { void loadReady(); }, [loadReady]);
+  useLive('tables', loadReady);
+  const deliver = async (id: string) => {
+    setReady((r) => r.filter((x) => x.id !== id));
+    try { await rpc('serve_order', { p_order: id }); } catch { void loadReady(); }
+  };
+
   const flash = (ok: boolean, text: string) => {
     setMsg({ ok, text });
     setTimeout(() => setMsg(null), 6000);
@@ -319,14 +334,20 @@ export function PosScreen() {
         };
         try {
           const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at });
+          // Si algo va a cocina o bar, el pedido lleva su número del día
+          let ticket = '';
+          if (cart.some((l) => l.product.station)) {
+            const no = await rpc<number | null>('order_ticket', { p_order: orderId }).catch(() => null);
+            if (no) ticket = `${t('pos.orderNo', { n: no })} · `;
+          }
           if (collect && myShift) {
             // Cobra en su propia caja: la venta aparece en su cola con el saldo exacto
             const q = await rpc<{ order_id: string; customer_id: string; balance: number }[]>('get_cashier_queue');
             const row = (q ?? []).find((x) => x.order_id === orderId);
             if (!row) throw new Error('turno de caja');
             await rpc('register_payment', { p_customer: row.customer_id, p_origin: 'pos_counter', p_method: payNow, p_amount: Number(row.balance), p_shift: myShift, p_order: orderId, p_offline_uuid: crypto.randomUUID() });
-            flash(true, t('pos.collectedOk', { amount: fmt(total) }));
-          } else flash(true, t('pos.sent', { amount: fmt(total) }));
+            flash(true, ticket + t('pos.collectedOk', { amount: fmt(total) }));
+          } else flash(true, ticket + t('pos.sent', { amount: fmt(total) }));
         } catch (err) {
           if (!isNetworkError((err as Error).message)) throw err;
           enqueueSale(sale);
@@ -501,6 +522,17 @@ export function PosScreen() {
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      {ready.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+          <span className="text-sm font-bold text-emerald-800 dark:text-emerald-300">🔔 {t('pos.readyTitle')}</span>
+          {ready.map((r) => (
+            <button key={r.id} type="button" onClick={() => deliver(r.id)}
+              className="rounded-xl bg-emerald-600 px-3 py-1.5 text-sm font-extrabold text-white cursor-pointer hover:bg-emerald-700">
+              #{r.no ?? '—'} · {t('pos.delivered')}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-5 desk:grid-cols-3">
         {/* Catálogo */}

@@ -2664,6 +2664,14 @@ const ko: Record<DictKey, string> = {
   "rec.costPer": "{unit}당 원가",
   "rec.ingredientType": "재료",
   "rec.ingredientHint": "판매하지 않음: 구매해서 레시피로 차감합니다.",
+  "rest.goesToBar": "바로 보냄",
+  "rest.st.all": "전체",
+  "rest.st.bar": "바",
+  "pos.orderNo": "주문 #{n}",
+  "pos.readyTitle": "전달 준비 완료:",
+  "pos.delivered": "전달함",
+  "rec.combo": "세트",
+  "rec.comboHint": "별도 가격. 옵션(예: 음료)과 레시피를 추가하면 재고에서 차감됩니다.",
 };
 
 export default ko;

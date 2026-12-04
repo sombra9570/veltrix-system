@@ -2664,6 +2664,14 @@ const hi: Record<DictKey, string> = {
   "rec.costPer": "प्रति {unit} लागत",
   "rec.ingredientType": "सामग्री",
   "rec.ingredientHint": "बेची नहीं जाती: खरीदी जाती है और रेसिपी से घटती है।",
+  "rest.goesToBar": "बार में जाता है",
+  "rest.st.all": "सभी",
+  "rest.st.bar": "बार",
+  "pos.orderNo": "ऑर्डर #{n}",
+  "pos.readyTitle": "देने के लिए तैयार:",
+  "pos.delivered": "दे दिया",
+  "rec.combo": "कॉम्बो",
+  "rec.comboHint": "अपनी कीमत। इसके विकल्प (जैसे पेय) और रेसिपी जोड़ें ताकि इन्वेंटरी घटे।",
 };
 
 export default hi;

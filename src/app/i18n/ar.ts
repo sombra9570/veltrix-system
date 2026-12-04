@@ -2664,6 +2664,14 @@ const ar: Record<DictKey, string> = {
   "rec.costPer": "التكلفة لكل {unit}",
   "rec.ingredientType": "مكوّن",
   "rec.ingredientHint": "لا يُباع: يُشترى ويُخصم عبر الوصفات.",
+  "rest.goesToBar": "إلى البار",
+  "rest.st.all": "الكل",
+  "rest.st.bar": "البار",
+  "pos.orderNo": "الطلب #{n}",
+  "pos.readyTitle": "جاهزة للتسليم:",
+  "pos.delivered": "تم التسليم",
+  "rec.combo": "وجبة كومبو",
+  "rec.comboHint": "سعر خاص. أضف خياراتها (مثل المشروب) ووصفتها لخصم المخزون.",
 };
 
 export default ar;

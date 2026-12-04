@@ -2664,6 +2664,14 @@ const ru: Record<DictKey, string> = {
   "rec.costPer": "Стоимость за {unit}",
   "rec.ingredientType": "Ингредиент",
   "rec.ingredientHint": "Не продаётся: закупается и списывается по рецептам.",
+  "rest.goesToBar": "В бар",
+  "rest.st.all": "Все",
+  "rest.st.bar": "Бар",
+  "pos.orderNo": "Заказ №{n}",
+  "pos.readyTitle": "Готовы к выдаче:",
+  "pos.delivered": "Выдан",
+  "rec.combo": "Комбо",
+  "rec.comboHint": "Своя цена. Добавьте опции (например, напиток) и рецепт для списания со склада.",
 };
 
 export default ru;

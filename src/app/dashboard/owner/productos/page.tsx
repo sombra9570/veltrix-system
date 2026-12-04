@@ -17,12 +17,12 @@ import { RecipeEditor } from './recipe-editor';
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
   id: string; sku: string; name: string; price: number; currency: string;
-  type: 'good' | 'service' | 'ingredient'; track: boolean; unit: string; active: boolean;
+  type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; active: boolean;
   stock: Record<string, number>; model?: string | null; size?: string | null; color?: string | null;
   cost?: number | null; recipe_n?: number; recipe_cost?: number | null;
 };
 type Admin = { branches: { id: string; name: string }[]; products: Product[] };
-type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient'; track: boolean; unit: string; sku: string; stock: string };
+type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string };
 
 const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '' };
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
@@ -193,15 +193,16 @@ export default function ProductsPage() {
             </div>
             <div>
               <p className={ui.label}>{t('prod.type')}</p>
-              <div className={`grid gap-2 ${food ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                {(food ? (['good', 'service', 'ingredient'] as const) : (['good', 'service'] as const)).map((ty) => (
+              <div className="grid grid-cols-2 gap-2">
+                {(food ? (['good', 'combo', 'ingredient', 'service'] as const) : (['good', 'service'] as const)).map((ty) => (
                   <button key={ty} type="button" onClick={() => setForm({ ...form, type: ty, unit: ty === 'ingredient' && form.unit === 'unid' ? 'kg' : form.unit })}
                     className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition cursor-pointer ${form.type === ty ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-                    {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : `🧂 ${t('rec.ingredientType')}`}
+                    {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : ty === 'combo' ? `🍔 ${t('rec.combo')}` : `🧂 ${t('rec.ingredientType')}`}
                   </button>
                 ))}
               </div>
               {form.type === 'ingredient' && <p className={`mt-1 text-xs ${ui.muted}`}>{t('rec.ingredientHint')}</p>}
+              {form.type === 'combo' && <p className={`mt-1 text-xs ${ui.muted}`}>{t('rec.comboHint')}</p>}
             </div>
             {!form.id && !storeEnabled && form.type !== 'ingredient' && (
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
@@ -266,17 +267,17 @@ export default function ProductsPage() {
               return (
                 <li key={p.id} className={`flex flex-wrap items-center gap-3 p-4 ${p.active ? '' : 'opacity-60'}`}>
                   <div className="min-w-0 flex-1 basis-48">
-                    <p className="truncate font-semibold">{p.type === 'service' ? '🛠️' : p.type === 'ingredient' ? '🧂' : '📦'} {p.name}</p>
+                    <p className="truncate font-semibold">{p.type === 'service' ? '🛠️' : p.type === 'ingredient' ? '🧂' : p.type === 'combo' ? '🍔' : '📦'} {p.name}</p>
                     <p className={`truncate text-xs ${ui.muted}`}>
                       {p.type === 'ingredient'
                         ? `${t('rec.ingredientType')} · ${t('rec.cost')} ${money(Number(p.cost ?? 0), p.currency, lang)} / ${p.unit}`
                         : `${p.sku} · ${money(Number(p.price), p.currency, lang)}`}
-                      {food && p.type === 'good' && Number(p.recipe_n ?? 0) > 0 && Number(p.recipe_cost ?? 0) > 0 && Number(p.price) > 0
+                      {food && (p.type === 'good' || p.type === 'combo') && Number(p.recipe_n ?? 0) > 0 && Number(p.recipe_cost ?? 0) > 0 && Number(p.price) > 0
                         ? ` · ${t('rec.margin')} ${Math.round(((Number(p.price) - Number(p.recipe_cost)) / Number(p.price)) * 100)}%` : ''}
                       {p.active ? '' : ` · ${t('prod.inactive')}`}
                     </p>
                   </div>
-                  {food && p.type === 'good' && (
+                  {food && (p.type === 'good' || p.type === 'combo') && (
                     <button type="button" onClick={() => setRecipeOf(p)}
                       className={`rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer ${Number(p.recipe_n ?? 0) > 0 ? 'border-blue-300 text-blue-700 dark:border-blue-500/40 dark:text-blue-300' : 'border-slate-300 dark:border-slate-700'}`}>
                       🧾 {t('rec.btn')}{Number(p.recipe_n ?? 0) > 0 ? ` · ${p.recipe_n}` : ''}

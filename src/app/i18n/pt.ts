@@ -2664,6 +2664,14 @@ const pt: Record<DictKey, string> = {
   "rec.costPer": "Custo por {unit}",
   "rec.ingredientType": "Insumo",
   "rec.ingredientHint": "Não se vende: é comprado e descontado pelas receitas.",
+  "rest.goesToBar": "Vai ao bar",
+  "rest.st.all": "Tudo",
+  "rest.st.bar": "Bar",
+  "pos.orderNo": "Pedido #{n}",
+  "pos.readyTitle": "Prontos para entregar:",
+  "pos.delivered": "Entregue",
+  "rec.combo": "Combo",
+  "rec.comboHint": "Preço próprio. Adicione as opções (por exemplo, a bebida) e a receita para descontar o estoque.",
 };
 
 export default pt;

@@ -2664,6 +2664,14 @@ const zh: Record<DictKey, string> = {
   "rec.costPer": "每{unit}成本",
   "rec.ingredientType": "原料",
   "rec.ingredientHint": "不对外销售:采购后按配方扣减。",
+  "rest.goesToBar": "送吧台",
+  "rest.st.all": "全部",
+  "rest.st.bar": "吧台",
+  "pos.orderNo": "订单 #{n}",
+  "pos.readyTitle": "待取餐:",
+  "pos.delivered": "已取餐",
+  "rec.combo": "套餐",
+  "rec.comboHint": "单独定价。可添加选项(例如饮料)和配方以扣减库存。",
 };
 
 export default zh;

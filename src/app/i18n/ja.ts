@@ -2664,6 +2664,14 @@ const ja: Record<DictKey, string> = {
   "rec.costPer": "{unit}あたりの原価",
   "rec.ingredientType": "材料",
   "rec.ingredientHint": "販売しません。仕入れてレシピで差し引きます。",
+  "rest.goesToBar": "バーへ",
+  "rest.st.all": "すべて",
+  "rest.st.bar": "バー",
+  "pos.orderNo": "注文 #{n}",
+  "pos.readyTitle": "お渡し準備完了:",
+  "pos.delivered": "お渡し済み",
+  "rec.combo": "セット",
+  "rec.comboHint": "独自の価格。オプション(例:ドリンク)とレシピを追加すると在庫から差し引きます。",
 };
 
 export default ja;

@@ -2673,6 +2673,14 @@ const es = {
   "rec.costPer": "Costo por {unit}",
   "rec.ingredientType": "Insumo",
   "rec.ingredientHint": "No se vende: se compra y se descuenta con las recetas.",
+  "rest.goesToBar": "Va al bar",
+  "rest.st.all": "Todo",
+  "rest.st.bar": "Bar",
+  "pos.orderNo": "Pedido #{n}",
+  "pos.readyTitle": "Listos para entregar:",
+  "pos.delivered": "Entregado",
+  "rec.combo": "Combo",
+  "rec.comboHint": "Precio propio. Agregue sus opciones (por ejemplo, la bebida) y su receta para descontar el inventario.",
 };
 
 export default es;

@@ -590,9 +590,10 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
       await onChanged();
     } catch { flash(false, t('err.generic')); }
   };
+  // Directo (sin preparación) → Cocina → Bar → Directo
   const toggleKitchen = async (p: { id: string; station: string | null }) => {
     try {
-      await rpc('set_product_station', { p_product: p.id, p_station: p.station ? null : 'cocina' });
+      await rpc('set_product_station', { p_product: p.id, p_station: p.station === 'cocina' ? 'bar' : p.station === 'bar' ? null : 'cocina' });
       await loadProducts();
     } catch { flash(false, t('err.generic')); }
   };
@@ -626,8 +627,8 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
             <li key={p.id} className="flex items-center gap-2 py-2 text-sm">
               <span className="flex-1 truncate">{p.name}</span>
               <button type="button" onClick={() => toggleKitchen(p)}
-                className={`rounded-full px-3 py-1 text-xs font-bold cursor-pointer ${p.station ? 'bg-amber-500 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-                {p.station ? `🔥 ${t('rest.goesToKitchen')}` : t('rest.direct')}
+                className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold cursor-pointer ${p.station === 'bar' ? 'bg-blue-600 text-white' : p.station ? 'bg-amber-500 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                {p.station === 'bar' ? `🍹 ${t('rest.goesToBar')}` : p.station ? `🔥 ${t('rest.goesToKitchen')}` : t('rest.direct')}
               </button>
             </li>
           ))}
@@ -641,7 +642,7 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
 }
 
 /* ---------- Pantalla de cocina ---------- */
-type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null };
+type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null; station?: string | null; ticket_no?: number | null };
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -654,6 +655,11 @@ export function KitchenScreen() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [menu, setMenu] = useState<{ id: string; name: string; sold_out: boolean; station: string | null }[] | null>(null);
   const [menuErr, setMenuErr] = useState('');
+  // Cocina y bar por separado: cada pantalla puede ver solo lo suyo
+  const [station, setStation] = useState<'all' | 'cocina' | 'bar'>(() => {
+    try { const v = localStorage.getItem('vx_station'); return v === 'cocina' || v === 'bar' ? v : 'all'; } catch { return 'all'; }
+  });
+  const pickStation = (v: 'all' | 'cocina' | 'bar') => { setStation(v); try { localStorage.setItem('vx_station', v); } catch { /* */ } };
 
   useEffect(() => {
     // Dueño/supervisor: sus sucursales de venta. Cocina: las de su membresía (no vende).
@@ -712,12 +718,14 @@ export function KitchenScreen() {
     try { await rpc('set_kitchen_item_status', { p_item: it.item_id, p_status: next }); await load(); } catch { /* */ }
   };
 
+  const hasBar = items.some((i) => i.station === 'bar');
   // Agrupa por pedido (mesa / para llevar)
   const groups = useMemo(() => {
     const m = new Map<string, KItem[]>();
-    items.forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i]));
+    items.filter((i) => station === 'all' || !hasBar || i.station === station)
+      .forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i]));
     return Array.from(m.values());
-  }, [items]);
+  }, [items, station, hasBar]);
 
   if (branches === null) return <Loading />;
 
@@ -737,6 +745,16 @@ export function KitchenScreen() {
           {canSoldOut && <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className={`${ui.btnGhost} max-sm:w-full`}>🚫 {t('rest.soldOutTitle')}{menu && menu.some((x) => x.sold_out) ? ` (${menu.filter((x) => x.sold_out).length})` : ''}</button>}
         </div>
       </div>
+      {(hasBar || station !== 'all') && (
+        <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+          {(['all', 'cocina', 'bar'] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={station === v} onClick={() => pickStation(v)}
+              className={`rounded-xl px-3 py-2 text-sm font-bold cursor-pointer ${station === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+              {v === 'all' ? t('rest.st.all') : v === 'cocina' ? `🔥 ${t('rest.kitchen')}` : `🍹 ${t('rest.st.bar')}`}
+            </button>
+          ))}
+        </div>
+      )}
       {menuOpen && canSoldOut && (
         <Card className="space-y-3">
           <div>
@@ -763,7 +781,7 @@ export function KitchenScreen() {
           return (
             <Card key={g[0].order_id} className={`space-y-3 ${mins >= 20 ? 'border-red-400 dark:border-red-500/50' : ''}`}>
               <div className="flex items-center justify-between">
-                <p className="text-lg font-extrabold">{g[0].table_name ?? t(`rest.type.${g[0].order_type}` as DictKey)}</p>
+                <p className="text-lg font-extrabold">{g[0].table_name ?? (g[0].ticket_no ? `#${g[0].ticket_no} · ${t(`rest.type.${g[0].order_type}` as DictKey)}` : t(`rest.type.${g[0].order_type}` as DictKey))}</p>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${mins >= 20 ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>⏱ {Math.max(0, mins)} min</span>
               </div>
               <ul className="space-y-2">
