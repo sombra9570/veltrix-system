@@ -33,6 +33,8 @@ type Ctx = {
   /** Cargos que el dueño confirmó al registrar la empresa (vacío = sin restricción) */
   teamRoles: string[];
   storeEnabled: boolean;
+  /** Delivery encendido en alguna sucursal (o rubro transporte): si no, nada de delivery se muestra */
+  deliveryOn: boolean;
   /** Rubros que eligió el dueño al registrar la empresa */
   categories: string[];
   refreshTeamRoles: () => Promise<void>;
@@ -178,9 +180,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     rpc<boolean>('store_enabled', { p_org: orgId }).then((b) => setStoreEnabled(!!b)).catch(() => setStoreEnabled(false));
   }, [orgId]);
   useEffect(() => {
-    if (!orgId || !modules.includes('restaurant')) return;
-    supabase.from('branches').select('id').eq('org_id', orgId).eq('delivery_enabled', true).is('deleted_at', null).limit(1)
-      .then(({ data }) => setDeliveryOn((data ?? []).length > 0));
+    if (!orgId) return;
+    rpc<boolean>('org_delivery_on', { p_org: orgId }).then((b) => setDeliveryOn(!!b)).catch(() => setDeliveryOn(false));
   }, [orgId, modules]);
 
   const refreshTeamRoles = useCallback(async () => {
@@ -312,7 +313,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   if (banner) banner = <Link href="/dashboard/owner/plan" className="block hover:opacity-95">{banner}</Link>;
 
   return (
-    <OwnerContext.Provider value={{ orgId, overview, reload, userName: session.name, modules, teamRoles, storeEnabled, categories, refreshTeamRoles, cobranza, manager: isMgr, mgrCan }}>
+    <OwnerContext.Provider value={{ orgId, overview, reload, userName: session.name, modules, teamRoles, storeEnabled, deliveryOn, categories, refreshTeamRoles, cobranza, manager: isMgr, mgrCan }}>
       <AppShell
         nav={isMgr ? managerNav(mgrCan, routes, sups) : NAV
           .filter((n) => navHas(modules, n.module) && (!n.href.endsWith('/informes') || ['pro', 'enterprise', 'enterprise_plus'].includes(o?.plan_code ?? ''))

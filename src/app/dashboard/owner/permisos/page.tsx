@@ -57,7 +57,7 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 
 export default function PermissionsPage() {
   const { t } = useT();
-  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager } = useOwner();
+  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn } = useOwner();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
@@ -169,7 +169,7 @@ export default function PermissionsPage() {
 
           {/* Por rol */}
           <div className="grid gap-4 desk:grid-cols-3">
-            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => mgrRole(role) && roleAvailable(role, modules) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role, allKeys]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
+            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => mgrRole(role) && roleAvailable(role, modules) && (role !== 'delivery' || deliveryOn) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role, allKeys]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
               <Card key={role}>
                 <h2 className="font-bold">{k(`role.${role}`)}</h2>
                 <p className={`mb-3 text-xs ${ui.muted}`}>{t('perm.roleHint')}</p>

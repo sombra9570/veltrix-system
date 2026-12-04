@@ -63,7 +63,7 @@ export function modulesFor(cats: string[], sp: Specifics): ModuleCode[] {
 export function rolesFor(cats: string[], sp: Specifics): TeamRole[] {
   const r = new Set<TeamRole>(suggestedRoles(cats));
   if (sp.tables === 'no') r.delete('waiter');
-  if (sp.delivery === 'no') r.delete('delivery');
+  if (sp.delivery !== 'yes') r.delete('delivery'); // el reparto solo si el negocio hace delivery
   if (sp.delivery === 'yes') r.add('delivery');
   if (sp.credit === 'yes') r.add('collector');
   // Solo los cargos que el rubro ofrece según la matriz

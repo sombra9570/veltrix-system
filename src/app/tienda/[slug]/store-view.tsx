@@ -13,7 +13,7 @@ import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[] };
+type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; delivery?: boolean };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
 
@@ -101,7 +101,7 @@ export function StoreView({ slug }: { slug: string }) {
     setDBusy(true); setDErr('');
     const { data, error } = await supabase.rpc('public_store_pickup', {
       p_slug: slug, p_items: cart.map((l) => ({ product_id: l.p.id, qty: l.qty })), p_name: name, p_phone: phone, p_notes: note, p_pay: pay,
-      p_kind: method, p_address: address, p_reference: reference, p_lat: method === 'delivery' ? coords?.lat ?? null : null, p_lng: method === 'delivery' ? coords?.lng ?? null : null,
+      p_kind: store.delivery ? method : 'pickup', p_address: address, p_reference: reference, p_lat: method === 'delivery' ? coords?.lat ?? null : null, p_lng: method === 'delivery' ? coords?.lng ?? null : null,
     });
     setDBusy(false);
     if (error) {
@@ -308,7 +308,8 @@ export function StoreView({ slug }: { slug: string }) {
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('shop2.yourName')} className={ui.input} />
             <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder={t('shop2.noteHint')} className={ui.input} />
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} placeholder={t('dl.phone')} className={ui.input} />
-            <div>
+            {/* Envío a domicilio solo si el negocio hace delivery */}
+            {store.delivery && <div>
               <p className={ui.label}>{t('pk.methodLabel')}</p>
               <div className="grid grid-cols-2 gap-2">
                 {(['pickup', 'delivery'] as const).map((m) => (
@@ -317,8 +318,8 @@ export function StoreView({ slug }: { slug: string }) {
                   </button>
                 ))}
               </div>
-            </div>
-            {method === 'pickup' ? (
+            </div>}
+            {method === 'pickup' || !store.delivery ? (
               (store.address || store.map_url) && (
                 <p className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">📍 {store.address}{' '}
                   {store.map_url && <a href={store.map_url} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-600 underline dark:text-blue-400">{t('pk.openMap')}</a>}</p>

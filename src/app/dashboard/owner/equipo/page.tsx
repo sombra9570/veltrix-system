@@ -22,12 +22,12 @@ type Person = { id: string; full_name: string | null; email: string | null };
 type Row = { userId: string; name: string; email: string; roles: string[]; branchIds: string[]; active: boolean; membershipIds: string[]; customRoleId: string | null };
 
 export default function TeamPage() {
-  const { orgId, reload, overview, modules, teamRoles, refreshTeamRoles } = useOwner();
+  const { orgId, reload, overview, modules, teamRoles, refreshTeamRoles, deliveryOn } = useOwner();
   const [niches, setNiches] = useState<string[]>([]);
   // En planes chicos solo se ofrecen los cargos propios del nicho del negocio
   // Primero los cargos que el dueño confirmó al registrarse; si no hay, los del nicho
   const nicheRoles: string[] | null = teamRoles.length ? teamRoles : niches.length ? suggestedRoles(niches) : null;
-  const roles = ROLES.filter((r) => (!(['secretary', 'director'] as string[]).includes(r) || ['pro', 'enterprise', 'enterprise_plus'].includes(overview?.org.plan_code ?? '')) && (!ROLE_MODULE[r] || modules.length === 0 || modules.includes(ROLE_MODULE[r]!)) && (r !== 'delivery' || modules.length === 0 || modules.some((m) => DELIVERY_MODULES.includes(m))) && (!nicheRoles || nicheRoles.includes(r) || r === 'secretary' || r === 'director' || r === 'manager') && (r !== 'manager' || !overview?.street || !!overview.street.manager_ok));
+  const roles = ROLES.filter((r) => (!(['secretary', 'director'] as string[]).includes(r) || ['pro', 'enterprise', 'enterprise_plus'].includes(overview?.org.plan_code ?? '')) && (!ROLE_MODULE[r] || modules.length === 0 || modules.includes(ROLE_MODULE[r]!)) && (r !== 'delivery' || (deliveryOn && (modules.length === 0 || modules.some((m) => DELIVERY_MODULES.includes(m))))) && (!nicheRoles || nicheRoles.includes(r) || r === 'secretary' || r === 'director' || r === 'manager') && (r !== 'manager' || !overview?.street || !!overview.street.manager_ok));
   const { t } = useT();
   const roleLabel = (r: string) => t(`role.${r}` as DictKey);
   const coverage = (c: { base_role: string; also_roles: string[] }) => [c.base_role, ...(c.also_roles ?? [])].map(roleLabel).join(' + ');
@@ -50,7 +50,7 @@ export default function TeamPage() {
 
   const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician' };
   const rubroRoles: string[] = niches.length ? [...suggestedRoles(niches), 'accountant'] : [];
-  const tasks = Object.keys(TASK_ROLE).filter((k) => rubroRoles.includes(TASK_ROLE[k]));
+  const tasks = Object.keys(TASK_ROLE).filter((k) => rubroRoles.includes(TASK_ROLE[k]) && (k !== 'deliver' || deliveryOn));
   const wanted: string[] = Array.from(new Set<string>(picked.map((k) => TASK_ROLE[k])));
   const activateRole = async (role: string) => {
     setBusy(true); setMsg(null);
