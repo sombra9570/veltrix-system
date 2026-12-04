@@ -261,6 +261,7 @@ type Common = {
 function OpenShift({ home, busy, setBusy, onDone, flash }: Common & { home: Home }) {
   const { t, lang } = useT();
   const free = home.registers.filter((r) => !r.busy);
+  const manyBranches = new Set(home.registers.map((r) => r.branch)).size > 1; // con una sola sucursal no se nombra
   const [register, setRegister] = useState('');
   const [cash, setCash] = useState('');
   const selected = register || free[0]?.id || '';
