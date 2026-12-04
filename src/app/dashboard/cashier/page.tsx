@@ -110,6 +110,8 @@ export default function CashierPage() {
   if (!home) return <Loading />;
 
   const s = home.shift;
+  // Con una sola sucursal no se nombra
+  const manyBranches = new Set(home.registers.map((r) => r.branch)).size > 1;
   const wide = !mods || mods.length === 0;
   const showDebts = wide || mods.includes('field_collection') || mods.includes('finance') || hasDebts;
   const showSettle = wide || mods.includes('field_collection') || settlements.length > 0;
@@ -147,7 +149,7 @@ export default function CashierPage() {
           {/* Encabezado del turno */}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <h1 className="text-xl font-extrabold sm:text-2xl">💵 {s.register} · {s.branch}</h1>
+              <h1 className="text-xl font-extrabold sm:text-2xl">💵 {s.register}{manyBranches ? ` · ${s.branch}` : ''}</h1>
               <p className={`text-sm ${ui.muted}`}>{t('cash.openSince', { time: shortTime(s.opened_at, lang) })}</p>
             </div>
             <button type="button" onClick={load} className={`${ui.btnGhost} !py-2 text-sm`}>↻ {t('cash.refresh')}</button>
@@ -313,7 +315,7 @@ function OpenShift({ home, busy, setBusy, onDone, flash }: Common & { home: Home
                       checked={selected === r.id}
                       onChange={() => setRegister(r.id)}
                     />
-                    <span className="flex-1 font-semibold">{r.name} · {r.branch}</span>
+                    <span className="flex-1 font-semibold">{r.name}{manyBranches ? ` · ${r.branch}` : ''}</span>
                     {r.busy && <span className="text-xs font-bold">{t('cash.busy')}</span>}
                   </label>
                 ))}
