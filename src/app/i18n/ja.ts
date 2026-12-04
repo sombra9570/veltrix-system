@@ -2700,6 +2700,8 @@ const ja: Record<DictKey, string> = {
   "res.e.name": "お客様名を入力してください。",
   "res.e.guests": "人数を入力してください。",
   "res.e.closed": "この予約は変更できません。",
+  "sales.subtitleOne": "すべての販売:明細、販売者、未収残高。",
+  "register.historyEmptyOne": "締めたシフトはまだありません。",
 };
 
 export default ja;

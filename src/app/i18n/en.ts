@@ -2700,6 +2700,8 @@ const en: Record<DictKey, string> = {
   "res.e.name": "Enter the customer's name.",
   "res.e.guests": "Enter how many guests.",
   "res.e.closed": "This reservation can no longer be changed.",
+  "sales.subtitleOne": "All sales: details, seller and balance due.",
+  "register.historyEmptyOne": "No closed shifts yet.",
 };
 
 export default en;

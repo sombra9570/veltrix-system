@@ -2700,6 +2700,8 @@ const zh: Record<DictKey, string> = {
   "res.e.name": "请输入客人姓名。",
   "res.e.guests": "请输入人数。",
   "res.e.closed": "此订位已无法修改。",
+  "sales.subtitleOne": "全部销售:明细、销售员和待收余额。",
+  "register.historyEmptyOne": "还没有已结束的班次。",
 };
 
 export default zh;

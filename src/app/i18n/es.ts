@@ -2709,6 +2709,8 @@ const es = {
   "res.e.name": "Escriba el nombre del cliente.",
   "res.e.guests": "Indique cuántas personas.",
   "res.e.closed": "Esta reserva ya no se puede cambiar.",
+  "sales.subtitleOne": "Todas las ventas: detalle, vendedor y saldo por cobrar.",
+  "register.historyEmptyOne": "Aún no hay turnos cerrados.",
 };
 
 export default es;

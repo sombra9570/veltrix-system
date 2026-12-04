@@ -2700,6 +2700,8 @@ const ko: Record<DictKey, string> = {
   "res.e.name": "고객 이름을 입력하세요.",
   "res.e.guests": "인원을 입력하세요.",
   "res.e.closed": "이 예약은 더 이상 변경할 수 없습니다.",
+  "sales.subtitleOne": "전체 판매: 상세, 판매자, 미수 잔액.",
+  "register.historyEmptyOne": "아직 마감된 근무가 없습니다.",
 };
 
 export default ko;

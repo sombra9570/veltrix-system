@@ -2700,6 +2700,8 @@ const hi: Record<DictKey, string> = {
   "res.e.name": "ग्राहक का नाम लिखें।",
   "res.e.guests": "कितने लोग, लिखें।",
   "res.e.closed": "यह आरक्षण अब बदला नहीं जा सकता।",
+  "sales.subtitleOne": "सभी बिक्री: विवरण, विक्रेता और बकाया राशि।",
+  "register.historyEmptyOne": "अभी तक कोई बंद शिफ्ट नहीं है।",
 };
 
 export default hi;

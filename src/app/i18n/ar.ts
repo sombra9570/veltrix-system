@@ -2700,6 +2700,8 @@ const ar: Record<DictKey, string> = {
   "res.e.name": "اكتب اسم العميل.",
   "res.e.guests": "حدّد عدد الأشخاص.",
   "res.e.closed": "لم يعد ممكنًا تعديل هذا الحجز.",
+  "sales.subtitleOne": "كل المبيعات: التفاصيل والبائع والرصيد المستحق.",
+  "register.historyEmptyOne": "لا توجد ورديات مغلقة بعد.",
 };
 
 export default ar;

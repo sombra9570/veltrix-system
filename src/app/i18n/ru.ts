@@ -2700,6 +2700,8 @@ const ru: Record<DictKey, string> = {
   "res.e.name": "Введите имя гостя.",
   "res.e.guests": "Укажите число гостей.",
   "res.e.closed": "Эту бронь уже нельзя изменить.",
+  "sales.subtitleOne": "Все продажи: детали, продавец и остаток к оплате.",
+  "register.historyEmptyOne": "Закрытых смен пока нет.",
 };
 
 export default ru;

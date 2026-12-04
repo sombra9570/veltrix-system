@@ -2700,6 +2700,8 @@ const de: Record<DictKey, string> = {
   "res.e.name": "Geben Sie den Namen des Gastes ein.",
   "res.e.guests": "Geben Sie die Personenzahl an.",
   "res.e.closed": "Diese Reservierung kann nicht mehr geändert werden.",
+  "sales.subtitleOne": "Alle Verkäufe: Details, Verkäufer und offener Betrag.",
+  "register.historyEmptyOne": "Noch keine abgeschlossenen Schichten.",
 };
 
 export default de;

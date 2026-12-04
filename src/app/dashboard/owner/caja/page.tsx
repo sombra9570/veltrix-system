@@ -195,7 +195,7 @@ export default function CashPage() {
       <Card className="!p-0 overflow-hidden">
         <h2 className="border-b border-slate-200 p-4 font-bold dark:border-slate-800">{t('register.history')}</h2>
         {!data ? null : data.closed.length === 0 ? (
-          <p className={`p-5 text-sm ${ui.muted}`}>{t('register.historyEmpty')}</p>
+          <p className={`p-5 text-sm ${ui.muted}`}>{t(branches.length > 1 ? 'register.historyEmpty' : 'register.historyEmptyOne')}</p>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {data.closed.map((c) => (

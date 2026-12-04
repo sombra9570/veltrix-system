@@ -127,7 +127,7 @@ export default function SalesPage() {
     <div className="space-y-5">
       <div className="min-w-0">
         <h1 className="text-xl font-extrabold sm:text-2xl">🧾 {t('nav.sales')}</h1>
-        <p className={`text-sm ${ui.muted}`}>{t('sales.subtitle')}</p>
+        <p className={`text-sm ${ui.muted}`}>{t(branches.length > 1 ? 'sales.subtitle' : 'sales.subtitleOne')}</p>
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`} onClick={() => setMsg(null)}>{msg.text}</p>}

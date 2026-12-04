@@ -22,7 +22,7 @@ type Person = { id: string; full_name: string | null; email: string | null };
 type Row = { userId: string; name: string; email: string; roles: string[]; branchIds: string[]; active: boolean; membershipIds: string[]; customRoleId: string | null };
 
 export default function TeamPage() {
-  const { orgId, reload, overview, modules, teamRoles, refreshTeamRoles, deliveryOn } = useOwner();
+  const { orgId, reload, overview, modules, teamRoles, refreshTeamRoles, deliveryOn, cobranza } = useOwner();
   const [niches, setNiches] = useState<string[]>([]);
   // En planes chicos solo se ofrecen los cargos propios del nicho del negocio
   // Primero los cargos que el dueño confirmó al registrarse; si no hay, los del nicho
@@ -377,12 +377,13 @@ export default function TeamPage() {
                 )}
               </div>
             )}
-            <div>
+            {/* Con una sola sucursal no se elige: el trabajador queda en la principal */}
+            {(cobranza || branches.length > 1) && <div>
               <label className={ui.label}>{t('team.branch')}</label>
               <select className={ui.input} value={form.branchId} onChange={(e) => setForm({ ...form, branchId: e.target.value })}>
                 {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
-            </div>
+            </div>}
             <div className="sm:col-span-2">
               <label className={ui.label}>{t('common.password')}</label>
               <PasswordInput required autoComplete="new-password" value={form.password}
@@ -415,7 +416,7 @@ export default function TeamPage() {
                     {r.email}
                   </p>
                   <p className={`truncate text-xs ${ui.muted}`}>
-                    {(() => { const c = r.customRoleId ? customRoles.find((x) => x.id === r.customRoleId) : undefined; return c ? `🧩 ${c.name} (${coverage(c)})` : r.roles.map(roleLabel).join(', '); })()} · {r.branchIds.map(branchName).join(', ')}
+                    {(() => { const c = r.customRoleId ? customRoles.find((x) => x.id === r.customRoleId) : undefined; return c ? `🧩 ${c.name} (${coverage(c)})` : r.roles.map(roleLabel).join(', '); })()}{cobranza || branches.length > 1 ? ` · ${r.branchIds.map(branchName).join(', ')}` : ''}
                   </p>
                   <span className={`mt-1 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${r.active
                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
