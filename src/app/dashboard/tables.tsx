@@ -9,6 +9,7 @@ import type { DictKey } from '../i18n/es';
 import { money, parseAmount } from './format';
 import { QrRequests, TableQrCard } from './table-qr';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
+import { ReservationsPanel } from './reservations';
 import { DeliveryRequests, DeliveryBoard, DeliverySetup, CashReceive, CourierBoard } from './delivery';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
@@ -22,6 +23,7 @@ type Table = {
   id: string; name: string; seats: number; area: string | null; active: boolean;
   order_id: string | null; guests: number | null; opened_at: string | null; waiter: string | null; mine?: boolean;
   total: number; ready: number; cooking: number;
+  reservation?: { id: string; at: string; name: string; guests: number } | null;
 };
 type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null };
 type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[] };
@@ -110,6 +112,15 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     setGuestsOther('');
     setOpening(tb);
   };
+  // Reservas del día (se abre desde el encabezado)
+  const [resOpen, setResOpen] = useState(false);
+  const seatReservation = async (tableId: string, guests: number) => {
+    try {
+      const id = await rpc<string>('open_table_order', { p_table: tableId, p_guests: guests });
+      await loadOrder(id);
+      await loadBoard();
+    } catch (e) { flash(false, restError((e as Error).message, t)); }
+  };
   const confirmOpen = async (guests: number | null) => {
     const tb = opening;
     setOpening(null);
@@ -142,11 +153,14 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
             </select>
           )}
-          {manage && <button type="button" onClick={() => setSetup(!setup)} className={`${ui.btnGhost} max-sm:w-full`}>⚙️ {t('rest.setup')}</button>}
+          <button type="button" onClick={() => setResOpen(!resOpen)} aria-expanded={resOpen} className={`${ui.btnGhost} max-sm:flex-1`}>📅 {t('res.title')}</button>
+          {manage && <button type="button" onClick={() => setSetup(!setup)} className={`${ui.btnGhost} max-sm:flex-1`}>⚙️ {t('rest.setup')}</button>}
         </div>
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+
+      {resOpen && <ReservationsPanel branchId={branchId} tables={tables} onSeat={seatReservation} flash={flash} />}
 
       {manage && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} />}
 
@@ -185,6 +199,11 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
                           {tb.ready > 0 && <span className="rounded-full bg-emerald-100 px-1.5 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">✅ {tb.ready}</span>}
                           {tb.waiter && <span className={`truncate font-normal ${ui.muted}`}>{tb.waiter}</span>}
                         </span>
+                      </span>
+                    ) : tb.reservation ? (
+                      <span className="block min-w-0">
+                        <span className="block text-sm font-bold text-blue-700 dark:text-blue-300">📅 {new Date(tb.reservation.at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span className={`block truncate text-xs ${ui.muted}`}>{tb.reservation.name} · 👤 {tb.reservation.guests}</span>
                       </span>
                     ) : (
                       <span className="text-sm font-semibold text-emerald-600 dark:text-emerald-400">{t('rest.free')}</span>
