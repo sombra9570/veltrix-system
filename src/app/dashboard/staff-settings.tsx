@@ -7,6 +7,7 @@ import { useT } from '../i18n';
 import { compressImage, extFor } from './image';
 import { Loading } from './fit';
 import { useNotice } from './notice';
+import { BrandingCard } from './branding';
 
 type Me = { name: string | null; phone: string | null; email: string | null; pay_qr: string | null; pay_qr_note: string | null; org_id: string | null; branch_id: string | null };
 
@@ -21,6 +22,9 @@ export function StaffSettings() {
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useNotice();
+  // El gerente también puede poner el logo y el nombre de la empresa (si el dueño no se lo quitó)
+  const [canBrand, setCanBrand] = useState(false);
+  useEffect(() => { rpc<boolean>('my_can_brand').then((v) => setCanBrand(!!v)).catch(() => setCanBrand(false)); }, []);
 
   useEffect(() => {
     rpc<Me>('my_settings').then((m) => { setMe(m); setName(m.name ?? ''); setPhone(m.phone ?? ''); setNote(m.pay_qr_note ?? ''); setQr(m.pay_qr); })
@@ -58,6 +62,7 @@ export function StaffSettings() {
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-xl font-extrabold">⚙️ {t('nav.settings')}</h1>
+      {canBrand && me.org_id && <BrandingCard orgId={me.org_id} />}
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
       <Card className="space-y-3">
         <p className="font-bold">👤 {t('ss.title')}</p>

@@ -80,3 +80,67 @@ export function storeImageUrl(path: string | null | undefined) {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
   return `${base}/storage/v1/object/public/store-images/${path}`;
 }
+
+/**
+ * Logo listo para subir, ajustado solo:
+ * - recorta los bordes vacíos (transparentes o del color del fondo) para que el logo llene su espacio,
+ * - lo deja de 512 px de lado mayor como máximo,
+ * - conserva la transparencia (PNG o WebP); si no tiene, WebP o JPEG.
+ * Funciona en iPhone (Safari no sabe WebP: usa PNG achicando hasta que pese poco).
+ */
+export async function prepareLogo(file: File): Promise<{ blob: Blob; ext: string; transparent: boolean }> {
+  let src: ImageBitmap | HTMLImageElement;
+  try { src = await loadImage(file); } catch { throw new Error('PHOTO_UNREADABLE'); }
+  const W = src.width, H = src.height;
+  if (!W || !H) throw new Error('PHOTO_UNREADABLE');
+  // Se analiza en una copia chica (rápido aun con fotos grandes)
+  const a = Math.min(1, 600 / Math.max(W, H));
+  const cw = Math.max(1, Math.round(W * a)), ch = Math.max(1, Math.round(H * a));
+  const c0 = document.createElement('canvas'); c0.width = cw; c0.height = ch;
+  const x0 = c0.getContext('2d', { willReadFrequently: true });
+  if (!x0) throw new Error('PHOTO_UNREADABLE');
+  x0.drawImage(src, 0, 0, cw, ch);
+  const px = x0.getImageData(0, 0, cw, ch).data;
+  const at = (x: number, y: number) => (y * cw + x) * 4;
+  let transparent = false;
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { transparent = true; break; }
+  // Color de fondo: el de las esquinas (si son parecidas entre sí)
+  const corners = [at(0, 0), at(cw - 1, 0), at(0, ch - 1), at(cw - 1, ch - 1)];
+  const bg = [0, 1, 2].map((k) => Math.round(corners.reduce((s, i) => s + px[i + k], 0) / 4));
+  const cornersSame = corners.every((i) => Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 60);
+  const isBg = (i: number) => px[i + 3] < 16 || (cornersSame && px[i + 3] > 240 && Math.abs(px[i] - bg[0]) + Math.abs(px[i + 1] - bg[1]) + Math.abs(px[i + 2] - bg[2]) < 45);
+  let minX = cw, minY = ch, maxX = -1, maxY = -1;
+  for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+    if (!isBg(at(x, y))) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  // Recorte con un pequeño margen; si no encontró nada, la imagen entera
+  let sx = 0, sy = 0, sw = W, sh = H;
+  if (maxX >= minX && maxY >= minY) {
+    const pad = Math.round(Math.max(maxX - minX, maxY - minY) * 0.04);
+    const bx = Math.max(0, minX - pad), by = Math.max(0, minY - pad);
+    const bw = Math.min(cw, maxX + pad + 1) - bx, bh = Math.min(ch, maxY + pad + 1) - by;
+    sx = Math.floor(bx / a); sy = Math.floor(by / a); sw = Math.min(W - sx, Math.ceil(bw / a)); sh = Math.min(H - sy, Math.ceil(bh / a));
+  }
+  const draw = (side: number) => {
+    const s = Math.min(1, side / Math.max(sw, sh));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(sw * s)); cv.height = Math.max(1, Math.round(sh * s));
+    const ctx = cv.getContext('2d')!;
+    if (!transparent) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); }
+    ctx.drawImage(src, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    return cv;
+  };
+  for (const side of [512, 400, 320, 256, 200]) {
+    const cv = draw(side);
+    const webp = await toBlob(cv, 'image/webp', 0.9);
+    if (webp && webp.type === 'image/webp' && webp.size <= 300_000) return { blob: webp, ext: 'webp', transparent };
+    if (transparent) {
+      const png = await toBlob(cv, 'image/png', 1);
+      if (png && png.size <= 300_000) return { blob: png, ext: 'png', transparent };
+    } else {
+      const jpg = await toBlob(cv, 'image/jpeg', 0.88);
+      if (jpg && jpg.size <= 300_000) return { blob: jpg, ext: 'jpg', transparent };
+    }
+  }
+  throw new Error('PHOTO_TOO_BIG');
+}

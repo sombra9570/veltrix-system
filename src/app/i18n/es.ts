@@ -2866,6 +2866,8 @@ const es = {
   "perm.tables.fire.d": "Mandar a cocina el fondo o el postre que quedó en espera.",
   "perm.tables.customer": "Cliente de la mesa",
   "perm.tables.customer.d": "Anotar o elegir el cliente de la mesa (clientes frecuentes).",
+  "perm.org.branding": "Logo y nombre de la empresa",
+  "perm.org.branding.d": "Cambiar el logo (día y noche) y el nombre que se ven en la app.",
 };
 
 export default es;

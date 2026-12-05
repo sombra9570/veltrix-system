@@ -2857,6 +2857,8 @@ const ja: Record<DictKey, string> = {
   "perm.tables.fire.d": "待機中のメインやデザートを厨房に出す。",
   "perm.tables.customer": "テーブルのお客様",
   "perm.tables.customer.d": "テーブルのお客様を記録・選択（常連）。",
+  "perm.org.branding": "会社のロゴと名前",
+  "perm.org.branding.d": "アプリに表示されるロゴ（昼・夜）と名前を変更する。",
 };
 
 export default ja;

@@ -2857,6 +2857,8 @@ const zh: Record<DictKey, string> = {
   "perm.tables.fire.d": "把等待中的主菜或甜点送到厨房。",
   "perm.tables.customer": "本桌顾客",
   "perm.tables.customer.d": "记录或选择本桌顾客（常客）。",
+  "perm.org.branding": "公司标志和名称",
+  "perm.org.branding.d": "更改应用中显示的标志（日间和夜间）和名称。",
 };
 
 export default zh;

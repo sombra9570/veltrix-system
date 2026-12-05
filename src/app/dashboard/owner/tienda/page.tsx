@@ -8,7 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { money } from '../../format';
 import { StoreOrders } from './orders';
 import { PhotoSlot } from '../../photo-picker';
-import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath } from '../../image';
+import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath, prepareLogo } from '../../image';
 
 type Company = { id: string; legal_name: string };
 type Product = { id: string; name: string; price: number; type: string; in_store: boolean; description: string | null; photo: string | null; active: boolean; variants?: number; sku?: string | null; codes?: string | null };
@@ -152,7 +152,11 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
     if (!file || !data) return;
     setBusy(true);
     try {
-      const path = await upload(file, 'logo', 512);
+      // El logo se ajusta solo: recorta bordes vacíos, lo achica y conserva la transparencia
+      const lg = await prepareLogo(file);
+      const path = `${orgId}/${companyId}/logo-${Date.now()}.${lg.ext}`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, lg.blob, { contentType: lg.blob.type, cacheControl: '31536000', upsert: false });
+      if (error) throw new Error(error.message);
       await rpc('set_store_logo', { p_company: companyId, p_path: path });
       await removeOld(data.store.logo_path);
       await load();

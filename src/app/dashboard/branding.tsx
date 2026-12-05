@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc, supabase } from '../../lib/supabase';
-import { compressImage, extFor } from './image';
+import { prepareLogo } from './image';
 import { useT } from '../i18n';
 import { ui } from '../site-header';
 import { useNotice } from './notice';
@@ -72,28 +72,19 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
     if (!f) return;
     setBusy(true);
     try {
-      let blob: Blob; let ext: string; let tag = '';
-      if (f.type === 'image/png') {
-        // PNG: se conserva la transparencia (PNG o, si pesa mucho, WebP con transparencia)
-        const bmp = await createImageBitmap(f);
-        const sc = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
-        const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round(bmp.width * sc)); cv.height = Math.max(1, Math.round(bmp.height * sc));
-        cv.getContext('2d')!.drawImage(bmp, 0, 0, cv.width, cv.height);
-        const png = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/png'));
-        const webp = await new Promise<Blob | null>((r) => cv.toBlob(r, 'image/webp', 0.9));
-        if (png && png.size <= 150_000) { blob = png; ext = 'png'; }
-        else if (webp && webp.type === 'image/webp') { blob = webp; ext = 'webp'; }
-        else throw new Error('big');
-        tag = '-t';
-      } else { blob = await compressImage(f, 512, 0.85); ext = extFor(blob); }
+      // Se ajusta solo: recorta los bordes vacíos, lo achica y conserva la transparencia (también en iPhone)
+      const lg = await prepareLogo(f);
+      const blob = lg.blob; const ext = lg.ext; const tag = lg.transparent ? '-t' : '';
       const path = `${orgId}/logo${dark ? '-n' : ''}-${Date.now()}${tag}.${ext}`;
       const { error } = await supabase.storage.from('org-logos').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (error) throw new Error(error.message);
       await rpc('set_org_branding', { p_org: orgId, p_name: null, p_logo: path, p_dark: dark });
       if (current && current !== other) await supabase.storage.from('org-logos').remove([current]);
       done(true, t('brand.saved'));
-    } catch { done(false, t('brand.failed')); } finally { setBusy(false); if (file.current) file.current.value = ''; }
+    } catch (e) {
+      const m = (e as Error).message ?? '';
+      done(false, m.includes('PHOTO_UNREADABLE') ? t('photo.unreadable') : m.includes('PHOTO_TOO_BIG') ? t('photo.tooBig') : t('brand.failed'));
+    } finally { setBusy(false); if (file.current) file.current.value = ''; }
   };
   const clear = async () => {
     setBusy(true);

@@ -2857,6 +2857,8 @@ const hi: Record<DictKey, string> = {
   "perm.tables.fire.d": "रुका हुआ मुख्य या मिठाई रसोई में भेजें।",
   "perm.tables.customer": "टेबल का ग्राहक",
   "perm.tables.customer.d": "टेबल का ग्राहक लिखें या चुनें (नियमित ग्राहक)।",
+  "perm.org.branding": "कंपनी का लोगो और नाम",
+  "perm.org.branding.d": "ऐप में दिखने वाला लोगो (दिन और रात) और नाम बदलें।",
 };
 
 export default hi;

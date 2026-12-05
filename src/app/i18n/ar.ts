@@ -2857,6 +2857,8 @@ const ar: Record<DictKey, string> = {
   "perm.tables.fire.d": "إرسال الطبق الرئيسي أو الحلوى المنتظرة إلى المطبخ.",
   "perm.tables.customer": "عميل الطاولة",
   "perm.tables.customer.d": "تسجيل أو اختيار عميل الطاولة (العملاء الدائمون).",
+  "perm.org.branding": "شعار الشركة واسمها",
+  "perm.org.branding.d": "تغيير الشعار (نهارًا وليلًا) والاسم الظاهرين في التطبيق.",
 };
 
 export default ar;

@@ -2857,6 +2857,8 @@ const ko: Record<DictKey, string> = {
   "perm.tables.fire.d": "대기 중인 메인이나 디저트를 주방에 보내기.",
   "perm.tables.customer": "테이블 손님",
   "perm.tables.customer.d": "테이블 손님을 기록하거나 선택(단골).",
+  "perm.org.branding": "회사 로고와 이름",
+  "perm.org.branding.d": "앱에 표시되는 로고(주간·야간)와 이름 변경.",
 };
 
 export default ko;

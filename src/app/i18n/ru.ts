@@ -2857,6 +2857,8 @@ const ru: Record<DictKey, string> = {
   "perm.tables.fire.d": "Отправить на кухню ожидающее основное или десерт.",
   "perm.tables.customer": "Гость стола",
   "perm.tables.customer.d": "Указать гостя стола (постоянные гости).",
+  "perm.org.branding": "Логотип и название компании",
+  "perm.org.branding.d": "Менять логотип (день и ночь) и название в приложении.",
 };
 
 export default ru;
