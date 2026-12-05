@@ -64,17 +64,19 @@ export function MealWindowsCard({ companyId, data, onSaved, flash }: {
       </div>
       <ul className="space-y-2">
         {MEALS.map((m) => (
-          <li key={m} className="flex flex-wrap items-center gap-2">
+          <li key={m} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <button type="button" role="switch" aria-checked={w[m].on} disabled={!data.can} onClick={() => setW({ ...w, [m]: { ...w[m], on: !w[m].on } })}
               className={`relative h-7 w-12 shrink-0 rounded-full transition cursor-pointer disabled:opacity-50 ${w[m].on ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`} aria-label={t(`por.${m}` as DictKey)}>
               <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${w[m].on ? 'start-[1.375rem]' : 'start-0.5'}`} />
             </button>
-            <span className="w-24 text-sm font-semibold">{t(`por.${m}` as DictKey)}</span>
-            <input type="time" value={w[m].from} disabled={!data.can || !w[m].on} onChange={(e) => setW({ ...w, [m]: { ...w[m], from: e.target.value } })}
-              className={`${ui.input} !w-28 !py-1.5 text-sm`} aria-label={`${t(`por.${m}` as DictKey)} ${t('por.from')}`} />
-            <span className={`text-sm ${ui.muted}`}>–</span>
-            <input type="time" value={w[m].to} disabled={!data.can || !w[m].on} onChange={(e) => setW({ ...w, [m]: { ...w[m], to: e.target.value } })}
-              className={`${ui.input} !w-28 !py-1.5 text-sm`} aria-label={`${t(`por.${m}` as DictKey)} ${t('por.to')}`} />
+            <span className="min-w-24 flex-1 text-sm font-semibold sm:flex-none">{t(`por.${m}` as DictKey)}</span>
+            <div className="flex items-center gap-2 max-sm:w-full max-sm:ps-[3.75rem]">
+              <input type="time" value={w[m].from} disabled={!data.can || !w[m].on} onChange={(e) => setW({ ...w, [m]: { ...w[m], from: e.target.value } })}
+                className={`${ui.input} !w-28 !py-1.5 text-sm`} aria-label={`${t(`por.${m}` as DictKey)} ${t('por.from')}`} />
+              <span className={`text-sm ${ui.muted}`}>–</span>
+              <input type="time" value={w[m].to} disabled={!data.can || !w[m].on} onChange={(e) => setW({ ...w, [m]: { ...w[m], to: e.target.value } })}
+                className={`${ui.input} !w-28 !py-1.5 text-sm`} aria-label={`${t(`por.${m}` as DictKey)} ${t('por.to')}`} />
+            </div>
           </li>
         ))}
       </ul>
