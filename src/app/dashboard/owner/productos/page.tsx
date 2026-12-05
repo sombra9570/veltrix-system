@@ -39,6 +39,8 @@ export default function ProductsPage() {
   const { categories, storeEnabled, modules } = useOwner();
   // Opciones de los platos (término, tamaño, extras): restaurante, comida rápida, cafetería y panadería
   const food = modules.includes('restaurant') || categories.includes('bakery');
+  // Restaurante: los insumos se crean y se ven en Insumos; aquí solo los platos y lo que se vende
+  const suppliesApart = modules.includes('restaurant');
   const [modsOpen, setModsOpen] = useState(false);
   const svc = useOrgServices(); // "Opciones de los platos" lo enciende el administrador
   // Receta del plato (insumos que descuenta al venderse)
@@ -81,9 +83,9 @@ export default function ProductsPage() {
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = (data?.products ?? []).filter((x) => !x.model); // las prendas con talla y color se ven agrupadas en Inventario
+    const all = (data?.products ?? []).filter((x) => !x.model && !(suppliesApart && x.type === 'ingredient')); // las prendas con talla y color se ven agrupadas en Inventario
     return q ? all.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) : all;
-  }, [data, query]);
+  }, [data, query, suppliesApart]);
   const paged = usePaged(list, 40, list);
 
   const save = async (e: React.FormEvent) => {
@@ -196,7 +198,7 @@ export default function ProductsPage() {
             <div>
               <p className={ui.label}>{t('prod.type')}</p>
               <div className="grid grid-cols-2 gap-2">
-                {(food ? (['good', 'combo', 'ingredient', 'service'] as const) : (['good', 'service'] as const)).map((ty) => (
+                {(food ? (suppliesApart ? (['good', 'combo', 'service'] as const) : (['good', 'combo', 'ingredient', 'service'] as const)) : (['good', 'service'] as const)).map((ty) => (
                   <button key={ty} type="button" onClick={() => setForm({ ...form, type: ty, unit: ty === 'ingredient' && form.unit === 'unid' ? 'kg' : form.unit })}
                     className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition cursor-pointer ${form.type === ty ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
                     {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : ty === 'combo' ? `🍔 ${t('rec.combo')}` : `🧂 ${t('rec.ingredientType')}`}

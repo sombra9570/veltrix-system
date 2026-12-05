@@ -16,6 +16,7 @@ import { AccountsCard, PaySheet, useAccounts } from './payments';
 import { ModelStock } from './model-stock';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../fit';
+import { SupplyForm, useFoodOnly } from '../../supplies';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -61,6 +62,9 @@ export default function InventoryPage() {
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState<Purchase | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
+  const foodOnly = useFoodOnly();
+  const [addSupply, setAddSupply] = useState(false);
 
   const branch = branches.find((b) => b.id === branchId);
   // Traspasar solo aparece si hay otra sucursal a la que mandar mercadería
@@ -177,10 +181,15 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="min-w-0">
-        <h1 className="text-xl font-extrabold sm:text-2xl">🗃️ {t('nav.inventory')}</h1>
-        <p className={`text-sm ${ui.muted}`}>{t('inv.subtitle')}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold sm:text-2xl">{foodOnly ? `🥕 ${t('nav.supplies')}` : `🗃️ ${t('nav.inventory')}`}</h1>
+          <p className={`text-sm ${ui.muted}`}>{foodOnly ? t('supl.subtitle') : t('inv.subtitle')}</p>
+        </div>
+        {foodOnly && !readOnly && branchId && <button type="button" onClick={() => setAddSupply(true)} className={ui.btnPrimary}>+ {t('supl.add')}</button>}
       </div>
+      {addSupply && <SupplyForm branchId={branchId} showCost={!!s && s.value != null} onClose={() => setAddSupply(false)}
+        onSaved={async () => { flash(true, t('supl.added')); await load(); }} />}
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
 

@@ -12,6 +12,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   kitchen: [
   { href: '/dashboard/kitchen', icon: '🔥', label: 'nav.kitchen' },
+  { href: '/dashboard/kitchen/insumos', icon: '🥕', label: 'nav.supplies', supplies: true },
   { href: '/dashboard/kitchen/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/kitchen/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],

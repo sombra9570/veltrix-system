@@ -325,6 +325,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           .map((n) => (n.href.endsWith('/rutas') ? { ...n, children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) }
             : n.href.endsWith('/supervisores') ? { ...n, children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) } : n))
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))
+          // Negocio solo de comida: el inventario son los insumos de la cocina
+          .map((n) => (n.href.endsWith('/inventario') && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
           // Roles que el administrador activó para sí ("Mis roles"): acceso a esos paneles
           .concat((session.alsoRoles ?? []).includes('collector') && modules.includes('field_collection') ? [{ href: '/dashboard/collector', icon: '🛵', label: 'nav.route', group: 'role.collector' } as NavItem] : [])
