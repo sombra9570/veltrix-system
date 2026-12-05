@@ -2723,6 +2723,14 @@ const hi: Record<DictKey, string> = {
   "rep.rest.bottom": "सबसे कम बिके",
   "rep.rest.tablesN": "{n} टेबल",
   "rep.rest.tipsN": "टिप {amount}",
+  "perm.tables.release": "ऑर्डर रद्द करें और टेबल खाली करें",
+  "perm.tables.release.d": "टेबल का खुला ऑर्डर रद्द करके टेबल खाली करें। रसोई में भेजे गए व्यंजन हटाने के लिए उन्हें रद्द करने की अनुमति भी चाहिए।",
+  "rest.release": "ऑर्डर रद्द करें और टेबल खाली करें",
+  "rest.releaseAsk": "ऑर्डर रद्द करके टेबल खाली करें?",
+  "rest.releaseAskItems": "व्यंजन बिल से हटा दिए जाएंगे और टेबल खाली हो जाएगी। जारी रखें?",
+  "rest.releaseBack": "वापस",
+  "rest.releaseYes": "हाँ, खाली करें",
+  "rest.released": "ऑर्डर रद्द। टेबल खाली है।",
 };
 
 export default hi;

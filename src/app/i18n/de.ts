@@ -2723,6 +2723,14 @@ const de: Record<DictKey, string> = {
   "rep.rest.bottom": "Am wenigsten verkauft",
   "rep.rest.tablesN": "{n} Tische",
   "rep.rest.tipsN": "Trinkgeld {amount}",
+  "perm.tables.release": "Bestellung stornieren und Tisch freigeben",
+  "perm.tables.release.d": "Die offene Bestellung eines Tisches stornieren und ihn freigeben. Für bereits an die Küche gesendete Gerichte ist auch die Berechtigung zum Stornieren nötig.",
+  "rest.release": "Bestellung stornieren und Tisch freigeben",
+  "rest.releaseAsk": "Bestellung stornieren und Tisch freigeben?",
+  "rest.releaseAskItems": "Die Gerichte werden von der Rechnung entfernt und der Tisch wird frei. Fortfahren?",
+  "rest.releaseBack": "Zurück",
+  "rest.releaseYes": "Ja, freigeben",
+  "rest.released": "Bestellung storniert. Der Tisch ist frei.",
 };
 
 export default de;

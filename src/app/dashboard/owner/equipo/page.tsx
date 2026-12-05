@@ -47,6 +47,7 @@ export default function TeamPage() {
   const [helper, setHelper] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [limitHit, setLimitHit] = useState(false); // el aviso de límite sale solo al intentar agregar
 
   const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician' };
   const rubroRoles: string[] = niches.length ? [...suggestedRoles(niches), 'accountant'] : [];
@@ -284,7 +285,7 @@ export default function TeamPage() {
               {users.max === null ? users.used : t('owner.of', { used: users.used, max: users.max })}
             </span>
           )}
-          <button type="button" onClick={() => setShowForm(!showForm)} disabled={!!full} className={ui.btnPrimary}>
+          <button type="button" onClick={() => { if (full) { setLimitHit(true); setShowForm(false); return; } setShowForm(!showForm); }} className={ui.btnPrimary}>
             + {t('team.add')}
           </button>
         </div>
@@ -303,7 +304,7 @@ export default function TeamPage() {
         </div>}
       </Card>
 
-      {full && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitUsers')}</p>}
+      {full && limitHit && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitUsers')}</p>}
 
       {msg && (
         <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok

@@ -2723,6 +2723,14 @@ const ja: Record<DictKey, string> = {
   "rep.rest.bottom": "売れ行きが少ない",
   "rep.rest.tablesN": "{n} 卓",
   "rep.rest.tipsN": "チップ {amount}",
+  "perm.tables.release": "注文を取り消してテーブルを空ける",
+  "perm.tables.release.d": "テーブルの未会計の注文を取り消して空席にします。厨房に送信済みの料理を外すには取消の権限も必要です。",
+  "rest.release": "注文を取り消してテーブルを空ける",
+  "rest.releaseAsk": "注文を取り消してテーブルを空けますか？",
+  "rest.releaseAskItems": "料理は伝票から削除され、テーブルは空席になります。続けますか？",
+  "rest.releaseBack": "戻る",
+  "rest.releaseYes": "はい、空ける",
+  "rest.released": "注文を取り消しました。テーブルは空席です。",
 };
 
 export default ja;

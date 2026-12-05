@@ -225,6 +225,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
               onClose={() => setOrder(null)}
               onChanged={async () => { await loadOrder(order.id); await loadBoard(); }}
               onClosed={async (total) => { flash(true, t('rest.sentToCash', { amount: fmt(total) })); setOrder(null); await loadBoard(); }}
+              onReleased={async () => { flash(true, t('rest.released')); setOrder(null); await loadBoard(); }}
               flash={flash} />
           </div>
         )}
@@ -256,10 +257,10 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
 }
 
 /* ---------- Comanda de una mesa ---------- */
-function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, onClose, onChanged, onClosed, flash }: {
+function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, onClose, onChanged, onClosed, onReleased, flash }: {
   order: Order; branchId: string; fmt: (n: number) => string;
   perms: Record<string, boolean>; readOnly: boolean; owner: string; freeTables: Table[];
-  onClose: () => void; onChanged: () => Promise<void>; onClosed: (total: number) => Promise<void>;
+  onClose: () => void; onChanged: () => Promise<void>; onClosed: (total: number) => Promise<void>; onReleased: () => Promise<void>;
   flash: (ok: boolean, text: string) => void;
 }) {
   const { t } = useT();
@@ -278,6 +279,8 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   const [picked, setPicked] = useState<string[]>([]);
   // Anular un plato ya enviado: se confirma tocando dos veces (sin ventanitas del navegador)
   const [voidAsk, setVoidAsk] = useState<string | null>(null);
+  // Cancelar el pedido y liberar la mesa (el cliente se arrepintió o se fue): se confirma en la misma tarjeta
+  const [releaseAsk, setReleaseAsk] = useState(false);
   // Identificador del envío a cocina: si se reintenta tras un corte de señal, el servidor no repite los platos
   const sendKey = useRef<{ k: string; sig: string } | null>(null);
   const can = (k: string) => !readOnly && !!perms[k];
@@ -285,7 +288,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId]);
-  useEffect(() => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); }, [order.id]);
+  useEffect(() => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); setReleaseAsk(false); }, [order.id]);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -359,6 +362,16 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
     } catch (e) {
       const m = (e as Error).message;
       flash(false, m.includes('SPLIT_ALL') ? t('rest.splitAll') : restError(m, t));
+    } finally { setBusy(false); }
+  };
+  const release = async () => {
+    setBusy(true);
+    try {
+      await rpc('release_table', { p_order: order.id });
+      await onReleased();
+    } catch (e) {
+      flash(false, restError((e as Error).message, t));
+      setReleaseAsk(false);
     } finally { setBusy(false); }
   };
   const close = async () => {
@@ -547,7 +560,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
         </div>
       ) : !closing && (can('tables.close') || (canSplit && live.length > 1)) ? (
         <div className={`grid gap-2 ${can('tables.close') && canSplit && live.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {can('tables.close') && <button type="button" disabled={order.items.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} py-3`}>🧾 {t('rest.bill')}</button>}
+          {can('tables.close') && <button type="button" disabled={live.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} py-3`}>🧾 {t('rest.bill')}</button>}
           {canSplit && live.length > 1 && <button type="button" onClick={() => { setSplitting(true); setPicked([]); }} className={`${ui.btnGhost} py-3`}>✂️ {t('rest.split')}</button>}
         </div>
       ) : null}
@@ -574,6 +587,18 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
             <button type="button" disabled={busy} onClick={close} className={ui.btnPrimary}>{t('rest.closeBill')}</button>
           </div>
         </div>
+      ))}
+
+      {can('tables.release') && !closing && !splitting && (releaseAsk ? (
+        <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3 dark:border-red-500/20 dark:bg-red-500/5">
+          <p className="text-sm font-semibold">{t(live.length ? 'rest.releaseAskItems' : 'rest.releaseAsk')}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setReleaseAsk(false)} className={ui.btnGhost}>{t('rest.releaseBack')}</button>
+            <button type="button" disabled={busy} onClick={release} className="rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer">{busy ? t('common.wait') : t('rest.releaseYes')}</button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setReleaseAsk(true)} className={`w-full text-center text-sm font-semibold text-red-600 hover:underline dark:text-red-400 cursor-pointer`}>🚫 {t('rest.release')}</button>
       ))}
     </Card>
   );

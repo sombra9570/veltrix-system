@@ -2723,6 +2723,14 @@ const ru: Record<DictKey, string> = {
   "rep.rest.bottom": "Продаются меньше всего",
   "rep.rest.tablesN": "{n} столов",
   "rep.rest.tipsN": "чаевые {amount}",
+  "perm.tables.release": "Отменить заказ и освободить стол",
+  "perm.tables.release.d": "Отменить открытый заказ стола и освободить его. Чтобы убрать блюда, уже отправленные на кухню, нужно также право их аннулировать.",
+  "rest.release": "Отменить заказ и освободить стол",
+  "rest.releaseAsk": "Отменить заказ и освободить стол?",
+  "rest.releaseAskItems": "Блюда будут удалены из счёта, а стол станет свободным. Продолжить?",
+  "rest.releaseBack": "Назад",
+  "rest.releaseYes": "Да, освободить",
+  "rest.released": "Заказ отменён. Стол свободен.",
 };
 
 export default ru;

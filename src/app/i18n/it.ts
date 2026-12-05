@@ -2723,6 +2723,14 @@ const it: Record<DictKey, string> = {
   "rep.rest.bottom": "Meno venduti",
   "rep.rest.tablesN": "{n} tavoli",
   "rep.rest.tipsN": "mancia {amount}",
+  "perm.tables.release": "Annullare ordine e liberare tavolo",
+  "perm.tables.release.d": "Annullare l'ordine aperto di un tavolo e liberarlo. Per togliere piatti già inviati in cucina serve anche il permesso di stornarli.",
+  "rest.release": "Annulla ordine e libera tavolo",
+  "rest.releaseAsk": "Annullare l'ordine e liberare il tavolo?",
+  "rest.releaseAskItems": "I piatti verranno tolti dal conto e il tavolo sarà libero. Continuare?",
+  "rest.releaseBack": "Indietro",
+  "rest.releaseYes": "Sì, libera",
+  "rest.released": "Ordine annullato. Il tavolo è libero.",
 };
 
 export default it;

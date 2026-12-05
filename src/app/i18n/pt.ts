@@ -2723,6 +2723,14 @@ const pt: Record<DictKey, string> = {
   "rep.rest.bottom": "Menos vendidos",
   "rep.rest.tablesN": "{n} mesas",
   "rep.rest.tipsN": "gorjeta {amount}",
+  "perm.tables.release": "Cancelar pedido e liberar mesa",
+  "perm.tables.release.d": "Cancelar o pedido aberto de uma mesa e deixá-la livre. Para retirar pratos já enviados à cozinha também é preciso a permissão de anulá-los.",
+  "rest.release": "Cancelar pedido e liberar mesa",
+  "rest.releaseAsk": "Cancelar o pedido e deixar a mesa livre?",
+  "rest.releaseAskItems": "Os pratos serão retirados da conta e a mesa ficará livre. Continuar?",
+  "rest.releaseBack": "Voltar",
+  "rest.releaseYes": "Sim, liberar",
+  "rest.released": "Pedido cancelado. A mesa ficou livre.",
 };
 
 export default pt;

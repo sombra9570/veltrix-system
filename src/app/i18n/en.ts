@@ -2723,6 +2723,14 @@ const en: Record<DictKey, string> = {
   "rep.rest.bottom": "Least sold",
   "rep.rest.tablesN": "{n} tables",
   "rep.rest.tipsN": "tips {amount}",
+  "perm.tables.release": "Cancel order and free table",
+  "perm.tables.release.d": "Cancel a table's open order and free the table. Removing dishes already sent to the kitchen also needs the permission to void them.",
+  "rest.release": "Cancel order and free table",
+  "rest.releaseAsk": "Cancel the order and free the table?",
+  "rest.releaseAskItems": "The dishes will be removed from the bill and the table will be free. Continue?",
+  "rest.releaseBack": "Back",
+  "rest.releaseYes": "Yes, free it",
+  "rest.released": "Order cancelled. The table is free.",
 };
 
 export default en;

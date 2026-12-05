@@ -2723,6 +2723,14 @@ const ko: Record<DictKey, string> = {
   "rep.rest.bottom": "가장 적게 팔린 메뉴",
   "rep.rest.tablesN": "{n}테이블",
   "rep.rest.tipsN": "팁 {amount}",
+  "perm.tables.release": "주문 취소 및 테이블 비우기",
+  "perm.tables.release.d": "테이블의 열린 주문을 취소하고 테이블을 비웁니다. 주방에 보낸 메뉴를 빼려면 무효 처리 권한도 필요합니다.",
+  "rest.release": "주문 취소 및 테이블 비우기",
+  "rest.releaseAsk": "주문을 취소하고 테이블을 비울까요?",
+  "rest.releaseAskItems": "메뉴가 계산서에서 제거되고 테이블이 비워집니다. 계속할까요?",
+  "rest.releaseBack": "뒤로",
+  "rest.releaseYes": "예, 비우기",
+  "rest.released": "주문이 취소되었습니다. 테이블이 비었습니다.",
 };
 
 export default ko;

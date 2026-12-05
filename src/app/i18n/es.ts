@@ -2732,6 +2732,14 @@ const es = {
   "rep.rest.bottom": "Menos vendidos",
   "rep.rest.tablesN": "{n} mesas",
   "rep.rest.tipsN": "propina {amount}",
+  "perm.tables.release": "Cancelar pedido y liberar mesa",
+  "perm.tables.release.d": "Cancelar el pedido abierto de una mesa y dejarla libre. Para quitar platos ya enviados a cocina también se necesita el permiso de anularlos.",
+  "rest.release": "Cancelar pedido y liberar mesa",
+  "rest.releaseAsk": "¿Cancelar el pedido y dejar la mesa libre?",
+  "rest.releaseAskItems": "Se quitarán los platos de la cuenta y la mesa quedará libre. ¿Continuar?",
+  "rest.releaseBack": "Volver",
+  "rest.releaseYes": "Sí, liberar",
+  "rest.released": "Pedido cancelado. La mesa quedó libre.",
 };
 
 export default es;

@@ -2723,6 +2723,14 @@ const ar: Record<DictKey, string> = {
   "rep.rest.bottom": "الأقل مبيعًا",
   "rep.rest.tablesN": "{n} طاولات",
   "rep.rest.tipsN": "بقشيش {amount}",
+  "perm.tables.release": "إلغاء الطلب وإخلاء الطاولة",
+  "perm.tables.release.d": "إلغاء الطلب المفتوح للطاولة وإخلاؤها. إزالة الأطباق المرسلة إلى المطبخ تتطلب أيضًا صلاحية إلغائها.",
+  "rest.release": "إلغاء الطلب وإخلاء الطاولة",
+  "rest.releaseAsk": "إلغاء الطلب وإخلاء الطاولة؟",
+  "rest.releaseAskItems": "ستُزال الأطباق من الحساب وتصبح الطاولة متاحة. متابعة؟",
+  "rest.releaseBack": "رجوع",
+  "rest.releaseYes": "نعم، أخلِها",
+  "rest.released": "أُلغي الطلب. الطاولة متاحة.",
 };
 
 export default ar;

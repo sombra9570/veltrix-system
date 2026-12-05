@@ -20,6 +20,7 @@ export default function BranchesPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [limitHit, setLimitHit] = useState<'branches' | 'companies' | null>(null); // el aviso de límite sale solo al intentar agregar
   const [busy, setBusy] = useState(false);
 
   const [branchForm, setBranchForm] = useState<{ open: boolean; companyId: string; name: string; address: string; tz: string; lang: string; mName: string; mEmail: string; mPass: string }>(
@@ -139,7 +140,7 @@ export default function BranchesPage() {
                   {c.tax_id ? ` · ${country?.taxIdName ?? ''} ${c.tax_id}` : ''}
                 </p>
               </div>
-              <button type="button" disabled={branchesFull} onClick={() => openBranchForm(c.id)} className={`${ui.btnGhost} !py-2 text-sm`}>
+              <button type="button" onClick={() => { if (branchesFull) { setLimitHit('branches'); return; } setLimitHit(null); openBranchForm(c.id); }} className={`${ui.btnGhost} !py-2 text-sm`}>
                 + {t('branches.add')}
               </button>
             </div>
@@ -205,7 +206,7 @@ export default function BranchesPage() {
         );
       })}
 
-      {branchesFull && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitBranches')}</p>}
+      {branchesFull && limitHit === 'branches' && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitBranches')}</p>}
 
       {/* OTRA EMPRESA / OTRO PAÍS */}
       <Card>
@@ -213,11 +214,11 @@ export default function BranchesPage() {
           <div>
             <h2 className="font-bold">🌎 {t('companies.addTitle')}</h2>
             <p className={`text-sm ${ui.muted}`}>
-              {companiesFull ? t('err.limitCompanies') : t('companies.addHint')}
+              {companiesFull && limitHit === 'companies' ? t('err.limitCompanies') : t('companies.addHint')}
             </p>
           </div>
-          {!companiesFull && !compForm.open && (
-            <button type="button" onClick={() => { setCompForm({ ...compForm, open: true }); setMsg(null); }} className={ui.btnGhost}>
+          {!compForm.open && (
+            <button type="button" onClick={() => { if (companiesFull) { setLimitHit('companies'); return; } setLimitHit(null); setCompForm({ ...compForm, open: true }); setMsg(null); }} className={ui.btnGhost}>
               + {t('companies.add')}
             </button>
           )}

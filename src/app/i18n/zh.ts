@@ -2723,6 +2723,14 @@ const zh: Record<DictKey, string> = {
   "rep.rest.bottom": "销量最少",
   "rep.rest.tablesN": "{n} 桌",
   "rep.rest.tipsN": "小费 {amount}",
+  "perm.tables.release": "取消订单并释放餐桌",
+  "perm.tables.release.d": "取消餐桌的未结订单并释放餐桌。移除已送厨房的菜品还需要作废权限。",
+  "rest.release": "取消订单并释放餐桌",
+  "rest.releaseAsk": "取消订单并释放餐桌？",
+  "rest.releaseAskItems": "菜品将从账单中移除，餐桌将变为空闲。继续吗？",
+  "rest.releaseBack": "返回",
+  "rest.releaseYes": "是，释放",
+  "rest.released": "订单已取消，餐桌已空闲。",
 };
 
 export default zh;

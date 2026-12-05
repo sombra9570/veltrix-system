@@ -27,6 +27,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
   useEffect(() => { if (orgId) rpc<{ combo: number; custom: number; big: number }>('plan_role_rules', { p_org: orgId }).then((r) => { if (r) setRules(r); }).catch(() => undefined); }, [orgId]);
   const maxPick = rules.big > 0 ? baseRoles.length : rules.combo;
   const [busy, setBusy] = useState(false);
+  const [pickLimit, setPickLimit] = useState(false); // el aviso de límite sale solo al intentar marcar otro
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
@@ -101,8 +102,8 @@ export function CustomRoles({ keys }: { keys: string[] }) {
                   const full = !on && edit.roles.length >= maxPick;
                   return (
                     <span key={r} className="inline-flex items-center">
-                      <button type="button" aria-pressed={on} disabled={full}
-                        onClick={() => setEdit({ ...edit, roles: on ? edit.roles.filter((x) => x !== r) : [...edit.roles, r] })}
+                      <button type="button" aria-pressed={on}
+                        onClick={() => { if (full) { setPickLimit(true); return; } setPickLimit(false); setEdit({ ...edit, roles: on ? edit.roles.filter((x) => x !== r) : [...edit.roles, r] }); }}
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-40 ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>
                         {on && idx === 0 ? '⭐ ' : ''}{k(`role.${r}`)}
                       </button>
@@ -113,7 +114,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
                   );
                 })}
               </div>
-              {edit.roles.length >= maxPick && <p className={`mt-2 text-xs ${ui.muted}`}>{t('roles.limitReached')}</p>}
+              {pickLimit && edit.roles.length >= maxPick && <p className={`mt-2 text-xs ${ui.muted}`}>{t('roles.limitReached')}</p>}
             </div>
             <div>
               <p className={ui.label}>{t('roles.perms')}</p>
