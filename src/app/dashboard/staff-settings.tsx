@@ -6,6 +6,7 @@ import { ui } from '../site-header';
 import { useT } from '../i18n';
 import { compressImage, extFor } from './image';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Me = { name: string | null; phone: string | null; email: string | null; pay_qr: string | null; pay_qr_note: string | null; org_id: string | null; branch_id: string | null };
 
@@ -19,7 +20,7 @@ export function StaffSettings() {
   const [qr, setQr] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<Me>('my_settings').then((m) => { setMe(m); setName(m.name ?? ''); setPhone(m.phone ?? ''); setNote(m.pay_qr_note ?? ''); setQr(m.pay_qr); })

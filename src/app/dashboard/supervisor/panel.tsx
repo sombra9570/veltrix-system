@@ -22,6 +22,7 @@ import { CutForm, type Period } from '../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../delivery-map';
 import { useBackButton } from '../use-back';
 import { Loading } from '../fit';
+import { useNotice } from '../notice';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
@@ -78,7 +79,7 @@ function RateCollector({ route, collector }: { route: string; collector: string 
   const [notes, setNotes] = useState('');
   const [rated, setRated] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   useEffect(() => { rpc<boolean>('sup_collector_rated', { p_route: route }).then((v) => setRated(!!v)).catch(() => setRated(false)); }, [route]);
   const complete = RATE_KEYS.every((k) => scores[k] >= 1);
   const save = async () => {
@@ -131,7 +132,7 @@ export default function SupPanel() {
   const [screen, setScreen] = useState<Screen>('home');
   const [sel, setSel] = useState<Cust | null>(null);
   const [q, setQ] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [phone, setPhone] = useState('');

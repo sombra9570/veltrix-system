@@ -10,6 +10,7 @@ import { money, shortTime } from '../../format';
 import { Sheet, BranchOpt } from '../../sheet';
 import { friendlyError, useOwnerOptional } from '../owner-context';
 import { Loading } from '../../fit';
+import { useNotice } from '../../notice';
 
 type OpenShift = { id: string; cashier: string | null; opened_at: string; opening: number; expected: number; cash_in: number; digital_in: number; count: number };
 type Register = { id: string; name: string; active: boolean; shift: OpenShift | null };
@@ -37,7 +38,7 @@ export default function CashPage() {
   const [shift, setShift] = useState<Shift | null>(null);
   const [edit, setEdit] = useState<{ id: string | null; name: string; active: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<BranchOpt[]>('seller_branches').then((b) => {

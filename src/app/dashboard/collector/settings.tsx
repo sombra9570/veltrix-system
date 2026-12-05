@@ -7,6 +7,7 @@ import { compressImage, extFor } from '../image';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Loading } from '../fit';
+import { useNotice } from '../notice';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
@@ -36,7 +37,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleL
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [note, setNote] = useState(payQrNote ?? '');
   const [busy, setBusy] = useState(false);
-  const [qrMsg, setQrMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [qrMsg, setQrMsg] = useNotice();
   useEffect(() => { setNote(payQrNote ?? ''); }, [payQrNote]);
 
   // El cobrador sube su propio QR (imagen) y un texto opcional; se usa para enviarlo por WhatsApp

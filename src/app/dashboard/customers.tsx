@@ -14,6 +14,7 @@ import { PhotoPicker } from './photo-picker';
 import { useVeltrixAuth } from '../auth-system';
 import { IconClose } from '../icons';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Row = {
@@ -73,7 +74,7 @@ export function CustomersScreen() {
   const [approvals, setApprovals] = useState<Approvals | null>(null);
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>(readOnly ? 'reader_branches' : 'seller_branches')

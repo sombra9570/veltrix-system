@@ -17,6 +17,7 @@ import SupPanel from './panel';
 import { useBoard, type SRoute, type SBranch } from './board';
 import { IconClose } from '../../icons';
 import { Loading } from '../fit';
+import { useNotice } from '../notice';
 
 // Panel del supervisor: cajas de ruta de sus sucursales, cobrado y prestado por día,
 // cierre de caja e inversión según los permisos que le dio el administrador.
@@ -31,7 +32,7 @@ function BranchBoard() {
     const first = ROLE_NAV.supervisor.find((n) => n.href !== '/dashboard/supervisor' && navHas(modules, n.module));
     if (first) router.replace(first.href);
   }, [noRoutes, modules, router]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 6000); };
 
   if (noRoutes) return <Loading />;

@@ -10,6 +10,7 @@ import { RATING_DOT } from '../../collector/loan-form';
 import { useBoard, type SLoan } from '../board';
 import { Loading } from '../../fit';
 import { useManyBranches } from '../../many-branches';
+import { useNotice } from '../../notice';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
@@ -19,7 +20,7 @@ export default function SupervisorLoans() {
   const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const { board, error, load } = useBoard();
   const [busy, setBusy] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   if (!board) return error ? <Card><p className={`text-sm ${ui.muted}`}>{error}</p></Card> : <Loading />;
   const canApprove = (l: SLoan) => board.branches.find((b) => b.id === l.branch_id)?.can_approve;

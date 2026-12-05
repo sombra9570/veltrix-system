@@ -21,6 +21,7 @@ import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type FreqFilter
 import { useBackButton } from '../../use-back';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../fit';
+import { useNotice } from '../../notice';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
@@ -64,7 +65,7 @@ function RouteScreen() {
   const [edit, setEdit] = useState<{ name: string; phone: string; address: string; tax_id: string } | null>(null);
   useEffect(() => { setEdit(null); }, [sel?.id]);
   useEffect(() => { setCapIn(sel?.credit_cap != null ? String(sel.credit_cap) : ''); }, [sel]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [perms, setPerms] = useState<Record<string, boolean | number>>({});
   const [busy, setBusy] = useState(false);
   const [mv, setMv] = useState<{ type: 'investment'; amount: string; note: string } | null>(null);

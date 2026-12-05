@@ -10,7 +10,7 @@ export function ReceiptButtons({ orderId }: { orderId: string }) {
   const { t, lang } = useT();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const say = (s: string) => { setNote(s); setTimeout(() => setNote(null), 4000); };
+  const say = (s: string) => { setNote(s); setTimeout(() => setNote(null), 3000); };
 
   const run = async (kind: 'print' | 'wa') => {
     setBusy(true);

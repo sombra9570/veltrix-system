@@ -16,6 +16,7 @@ import Link from 'next/link';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Flash = (ok: boolean, text: string) => void;
 type Req = {
@@ -336,7 +337,7 @@ export function DeliveryScreen() {
   const { t } = useT();
   const [branches, setBranches] = useState<Br[] | null>(null);
   const [branchId, setBranchId] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   useEffect(() => {
     rpc<Br[]>('delivery_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
@@ -407,7 +408,7 @@ export function CashReceive({ branchId, currency, flash, onChanged }: { branchId
 export function RestaurantInbox() {
   const { t } = useT();
   const [branches, setBranches] = useState<Br[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   useEffect(() => { rpc<Br[]>('delivery_branches').then((b) => setBranches(b ?? [])).catch(() => setBranches([])); }, []);
   const flash: Flash = (ok, text) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   return (

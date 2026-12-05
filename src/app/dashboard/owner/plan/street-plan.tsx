@@ -6,6 +6,7 @@ import { Skel } from '../../fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { usePlanMoney } from '../../../plan-money';
+import { useNotice } from '../../notice';
 
 type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number; pending_extra: number | null };
 
@@ -17,7 +18,7 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
   const [s, setS] = useState<State | null | undefined>(undefined);
   const [qty, setQty] = useState('1');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   const load = useCallback(async () => {
     try { const r = await rpc<State | null>('my_street_state', { p_org: orgId }); setS(r); onPrice?.(r ? Number(r.price_bs) : null); } catch { setS(null); onPrice?.(null); }

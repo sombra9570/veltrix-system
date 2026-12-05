@@ -14,6 +14,7 @@ import { Loading } from '../../fit';
 import { ModsManager } from '../../mods';
 import { RecipeEditor } from './recipe-editor';
 import { useOrgServices } from '../../org-services';
+import { useNotice } from '../../notice';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -52,7 +53,7 @@ export default function ProductsPage() {
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const canPhoto = useCanPhoto(companyId);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     supabase.from('companies').select('id, org_id, legal_name, base_currency').is('deleted_at', null).order('created_at')

@@ -11,6 +11,7 @@ import { Sheet, BranchOpt, isoDay } from '../../sheet';
 import { friendlyError } from '../owner-context';
 import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
+import { useNotice } from '../../notice';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';
@@ -57,7 +58,7 @@ export default function SalesPage() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [cancelReason, setCancelReason] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     const [f, tt] = range('today');

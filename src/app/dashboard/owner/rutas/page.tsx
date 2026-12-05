@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { moneyWhole } from '../../format';
 import { friendlyError, useOwner } from '../owner-context';
+import { useNotice } from '../../notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Route = { id: string; name: string; collector_id: string | null; collector: string | null; active: boolean; customers: number };
@@ -29,7 +30,7 @@ export default function RoutesPage() {
   const [form, setForm] = useState<{ id: string | null; name: string; collector: string } | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'none' | string>('all');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => {});

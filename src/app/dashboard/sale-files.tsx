@@ -7,6 +7,7 @@ import { money, shortTime } from './format';
 import { compressImage } from './image';
 import { PhotoPicker, photoErrorKey } from './photo-picker';
 import { Card } from './shell';
+import { useNotice } from './notice';
 
 // Carpeta privada "sale-files": <org>/<sucursal>/<tipo>/<archivo>  (migración 057)
 const BUCKET = 'sale-files';
@@ -45,7 +46,7 @@ export function PayQrSetup({ branchId }: { branchId: string }) {
   const [note, setNote] = useState('');
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const urls = useSignedUrls(info?.path ? [info.path] : []);
 
   const load = useCallback(async () => {

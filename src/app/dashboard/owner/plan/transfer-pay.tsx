@@ -10,6 +10,7 @@ import { compressImage } from '../../image';
 import { PhotoPicker } from '../../photo-picker';
 import { parseAmount } from '../../format';
 import { grossUp } from '../../../../lib/tax';
+import { useNotice } from '../../notice';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null };
@@ -29,7 +30,7 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs }: { orgId: st
   const [ref, setRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   const load = useCallback(async () => {
     try {

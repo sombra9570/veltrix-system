@@ -17,6 +17,7 @@ import { ModelStock } from './model-stock';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../fit';
 import { SupplyForm, useFoodOnly } from '../../supplies';
+import { useNotice } from '../../notice';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -61,7 +62,7 @@ export default function InventoryPage() {
   const [supEdit, setSupEdit] = useState<{ id: string | null; name: string; phone: string; email: string; tax_id: string; terms: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState<Purchase | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
   const foodOnly = useFoodOnly();
   const [addSupply, setAddSupply] = useState(false);

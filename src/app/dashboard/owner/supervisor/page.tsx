@@ -11,6 +11,7 @@ import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub } from '../../reports-view';
 import { Loading } from '../../fit';
+import { useNotice } from '../../notice';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
@@ -30,7 +31,7 @@ function SupervisorScreen() {
   const [routes, setRoutes] = useState<{ id: string; name: string }[]>([]);
   const [reps, setReps] = useState<Rep[]>([]);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   const load = useCallback(async () => {
     if (!orgId || !sid) return;

@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { Sheet } from './sheet';
 import { parseAmount } from './format';
+import { useNotice } from './notice';
 
 /** Grupo de opciones de un producto (Término, Tamaño, Extras…) */
 export type ModOption = { id: string; name: string; price: number };
@@ -100,7 +101,7 @@ export function ModsManager({ companyId, products, currency, onClose }: {
   const [groups, setGroups] = useState<AdminGroup[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [delAsk, setDelAsk] = useState(false);
   const [pq, setPq] = useState('');
 

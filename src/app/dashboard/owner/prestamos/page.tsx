@@ -13,6 +13,7 @@ import { RATING_DOT } from '../../collector/loan-form';
 import { DaysTable, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
 import { IconClose } from '../../../icons';
+import { useNotice } from '../../notice';
 
 // Préstamos en calle: reglas que fija el administrador, aprobaciones pendientes y préstamos de las rutas.
 type Policy = Record<string, number>;
@@ -44,7 +45,7 @@ export default function LoansPage() {
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [loans, setLoans] = useState<Loan[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [busy, setBusy] = useState('');
   const [funds, setFunds] = useState<Fund[]>([]);
   const [cut, setCut] = useState<string | null>(null);

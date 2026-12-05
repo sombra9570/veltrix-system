@@ -6,6 +6,7 @@ import { ui } from '../site-header';
 import { useT } from '../i18n';
 import { money } from './format';
 import { useLive } from './live';
+import { useNotice } from './notice';
 
 type Req = { id: string; kind: string; amount: number | null; reason: string; at: string; by: string | null; branch: string; currency: string | null; notes: string | null };
 
@@ -14,7 +15,7 @@ export function ApprovalsTray() {
   const { t, lang } = useT();
   const [rows, setRows] = useState<Req[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   const load = useCallback(() => {
     rpc<Req[]>('approvals_list').then((r) => setRows(r ?? [])).catch(() => setRows([]));

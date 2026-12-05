@@ -10,6 +10,7 @@ import { money, parseAmount } from './format';
 import { WorkshopFiles } from './sale-files';
 import { IconClose } from '../icons';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; currency: string };
 type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
@@ -59,7 +60,7 @@ export function WorkshopScreen() {
   const [filter, setFilter] = useState<'open' | Status>('open');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [creating, setCreating] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));

@@ -6,6 +6,7 @@ import { ui } from '../site-header';
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Status = { allowed: boolean; reason?: string; quota?: number; used?: number; day_quota?: number; day_used?: number; resets?: string };
 type Offer = { price_usd: number | null; monthly_quota: number | null; requested: boolean };
@@ -22,7 +23,7 @@ export default function AiPage() {
   const [err, setErr] = useState('');
   const bottom = useRef<HTMLDivElement | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [reqMsg, setReqMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [reqMsg, setReqMsg] = useNotice();
 
   const load = useCallback(async () => {
     try { setStatus(await rpc<Status>('ai_quota_status')); } catch { setStatus({ allowed: false }); }

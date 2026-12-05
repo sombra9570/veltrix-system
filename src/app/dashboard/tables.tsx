@@ -18,6 +18,7 @@ import { IconClose } from '../icons';
 import { Loading } from './fit';
 import { Sheet } from './sheet';
 import { useDesk, useScrollMemory } from './scroll-memory';
+import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Table = {
@@ -28,7 +29,7 @@ type Table = {
 };
 type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null };
 type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[] };
-type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean; mods?: Mod[] };
+type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean; left?: number | null; mods?: Mod[] };
 type Line = { product: Product; qty: number; notes: string; opts?: Picked | null };
 
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
@@ -62,7 +63,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   const [tables, setTables] = useState<Table[]>([]);
   const [order, setOrder] = useState<Order | null>(null);
   const [setup, setSetup] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   // Mesa libre que se está por abrir: se elige cuántas personas (sin la ventanita del navegador)
   const [opening, setOpening] = useState<Table | null>(null);
   const [guestsOther, setGuestsOther] = useState('');
@@ -492,7 +493,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
                     onContextMenu={(e) => { if (q > 0) { e.preventDefault(); sub(p); } }}
                     className={`w-full rounded-xl border p-2 text-left text-sm transition cursor-pointer disabled:opacity-40 ${q > 0 ? 'border-blue-500 ring-1 ring-blue-500 pb-10' : 'border-slate-200 hover:border-blue-400 dark:border-slate-700'}`}>
                     <span className={`line-clamp-2 font-semibold ${q > 0 ? 'ps-5' : ''}`}>{p.name}</span>
-                    <span className={`text-xs ${p.sold_out ? 'font-bold text-red-600 dark:text-red-400' : ui.muted}`}>{p.sold_out ? t('rest.soldOut') : fmt(p.price)}</span>
+                    <span className={`text-xs ${p.sold_out ? 'font-bold text-red-600 dark:text-red-400' : ui.muted}`}>{p.sold_out ? t('rest.soldOut') : p.left != null ? `${fmt(p.price)} · ${t('por.left', { n: p.left })}` : fmt(p.price)}</span>
                   </button>
                   {q > 0 && (
                     <>

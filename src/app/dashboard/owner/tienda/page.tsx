@@ -19,6 +19,9 @@ type Admin = {
 import { COLOR_GRID, resolveAdminBg } from '../../../store-theme';
 import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
+import { useRestaurant } from '../../supplies';
+import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
+import { useNotice } from '../../notice';
 const BUCKET = 'store-images';
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
@@ -45,11 +48,15 @@ export default function StoreAdminPage() {
   const [data, setData] = useState<Admin | null>(null);
   const [form, setForm] = useState<Store | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [origin, setOrigin] = useState('');
   const [editing, setEditing] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState('');
+  // Restaurante: platos disponibles por día o por horario
+  const restaurant = useRestaurant();
+  const portions = usePortions(companyId, !!restaurant);
+  const [porOf, setPorOf] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -332,6 +339,9 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         </Card>
       )}
 
+      {portions.data && <MealWindowsCard companyId={companyId} data={portions.data} onSaved={portions.reload} flash={flash} />}
+      {porOf && portions.data && <PortionsSheet product={porOf} data={portions.data} onClose={() => setPorOf(null)} onSaved={portions.reload} flash={flash} />}
+
       <div className="grid gap-4 desk:grid-cols-5">
       {/* Productos de la tienda */}
         <Card className={`space-y-3 desk:col-span-3 ${pm.photo || pm.publish ? '' : 'hidden'}`}>
@@ -356,6 +366,12 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                   <p className="truncate font-semibold">{p.name}<SkuTag sku={p.sku} /></p>
                   <p className={`text-xs ${ui.muted}`}>{fmt(p.price)}{(p.variants ?? 1) > 1 && <> · {t('store.variants', { n: p.variants ?? 1 })}</>}</p>
                   {!p.photo && <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">📷 {t('store.needsPhoto')}</p>}
+                  {p.in_store && portions.data && (
+                    <button type="button" disabled={!portions.data.can} onClick={() => setPorOf({ id: p.id, name: p.name })}
+                      className="mt-1 rounded-full border border-slate-300 px-2.5 py-1 text-xs font-bold cursor-pointer disabled:cursor-default dark:border-slate-700">
+                      🍽️ {portionsLabel(portions.data.portions[p.id], t)}
+                    </button>
+                  )}
                   {p.in_store && pm.publish && (
                     <input defaultValue={p.description ?? ''} placeholder={t('store.productDesc')} maxLength={300}
                       onBlur={(e) => { if (e.target.value !== (p.description ?? '')) toggle(p, e.target.value); }}

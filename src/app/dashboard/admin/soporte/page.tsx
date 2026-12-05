@@ -9,6 +9,7 @@ import { useLiveTopic } from '../../live';
 import { PlatformBell } from '../platform-bell';
 import { LeadsPanel } from '../leads-panel';
 import { StreetRequests } from '../street-requests';
+import { useNotice } from '../../notice';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -200,7 +201,7 @@ function Tickets({ myId }: { myId: string }) {
 
 function Team() {
   const [list, setList] = useState<Staff[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [show, setShow] = useState(false);
   const [f, setF] = useState({ name: '', email: '', password: '', func: 'support', canReply: true, canAssign: false, canSeeOrgs: true, canEditKnowledge: false, canVerifyKnowledge: false });
   const [busy, setBusy] = useState(false);

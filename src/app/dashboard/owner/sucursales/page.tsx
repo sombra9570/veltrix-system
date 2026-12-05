@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { COUNTRIES, CountryCode, LANGUAGES } from '../../../language-selector';
 import { useT, countryName } from '../../../i18n';
+import { useNotice } from '../../notice';
 
 type Company = { id: string; legal_name: string; country_code: string; base_currency: string; tax_id: string | null };
 type Branch = { id: string; company_id: string; code: string; name: string; timezone: string; address: string | null; is_active: boolean; lang: string | null };
@@ -19,7 +20,7 @@ export default function BranchesPage() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [limitHit, setLimitHit] = useState<'branches' | 'companies' | null>(null); // el aviso de límite sale solo al intentar agregar
   const [busy, setBusy] = useState(false);
 

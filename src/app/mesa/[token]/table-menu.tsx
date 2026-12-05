@@ -9,7 +9,7 @@ import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
 
-type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; mods?: Mod[] };
+type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; mods?: Mod[] };
 type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[] };
 type Line = { p: Product; qty: number; opts?: Picked | null };
 const lkey = (l: Line) => `${l.p.id}|${pickedKey(l.opts)}`;
@@ -188,7 +188,8 @@ export function TableMenu({ token }: { token: string }) {
                   <div className="relative aspect-square bg-slate-100 dark:bg-slate-800">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">🍴</span>}
-                    {!p.available && <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-bold text-white">{t('pos.out')}</span>}
+                    {!p.available ? <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-bold text-white">{t('pos.out')}</span>
+                      : p.left != null && <span className="absolute inset-x-0 bottom-0 bg-amber-600/90 py-1 text-center text-xs font-bold text-white">{t('por.left', { n: p.left })}</span>}
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-3">
                     <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>

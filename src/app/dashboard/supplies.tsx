@@ -9,6 +9,7 @@ import { money, parseAmount } from './format';
 import { Sheet } from './sheet';
 import { Loading } from './fit';
 import { friendlyError } from './owner/owner-context';
+import { useNotice } from './notice';
 
 // Insumos del restaurante: lo que se usa para preparar los platos.
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
@@ -32,6 +33,15 @@ function supplyError(m: string, t: (k: DictKey) => string) {
 
 /** Negocio solo de comida (restaurante sin tienda, distribución ni taller): Inventario se llama Insumos */
 let modsCache: string[] | null = null;
+/** El negocio tiene restaurante (null mientras carga) */
+export function useRestaurant(): boolean | null {
+  const [mods, setMods] = useState<string[] | null>(modsCache);
+  useEffect(() => {
+    if (modsCache) return;
+    rpc<string[]>('my_modules').then((m) => { modsCache = m ?? []; setMods(modsCache); }).catch(() => setMods([]));
+  }, []);
+  return mods ? mods.includes('restaurant') : null;
+}
 /** null mientras se sabe el rubro (para no mostrar un título y cambiarlo después) */
 export function useFoodOnly(): boolean | null {
   const [mods, setMods] = useState<string[] | null>(modsCache);
@@ -111,7 +121,7 @@ export function SuppliesScreen() {
   const [act, setAct] = useState<{ item: SItem; kind: 'in' | 'out' } | null>(null);
   const [form, setForm] = useState({ qty: '', cost: '', reason: '' });
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<{ id: string; name: string }[]>('my_supplies_branches')

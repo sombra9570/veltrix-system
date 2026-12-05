@@ -9,6 +9,7 @@ import { useT } from '../../../i18n';
 import { Sheet } from '../../sheet';
 import type { DictKey } from '../../../i18n/es';
 import { suggestedRoles } from '../../../business-catalog';
+import { useNotice } from '../../notice';
 
 const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery'] as const;
 // Roles que solo tienen sentido si el módulo de su rubro está activo
@@ -46,7 +47,7 @@ export default function TeamPage() {
   // "Necesito otro tipo de trabajador": tareas → rol recomendado (solo roles del rubro del negocio)
   const [helper, setHelper] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [limitHit, setLimitHit] = useState(false); // el aviso de límite sale solo al intentar agregar
 
   const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician' };

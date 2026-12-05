@@ -15,6 +15,7 @@ import { ReceiptButtons } from '../receipt-buttons';
 import { IconClose } from '../../icons';
 import { Loading } from '../fit';
 import { useOrgServices } from '../org-services';
+import { useNotice } from '../notice';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
 type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
@@ -67,7 +68,7 @@ export default function CashierPage() {
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [tab, setTab] = useState<Tab>('queue');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {

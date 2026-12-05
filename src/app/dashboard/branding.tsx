@@ -4,6 +4,7 @@ import { rpc, supabase } from '../../lib/supabase';
 import { compressImage, extFor } from './image';
 import { useT } from '../i18n';
 import { ui } from '../site-header';
+import { useNotice } from './notice';
 
 type Branding = { name: string; logo: string | null; logo_dark: string | null };
 const EVT = 'vx-branding';
@@ -125,7 +126,7 @@ export function BrandingCard({ orgId }: { orgId: string }) {
   const b = useOrgBranding(orgId);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   useEffect(() => { if (b) setName(b.name); }, [b?.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const done = (ok: boolean, text: string) => { setMsg({ ok, text }); if (ok) window.dispatchEvent(new Event(EVT)); };

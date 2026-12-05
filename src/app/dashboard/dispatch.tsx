@@ -8,6 +8,7 @@ import { money } from './format';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type MBranch = { id: string; name: string; company: string };
 type DOrder = {
@@ -28,7 +29,7 @@ export function DispatchScreen() {
   const [done, setDone] = useState(false);
   const [q, setQ] = useState<Queue | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
   useEffect(() => {

@@ -19,6 +19,7 @@ import {
 } from './offline-sales';
 import { IconClose } from '../icons';
 import { Loading } from './fit';
+import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null };
@@ -67,7 +68,7 @@ export function PosScreen() {
   const [cart, setCart] = useState<Line[]>([]);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [sheet, setSheet] = useState(false);   // pedido abierto en celular
   // Ventas sin internet
   const { session } = useVeltrixAuth();

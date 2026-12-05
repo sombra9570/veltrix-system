@@ -7,6 +7,7 @@ import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../sheet';
+import { useNotice } from '../../notice';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; updated_at: string; last: string | null };
 type Thread = { ticket: { id: string; subject: string; status: Ticket['status'] }; messages: { id: string; kind: 'customer' | 'staff'; body: string; at: string; by: string | null }[] };
@@ -18,7 +19,7 @@ export default function HelpPage() {
   const [sel, setSel] = useState<Thread | null>(null);
   const [form, setForm] = useState<{ subject: string; body: string } | null>(null);
   const [text, setText] = useState('');
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [busy, setBusy] = useState(false);
   const fail = (e: unknown) => setMsg({ ok: false, text: /TICKETS_LIMIT/.test(e instanceof Error ? e.message : '') ? t('help.limit') : friendlyError(e instanceof Error ? e.message : '', t) });
 

@@ -31,6 +31,7 @@ import { useScrollMemory } from '../scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './credit-ops';
 import { IconBack, IconMenu } from '../../icons';
 import { useManyBranches } from '../many-branches';
+import { useNotice } from '../notice';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -170,7 +171,7 @@ export default function CollectorPage() {
   useBackButton((sel ? 1 : 0) + (panel ? 1 : 0) + (sel && !panel && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0), () => {
     if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else if (sel || panel) { setSel(null); setPanel(null); } else back();
   });
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   // Último cobro, para ofrecer el comprobante por WhatsApp
   const [receipt, setReceipt] = useState<{ phone: string; text: string } | null>(null);
   const flushing = useRef(false);

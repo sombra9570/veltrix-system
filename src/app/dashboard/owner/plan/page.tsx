@@ -11,6 +11,7 @@ import { TransferPay } from './transfer-pay';
 import { StreetPlan } from './street-plan';
 import { usePlanMoney } from '../../../plan-money';
 import { ExportData } from './export-data';
+import { useNotice } from '../../notice';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type Billing = {
@@ -38,7 +39,7 @@ export default function PlanPage() {
   const [streetBs, setStreetBs] = useState<number | null>(null);
   const [b, setB] = useState<Billing | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [ad, setAd] = useState<Addons | null>(null);
   const [qty, setQty] = useState<Record<string, number>>({});
   const [adBusy, setAdBusy] = useState(false);

@@ -8,6 +8,7 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { Sheet, isoDay } from './sheet';
 import { friendlyError } from './owner/owner-context';
+import { useNotice } from './notice';
 
 type Summary = {
   by_status: { status: string; n: number; amount: number }[];
@@ -77,7 +78,7 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
   const { t } = useT();
   const [list, setList] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useNotice();
   const [open, setOpen] = useState<string | null>(null);
   const [edit, setEdit] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
