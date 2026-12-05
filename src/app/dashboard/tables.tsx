@@ -27,8 +27,9 @@ type Table = {
   total: number; ready: number; cooking: number;
   reservation?: { id: string; at: string; name: string; guests: number } | null;
 };
-type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null };
-type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[] };
+type Item = { id: string; description: string; qty: number; price: number; total: number; notes: string | null; kitchen: string | null; course?: number | null; held?: boolean };
+type Customer = { id: string; name: string; phone: string | null; visits: number };
+type Order = { id: string; status: string; guests: number | null; currency: string; table: string; items: Item[]; courses?: boolean; customer?: Customer | null };
 type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean; left?: number | null; mods?: Mod[] };
 type Line = { product: Product; qty: number; notes: string; opts?: Picked | null };
 
@@ -275,6 +276,11 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   // Identificador del envío a cocina: si se reintenta tras un corte de señal, el servidor no repite los platos
   const sendKey = useRef<{ k: string; sig: string } | null>(null);
   const can = (k: string) => !readOnly && !!perms[k];
+  // Tiempos del pedido (si el administrador los encendió): entrada, fondo, postre
+  const [course, setCourse] = useState<1 | 2 | 3>(1);
+  const heldCourses = [2, 3].filter((c) => order.items.some((i) => i.held && i.course === c));
+  // Cliente de la mesa (clientes frecuentes)
+  const [custOpen, setCustOpen] = useState(false);
 
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
@@ -311,7 +317,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
     if (!adding.length) return;
     setBusy(true);
     try {
-      const items = adding.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}) }));
+      const items = adding.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}), ...(order.courses ? { course } : {}) }));
       const sig = order.id + JSON.stringify(items);
       if (!sendKey.current || sendKey.current.sig !== sig) sendKey.current = { k: crypto.randomUUID(), sig };
       await rpc('add_table_items', { p_order: order.id, p_client: sendKey.current.k, p_items: items });
@@ -439,7 +445,10 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
                     {i.notes && <p className={`truncate text-xs ${ui.muted}`}>📝 {i.notes}</p>}
                     {(i.kitchen || (!sent && can('tables.remove_item')) || (sent && can('tables.void_sent'))) && (
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {i.kitchen && (
+                        {i.course && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">{t(`crs.c${i.course}` as DictKey)}</span>}
+                        {i.held ? (
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-bold text-slate-700 dark:bg-slate-700 dark:text-slate-200">⏸ {t('crs.held')}</span>
+                        ) : i.kitchen && (
                           <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${statusPill[i.kitchen] ?? ''}`}>{t(`rest.k.${i.kitchen}` as DictKey)}</span>
                         )}
                         {i.kitchen === 'ready' && !readOnly && (
@@ -467,6 +476,28 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
           })}
         </ul>
       )}
+
+      {/* Marchar el siguiente tiempo: la cocina lo recibe recién ahora */}
+      {heldCourses.length > 0 && can('tables.fire') && (
+        <div className="grid grid-cols-2 gap-2">
+          {heldCourses.map((c) => (
+            <button key={c} type="button" disabled={busy} onClick={() => act('fire_course', { p_order: order.id, p_course: c })}
+              className="rounded-xl bg-orange-600 px-3 py-2.5 text-sm font-bold text-white cursor-pointer hover:bg-orange-700 disabled:opacity-50">🔥 {t('crs.fire', { c: t(`crs.c${c}` as DictKey) })}</button>
+          ))}
+        </div>
+      )}
+
+      {/* Cliente de la mesa */}
+      {(order.customer || can('tables.customer')) && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-2.5 text-sm dark:border-slate-800">
+          {order.customer ? (
+            <p className="min-w-0 truncate"><span className="font-semibold">👤 {order.customer.name}</span>
+              <span className={ui.muted}>{order.customer.phone ? ` · ${order.customer.phone}` : ''} · {t('tcu.visits', { n: order.customer.visits })}</span></p>
+          ) : <p className={ui.muted}>👤 {t('tcu.none')}</p>}
+          {can('tables.customer') && <button type="button" onClick={() => setCustOpen(true)} className={`${ui.btnGhost} !min-h-9 shrink-0 !px-3 !py-1 text-xs`}>{order.customer ? t('tcu.change') : t('tcu.add')}</button>}
+        </div>
+      )}
+      {custOpen && <CustomerSheet orderId={order.id} hasCustomer={!!order.customer} onClose={() => setCustOpen(false)} onDone={async () => { setCustOpen(false); await onChanged(); }} flash={flash} />}
 
       {/* Agregar */}
       {!readOnly && (
@@ -515,7 +546,15 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
                   <button type="button" onClick={() => setAdding((a) => a.filter((_, j) => j !== k))} className={`text-xs ${ui.muted} cursor-pointer`}><IconClose /></button>
                 </div>
               ))}
-              <button type="button" disabled={busy} onClick={send} className={`${ui.btnPrimary} w-full`}>🔥 {t('rest.send')}</button>
+              {order.courses && (
+                <div className="grid grid-cols-3 gap-2" role="group" aria-label={t('crs.label')}>
+                  {([1, 2, 3] as const).map((c) => (
+                    <button key={c} type="button" aria-pressed={course === c} onClick={() => setCourse(c)}
+                      className={`rounded-xl px-2 py-2 text-xs font-bold cursor-pointer sm:text-sm ${course === c ? 'bg-violet-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>{t(`crs.c${c}` as DictKey)}</button>
+                  ))}
+                </div>
+              )}
+              <button type="button" disabled={busy} onClick={send} className={`${ui.btnPrimary} w-full`}>🔥 {course > 1 && order.courses ? t('crs.sendHeld', { c: t(`crs.c${course}` as DictKey) }) : t('rest.send')}</button>
             </div>
           )}
         </div>
@@ -685,7 +724,7 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
 }
 
 /* ---------- Pantalla de cocina ---------- */
-type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null; station?: string | null; ticket_no?: number | null };
+type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null; station?: string | null; ticket_no?: number | null; course?: number | null };
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -705,6 +744,16 @@ export function KitchenScreen() {
   const pickStation = (v: 'all' | 'cocina' | 'bar') => { setStation(v); try { localStorage.setItem('vx_station', v); } catch { /* */ } };
   // Pedidos para mesa o para llevar (mostrador, tienda y delivery)
   const [kind, setKind] = useState<'all' | 'table' | 'togo'>('all');
+  // Comanda impresa: en este equipo se puede imprimir sola cada vez que entra un pedido
+  const [autoPrint, setAutoPrint] = useState(() => { try { return localStorage.getItem('vx_autoprint') === '1'; } catch { return false; } });
+  const printed = useRef<Set<string> | null>(null);
+  // Pantalla de pedidos listos (TV): la abre el encargado
+  const svcK = useOrgServices();
+  const [screen, setScreen] = useState<string | null>(null);
+  const [screenErr, setScreenErr] = useState(false);
+  const openScreen = async () => {
+    try { setScreen(await rpc<string>('ready_screen_info', { p_branch: branchId, p_regenerate: false })); } catch { setScreenErr(true); }
+  };
 
   useEffect(() => {
     // Dueño/supervisor: sus sucursales de venta. Cocina: las de su membresía (no vende).
@@ -791,6 +840,9 @@ export function KitchenScreen() {
             </select>
           )}
           {canSoldOut && <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className={`${ui.btnGhost} max-sm:w-full`}>🚫 {t('rest.soldOutTitle')}{menu && menu.some((x) => x.sold_out) ? ` (${menu.filter((x) => x.sold_out).length})` : ''}</button>}
+          <button type="button" aria-pressed={autoPrint} onClick={() => { const v = !autoPrint; setAutoPrint(v); try { localStorage.setItem('vx_autoprint', v ? '1' : '0'); } catch { /* */ } }}
+            className={`${autoPrint ? ui.btnPrimary : ui.btnGhost} max-sm:w-full`}>🖨️ {autoPrint ? t('cmd.autoOn') : t('cmd.autoOff')}</button>
+          {svcK?.tickets && !screenErr && <button type="button" onClick={openScreen} className={`${ui.btnGhost} max-sm:w-full`}>📺 {t('scr.button')}</button>}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 sm:max-w-md" role="group" aria-label={t('rest.kindLabel')}>
@@ -830,6 +882,19 @@ export function KitchenScreen() {
           )}
         </Card>
       )}
+      {screen && (
+        <Sheet onClose={() => setScreen(null)} label={t('pos.close')}>
+          <div className="space-y-3">
+            <h2 className="text-lg font-extrabold">📺 {t('scr.button')}</h2>
+            <p className={`text-sm ${ui.muted}`}>{t('scr.hint')}</p>
+            <p className="break-all rounded-xl border border-slate-200 p-3 font-mono text-sm dark:border-slate-800">{`${window.location.origin}/pantalla/${screen}`}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/pantalla/${screen}`); }} className={ui.btnGhost}>{t('sh.copy')}</button>
+              <a href={`/pantalla/${screen}`} target="_blank" rel="noreferrer" className={`${ui.btnPrimary} text-center`}>{t('scr.open')}</a>
+            </div>
+          </div>
+        </Sheet>
+      )}
       {groups.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('rest.kitchenEmpty')}</p></Card>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {groups.map((g) => {
@@ -838,7 +903,10 @@ export function KitchenScreen() {
             <Card key={g[0].order_id} className={`space-y-3 ${mins >= 20 ? 'border-red-400 dark:border-red-500/50' : ''}`}>
               <div className="flex items-center justify-between">
                 <p className="text-lg font-extrabold">{g[0].table_name ?? (g[0].ticket_no ? `#${g[0].ticket_no} · ${t(`rest.type.${g[0].order_type}` as DictKey)}` : t(`rest.type.${g[0].order_type}` as DictKey))}</p>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${mins >= 20 ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>⏱ {Math.max(0, mins)} min</span>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" onClick={() => printComanda(g, t, lang)} aria-label={t('cmd.print')} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700">🖨️</button>
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${mins >= 20 ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>⏱ {Math.max(0, mins)} min</span>
+                </div>
               </div>
               <ul className="space-y-2">
                 {g.map((it) => (
@@ -849,7 +917,7 @@ export function KitchenScreen() {
                           : it.kitchen_status === 'preparing' ? 'bg-blue-100 dark:bg-blue-500/15' : 'bg-amber-50 dark:bg-amber-500/10'}`}>
                       <span className="text-2xl font-extrabold">{Number(it.qty)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-bold">{it.description}<SkuTag sku={it.sku} /></span>
+                        <span className="block font-bold">{it.course ? <span className="me-1.5 rounded-full bg-violet-600 px-1.5 py-0.5 text-[11px] text-white">{t(`crs.c${it.course}` as DictKey)}</span> : null}{it.description}<SkuTag sku={it.sku} /></span>
                         {(it.notes || it.modifiers) && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">📝 {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
                       </span>
                       <span className="text-xs font-bold">{t(`rest.next.${it.kitchen_status}` as DictKey)} →</span>
@@ -864,4 +932,72 @@ export function KitchenScreen() {
       </div>
     </div>
   );
+}
+
+/** Cliente de la mesa: buscar uno que ya vino o anotar nombre y teléfono */
+function CustomerSheet({ orderId, hasCustomer, onClose, onDone, flash }: {
+  orderId: string; hasCustomer: boolean; onClose: () => void; onDone: () => Promise<void>; flash: (ok: boolean, text: string) => void;
+}) {
+  const { t } = useT();
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<Customer[]>([]);
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const s = q.trim();
+    if (s.length < 2) { setFound([]); return; }
+    const id = setTimeout(() => {
+      rpc<Customer[]>('table_customer_search', { p_order: orderId, p_q: s }).then((r) => setFound(r ?? [])).catch(() => setFound([]));
+    }, 250);
+    return () => clearTimeout(id);
+  }, [q, orderId]);
+  const pick = async (args: { p_customer: string | null; p_name: string | null; p_phone: string | null }) => {
+    setBusy(true);
+    try { await rpc('set_table_customer', { p_order: orderId, ...args }); await onDone(); }
+    catch (e) { flash(false, (e as Error).message.includes('CUSTOMER_INVALID') ? t('tcu.invalid') : restError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Sheet onClose={onClose} label={t('pos.close')}>
+      <div className="space-y-3">
+        <h2 className="text-lg font-extrabold">👤 {t('tcu.title')}</h2>
+        <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('tcu.search')} className={ui.input} />
+        {found.length > 0 && (
+          <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            {found.map((c) => (
+              <li key={c.id}><button type="button" disabled={busy} onClick={() => pick({ p_customer: c.id, p_name: null, p_phone: null })}
+                className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                <span className="min-w-0 truncate font-semibold">{c.name}</span><span className={`shrink-0 ${ui.muted}`}>{c.phone ?? ''}</span></button></li>
+            ))}
+          </ul>
+        )}
+        <p className="pt-1 text-sm font-bold">{t('tcu.new')}</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t('tcu.name')} className={ui.input} />
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} placeholder={t('tcu.phone')} className={ui.input} />
+        </div>
+        <button type="button" disabled={busy || name.trim().length < 2} onClick={() => pick({ p_customer: null, p_name: name.trim(), p_phone: phone.trim() || null })} className={`${ui.btnPrimary} w-full`}>{t('tcu.save')}</button>
+        {hasCustomer && <button type="button" disabled={busy} onClick={() => pick({ p_customer: null, p_name: null, p_phone: null })} className={`${ui.btnGhost} w-full`}>{t('tcu.remove')}</button>}
+      </div>
+    </Sheet>
+  );
+}
+
+/** Comanda para la impresora de cocina o bar (ticket de 80 mm) */
+function printComanda(g: KItem[], t: (k: DictKey, v?: Record<string, string | number>) => string, lang: string) {
+  const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+  const head = g[0].table_name ?? (g[0].ticket_no ? `#${g[0].ticket_no} · ${t(`rest.type.${g[0].order_type}` as DictKey)}` : t(`rest.type.${g[0].order_type}` as DictKey));
+  const when = new Date().toLocaleString(lang, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const lines = g.map((i) => `<div class="l"><b>${Number(i.qty)} × ${i.course ? `[${esc(t(`crs.c${i.course}` as DictKey))}] ` : ''}${esc(i.description)}</b>${i.notes ? `<div class="n">→ ${esc(i.notes)}</div>` : ''}</div>`).join('');
+  const f = document.createElement('iframe');
+  f.setAttribute('aria-hidden', 'true');
+  f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  if (!d || !f.contentWindow) { f.remove(); return; }
+  d.open();
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(head)}</title><style>@page{size:80mm auto;margin:4mm}body{font-family:ui-monospace,monospace;font-size:15px;color:#000}h1{font-size:22px;margin:0 0 4px}.l{margin:6px 0}.n{font-size:13px;margin-left:8px}hr{border:0;border-top:1px dashed #000}</style></head><body><h1>${esc(head)}</h1><div>${esc(when)}</div><hr>${lines}<hr></body></html>`);
+  d.close();
+  setTimeout(() => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 2000); }, 50);
 }

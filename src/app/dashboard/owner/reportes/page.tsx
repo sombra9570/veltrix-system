@@ -28,6 +28,7 @@ type Report = {
     waiters: { name: string; tables: number; total: number; tips: number }[];
     tables: { name: string; count: number; total: number; guests: number }[];
     bottom_products: { name: string; qty: number; total: number }[];
+    customers?: { name: string; phone: string | null; visits: number; total: number }[];
   };
 };
 type Period = 'today' | 'week' | 'month' | 'last_month' | 'custom';
@@ -266,6 +267,13 @@ function SalesReports() {
                       : <Bars fmt={fmt} rows={x.bottom_products.map((p) => ({ label: p.name, value: p.total, sub: `×${Number(p.qty).toLocaleString(lang, { maximumFractionDigits: 3 })}` }))} />}
                   </Card>
                 </div>
+                {/* Clientes frecuentes: los que más vuelven en el periodo */}
+                {(x.customers?.length ?? 0) > 0 && (
+                  <Card>
+                    <h2 className="mb-3 font-bold">⭐ {t('tcu.frequent')}</h2>
+                    <Bars fmt={fmt} rows={(x.customers ?? []).map((c) => ({ label: c.name, value: c.total, sub: `${t('tcu.visits', { n: c.visits })}${c.phone ? ` · ${c.phone}` : ''}` }))} />
+                  </Card>
+                )}
               </>
             );
           })()}
