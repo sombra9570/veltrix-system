@@ -917,7 +917,7 @@ export function KitchenScreen() {
                           : it.kitchen_status === 'preparing' ? 'bg-blue-100 dark:bg-blue-500/15' : 'bg-amber-50 dark:bg-amber-500/10'}`}>
                       <span className="text-2xl font-extrabold">{Number(it.qty)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-bold">{it.course ? <span className="me-1.5 rounded-full bg-violet-600 px-1.5 py-0.5 text-[11px] text-white">{t(`crs.c${it.course}` as DictKey)}</span> : null}{it.description}<SkuTag sku={it.sku} /></span>
+                        <span className="block font-bold">{it.course ? <span className="me-1.5 rounded-full bg-violet-600 px-1.5 py-0.5 text-[11px] text-white">{t(`crs.c${it.course}` as DictKey)}</span> : null}{it.description}<SkuTag sku={it.sku} />{!it.station && <span className="ms-1.5 rounded-full border border-slate-300 px-1.5 py-0.5 text-[11px] font-semibold dark:border-slate-600">{t('rest.direct')}</span>}</span>
                         {(it.notes || it.modifiers) && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">📝 {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
                       </span>
                       <span className="text-xs font-bold">{t(`rest.next.${it.kitchen_status}` as DictKey)} →</span>
