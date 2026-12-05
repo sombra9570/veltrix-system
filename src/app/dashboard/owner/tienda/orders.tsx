@@ -97,7 +97,8 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
   const assign = (o: Order, user: string) => run(o.id, async () => { await rpc('store_order_assign', { p_request: o.id, p_user: user || null }); if (user) pushNotify(o.id, 'assigned'); });
   const done = (o: Order) => run(o.id, () => rpc('store_order_done', { p_request: o.id }), t('so.doneOk'));
 
-  if (!d) return null;
+  // Mientras carga se reserva el mismo lugar que ocupa sin pedidos, para que la pantalla no salte
+  if (!d) return <Card aria-busy><h2 className="font-bold">🧾 {t('so.title')}</h2><p className="mt-1 h-5" /></Card>;
   const pending = d.orders.filter((o) => o.status === 'pending');
   const active = d.orders.filter((o) => o.status === 'accepted' && !o.fulfilled_at);
   const closed = d.orders.filter((o) => o.status === 'rejected' || (o.status === 'accepted' && o.fulfilled_at));

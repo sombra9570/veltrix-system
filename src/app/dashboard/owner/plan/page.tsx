@@ -48,11 +48,13 @@ export default function PlanPage() {
 
   const load = useCallback(async () => {
     if (!orgId) return;
-    try { setB(await rpc<Billing>('my_billing', { p_org: orgId })); } catch { /* */ }
-    try {
-      const a = await rpc<Addons>('my_addons', { p_org: orgId });
-      setAd(a); setQty(Object.fromEntries(a.items.map((i) => [i.code, i.qty])));
-    } catch { /* */ }
+    // Plan y complementos llegan juntos: así la pantalla aparece completa y no salta al cargar
+    const [bill, a] = await Promise.all([
+      rpc<Billing>('my_billing', { p_org: orgId }).catch(() => null),
+      rpc<Addons>('my_addons', { p_org: orgId }).catch(() => null),
+    ]);
+    if (a) { setAd(a); setQty(Object.fromEntries(a.items.map((i) => [i.code, i.qty]))); }
+    if (bill) setB(bill);
   }, [orgId]);
 
   const saveAddons = async () => {
