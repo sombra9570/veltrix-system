@@ -50,6 +50,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   waiter: [
   { href: '/dashboard/waiter', icon: '🍽️', label: 'nav.tables' },
+  { href: '/dashboard/waiter/caja', icon: '🧮', label: 'nav.myCash', charge: true },
   { href: '/dashboard/waiter/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/waiter/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],

@@ -2871,6 +2871,18 @@ const es = {
   "photo.heic": "Este navegador no puede leer fotos HEIC del iPhone. Súbala desde el iPhone (Safari) o como PNG o JPG.",
   "perm.tables.qr_alert": "Aviso de pedidos de mesa (QR)",
   "perm.tables.qr_alert.d": "Recibir un aviso en el celular cuando una mesa pide desde el menú QR.",
+  "perm.tables.charge": "Cobrar las cuentas en su caja",
+  "perm.tables.charge.d": "Abrir su propio turno en «Mi caja» y cobrar las cuentas de sus mesas.",
+  "sh.section": "Sección",
+  "sh.sections": "Secciones de la carta",
+  "sh.others": "Otros",
+  "sh.bg": "Fondo de la sección",
+  "sh.bgColor": "Color",
+  "sh.bgMix": "Mezcla de colores",
+  "sh.bgImage": "Imagen",
+  "sh.bgNone": "Sin fondo",
+  "sh.bgPick": "Seleccionar imagen",
+  "sh.bgSaved": "Fondo guardado",
 };
 
 export default es;

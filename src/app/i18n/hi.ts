@@ -2862,6 +2862,18 @@ const hi: Record<DictKey, string> = {
   "photo.heic": "यह ब्राउज़र iPhone की HEIC फ़ोटो नहीं पढ़ सकता। iPhone (Safari) से या PNG/JPG के रूप में अपलोड करें।",
   "perm.tables.qr_alert": "टेबल ऑर्डर की सूचना (QR)",
   "perm.tables.qr_alert.d": "जब कोई टेबल QR मेनू से ऑर्डर करे तो फ़ोन पर सूचना पाएँ।",
+  "perm.tables.charge": "अपने कैश काउंटर पर बिल वसूलना",
+  "perm.tables.charge.d": "«मेरा कैश» में अपनी शिफ्ट खोलें और अपनी टेबलों के बिल वसूलें।",
+  "sh.section": "अनुभाग",
+  "sh.sections": "मेनू के अनुभाग",
+  "sh.others": "अन्य",
+  "sh.bg": "अनुभाग की पृष्ठभूमि",
+  "sh.bgColor": "रंग",
+  "sh.bgMix": "रंगों का मिश्रण",
+  "sh.bgImage": "छवि",
+  "sh.bgNone": "कोई पृष्ठभूमि नहीं",
+  "sh.bgPick": "छवि चुनें",
+  "sh.bgSaved": "पृष्ठभूमि सहेजी गई",
 };
 
 export default hi;

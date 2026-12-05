@@ -11,7 +11,7 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
-import { groupByHeadings, HeadingTitle, type StoreHeading } from '../headings';
+import { cartaView, HeadingTitle, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
 type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean };
@@ -28,6 +28,7 @@ export function StoreView({ slug }: { slug: string }) {
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
   const [sel, setSel] = useState<Record<string, { size?: string; color?: string }>>({});
+  const [secIdx, setSecIdx] = useState(0); // sección de la carta que se está viendo
   const th = resolveTheme(store?.theme);
   const CART_KEY = `vx_store_cart_${slug}`;
   const DREQ_KEY = `vx_store_dreq_${slug}`;
@@ -196,17 +197,20 @@ export function StoreView({ slug }: { slug: string }) {
         </div>
       </header>
 
-      {/* Catálogo */}
+      {/* Catálogo: con secciones se ve como una carta, una pantalla por sección con su propio fondo */}
+      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); const bg = cv.hasSections ? sectionBg(cv.section?.bg, storeImageUrl) : null; return (
+      <div style={bg?.style} className="min-h-[60dvh]">
       <section className="mx-auto max-w-6xl px-4 py-5">
+        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={(i) => { setSecIdx(i); window.scrollTo({ top: 0, behavior: 'smooth' }); }} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
         {store.products.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p>
         ) : list.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('pos.noResults')}</p>
         ) : (
           // Con títulos y subtítulos: cada uno con sus productos debajo (al buscar, todo junto)
-          groupByHeadings(list, q.trim() ? [] : store.headings).map((b, bi) => (
+          cv.blocks.map((b, bi) => (
           <Fragment key={b.heading?.id ?? `rest-${bi}`}>
-          {b.heading && <HeadingTitle h={b.heading} />}
+          {b.heading && <HeadingTitle h={b.heading} light={bg?.light} />}
           {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
             {b.items.map((p) => {
               const src = storeThumbUrl(p.photo);
@@ -275,10 +279,12 @@ export function StoreView({ slug }: { slug: string }) {
           </Fragment>
           ))
         )}
-        <p className={`mt-10 text-center text-xs ${ui.muted}`}>
-          {t('shop2.poweredBy')} <Link href="/" className="font-bold text-blue-600 dark:text-blue-400">Veltrix</Link>
+        <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>
+          {t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link>
         </p>
       </section>
+      </div>
+      ); })()}
 
       {/* Barra del carrito */}
       {cart.length > 0 && !open && (

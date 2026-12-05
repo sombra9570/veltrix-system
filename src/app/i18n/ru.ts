@@ -2862,6 +2862,18 @@ const ru: Record<DictKey, string> = {
   "photo.heic": "Этот браузер не читает фото HEIC с iPhone. Загрузите с iPhone (Safari) или в PNG/JPG.",
   "perm.tables.qr_alert": "Уведомления о заказах со стола (QR)",
   "perm.tables.qr_alert.d": "Получать уведомление на телефон, когда стол заказывает через QR-меню.",
+  "perm.tables.charge": "Принимать оплату счетов в своей кассе",
+  "perm.tables.charge.d": "Открывать свою смену в «Моя касса» и принимать оплату счетов своих столов.",
+  "sh.section": "Раздел",
+  "sh.sections": "Разделы меню",
+  "sh.others": "Другое",
+  "sh.bg": "Фон раздела",
+  "sh.bgColor": "Цвет",
+  "sh.bgMix": "Смешение цветов",
+  "sh.bgImage": "Изображение",
+  "sh.bgNone": "Без фона",
+  "sh.bgPick": "Выбрать изображение",
+  "sh.bgSaved": "Фон сохранён",
 };
 
 export default ru;

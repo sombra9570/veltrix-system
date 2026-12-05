@@ -8,7 +8,7 @@ import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
-import { groupByHeadings, HeadingTitle, type StoreHeading } from '../../tienda/headings';
+import { cartaView, HeadingTitle, sectionBg, SectionTabs, type StoreHeading } from '../../tienda/headings';
 import { pushNotify } from '../../push-client';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; mods?: Mod[] };
@@ -23,6 +23,7 @@ export function TableMenu({ token }: { token: string }) {
   const { t, lang } = useT();
   const [menu, setMenu] = useState<Menu | null | undefined>(undefined);
   const [q, setQ] = useState('');
+  const [secIdx, setSecIdx] = useState(0); // sección de la carta que se está viendo
   const [cart, setCart] = useState<Line[]>([]);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -179,12 +180,16 @@ export function TableMenu({ token }: { token: string }) {
         </div>
       </header>
 
+      {/* Con secciones se ve como una carta: una pantalla por sección con su propio fondo */}
+      {(() => { const cv = cartaView(list, menu.headings, secIdx, !!q.trim()); const bg = cv.hasSections ? sectionBg(cv.section?.bg, storeImageUrl) : null; return (
+      <div style={bg?.style} className="min-h-[60dvh]">
       <section className="mx-auto max-w-6xl px-4 py-5">
+        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={(i) => { setSecIdx(i); window.scrollTo({ top: 0, behavior: 'smooth' }); }} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
         {menu.products.length === 0 ? <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p> : (
           // Con títulos y subtítulos: cada uno con sus platos debajo (al buscar, todo junto)
-          groupByHeadings(list, q.trim() ? [] : menu.headings).map((b, bi) => (
+          cv.blocks.map((b, bi) => (
           <Fragment key={b.heading?.id ?? `rest-${bi}`}>
-          {b.heading && <HeadingTitle h={b.heading} />}
+          {b.heading && <HeadingTitle h={b.heading} light={bg?.light} />}
           {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
             {b.items.map((p) => {
               const src = storeThumbUrl(p.photo);
@@ -220,8 +225,10 @@ export function TableMenu({ token }: { token: string }) {
           </Fragment>
           ))
         )}
-        <p className={`mt-10 text-center text-xs ${ui.muted}`}>{t('shop2.poweredBy')} <Link href="/" className="font-bold text-blue-600 dark:text-blue-400">Veltrix</Link></p>
+        <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>{t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link></p>
       </section>
+      </div>
+      ); })()}
 
       {cart.length > 0 && !open && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-950">

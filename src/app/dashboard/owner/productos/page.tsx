@@ -98,13 +98,14 @@ export default function ProductsPage() {
     try {
       const id = await rpc<string>('save_product', {
         p_id: form.id, p_company: companyId, p_name: form.name, p_price: form.type === 'ingredient' ? 0 : price,
-        p_type: form.type, p_track: form.type === 'ingredient' || (form.type === 'good' && form.track),
+        // Restaurante: los productos no llevan stock propio; se preparan con su receta, que descuenta los insumos
+        p_type: form.type, p_track: form.type === 'ingredient' || (form.type === 'good' && form.track && !suppliesApart),
         p_sku: form.sku || null, p_unit: form.unit, p_active: true,
       });
       // Insumo: lo que se escribe es su costo por unidad
       if (id && form.type === 'ingredient') await rpc('set_product_cost', { p_product: id, p_cost: price });
       const q = form.type === 'ingredient' ? parseAmount(form.stock || '0') : Math.floor(Number(form.stock));
-      if (id && (form.type === 'ingredient' || (form.type === 'good' && form.track)) && q > 0 && branchId) {
+      if (id && (form.type === 'ingredient' || (form.type === 'good' && form.track && !suppliesApart)) && q > 0 && branchId) {
         await rpc('inv_receive', { p_branch: branchId, p_supplier: null, p_items: [{ product_id: id, qty: q, cost: form.type === 'ingredient' ? price : 0 }], p_doc_ref: null, p_due_days: null });
       }
       if (!form.id && inMenu && !storeEnabled && id && form.type !== 'ingredient') {
@@ -218,7 +219,7 @@ export default function ProductsPage() {
                 </span>
               </label>
             )}
-            {form.type === 'good' && (
+            {form.type === 'good' && !suppliesApart && (
               <>
                 <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
                   <input type="checkbox" checked={form.track} onChange={(e) => setForm({ ...form, track: e.target.checked })} className="mt-1 h-4 w-4" />
@@ -239,7 +240,7 @@ export default function ProductsPage() {
                 <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="kg, l, unid" className={ui.input} />
               </div>
             )}
-            {((form.type === 'good' && form.track) || form.type === 'ingredient') && !form.id && (
+            {((form.type === 'good' && form.track && !suppliesApart) || form.type === 'ingredient') && !form.id && (
               <div>
                 <label className={ui.label}>{t('prod.stockInit')}</label>
                 <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })} placeholder="0" className={ui.input} />
@@ -289,7 +290,7 @@ export default function ProductsPage() {
                     </button>
                   )}
 
-                  {p.track ? (
+                  {suppliesApart && p.type !== 'ingredient' ? null : p.track ? (
                     <span className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${Number(qty) <= 0 ? 'border-red-300 text-red-600 dark:border-red-500/40 dark:text-red-400' : 'border-slate-300 dark:border-slate-700'}`}>
                       {Number(qty)} {p.unit}
                     </span>

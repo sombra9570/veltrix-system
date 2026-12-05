@@ -2862,6 +2862,18 @@ const pt: Record<DictKey, string> = {
   "photo.heic": "Este navegador não lê fotos HEIC do iPhone. Envie pelo iPhone (Safari) ou como PNG ou JPG.",
   "perm.tables.qr_alert": "Aviso de pedidos da mesa (QR)",
   "perm.tables.qr_alert.d": "Receber um aviso no celular quando uma mesa pede pelo cardápio QR.",
+  "perm.tables.charge": "Cobrar as contas no seu caixa",
+  "perm.tables.charge.d": "Abrir o próprio turno em «Meu caixa» e cobrar as contas das suas mesas.",
+  "sh.section": "Seção",
+  "sh.sections": "Seções do cardápio",
+  "sh.others": "Outros",
+  "sh.bg": "Fundo da seção",
+  "sh.bgColor": "Cor",
+  "sh.bgMix": "Mistura de cores",
+  "sh.bgImage": "Imagem",
+  "sh.bgNone": "Sem fundo",
+  "sh.bgPick": "Selecionar imagem",
+  "sh.bgSaved": "Fundo salvo",
 };
 
 export default pt;

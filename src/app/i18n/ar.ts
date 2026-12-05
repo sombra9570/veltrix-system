@@ -2862,6 +2862,18 @@ const ar: Record<DictKey, string> = {
   "photo.heic": "لا يقرأ هذا المتصفح صور HEIC من آيفون. ارفعها من آيفون (Safari) أو بصيغة PNG أو JPG.",
   "perm.tables.qr_alert": "تنبيه طلبات الطاولة (QR)",
   "perm.tables.qr_alert.d": "تلقي تنبيه على الهاتف عندما تطلب طاولة من قائمة QR.",
+  "perm.tables.charge": "تحصيل الحسابات في صندوقه",
+  "perm.tables.charge.d": "فتح ورديته في «صندوقي» وتحصيل حسابات طاولاته.",
+  "sh.section": "قسم",
+  "sh.sections": "أقسام القائمة",
+  "sh.others": "أخرى",
+  "sh.bg": "خلفية القسم",
+  "sh.bgColor": "لون",
+  "sh.bgMix": "مزج الألوان",
+  "sh.bgImage": "صورة",
+  "sh.bgNone": "بدون خلفية",
+  "sh.bgPick": "اختيار صورة",
+  "sh.bgSaved": "تم حفظ الخلفية",
 };
 
 export default ar;

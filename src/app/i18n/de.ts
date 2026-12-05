@@ -2862,6 +2862,18 @@ const de: Record<DictKey, string> = {
   "photo.heic": "Dieser Browser kann iPhone-HEIC-Fotos nicht lesen. Laden Sie es vom iPhone (Safari) oder als PNG/JPG hoch.",
   "perm.tables.qr_alert": "Hinweis auf Tischbestellungen (QR)",
   "perm.tables.qr_alert.d": "Eine Handy-Benachrichtigung erhalten, wenn ein Tisch über das QR-Menü bestellt.",
+  "perm.tables.charge": "Rechnungen an eigener Kasse kassieren",
+  "perm.tables.charge.d": "Eigene Schicht in „Meine Kasse“ öffnen und die Rechnungen seiner Tische kassieren.",
+  "sh.section": "Bereich",
+  "sh.sections": "Bereiche der Karte",
+  "sh.others": "Weitere",
+  "sh.bg": "Hintergrund des Bereichs",
+  "sh.bgColor": "Farbe",
+  "sh.bgMix": "Farbverlauf",
+  "sh.bgImage": "Bild",
+  "sh.bgNone": "Kein Hintergrund",
+  "sh.bgPick": "Bild auswählen",
+  "sh.bgSaved": "Hintergrund gespeichert",
 };
 
 export default de;

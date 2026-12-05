@@ -2862,6 +2862,18 @@ const zh: Record<DictKey, string> = {
   "photo.heic": "此浏览器无法读取 iPhone 的 HEIC 照片。请用 iPhone（Safari）上传，或改为 PNG/JPG。",
   "perm.tables.qr_alert": "餐桌订单提醒（二维码）",
   "perm.tables.qr_alert.d": "餐桌通过二维码菜单下单时在手机上收到提醒。",
+  "perm.tables.charge": "在自己的收银台收款",
+  "perm.tables.charge.d": "在“我的收银”中开启自己的班次，并为自己的餐桌收款。",
+  "sh.section": "分区",
+  "sh.sections": "菜单分区",
+  "sh.others": "其他",
+  "sh.bg": "分区背景",
+  "sh.bgColor": "颜色",
+  "sh.bgMix": "混合颜色",
+  "sh.bgImage": "图片",
+  "sh.bgNone": "无背景",
+  "sh.bgPick": "选择图片",
+  "sh.bgSaved": "背景已保存",
 };
 
 export default zh;

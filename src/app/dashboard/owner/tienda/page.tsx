@@ -53,6 +53,8 @@ export default function StoreAdminPage() {
   const [msg, setMsg] = useNotice();
   const [origin, setOrigin] = useState('');
   const [editing, setEditing] = useState(false);
+  // La tienda se maneja en dos partes: Ajustes (datos, colores, secciones de la carta, horarios) y Productos
+  const [view, setView] = useState<'settings' | 'products' | null>(null);
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState('');
   // Restaurante: platos disponibles por día o por horario
@@ -189,6 +191,9 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         const key = `vx:thumb:${p.photo}`;
         try { if (localStorage.getItem(key)) continue; } catch { /* */ }
         try {
+          // Si la miniatura ya está subida no se vuelve a generar (evita subidas rechazadas en otro equipo)
+          const has = await fetch(storeThumbUrl(p.photo)!, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+          if (has) { try { localStorage.setItem(key, '1'); } catch { /* */ } continue; }
           const res = await fetch(storeImageUrl(p.photo)!);
           if (!res.ok) continue;
           const tb = await makeThumb(await res.blob());
@@ -219,6 +224,8 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
   const pm = data.perms ?? { photo: true, publish: true, edit: true };
   const pe = pm.edit;
   const showForm = pe && (editing || !data.store.whatsapp);
+  // Sin configurar todavía, se abre en Ajustes; si no, en Productos
+  const tab = view ?? (showForm ? 'settings' : 'products');
   const published = data.products.filter((p) => p.in_store).length;
   const logo = storeImageUrl(data.store.logo_path);
   const abg = resolveAdminBg(data.store.admin_bg);
@@ -246,6 +253,16 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
 
       {pm.orders && <StoreOrders companyId={companyId} currency={data.currency} flash={flash} />}
 
+      <div className="grid grid-cols-2 gap-2">
+        {(['settings', 'products'] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={tab === v} onClick={() => setView(v)}
+            className={`rounded-xl py-3 text-sm font-bold cursor-pointer ${tab === v ? 'bg-blue-600 text-white' : `${ui.card} border border-slate-300 dark:border-slate-700`}`}>
+            {v === 'settings' ? `⚙️ ${t('nav.settings')}` : `📦 ${t('nav.products')}`}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'settings' && <>
       {/* Tienda ya configurada: solo logo, nombre y editar */}
       {!showForm && (
         <Card className="flex items-center gap-3 !p-3">
@@ -347,11 +364,12 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         </Card>
       )}
 
-      {headings.data && (pm.publish || headings.data.headings.length > 0) && <HeadingsCard companyId={companyId} data={headings.data} onChanged={headings.reload} flash={flash} />}
+      {headings.data && (pm.publish || headings.data.headings.length > 0) && <HeadingsCard companyId={companyId} orgId={orgId} data={headings.data} onChanged={headings.reload} flash={flash} />}
       {portions.data && <MealWindowsCard companyId={companyId} data={portions.data} onSaved={portions.reload} flash={flash} />}
+      </>}
       {porOf && portions.data && <PortionsSheet product={porOf} data={portions.data} onClose={() => setPorOf(null)} onSaved={portions.reload} flash={flash} />}
 
-      <div className="grid gap-4 desk:grid-cols-5">
+      {tab === 'products' && <div className="grid gap-4 desk:grid-cols-5">
       {/* Productos de la tienda */}
         <Card className={`space-y-3 desk:col-span-3 ${pm.photo || pm.publish ? '' : 'hidden'}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -454,7 +472,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
             <p className={`text-sm ${ui.muted}`}>{t('store.notPublished')}</p>
           )}
         </Card>
-      </div>
+      </div>}
     </div>
   );
 }

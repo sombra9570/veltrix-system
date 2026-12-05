@@ -2862,6 +2862,18 @@ const en: Record<DictKey, string> = {
   "photo.heic": "This browser can't read iPhone HEIC photos. Upload it from the iPhone (Safari) or as PNG or JPG.",
   "perm.tables.qr_alert": "Table order alerts (QR)",
   "perm.tables.qr_alert.d": "Get a phone alert when a table orders from the QR menu.",
+  "perm.tables.charge": "Charge bills at own register",
+  "perm.tables.charge.d": "Open their own shift in “My cash” and charge their tables' bills.",
+  "sh.section": "Section",
+  "sh.sections": "Menu sections",
+  "sh.others": "Others",
+  "sh.bg": "Section background",
+  "sh.bgColor": "Color",
+  "sh.bgMix": "Color blend",
+  "sh.bgImage": "Image",
+  "sh.bgNone": "No background",
+  "sh.bgPick": "Select image",
+  "sh.bgSaved": "Background saved",
 };
 
 export default en;

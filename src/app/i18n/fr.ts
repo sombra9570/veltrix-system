@@ -2862,6 +2862,18 @@ const fr: Record<DictKey, string> = {
   "photo.heic": "Ce navigateur ne lit pas les photos HEIC de l'iPhone. Envoyez-la depuis l'iPhone (Safari) ou en PNG ou JPG.",
   "perm.tables.qr_alert": "Alerte des commandes de table (QR)",
   "perm.tables.qr_alert.d": "Recevoir une alerte sur le téléphone quand une table commande via le menu QR.",
+  "perm.tables.charge": "Encaisser les additions dans sa caisse",
+  "perm.tables.charge.d": "Ouvrir sa propre session dans « Ma caisse » et encaisser les additions de ses tables.",
+  "sh.section": "Section",
+  "sh.sections": "Sections de la carte",
+  "sh.others": "Autres",
+  "sh.bg": "Fond de la section",
+  "sh.bgColor": "Couleur",
+  "sh.bgMix": "Mélange de couleurs",
+  "sh.bgImage": "Image",
+  "sh.bgNone": "Sans fond",
+  "sh.bgPick": "Choisir une image",
+  "sh.bgSaved": "Fond enregistré",
 };
 
 export default fr;

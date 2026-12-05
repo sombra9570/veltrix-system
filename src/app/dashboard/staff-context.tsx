@@ -37,6 +37,8 @@ export function StaffProvider({
   const [aiOk, setAiOk] = useState(false);
   // Insumos aparece solo si el administrador le dio "ver insumos" en su sucursal
   const [suppliesOk, setSuppliesOk] = useState(false);
+  // Mi caja del mesero: solo si el administrador le dio "Cobrar las cuentas"
+  const [chargeOk, setChargeOk] = useState(false);
   // Delivery aparece solo si hay delivery encendido y el administrador le dio "ver el panel de Delivery"
   const [deliveryOk, setDeliveryOk] = useState(false);
   // Clientes y créditos: solo si el negocio vende a crédito
@@ -70,6 +72,7 @@ export function StaffProvider({
   useEffect(() => {
     if (!uid) return;
     rpc<boolean>('my_supplies_access').then((b) => setSuppliesOk(!!b)).catch(() => setSuppliesOk(false));
+    rpc<boolean>('my_can_charge_tables').then((b) => setChargeOk(!!b)).catch(() => setChargeOk(false));
     rpc<boolean>('my_delivery_access').then((b) => setDeliveryOk(!!b)).catch(() => setDeliveryOk(false));
   }, [uid]);
   useEffect(() => {
@@ -116,7 +119,7 @@ export function StaffProvider({
     ...(mgr['perms.manage'] ? [{ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' } as NavItem] : []),
   ];
   const backToOwner: NavItem[] = session.role === 'owner' ? [{ href: '/dashboard/owner', icon: '🏠', label: 'role.owner' } as NavItem] : [];
-  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.delivery || deliveryOk).filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
+  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.charge || chargeOk).filter((n) => !n.delivery || deliveryOk).filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
     .map((n) => (n.href.endsWith('/inventario') && modules && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as DictKey } : n))
     // Cada rol ve solo lo de su rubro. Supervisor de cobranza en calle: únicamente sus rutas, reportes, mensajes y ajustes
     // (lista cerrada, no de exclusión: así nada de otros rubros se cuela, ni siquiera mientras carga el rubro).

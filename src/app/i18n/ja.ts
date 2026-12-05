@@ -2862,6 +2862,18 @@ const ja: Record<DictKey, string> = {
   "photo.heic": "このブラウザーはiPhoneのHEIC写真を読めません。iPhone（Safari）から、またはPNG・JPGでアップロードしてください。",
   "perm.tables.qr_alert": "テーブル注文の通知（QR）",
   "perm.tables.qr_alert.d": "テーブルがQRメニューから注文したとき携帯に通知を受け取る。",
+  "perm.tables.charge": "自分のレジで会計する",
+  "perm.tables.charge.d": "「マイレジ」で自分のシフトを開き、担当テーブルの会計をする。",
+  "sh.section": "セクション",
+  "sh.sections": "メニューのセクション",
+  "sh.others": "その他",
+  "sh.bg": "セクションの背景",
+  "sh.bgColor": "色",
+  "sh.bgMix": "色のミックス",
+  "sh.bgImage": "画像",
+  "sh.bgNone": "背景なし",
+  "sh.bgPick": "画像を選択",
+  "sh.bgSaved": "背景を保存しました",
 };
 
 export default ja;

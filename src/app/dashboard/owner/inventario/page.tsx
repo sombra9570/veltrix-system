@@ -48,7 +48,7 @@ export default function InventoryPage() {
   const readOnly = session?.role === 'accountant'; // el contador ve existencias y movimientos; no mueve stock
   const [branches, setBranches] = useState<MBranch[]>([]);
   const [branchId, setBranchId] = useState('');
-  const [data, setData] = useState<Overview | null>(null);
+  const [rawData, setData] = useState<Overview | null>(null);
   const [tab, setTab] = useState<Tab>('stock');
   const [entryEv, setEntryEv] = useState<Evidence>(emptyEvidence());
   const [query, setQuery] = useState('');
@@ -65,6 +65,23 @@ export default function InventoryPage() {
   const [msg, setMsg] = useNotice();
   // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
   const foodOnly = useFoodOnly();
+  // Restaurante: Insumos muestra solo los insumos (lo que se compra). Los platos y productos de venta no tienen stock propio:
+  // se preparan con sus recetas, que descuentan los insumos.
+  const data = useMemo<Overview | null>(() => {
+    if (!rawData || !foodOnly) return rawData;
+    const items = rawData.items.filter((i) => i.type === 'ingredient');
+    const hasValue = rawData.summary.value != null;
+    return {
+      ...rawData, items, untracked: [],
+      summary: {
+        products: items.length,
+        value: hasValue ? Math.round(items.reduce((a, i) => a + Math.max(Number(i.qty), 0) * Number(i.cost ?? 0), 0) * 100) / 100 : (undefined as unknown as number),
+        retail_value: 0,
+        low: items.filter((i) => Number(i.qty) > 0 && Number(i.qty) <= Number(i.min)).length,
+        out: items.filter((i) => Number(i.qty) <= 0).length,
+      },
+    };
+  }, [rawData, foodOnly]);
   const [addSupply, setAddSupply] = useState(false);
 
   const branch = branches.find((b) => b.id === branchId);
@@ -200,14 +217,15 @@ export default function InventoryPage() {
         </select>
       )}
 
-      <div className="grid grid-cols-2 gap-3 desk:grid-cols-4">
+      <div className={`grid gap-3 ${foodOnly ? 'grid-cols-3' : 'grid-cols-2 desk:grid-cols-4'}`}>
         {[
           [t('inv.value'), s && s.value != null ? fmt(s.value) : '🔒', t('inv.productsN', { n: s?.products ?? 0 })],
-          [t('inv.retailValue'), s ? fmt(s.retail_value) : '—', ''],
+          // Los insumos no se venden: en restaurante no hay valor a precio de venta
+          ...(foodOnly ? [] : [[t('inv.retailValue'), s ? fmt(s.retail_value) : '—', '']]),
           [t('inv.low'), s ? String(s.low) : '—', ''],
           [t('inv.out'), s ? String(s.out) : '—', ''],
         ].map(([label, value, sub], i) => (
-          <Card key={i} className={`!p-3 sm:!p-4 ${i === 2 && Number(s?.low) > 0 ? '!border-amber-300 dark:!border-amber-500/40' : ''} ${i === 3 && Number(s?.out) > 0 ? '!border-red-300 dark:!border-red-500/40' : ''}`}>
+          <Card key={i} className={`!p-3 sm:!p-4 ${label === t('inv.low') && Number(s?.low) > 0 ? '!border-amber-300 dark:!border-amber-500/40' : ''} ${label === t('inv.out') && Number(s?.out) > 0 ? '!border-red-300 dark:!border-red-500/40' : ''}`}>
             <p className={`text-xs font-semibold ${ui.muted}`}>{label}</p>
             <p className="mt-1 whitespace-nowrap text-sm font-extrabold tracking-tight sm:text-xl">{value}</p>
             {sub && <p className={`text-xs ${ui.muted}`}>{sub}</p>}

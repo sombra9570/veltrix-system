@@ -2862,6 +2862,18 @@ const ko: Record<DictKey, string> = {
   "photo.heic": "이 브라우저는 iPhone HEIC 사진을 읽을 수 없습니다. iPhone(Safari)에서 올리거나 PNG/JPG로 올려 주세요.",
   "perm.tables.qr_alert": "테이블 주문 알림(QR)",
   "perm.tables.qr_alert.d": "테이블이 QR 메뉴로 주문하면 휴대폰으로 알림 받기.",
+  "perm.tables.charge": "자기 계산대에서 계산하기",
+  "perm.tables.charge.d": "「내 계산대」에서 자기 근무를 열고 담당 테이블을 계산하기.",
+  "sh.section": "섹션",
+  "sh.sections": "메뉴 섹션",
+  "sh.others": "기타",
+  "sh.bg": "섹션 배경",
+  "sh.bgColor": "색상",
+  "sh.bgMix": "색상 혼합",
+  "sh.bgImage": "이미지",
+  "sh.bgNone": "배경 없음",
+  "sh.bgPick": "이미지 선택",
+  "sh.bgSaved": "배경이 저장되었습니다",
 };
 
 export default ko;
