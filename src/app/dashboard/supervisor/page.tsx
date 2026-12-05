@@ -57,7 +57,7 @@ function BranchBoard() {
         const routes = board.routes.filter((r) => r.branch_id === b.id);
         return (
           <section key={b.id} className="space-y-3">
-            <h2 className="font-bold">🏬 {b.name} <span className={`text-xs font-normal ${ui.muted}`}>· {b.company}</span></h2>
+            {board.branches.length > 1 && <h2 className="font-bold">🏬 {b.name} <span className={`text-xs font-normal ${ui.muted}`}>· {b.company}</span></h2>}
             {routes.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('fund.noRoutes')}</p></Card>
               : routes.map((r) => <RouteCard key={r.id} r={r} b={b} onChanged={async (text) => { flash(true, text); await load(); }} onError={(text) => flash(false, text)} />)}
           </section>

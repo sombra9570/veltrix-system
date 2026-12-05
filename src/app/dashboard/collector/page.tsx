@@ -30,6 +30,7 @@ import { useBackButton } from '../use-back';
 import { useScrollMemory } from '../scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './credit-ops';
 import { IconBack, IconMenu } from '../../icons';
+import { useManyBranches } from '../many-branches';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -123,6 +124,7 @@ function getPosition(): Promise<{ lat: number; lng: number } | null> {
 
 export default function CollectorPage() {
   const { t, lang } = useT();
+  const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const { userId, userName } = useStaff();
   const DAY_KEY = `vx_collector_day_${userId}`;
   const QUEUE_KEY = `vx_collector_queue_${userId}`;
@@ -478,7 +480,7 @@ export default function CollectorPage() {
       const left = Math.max(0, Number(c.balance) - amount);
       const when = new Date(at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
       setReceipt({ phone, text: [
-        `🧾 ${t('rcpt.title')} · ${route.branch}`,
+        `🧾 ${t('rcpt.title')}${manyBranches ? ` · ${route.branch}` : ''}`,
         `${t('rcpt.customer')}: ${c.name}`,
         `${t('rcpt.amount')}: ${moneyWhole(amount, route.currency, lang)} (${t(`cash.m.${method}` as DictKey)})`,
         `${t('rcpt.date')}: ${when}`,
@@ -499,12 +501,12 @@ export default function CollectorPage() {
   act.current = { back, menu, flush };
   const sigNow = !online ? 'off' : queue.length > 0 || rejected.length > 0 ? 'pending' : 'ok';
   useHeaderSlot(slotRoute ? {
-    title: `🛵 ${slotRoute.name}`, subtitle: `${userName} · ${slotRoute.branch}`,
+    title: `🛵 ${slotRoute.name}`, subtitle: manyBranches ? `${userName} · ${slotRoute.branch}` : userName,
     onBack: screen !== 'home' ? () => act.current.back() : undefined,
     onTitle: screen !== 'home' ? () => act.current.menu() : undefined,
     extra: <SignalButton state={sigNow} pending={queue.length} syncing={syncing} onClick={() => { if (online) void act.current.flush(true); }} />,
     hideSync: true, logout: true,
-  } : null, [slotRoute?.name, slotRoute?.branch, userName, screen, sigNow, queue.length, syncing, online]);
+  } : null, [slotRoute?.name, slotRoute?.branch, manyBranches, userName, screen, sigNow, queue.length, syncing, online]);
 
   // Cuántos clientes hay a menos de 100 m (se calcula al abrir la pantalla principal)
   const nearList = day?.routes.find((r) => r.id === routeId)?.customers;

@@ -9,12 +9,14 @@ import { money } from '../../format';
 import { RATING_DOT } from '../../collector/loan-form';
 import { useBoard, type SLoan } from '../board';
 import { Loading } from '../../fit';
+import { useManyBranches } from '../../many-branches';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
 // Préstamos de las sucursales del supervisor: aprueba o rechaza si el administrador le dio el permiso.
 export default function SupervisorLoans() {
   const { t, lang } = useT();
+  const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const { board, error, load } = useBoard();
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -51,7 +53,7 @@ export default function SupervisorLoans() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex items-center gap-1.5 font-bold"><span className={`inline-block h-2.5 w-2.5 rounded-full ${RATING_DOT[l.rating] ?? RATING_DOT.new}`} title={t(`rating.${l.rating}` as DictKey)} />{l.customer}</p>
-            <p className={`text-xs ${ui.muted}`}>🛵 {l.route ?? '—'} · {l.collector ?? '—'} · {l.branch} · {new Date(l.created_at).toLocaleDateString(lang)}</p>
+            <p className={`text-xs ${ui.muted}`}>🛵 {l.route ?? '—'} · {l.collector ?? '—'}{manyBranches ? ` · ${l.branch}` : ''} · {new Date(l.created_at).toLocaleDateString(lang)}</p>
           </div>
           <div className="text-end">
             <p className="font-extrabold">{fmt(l.principal)} <span className={`text-xs font-semibold ${ui.muted}`}>+{Number(l.interest)} %</span></p>

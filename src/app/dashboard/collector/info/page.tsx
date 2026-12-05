@@ -8,6 +8,7 @@ import { moneyWhole } from '../../format';
 import { useStaff } from '../../staff-context';
 import { PageTitle, Pill, Empty } from '../../kit';
 import { Loading } from '../../fit';
+import { useManyBranches } from '../../many-branches';
 
 /* Información de la ruta: cifras del período abierto (desde el último cierre o liquidación hasta el próximo).
    Lee lo guardado en el teléfono (sirve sin internet) y se actualiza si hay señal. */
@@ -34,6 +35,7 @@ const left = (row: Row) => Math.max(Number(row[2]) - Number(row[3]), 0);
 
 export default function RouteInfoPage() {
   const { t, lang } = useT();
+  const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const { userId } = useStaff();
   const [day, setDay] = useState<D | null>(null);
   const [split, setSplit] = useState<Split>({});
@@ -101,7 +103,7 @@ export default function RouteInfoPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <PageTitle title={`ℹ️ ${t('nav.routeInfo')}`} subtitle={`🛵 ${r.name} · ${r.branch}`} />
+      <PageTitle title={`ℹ️ ${t('nav.routeInfo')}`} subtitle={manyBranches ? `🛵 ${r.name} · ${r.branch}` : `🛵 ${r.name}`} />
       <p className={`-mt-2 text-xs ${ui.muted}`}>
         {t('info.period')} · {t('col.updated', { time: new Date(day!.generated_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) })}
       </p>
