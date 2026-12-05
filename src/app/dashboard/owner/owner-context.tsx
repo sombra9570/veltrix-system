@@ -9,6 +9,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Spinner } from '../../spinner';
 import { useOrgCredit } from '../org-credit';
+import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
 
 export type Overview = {
   org: {
@@ -193,7 +194,12 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     try {
       const { data } = await supabase.from('organizations').select('onboarding').eq('id', orgId).limit(1);
       const onb = (data ?? [])[0]?.onboarding as { roles?: string[]; categories?: string[] } | null;
-      setTeamRoles(onb?.roles ?? []);
+      // Cargos elegidos al registrarse, siempre dentro de la matriz del rubro: si el rubro ya no ofrece un cargo
+      // (p. ej. Recepción en restaurante), no aparece en Equipo ni en Permisos. Los cargos generales se mantienen.
+      const cats = onb?.categories ?? [];
+      const ofRubros = new Set<string>(Object.values(RUBRO_ROLES).flat());
+      const allowed = new Set<string>(suggestedRoles(cats));
+      setTeamRoles((onb?.roles ?? []).filter((r) => !cats.length || !ofRubros.has(r) || allowed.has(r)));
       setCategories(onb?.categories ?? []);
     } catch { setTeamRoles([]); setCategories([]); }
   }, [orgId]);
