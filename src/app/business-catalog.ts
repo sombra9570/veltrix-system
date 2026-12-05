@@ -101,7 +101,7 @@ const COBRANZA: TeamRole[] = ['collector', 'supervisor'];
 export const RUBRO_ROLES: Record<string, TeamRole[]> = {
   grocery: TIENDA, hardware: TIENDA, pharmacy: TIENDA, clothing: TIENDA, tech: TIENDA, auto_parts: TIENDA, bakery: TIENDA, stationery: TIENDA, agro: TIENDA,
   credit_sales: CREDITO_MAYORISTA, wholesale: CREDITO_MAYORISTA,
-  restaurant: COMIDA, fast_food: COMIDA,
+  restaurant: COMIDA.filter((r) => r !== 'reception'), fast_food: COMIDA, // restaurante sin Recepción (lo hacen cajero o encargado)
   mechanic: TALLER, tech_repair: TALLER,
   beauty: SERVICIOS, health: SERVICIOS, laundry: SERVICIOS, gym: SERVICIOS, education: SERVICIOS,
   lodging: ['technician', 'reception', 'cashier', 'waiter', 'kitchen'],
