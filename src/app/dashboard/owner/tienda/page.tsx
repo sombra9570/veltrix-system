@@ -21,6 +21,7 @@ import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
 import { useRestaurant } from '../../supplies';
 import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
+import { HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
 import { useNotice } from '../../notice';
 const BUCKET = 'store-images';
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
@@ -57,6 +58,8 @@ export default function StoreAdminPage() {
   const restaurant = useRestaurant();
   const portions = usePortions(companyId, !!restaurant);
   const [porOf, setPorOf] = useState<{ id: string; name: string } | null>(null);
+  // Títulos y subtítulos que separan los productos (todos los rubros)
+  const headings = useStoreHeadings(companyId);
 
   useEffect(() => {
     setOrigin(window.location.origin);
@@ -339,6 +342,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         </Card>
       )}
 
+      {headings.data && (pm.publish || headings.data.headings.length > 0) && <HeadingsCard companyId={companyId} data={headings.data} onChanged={headings.reload} flash={flash} />}
       {portions.data && <MealWindowsCard companyId={companyId} data={portions.data} onSaved={portions.reload} flash={flash} />}
       {porOf && portions.data && <PortionsSheet product={porOf} data={portions.data} onClose={() => setPorOf(null)} onSaved={portions.reload} flash={flash} />}
 
@@ -366,6 +370,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                   <p className="truncate font-semibold">{p.name}<SkuTag sku={p.sku} /></p>
                   <p className={`text-xs ${ui.muted}`}>{fmt(p.price)}{(p.variants ?? 1) > 1 && <> · {t('store.variants', { n: p.variants ?? 1 })}</>}</p>
                   {!p.photo && <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">📷 {t('store.needsPhoto')}</p>}
+                  {p.in_store && headings.data && <HeadingPicker productId={p.id} data={headings.data} onChanged={headings.reload} flash={flash} />}
                   {p.in_store && portions.data && (
                     <button type="button" disabled={!portions.data.can} onClick={() => setPorOf({ id: p.id, name: p.name })}
                       className="mt-1 rounded-full border border-slate-300 px-2.5 py-1 text-xs font-bold cursor-pointer disabled:cursor-default dark:border-slate-700">

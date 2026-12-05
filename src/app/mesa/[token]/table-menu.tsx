@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
@@ -8,9 +8,10 @@ import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
+import { groupByHeadings, HeadingTitle, type StoreHeading } from '../../tienda/headings';
 
-type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; mods?: Mod[] };
-type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[] };
+type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; mods?: Mod[] };
+type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[]; headings?: StoreHeading[] };
 type Line = { p: Product; qty: number; opts?: Picked | null };
 const lkey = (l: Line) => `${l.p.id}|${pickedKey(l.opts)}`;
 const lprice = (l: Line) => Number(l.p.price) + Number(l.opts?.delta ?? 0);
@@ -177,8 +178,12 @@ export function TableMenu({ token }: { token: string }) {
 
       <section className="mx-auto max-w-6xl px-4 py-5">
         {menu.products.length === 0 ? <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p> : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
-            {list.map((p) => {
+          // Con títulos y subtítulos: cada uno con sus platos debajo (al buscar, todo junto)
+          groupByHeadings(list, q.trim() ? [] : menu.headings).map((b, bi) => (
+          <Fragment key={b.heading?.id ?? `rest-${bi}`}>
+          {b.heading && <HeadingTitle h={b.heading} />}
+          {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
+            {b.items.map((p) => {
               const src = storeThumbUrl(p.photo);
               const full = storeImageUrl(p.photo);
               const qty = cart.filter((l) => l.p.id === p.id).reduce((n, l) => n + l.qty, 0);
@@ -194,7 +199,7 @@ export function TableMenu({ token }: { token: string }) {
                   <div className="flex flex-1 flex-col gap-2 p-3">
                     <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
                     {p.description && <p className={`line-clamp-2 text-xs ${ui.muted}`}>{p.description}</p>}
-                    <p className="mt-auto text-lg font-extrabold">{fmt(p.price)}</p>
+                    {Number(p.price) > 0 ? <p className="mt-auto text-lg font-extrabold">{fmt(p.price)}</p> : <span className="mt-auto" />}
                     {qty > 0 && !hasMods ? (
                       <div className="flex items-center justify-between rounded-xl border border-blue-500">
                         <button type="button" onClick={() => change(`${p.id}|`, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
@@ -208,7 +213,9 @@ export function TableMenu({ token }: { token: string }) {
                 </article>
               );
             })}
-          </div>
+          </div>}
+          </Fragment>
+          ))
         )}
         <p className={`mt-10 text-center text-xs ${ui.muted}`}>{t('shop2.poweredBy')} <Link href="/" className="font-bold text-blue-600 dark:text-blue-400">Veltrix</Link></p>
       </section>

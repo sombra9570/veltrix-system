@@ -2,7 +2,7 @@
 import { pushNotify } from '../../push-client';
 import { OrderChat } from './order-chat';
 import { resolveTheme } from '../../store-theme';
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
@@ -11,9 +11,10 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
+import { groupByHeadings, HeadingTitle, type StoreHeading } from '../headings';
 
-type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; delivery?: boolean };
+type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
+type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
 
@@ -202,8 +203,12 @@ export function StoreView({ slug }: { slug: string }) {
         ) : list.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('pos.noResults')}</p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
-            {list.map((p) => {
+          // Con títulos y subtítulos: cada uno con sus productos debajo (al buscar, todo junto)
+          groupByHeadings(list, q.trim() ? [] : store.headings).map((b, bi) => (
+          <Fragment key={b.heading?.id ?? `rest-${bi}`}>
+          {b.heading && <HeadingTitle h={b.heading} />}
+          {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
+            {b.items.map((p) => {
               const src = storeThumbUrl(p.photo);
               const full = storeImageUrl(p.photo);
               const vars = p.model ? (store.products ?? []).filter((x) => x.model === p.model) : [];
@@ -225,7 +230,8 @@ export function StoreView({ slug }: { slug: string }) {
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-3">
                     <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
-                    <p className="text-lg font-extrabold">{p.model ? `${t('shop2.from')} ` : ''}{fmt(from)}</p>
+                    {/* Sin precio (complementos como llajua o salsas): no se muestra el monto */}
+                    {Number(from) > 0 && <p className="text-lg font-extrabold">{p.model ? `${t('shop2.from')} ` : ''}{fmt(from)}</p>}
                     {sizes.length > 0 && (
                       <div>
                         <p className={`mb-1 text-[11px] font-semibold ${ui.muted}`}>{t('shop2.size')}</p>
@@ -265,7 +271,9 @@ export function StoreView({ slug }: { slug: string }) {
                 </article>
               );
             })}
-          </div>
+          </div>}
+          </Fragment>
+          ))
         )}
         <p className={`mt-10 text-center text-xs ${ui.muted}`}>
           {t('shop2.poweredBy')} <Link href="/" className="font-bold text-blue-600 dark:text-blue-400">Veltrix</Link>

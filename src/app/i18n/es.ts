@@ -2814,6 +2814,23 @@ const es = {
   "rest.kindLabel": "Tipo de pedido",
   "rest.forTable": "Para mesa",
   "rest.toGo": "Para llevar",
+  "sh.cardTitle": "Títulos y subtítulos",
+  "sh.hint": "Separan los productos de la tienda y del menú QR. Ej.: «Almuerzo completo» y debajo «13 Bs + refresco». Luego elija en cada producto debajo de cuál va.",
+  "sh.title": "Título",
+  "sh.subtitle": "Subtítulo",
+  "sh.placeholder": "Ej.: Almuerzo completo, Extras, Refrescos",
+  "sh.add": "Agregar",
+  "sh.added": "Agregado.",
+  "sh.save": "Guardar",
+  "sh.edit": "Editar",
+  "sh.remove": "Quitar",
+  "sh.removed": "Quitado. Sus productos siguen en la tienda.",
+  "sh.up": "Subir",
+  "sh.down": "Bajar",
+  "sh.under": "Debajo de",
+  "sh.limit": "Llegó al máximo de 60 títulos y subtítulos.",
+  "sh.invalid": "Escriba el texto (hasta 80 letras).",
+  "sh.noHeading": "Sin título",
 };
 
 export default es;

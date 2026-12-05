@@ -2805,6 +2805,23 @@ const ja: Record<DictKey, string> = {
   "rest.kindLabel": "注文の種類",
   "rest.forTable": "店内",
   "rest.toGo": "持ち帰り",
+  "sh.cardTitle": "見出しと小見出し",
+  "sh.hint": "ストアとQRメニューの商品を区切ります。例：「ランチセット」その下に「13 Bs + ドリンク」。各商品をどの見出しに入れるか選んでください。",
+  "sh.title": "見出し",
+  "sh.subtitle": "小見出し",
+  "sh.placeholder": "例：ランチセット、追加、ドリンク",
+  "sh.add": "追加",
+  "sh.added": "追加しました。",
+  "sh.save": "保存",
+  "sh.edit": "編集",
+  "sh.remove": "削除",
+  "sh.removed": "削除しました。商品はストアに残ります。",
+  "sh.up": "上へ",
+  "sh.down": "下へ",
+  "sh.under": "配置先",
+  "sh.limit": "見出しは最大60件です。",
+  "sh.invalid": "文字を入力してください（80文字まで）。",
+  "sh.noHeading": "見出しなし",
 };
 
 export default ja;

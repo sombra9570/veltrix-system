@@ -2805,6 +2805,23 @@ const en: Record<DictKey, string> = {
   "rest.kindLabel": "Order type",
   "rest.forTable": "For tables",
   "rest.toGo": "To go",
+  "sh.cardTitle": "Titles and subtitles",
+  "sh.hint": "They separate products in the store and QR menu. E.g. «Full lunch» and below «13 Bs + drink». Then choose under which one each product goes.",
+  "sh.title": "Title",
+  "sh.subtitle": "Subtitle",
+  "sh.placeholder": "E.g.: Full lunch, Extras, Drinks",
+  "sh.add": "Add",
+  "sh.added": "Added.",
+  "sh.save": "Save",
+  "sh.edit": "Edit",
+  "sh.remove": "Remove",
+  "sh.removed": "Removed. Its products stay in the store.",
+  "sh.up": "Move up",
+  "sh.down": "Move down",
+  "sh.under": "Under",
+  "sh.limit": "You reached the maximum of 60 titles and subtitles.",
+  "sh.invalid": "Type the text (up to 80 characters).",
+  "sh.noHeading": "No title",
 };
 
 export default en;

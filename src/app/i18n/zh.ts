@@ -2805,6 +2805,23 @@ const zh: Record<DictKey, string> = {
   "rest.kindLabel": "订单类型",
   "rest.forTable": "堂食",
   "rest.toGo": "外带",
+  "sh.cardTitle": "标题和副标题",
+  "sh.hint": "用于在商店和二维码菜单中分隔商品。例如「全套午餐」，下方「13 Bs + 饮料」。然后为每个商品选择所属标题。",
+  "sh.title": "标题",
+  "sh.subtitle": "副标题",
+  "sh.placeholder": "例如：全套午餐、加点、饮料",
+  "sh.add": "添加",
+  "sh.added": "已添加。",
+  "sh.save": "保存",
+  "sh.edit": "编辑",
+  "sh.remove": "移除",
+  "sh.removed": "已移除。其商品仍在商店中。",
+  "sh.up": "上移",
+  "sh.down": "下移",
+  "sh.under": "位于",
+  "sh.limit": "已达到 60 个标题和副标题的上限。",
+  "sh.invalid": "请输入文字（最多 80 个字）。",
+  "sh.noHeading": "无标题",
 };
 
 export default zh;

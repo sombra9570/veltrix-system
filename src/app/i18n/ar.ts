@@ -2805,6 +2805,23 @@ const ar: Record<DictKey, string> = {
   "rest.kindLabel": "نوع الطلب",
   "rest.forTable": "للطاولة",
   "rest.toGo": "سفري",
+  "sh.cardTitle": "العناوين والعناوين الفرعية",
+  "sh.hint": "تفصل منتجات المتجر وقائمة QR. مثال: «غداء كامل» وتحته «13 Bs + مشروب». ثم اختر لكل منتج العنوان الذي يقع تحته.",
+  "sh.title": "عنوان",
+  "sh.subtitle": "عنوان فرعي",
+  "sh.placeholder": "مثال: غداء كامل، إضافات، مشروبات",
+  "sh.add": "إضافة",
+  "sh.added": "تمت الإضافة.",
+  "sh.save": "حفظ",
+  "sh.edit": "تعديل",
+  "sh.remove": "إزالة",
+  "sh.removed": "أُزيل. تبقى منتجاته في المتجر.",
+  "sh.up": "لأعلى",
+  "sh.down": "لأسفل",
+  "sh.under": "تحت",
+  "sh.limit": "بلغت الحد الأقصى 60 عنوانًا.",
+  "sh.invalid": "اكتب النص (حتى 80 حرفًا).",
+  "sh.noHeading": "بلا عنوان",
 };
 
 export default ar;

@@ -2805,6 +2805,23 @@ const de: Record<DictKey, string> = {
   "rest.kindLabel": "Bestellart",
   "rest.forTable": "Am Tisch",
   "rest.toGo": "Zum Mitnehmen",
+  "sh.cardTitle": "Titel und Untertitel",
+  "sh.hint": "Sie trennen die Produkte im Shop und QR-Menü. Z. B. «Mittagsmenü» und darunter «13 Bs + Getränk». Dann bei jedem Produkt wählen, wohin es gehört.",
+  "sh.title": "Titel",
+  "sh.subtitle": "Untertitel",
+  "sh.placeholder": "Z. B.: Mittagsmenü, Extras, Getränke",
+  "sh.add": "Hinzufügen",
+  "sh.added": "Hinzugefügt.",
+  "sh.save": "Speichern",
+  "sh.edit": "Bearbeiten",
+  "sh.remove": "Entfernen",
+  "sh.removed": "Entfernt. Die Produkte bleiben im Shop.",
+  "sh.up": "Nach oben",
+  "sh.down": "Nach unten",
+  "sh.under": "Unter",
+  "sh.limit": "Maximal 60 Titel und Untertitel erreicht.",
+  "sh.invalid": "Text eingeben (bis 80 Zeichen).",
+  "sh.noHeading": "Ohne Titel",
 };
 
 export default de;

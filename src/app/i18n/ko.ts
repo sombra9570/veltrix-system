@@ -2805,6 +2805,23 @@ const ko: Record<DictKey, string> = {
   "rest.kindLabel": "주문 유형",
   "rest.forTable": "매장",
   "rest.toGo": "포장",
+  "sh.cardTitle": "제목과 부제목",
+  "sh.hint": "스토어와 QR 메뉴의 상품을 나눕니다. 예: «점심 세트» 아래 «13 Bs + 음료». 그다음 각 상품이 어느 제목 아래에 들어갈지 고르세요.",
+  "sh.title": "제목",
+  "sh.subtitle": "부제목",
+  "sh.placeholder": "예: 점심 세트, 추가, 음료",
+  "sh.add": "추가",
+  "sh.added": "추가했습니다.",
+  "sh.save": "저장",
+  "sh.edit": "수정",
+  "sh.remove": "삭제",
+  "sh.removed": "삭제했습니다. 상품은 스토어에 남습니다.",
+  "sh.up": "위로",
+  "sh.down": "아래로",
+  "sh.under": "위치",
+  "sh.limit": "제목과 부제목은 최대 60개입니다.",
+  "sh.invalid": "텍스트를 입력하세요(최대 80자).",
+  "sh.noHeading": "제목 없음",
 };
 
 export default ko;
