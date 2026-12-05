@@ -32,13 +32,15 @@ function supplyError(m: string, t: (k: DictKey) => string) {
 
 /** Negocio solo de comida (restaurante sin tienda, distribución ni taller): Inventario se llama Insumos */
 let modsCache: string[] | null = null;
-export function useFoodOnly(): boolean {
+/** null mientras se sabe el rubro (para no mostrar un título y cambiarlo después) */
+export function useFoodOnly(): boolean | null {
   const [mods, setMods] = useState<string[] | null>(modsCache);
   useEffect(() => {
     if (modsCache) return;
     rpc<string[]>('my_modules').then((m) => { modsCache = m ?? []; setMods(modsCache); }).catch(() => setMods([]));
   }, []);
-  return !!mods && mods.includes('restaurant') && !mods.some((m) => ['retail', 'distribution', 'workshop'].includes(m));
+  if (!mods) return null;
+  return mods.includes('restaurant') && !mods.some((m) => ['retail', 'distribution', 'workshop'].includes(m));
 }
 
 /** Formulario para agregar un insumo (lo usan Cocina y el administrador) */

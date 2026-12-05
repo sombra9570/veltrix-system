@@ -181,12 +181,12 @@ export default function InventoryPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-extrabold sm:text-2xl">{foodOnly ? `🥕 ${t('nav.supplies')}` : `🗃️ ${t('nav.inventory')}`}</h1>
-          <p className={`text-sm ${ui.muted}`}>{foodOnly ? t('supl.subtitle') : t('inv.subtitle')}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-extrabold sm:text-2xl">{foodOnly === null ? '\u00a0' : foodOnly ? `🥕 ${t('nav.supplies')}` : `🗃️ ${t('nav.inventory')}`}</h1>
+          <p className={`text-sm ${ui.muted}`}>{foodOnly === null ? '\u00a0' : foodOnly ? t('supl.subtitle') : t('inv.subtitle')}</p>
         </div>
-        {foodOnly && !readOnly && branchId && <button type="button" onClick={() => setAddSupply(true)} className={ui.btnPrimary}>+ {t('supl.add')}</button>}
+        {foodOnly && !readOnly && <button type="button" disabled={!branchId} onClick={() => setAddSupply(true)} className={`${ui.btnPrimary} shrink-0`}>+ {t('supl.add')}</button>}
       </div>
       {addSupply && <SupplyForm branchId={branchId} showCost={!!s && s.value != null} onClose={() => setAddSupply(false)}
         onSaved={async () => { flash(true, t('supl.added')); await load(); }} />}
