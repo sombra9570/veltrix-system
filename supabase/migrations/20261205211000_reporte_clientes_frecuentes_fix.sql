@@ -1,0 +1,2 @@
+-- Reportes: el alias "c" chocaba con la variable de la función; se usa "cu" para los clientes frecuentes
+-- (aplicado con un reemplazo sobre report_summary)
