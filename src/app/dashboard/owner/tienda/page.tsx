@@ -22,6 +22,7 @@ import { Loading } from '../../fit';
 import { useRestaurant } from '../../supplies';
 import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
 import { HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
+import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../notice';
 const BUCKET = 'store-images';
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
@@ -55,6 +56,7 @@ export default function StoreAdminPage() {
   const [editing, setEditing] = useState(false);
   // La tienda se maneja en dos partes: Ajustes (datos, colores, secciones de la carta, horarios) y Productos
   const [view, setView] = useState<'settings' | 'products' | null>(null);
+  const [secIdx, setSecIdx] = useState(0); // sección de la carta que se ve en Productos
   const [picker, setPicker] = useState(false);
   const [pq, setPq] = useState('');
   // Restaurante: platos disponibles por día o por horario
@@ -418,7 +420,21 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
           return (
             <>
               {inStore.length === 0 && <p className={`text-sm ${ui.muted}`}>{t('store.noneYet')}</p>}
-              <ul className="divide-y divide-slate-200 dark:divide-slate-800">{inStore.map(row)}</ul>
+              {/* Como la carta: por secciones (pestañas) y dentro cada título y subtítulo con sus productos */}
+              {(() => {
+                const cv = cartaView(inStore.map((p) => ({ ...p, heading: headings.data?.products[p.id] ?? null })), headings.data?.headings, secIdx, false);
+                return (
+                  <>
+                    {cv.hasSections && <SectionTabs sections={cv.sections} current={cv.current} onPick={setSecIdx} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} />}
+                    {cv.blocks.map((b, bi) => (b.heading || b.items.length > 0) && (
+                      <div key={b.heading?.id ?? `rest-${bi}`}>
+                        {b.heading && <HeadingTitle h={b.heading} />}
+                        <ul className="divide-y divide-slate-200 dark:divide-slate-800">{b.items.map(row)}</ul>
+                      </div>
+                    ))}
+                  </>
+                );
+              })()}
               {pm.publish && (
                 <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
                   <button type="button" onClick={() => setPicker(!picker)} className={`${ui.btnPrimary} w-full`}>{picker ? `✕ ${t('store.closePicker')}` : `➕ ${t('store.pickProducts')}`}</button>
