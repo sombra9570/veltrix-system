@@ -102,6 +102,7 @@ const DAY = 86_400_000;
 /** Traduce los errores de la base (límites del plan, etc.) a un mensaje claro */
 export function friendlyError(msg: string, t: (k: DictKey) => string): string {
   if (msg.includes('CREDIT_OFF')) return t('err.creditOff');
+  if (msg.includes('SERVICE_OFF')) return t('err.serviceOff');
   if (msg.includes('PERM_DENIED')) return t('err.permDenied');
   if (msg.includes('AFTER_CLOSE')) return t('col.delClosed');
   if (msg.includes('LOAN_NO_PERMISSION')) return t('loan.e.perm');

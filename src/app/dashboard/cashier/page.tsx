@@ -14,6 +14,7 @@ import { Sheet } from '../sheet';
 import { ReceiptButtons } from '../receipt-buttons';
 import { IconClose } from '../../icons';
 import { Loading } from '../fit';
+import { useOrgServices } from '../org-services';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
 type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
@@ -349,6 +350,7 @@ function QueueTab({
   const [proof, setProof] = useState<File | null>(null);
   const [pay, setPay] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  const svc = useOrgServices();
   // Cuenta de mesa enviada a caja: se puede reabrir (con permiso) mientras no tenga cobros
   const [reopen, setReopen] = useState<{ can: boolean; table_busy?: boolean } | null>(null);
 
@@ -491,14 +493,14 @@ function QueueTab({
             </div>
             <input inputMode="decimal" value={pay} onChange={(e) => setPay(e.target.value)} placeholder={String(balance)} className={ui.input} />
             {pay !== '' && badAmount && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('cash.amountInvalid')}</p>}
-            {/* Partes iguales: cobra la parte de cada persona; lo que falta queda por cobrar */}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {/* Partes iguales: cobra la parte de cada persona; lo que falta queda por cobrar (servicio "separar cuenta") */}
+            {svc?.split && <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <span className={`text-xs font-semibold ${ui.muted}`}>➗ {t('cash.equalParts')}</span>
               {[2, 3, 4, 5, 6].map((n) => (
                 <button key={n} type="button" onClick={() => setPay(String(Math.ceil((balance / n) * 100) / 100))}
                   className="h-8 min-w-9 rounded-lg border border-slate-300 px-2 text-sm font-bold text-blue-700 cursor-pointer hover:border-blue-400 dark:border-slate-700 dark:text-blue-300">{n}</button>
               ))}
-            </div>
+            </div>}
           </div>
 
           <div>

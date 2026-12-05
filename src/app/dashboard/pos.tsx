@@ -48,6 +48,7 @@ function posError(msg: string, t: (k: DictKey, v?: Record<string, string | numbe
   const opt = modsError(msg, t);
   if (opt) return opt;
   if (/CREDIT_OFF/.test(msg)) return t('err.creditOff');
+  if (/SERVICE_OFF/.test(msg)) return t('err.serviceOff');
   if (/PERM_DENIED/.test(msg)) return t('err.permDenied');
   if (/Stock insuficiente/i.test(msg)) return t('pos.noStock');
   if (/suspendida/i.test(msg)) return t('err.suspended');

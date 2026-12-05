@@ -11,6 +11,7 @@ begin
   select org_id into o from profiles where id = ow; select id into c from companies where org_id = o limit 1;
   update companies set business_categories = array['restaurant'] where id = c;
   br := bootstrap_company(c, array['restaurant','inventory']);
+  perform set_org_service(o, 'reservations', true); -- servicio encendido por el administrador
   insert into profiles (id, org_id, full_name, email) values (w1, o, 'Mozo', 'm@res.test'), (ca, o, 'Caja', 'c@res.test') on conflict (id) do update set org_id = excluded.org_id;
   insert into memberships (org_id, user_id, company_id, branch_id, role) values (o, w1, c, br, 'waiter'), (o, ca, c, br, 'cashier');
   perform save_table(null, br, 'Mesa 1', 4, null, true); select id into t1 from dining_tables where branch_id = br;

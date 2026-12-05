@@ -13,6 +13,7 @@ begin
   select org_id into o from profiles where id = ow; select id into c from companies where org_id = o limit 1;
   update companies set business_categories = array['restaurant'] where id = c;
   br := bootstrap_company(c, array['restaurant','inventory']);
+  perform set_org_service(o, 'mods', true); -- servicio encendido por el administrador
   insert into profiles (id, org_id, full_name, email) values (w1, o, 'Mozo', 'm@mods.test') on conflict (id) do update set org_id = excluded.org_id;
   insert into memberships (org_id, user_id, company_id, branch_id, role) values (o, w1, c, br, 'waiter');
   insert into products (org_id, company_id, name, sku, unit_price, currency, product_type, kitchen_station, track_stock)

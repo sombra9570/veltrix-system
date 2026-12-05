@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
 import { useOrgCredit } from '../../org-credit';
+import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../org-services';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../fit';
@@ -64,7 +65,8 @@ export default function PermissionsPage() {
   const credit0 = useOrgCredit();
   const [credit, setCredit] = useState<boolean | null>(null);
   useEffect(() => { setCredit(credit0); }, [credit0]);
-  const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true);
+  const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
+    && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations);
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -100,6 +102,14 @@ export default function PermissionsPage() {
   useEffect(() => {
     if (orgId && !manager) rpc<{ roles: Record<string, Record<string, number>> }>('limits_admin', { p_org: orgId }).then((r) => setLimits(r?.roles ?? {})).catch(() => undefined);
   }, [orgId, manager]);
+  // Servicios del restaurante (encendidos o apagados por el administrador)
+  const services = useOrgServices();
+  const setService = async (k: keyof Services, v: boolean) => {
+    setBusy(true); setErr('');
+    try { publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v })); }
+    catch (e) { setErr(friendlyError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
   const setOrgCredit = async (v: boolean) => {
     setBusy(true); setErr('');
     try { setCredit(await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v })); }
@@ -144,6 +154,22 @@ export default function PermissionsPage() {
               </div>
               <Toggle on={credit} disabled={busy} label={t('credit.title')} onChange={setOrgCredit} />
             </div>
+          </Card>}
+
+          {/* Servicios del restaurante */}
+          {!cobranza && !manager && modules.includes('restaurant') && services && <Card className="space-y-3">
+            <div>
+              <h2 className="font-bold">🍽️ {t('svc.title')}</h2>
+              <p className={`text-xs ${ui.muted}`}>{t('svc.hint')}</p>
+            </div>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {SERVICE_KEYS.map((k) => (
+                <li key={k} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 text-sm font-semibold">{t(`svc.${k}` as DictKey)}</span>
+                  <Toggle on={services[k]} disabled={busy} label={t(`svc.${k}` as DictKey)} onChange={(v) => setService(k, v)} />
+                </li>
+              ))}
+            </ul>
           </Card>}
 
           {/* Topes */}

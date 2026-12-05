@@ -13,6 +13,7 @@ import { photoErrorKey } from '../../photo-picker';
 import { Loading } from '../../fit';
 import { ModsManager } from '../../mods';
 import { RecipeEditor } from './recipe-editor';
+import { useOrgServices } from '../../org-services';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -39,6 +40,7 @@ export default function ProductsPage() {
   // Opciones de los platos (término, tamaño, extras): restaurante, comida rápida, cafetería y panadería
   const food = modules.includes('restaurant') || categories.includes('bakery');
   const [modsOpen, setModsOpen] = useState(false);
+  const svc = useOrgServices(); // "Opciones de los platos" lo enciende el administrador
   // Receta del plato (insumos que descuenta al venderse)
   const [recipeOf, setRecipeOf] = useState<Product | null>(null);
   const apparel = categories.includes('clothing');
@@ -134,7 +136,7 @@ export default function ProductsPage() {
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           {apparel && <button type="button" onClick={() => { setModelOpen(true); setForm(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>🏷️ {t('mod.new')}</button>}
-          {food && company && <button type="button" onClick={() => setModsOpen(true)} className={`${ui.btnGhost} max-sm:w-full`}>🧩 {t('mods.btn')}</button>}
+          {food && company && svc?.mods && <button type="button" onClick={() => setModsOpen(true)} className={`${ui.btnGhost} max-sm:w-full`}>🧩 {t('mods.btn')}</button>}
           <button type="button" onClick={() => { setForm({ ...empty }); setPhoto(null); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
         </div>
       </div>

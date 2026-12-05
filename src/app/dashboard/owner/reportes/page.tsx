@@ -8,6 +8,8 @@ import { money } from '../../format';
 import { isoDay } from '../../sheet';
 import { friendlyError, useOwner } from '../owner-context';
 import { ReportsHub, type FeedItem } from '../../reports-view';
+import { useOrgServices } from '../../org-services';
+import { useOrgCredit } from '../../org-credit';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Report = {
@@ -20,6 +22,13 @@ type Report = {
   vendors: { name: string; count: number; total: number }[];
   credit: { portfolio: number; overdue: number; customers_overdue: number };
   branches: { id: string; name: string; sales: number }[];
+  restaurant?: {
+    tips: number; covers: number; per_cover: number | null; prep_minutes: number | null; discounts: number;
+    voids: { count: number; amount: number };
+    waiters: { name: string; tables: number; total: number; tips: number }[];
+    tables: { name: string; count: number; total: number; guests: number }[];
+    bottom_products: { name: string; qty: number; total: number }[];
+  };
 };
 type Period = 'today' | 'week' | 'month' | 'last_month' | 'custom';
 
@@ -52,6 +61,10 @@ function Bars({ rows, fmt }: { rows: { label: string; value: number; sub?: strin
 
 function SalesReports() {
   const { t, lang } = useT();
+  const { modules } = useOwner();
+  const resto = modules.includes('restaurant');
+  const svc = useOrgServices();
+  const usesCredit = useOrgCredit() === true;
   const [branches, setBranches] = useState<MBranch[]>([]);
   const [scope, setScope] = useState('');       // "company:<id>" o "branch:<id>"
   const [period, setPeriod] = useState<Period>('month');
@@ -214,6 +227,49 @@ function SalesReports() {
             </div>
           </Card>
 
+          {/* Restaurante: comensales, gasto por persona, tiempo de cocina, mozos, mesas y platos menos vendidos */}
+          {resto && r.restaurant && (() => {
+            const x = r.restaurant;
+            const kpis: [string, string, boolean?][] = [
+              [t('rep.rest.covers'), Number(x.covers).toLocaleString(lang)],
+              [t('rep.rest.perCover'), x.per_cover != null ? fmt(x.per_cover) : '—'],
+              [t('rep.rest.prep'), x.prep_minutes != null ? t('rep.rest.minutes', { n: Number(x.prep_minutes).toLocaleString(lang) }) : '—'],
+              ...(svc?.tips ? [[t('rep.rest.tips'), fmt(x.tips)] as [string, string]] : []),
+              [t('rep.rest.discounts'), fmt(x.discounts)],
+              [t('rep.rest.voids'), `${x.voids.count} · ${fmt(x.voids.amount)}`, x.voids.count > 0],
+            ];
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-6">
+                  {kpis.map(([label, value, warn]) => (
+                    <Card key={label} className="!p-3">
+                      <p className={`text-xs font-semibold ${ui.muted}`}>{label}</p>
+                      <p className={`mt-1 text-lg font-extrabold ${warn ? 'text-red-600 dark:text-red-400' : 'text-blue-700 dark:text-blue-300'}`}>{value}</p>
+                    </Card>
+                  ))}
+                </div>
+                <div className="grid gap-4 desk:grid-cols-3">
+                  <Card>
+                    <h2 className="mb-3 font-bold">🧑‍🍳 {t('rep.rest.waiters')}</h2>
+                    {x.waiters.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('sales.empty')}</p>
+                      : <Bars fmt={fmt} rows={x.waiters.map((w) => ({ label: w.name, value: w.total,
+                          sub: `${t('rep.rest.tablesN', { n: w.tables })}${svc?.tips && Number(w.tips) > 0 ? ` · ${t('rep.rest.tipsN', { amount: fmt(w.tips) })}` : ''}` }))} />}
+                  </Card>
+                  <Card>
+                    <h2 className="mb-3 font-bold">🍽️ {t('rep.rest.tables')}</h2>
+                    {x.tables.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('sales.empty')}</p>
+                      : <Bars fmt={fmt} rows={x.tables.map((m) => ({ label: m.name, value: m.total, sub: `${t('sales.countN', { n: m.count })} · 👤 ${m.guests}` }))} />}
+                  </Card>
+                  <Card>
+                    <h2 className="mb-3 font-bold">📉 {t('rep.rest.bottom')}</h2>
+                    {x.bottom_products.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('sales.empty')}</p>
+                      : <Bars fmt={fmt} rows={x.bottom_products.map((p) => ({ label: p.name, value: p.total, sub: `×${Number(p.qty).toLocaleString(lang, { maximumFractionDigits: 3 })}` }))} />}
+                  </Card>
+                </div>
+              </>
+            );
+          })()}
+
           <div className="grid gap-4 desk:grid-cols-2">
             <Card>
               <h2 className="mb-3 font-bold">{t('rep.topProducts')}</h2>
@@ -253,7 +309,7 @@ function SalesReports() {
                 : <Bars fmt={fmt} rows={r.vendors.map((v) => ({ label: v.name, value: v.total, sub: t('sales.countN', { n: v.count }) }))} />}
             </Card>
 
-            <Card>
+            {usesCredit && <Card>
               <h2 className="mb-1 font-bold">{t('rep.credit')}</h2>
               <p className={`mb-3 text-xs ${ui.muted}`}>{t('rep.creditHint')}</p>
               <div className="grid grid-cols-3 gap-3 text-center">
@@ -261,7 +317,7 @@ function SalesReports() {
                 <div><p className={`text-xs ${ui.muted}`}>{t('rep.overdue')}</p><p className={`font-extrabold ${Number(r.credit.overdue) > 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{fmt(r.credit.overdue)}</p></div>
                 <div><p className={`text-xs ${ui.muted}`}>{t('rep.lateCustomers')}</p><p className="font-extrabold">{r.credit.customers_overdue}</p></div>
               </div>
-            </Card>
+            </Card>}
 
             {r.branches.length > 1 && (
               <Card>

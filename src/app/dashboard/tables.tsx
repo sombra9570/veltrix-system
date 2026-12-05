@@ -10,6 +10,7 @@ import { money, parseAmount } from './format';
 import { QrRequests, TableQrCard } from './table-qr';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
 import { ReservationsPanel } from './reservations';
+import { useOrgServices } from './org-services';
 import { DeliveryRequests, DeliveryBoard, DeliverySetup, CashReceive, CourierBoard } from './delivery';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
@@ -46,6 +47,7 @@ function restError(m: string, t: (k: DictKey, v?: Record<string, string | number
   const opt = modsError(m, t);
   if (opt) return opt;
   if (m.includes('TABLE_BUSY')) return t('rest.busy');
+  if (m.includes('SERVICE_OFF')) return t('err.serviceOff');
   if (m.includes('PERM_DENIED') || m.includes('TABLE_NOT_YOURS')) return t('err.permDenied');
   const over = m.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
   if (over) return t('pos.discountOver', { n: Number(over[1]) });
@@ -112,8 +114,9 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     setGuestsOther('');
     setOpening(tb);
   };
-  // Reservas del día (se abre desde el encabezado)
+  // Reservas del día (se abre desde el encabezado), si el administrador encendió el servicio
   const [resOpen, setResOpen] = useState(false);
+  const svc = useOrgServices();
   const seatReservation = async (tableId: string, guests: number) => {
     try {
       const id = await rpc<string>('open_table_order', { p_table: tableId, p_guests: guests });
@@ -153,18 +156,18 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
             </select>
           )}
-          <button type="button" onClick={() => setResOpen(!resOpen)} aria-expanded={resOpen} className={`${ui.btnGhost} max-sm:flex-1`}>📅 {t('res.title')}</button>
+          {svc?.reservations && <button type="button" onClick={() => setResOpen(!resOpen)} aria-expanded={resOpen} className={`${ui.btnGhost} max-sm:flex-1`}>📅 {t('res.title')}</button>}
           {manage && <button type="button" onClick={() => setSetup(!setup)} className={`${ui.btnGhost} max-sm:flex-1`}>⚙️ {t('rest.setup')}</button>}
         </div>
       </div>
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
 
-      {resOpen && <ReservationsPanel branchId={branchId} tables={tables} onSeat={seatReservation} flash={flash} />}
+      {resOpen && svc?.reservations && <ReservationsPanel branchId={branchId} tables={tables} onSeat={seatReservation} flash={flash} />}
 
       {manage && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} />}
 
-      <QrRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />
+      {svc?.qr_menu && <QrRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
       {deliveryOn && <DeliveryRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
       {deliveryOn && <DeliveryBoard branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} />}
       {deliveryOn && <CashReceive branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} onChanged={loadBoard} />}
@@ -268,6 +271,8 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
   const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  // Servicios del restaurante encendidos por el administrador
+  const svc = useOrgServices();
   // Separar cuenta: se marcan los platos que se cobran aparte
   const [splitting, setSplitting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -338,6 +343,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       await onChanged();
     } catch (e) { flash(false, restError((e as Error).message, t)); } finally { setBusy(false); }
   };
+  const canSplit = can('tables.split') && !!svc?.split;
   const live = order.items.filter((i) => i.kitchen !== 'cancelled');
   const splitSum = order.items.filter((i) => picked.includes(i.id)).reduce((s2, i) => s2 + Number(i.total), 0);
   const splitNet = pct > 0 ? order.items.filter((i) => picked.includes(i.id)).reduce((s2, i) => s2 + Number(i.qty) * Math.round(Number(i.price) * (1 - pct / 100) * 100) / 100, 0) : splitSum;
@@ -519,10 +525,10 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       {splitting ? (
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
           <p className="text-sm font-bold">✂️ {t('rest.splitHint')}</p>
-          <div>
+          {svc?.tips && <div>
             <label className={ui.label}>{t('rest.tip')}</label>
             <input inputMode="decimal" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" className={ui.input} />
-          </div>
+          </div>}
           {can('tables.discount') && (
             <div className="flex items-center justify-between gap-3">
               <label className={`${ui.label} !mb-0`} htmlFor="tbl-sdisc">🏷️ {t('pos.discount')}</label>
@@ -539,19 +545,19 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
             </button>
           </div>
         </div>
-      ) : !closing && (can('tables.close') || (can('tables.split') && live.length > 1)) ? (
-        <div className={`grid gap-2 ${can('tables.close') && can('tables.split') && live.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      ) : !closing && (can('tables.close') || (canSplit && live.length > 1)) ? (
+        <div className={`grid gap-2 ${can('tables.close') && canSplit && live.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {can('tables.close') && <button type="button" disabled={order.items.length === 0} onClick={() => setClosing(true)} className={`${ui.btnGhost} py-3`}>🧾 {t('rest.bill')}</button>}
-          {can('tables.split') && live.length > 1 && <button type="button" onClick={() => { setSplitting(true); setPicked([]); }} className={`${ui.btnGhost} py-3`}>✂️ {t('rest.split')}</button>}
+          {canSplit && live.length > 1 && <button type="button" onClick={() => { setSplitting(true); setPicked([]); }} className={`${ui.btnGhost} py-3`}>✂️ {t('rest.split')}</button>}
         </div>
       ) : null}
 
       {can('tables.close') && closing && !splitting && (!closing ? null : (
         <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
-          <div>
+          {svc?.tips && <div>
             <label className={ui.label}>{t('rest.tip')}</label>
             <input inputMode="decimal" value={tip} onChange={(e) => setTip(e.target.value)} placeholder="0" className={ui.input} />
-          </div>
+          </div>}
           {can('tables.discount') && (
             <div className="flex items-center justify-between gap-3">
               <label className={`${ui.label} !mb-0`} htmlFor="tbl-disc">🏷️ {t('pos.discount')}</label>
@@ -578,6 +584,7 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
   branchId: string; tables: Table[]; onChanged: () => Promise<void>; flash: (ok: boolean, text: string) => void;
 }) {
   const { t } = useT();
+  const svc = useOrgServices();
   const [name, setName] = useState('');
   const [seats, setSeats] = useState('4');
   const [area, setArea] = useState('');
@@ -655,7 +662,7 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
         </ul>
       </Card>
       <DeliverySetup branchId={branchId} flash={flash} />
-      <TableQrCard branchId={branchId} flash={flash} />
+      {svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
     </div>
   );
 }
