@@ -2106,7 +2106,7 @@ const zh: Record<DictKey, string> = {
   'tq.prefQr': "倾向二维码付款",
   'tq.prefCash': "倾向现金付款",
   'tq.qrTitle': "餐桌二维码",
-  'tq.qrHint': "打印每个二维码并贴在对应餐桌上。顾客扫码、选择并下单。使用前请先发布商店，并在“商店”中标记菜单商品。",
+  'tq.qrHint': "打印每个二维码并贴在对应餐桌上。顾客扫码、选择并下单。菜单显示在“商店”中批准的菜品。",
   'tq.qrPrint': "打印",
   'tq.qrRenew': "更换二维码",
   'tq.qrRenewConfirm': "更换此桌的二维码？之前打印的二维码将失效。",

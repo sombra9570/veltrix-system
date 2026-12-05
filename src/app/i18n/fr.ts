@@ -2106,7 +2106,7 @@ const fr: Record<DictKey, string> = {
   'tq.prefQr': "Préfère payer par QR",
   'tq.prefCash': "Préfère payer en espèces",
   'tq.qrTitle': "QR des tables",
-  'tq.qrHint': "Imprimez chaque QR et collez-le sur sa table. Le client scanne, choisit et commande. Pour l'utiliser, publiez votre boutique et marquez les produits du menu dans Boutique.",
+  'tq.qrHint': "Imprimez chaque QR et collez-le sur sa table. Le client scanne, choisit et commande. Le menu affiche les plats approuvés dans Boutique.",
   'tq.qrPrint': "Imprimer",
   'tq.qrRenew': "Renouveler le QR",
   'tq.qrRenewConfirm': "Renouveler le QR de cette table ? L'ancien QR imprimé ne fonctionnera plus.",

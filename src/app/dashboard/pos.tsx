@@ -19,6 +19,7 @@ import {
 } from './offline-sales';
 import { IconClose } from '../icons';
 import { Loading } from './fit';
+import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
@@ -80,6 +81,7 @@ export function PosScreen() {
   // Venta a crédito
   const [mode, setMode] = useState<'cash' | 'credit'>('cash');
   const [canCredit, setCanCredit] = useState(true);   // permiso que da el dueño
+  const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const usesCredit = useOrgCredit();                  // el negocio vende a crédito (registro / Permisos)
   const creditOk = canCredit && usesCredit === true;
   useEffect(() => { if (!creditOk) setMode('cash'); }, [creditOk]);
@@ -508,7 +510,7 @@ export function PosScreen() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold sm:text-2xl">🛒 {t('pos.title')}</h1>
-          {branch && <p className={`text-sm ${ui.muted}`}>{branch.company} · {branch.name}</p>}
+          {branch && <p className={`text-sm ${ui.muted}`}>{manyBranches ? `${branch.company} · ${branch.name}` : branch.company}</p>}
           {branchId && online && <div className="mt-2"><ShareStoreButton branchId={branchId} /></div>}
         </div>
         {branches.length > 1 && (

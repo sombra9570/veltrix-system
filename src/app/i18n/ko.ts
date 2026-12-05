@@ -2106,7 +2106,7 @@ const ko: Record<DictKey, string> = {
   'tq.prefQr': "QR 결제 희망",
   'tq.prefCash': "현금 결제 희망",
   'tq.qrTitle': "테이블 QR",
-  'tq.qrHint': "각 QR을 인쇄해 테이블에 붙이세요. 손님이 스캔하고 선택해 주문합니다. 사용하려면 스토어를 공개하고 '스토어'에서 메뉴 상품을 표시하세요.",
+  'tq.qrHint': "각 QR을 인쇄해 테이블에 붙이세요. 손님이 스캔하고 선택해 주문합니다. 메뉴에는 '스토어'에서 승인한 메뉴가 표시됩니다.",
   'tq.qrPrint': "인쇄",
   'tq.qrRenew': "QR 재발급",
   'tq.qrRenewConfirm': "이 테이블의 QR을 재발급할까요? 이전에 인쇄한 QR은 작동하지 않습니다.",
