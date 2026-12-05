@@ -2868,6 +2868,7 @@ const es = {
   "perm.tables.customer.d": "Anotar o elegir el cliente de la mesa (clientes frecuentes).",
   "perm.org.branding": "Logo y nombre de la empresa",
   "perm.org.branding.d": "Cambiar el logo (día y noche) y el nombre que se ven en la app.",
+  "photo.heic": "Este navegador no puede leer fotos HEIC del iPhone. Súbala desde el iPhone (Safari) o como PNG o JPG.",
 };
 
 export default es;

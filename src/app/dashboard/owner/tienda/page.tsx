@@ -8,7 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { money } from '../../format';
 import { StoreOrders } from './orders';
 import { PhotoSlot } from '../../photo-picker';
-import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath, prepareLogo } from '../../image';
+import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath, prepareLogo, LOGO_ACCEPT } from '../../image';
 
 type Company = { id: string; legal_name: string };
 type Product = { id: string; name: string; price: number; type: string; in_store: boolean; description: string | null; photo: string | null; active: boolean; variants?: number; sku?: string | null; codes?: string | null };
@@ -28,6 +28,7 @@ const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-eme
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 function storeError(msg: string, t: (k: DictKey) => string) {
+  if (msg.includes('PHOTO_HEIC')) return t('photo.heic');
   if (msg.includes('PHOTO_UNREADABLE')) return t('photo.unreadable');
   if (msg.includes('PHOTO_TOO_BIG')) return t('photo.tooBig');
   if (msg.includes('STORE_SLUG_INVALID')) return t('store.slugInvalid');
@@ -264,7 +265,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
           <fieldset disabled={!pe} className="contents">
             <div className="flex items-center gap-4 sm:col-span-2">
-              <PhotoSlot current={logo} onFile={(f) => setLogo(f)} busy={busy} size="h-20 w-20" icon="🏪" />
+              <PhotoSlot current={logo} onFile={(f) => setLogo(f)} busy={busy} size="h-20 w-20" icon="🏪" accept={LOGO_ACCEPT} contain />
               <p className={`text-xs ${ui.muted}`}>{t('store.logoHint')}</p>
             </div>
             <div>

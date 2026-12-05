@@ -2859,6 +2859,7 @@ const ar: Record<DictKey, string> = {
   "perm.tables.customer.d": "تسجيل أو اختيار عميل الطاولة (العملاء الدائمون).",
   "perm.org.branding": "شعار الشركة واسمها",
   "perm.org.branding.d": "تغيير الشعار (نهارًا وليلًا) والاسم الظاهرين في التطبيق.",
+  "photo.heic": "لا يقرأ هذا المتصفح صور HEIC من آيفون. ارفعها من آيفون (Safari) أو بصيغة PNG أو JPG.",
 };
 
 export default ar;

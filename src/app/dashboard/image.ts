@@ -88,9 +88,15 @@ export function storeImageUrl(path: string | null | undefined) {
  * - conserva la transparencia (PNG o WebP); si no tiene, WebP o JPEG.
  * Funciona en iPhone (Safari no sabe WebP: usa PNG achicando hasta que pese poco).
  */
+/** Formatos de logo que se aceptan: lo que suba el cliente (PNG, JPG, SVG, WebP, HEIC, GIF, BMP, ICO, AVIF, TIFF) */
+export const LOGO_ACCEPT = 'image/*,.svg,.svgz,.png,.jpg,.jpeg,.webp,.heic,.heif,.gif,.bmp,.ico,.avif,.tif,.tiff';
+
 export async function prepareLogo(file: File): Promise<{ blob: Blob; ext: string; transparent: boolean }> {
   let src: ImageBitmap | HTMLImageElement;
-  try { src = await loadImage(file); } catch { throw new Error('PHOTO_UNREADABLE'); }
+  // SVG: se dibuja en alta resolución y se guarda como imagen liviana (no se guarda el SVG: puede traer código)
+  const isSvg = file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name || '');
+  const isHeic = /image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || '');
+  try { src = isSvg ? await loadSvg(file) : await loadImage(file); } catch { throw new Error(isHeic ? 'PHOTO_HEIC' : 'PHOTO_UNREADABLE'); }
   const W = src.width, H = src.height;
   if (!W || !H) throw new Error('PHOTO_UNREADABLE');
   // Se analiza en una copia chica (rápido aun con fotos grandes)
@@ -143,4 +149,32 @@ export async function prepareLogo(file: File): Promise<{ blob: Blob; ext: string
     }
   }
   throw new Error('PHOTO_TOO_BIG');
+}
+
+/** Carga un SVG con un tamaño real (muchos logos SVG solo traen viewBox) para poder dibujarlo nítido */
+async function loadSvg(file: File): Promise<HTMLImageElement> {
+  const text = await file.text();
+  const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+  const svg = doc.documentElement;
+  if (!svg || svg.nodeName.toLowerCase() !== 'svg') throw new Error('image');
+  const num = (v: string | null) => { const n = parseFloat(v ?? ''); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const vb = (svg.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number);
+  let w = num(svg.getAttribute('width')), h = num(svg.getAttribute('height'));
+  if ((!w || !h) && vb.length === 4 && vb[2] > 0 && vb[3] > 0) { w = vb[2]; h = vb[3]; }
+  if (!w || !h) { w = 512; h = 512; }
+  // Se lleva a 1024 px de lado mayor para que al achicar quede nítido
+  const k = 1024 / Math.max(w, h);
+  svg.setAttribute('width', String(Math.round(w * k)));
+  svg.setAttribute('height', String(Math.round(h * k)));
+  if (!svg.getAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise<HTMLImageElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('image'));
+      img.src = url;
+    });
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }

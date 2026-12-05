@@ -2859,6 +2859,7 @@ const de: Record<DictKey, string> = {
   "perm.tables.customer.d": "Gast des Tisches notieren oder wählen (Stammgäste).",
   "perm.org.branding": "Logo und Name des Unternehmens",
   "perm.org.branding.d": "Logo (Tag und Nacht) und Namen in der App ändern.",
+  "photo.heic": "Dieser Browser kann iPhone-HEIC-Fotos nicht lesen. Laden Sie es vom iPhone (Safari) oder als PNG/JPG hoch.",
 };
 
 export default de;

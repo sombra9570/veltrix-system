@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc, supabase } from '../../lib/supabase';
-import { prepareLogo } from './image';
+import { prepareLogo, LOGO_ACCEPT } from './image';
 import { useT } from '../i18n';
 import { ui } from '../site-header';
 import { useNotice } from './notice';
@@ -83,7 +83,7 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
       done(true, t('brand.saved'));
     } catch (e) {
       const m = (e as Error).message ?? '';
-      done(false, m.includes('PHOTO_UNREADABLE') ? t('photo.unreadable') : m.includes('PHOTO_TOO_BIG') ? t('photo.tooBig') : t('brand.failed'));
+      done(false, m.includes('PHOTO_HEIC') ? t('photo.heic') : m.includes('PHOTO_UNREADABLE') ? t('photo.unreadable') : m.includes('PHOTO_TOO_BIG') ? t('photo.tooBig') : t('brand.failed'));
     } finally { setBusy(false); if (file.current) file.current.value = ''; }
   };
   const clear = async () => {
@@ -105,7 +105,7 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold cursor-pointer dark:border-slate-700">{t('brand.logo')}</button>
         {current && <button type="button" disabled={busy} onClick={clear}
           className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold cursor-pointer dark:border-slate-700">{t('brand.removeLogo')}</button>}
-        <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={file} type="file" accept={LOGO_ACCEPT} className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
       </div>
     </div>
   );

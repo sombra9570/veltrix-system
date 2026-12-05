@@ -2859,6 +2859,7 @@ const hi: Record<DictKey, string> = {
   "perm.tables.customer.d": "टेबल का ग्राहक लिखें या चुनें (नियमित ग्राहक)।",
   "perm.org.branding": "कंपनी का लोगो और नाम",
   "perm.org.branding.d": "ऐप में दिखने वाला लोगो (दिन और रात) और नाम बदलें।",
+  "photo.heic": "यह ब्राउज़र iPhone की HEIC फ़ोटो नहीं पढ़ सकता। iPhone (Safari) से या PNG/JPG के रूप में अपलोड करें।",
 };
 
 export default hi;

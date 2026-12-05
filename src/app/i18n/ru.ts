@@ -2859,6 +2859,7 @@ const ru: Record<DictKey, string> = {
   "perm.tables.customer.d": "Указать гостя стола (постоянные гости).",
   "perm.org.branding": "Логотип и название компании",
   "perm.org.branding.d": "Менять логотип (день и ночь) и название в приложении.",
+  "photo.heic": "Этот браузер не читает фото HEIC с iPhone. Загрузите с iPhone (Safari) или в PNG/JPG.",
 };
 
 export default ru;
