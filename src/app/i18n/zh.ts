@@ -2878,6 +2878,9 @@ const zh: Record<DictKey, string> = {
   "store.pageBgHint": "覆盖店铺和二维码菜单的整个屏幕。照片上传时会压缩。",
   "sh.prev": "上一页",
   "sh.next": "下一页",
+  "sh.pickProducts": "选择商品",
+  "sh.pickHint": "勾选属于此分类的商品。原在其他分类的商品会移到这里。",
+  "sh.done": "完成",
 };
 
 export default zh;

@@ -2887,6 +2887,9 @@ const es = {
   "store.pageBgHint": "Cubre toda la pantalla de la tienda y del menú QR. La foto se comprime al subirla.",
   "sh.prev": "Anterior",
   "sh.next": "Siguiente",
+  "sh.pickProducts": "Seleccionar productos",
+  "sh.pickHint": "Marque los productos que van en esta categoría. Si un producto estaba en otra, pasa a esta.",
+  "sh.done": "Listo",
 };
 
 export default es;

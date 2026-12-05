@@ -2878,6 +2878,9 @@ const ko: Record<DictKey, string> = {
   "store.pageBgHint": "스토어와 QR 메뉴의 전체 화면을 덮습니다. 사진은 업로드할 때 압축됩니다.",
   "sh.prev": "이전",
   "sh.next": "다음",
+  "sh.pickProducts": "상품 선택",
+  "sh.pickHint": "이 카테고리에 들어갈 상품을 선택하세요. 다른 카테고리의 상품은 이곳으로 옮겨집니다.",
+  "sh.done": "완료",
 };
 
 export default ko;

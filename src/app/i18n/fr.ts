@@ -2878,6 +2878,9 @@ const fr: Record<DictKey, string> = {
   "store.pageBgHint": "Couvre tout l'écran de la boutique et du menu QR. La photo est compressée à l'envoi.",
   "sh.prev": "Précédent",
   "sh.next": "Suivant",
+  "sh.pickProducts": "Choisir des produits",
+  "sh.pickHint": "Cochez les produits de cette catégorie. Un produit d'une autre catégorie passe dans celle-ci.",
+  "sh.done": "Terminé",
 };
 
 export default fr;

@@ -2878,6 +2878,9 @@ const ru: Record<DictKey, string> = {
   "store.pageBgHint": "Занимает весь экран магазина и QR-меню. Фото сжимается при загрузке.",
   "sh.prev": "Назад",
   "sh.next": "Далее",
+  "sh.pickProducts": "Выбрать товары",
+  "sh.pickHint": "Отметьте товары этой категории. Товар из другой категории перейдёт в эту.",
+  "sh.done": "Готово",
 };
 
 export default ru;

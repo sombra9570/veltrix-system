@@ -8,6 +8,7 @@ import { sectionBg, type StoreHeading } from '../../../tienda/headings';
 import { supabase } from '../../../../lib/supabase';
 import { compressImage, extFor, storeImageUrl } from '../../image';
 import { COLOR_GRID } from '../../../store-theme';
+import { Sheet } from '../../sheet';
 
 type Lv = 0 | 1 | 2;
 
@@ -203,5 +204,71 @@ export function BgEditor({ value, label, fileTag, companyId, orgId, busy, onSave
         <button type="button" disabled={busy} onClick={() => save(mode === 'mix' ? `${a},${b}` : a)} className={`${ui.btnPrimary} !py-2 text-sm`}>{t('sh.save')}</button>
       )}
     </div>
+  );
+}
+
+type PickProduct = { id: string; name: string; price: number; in_store: boolean; photo: string | null; active: boolean; description: string | null };
+
+/** Elegir desde una categoría (sección, título o subtítulo) qué productos van dentro de ella */
+export function CategoryProducts({ heading, products, data, fmt, onChanged, flash, errText }: {
+  heading: StoreHeading; products: PickProduct[]; data: HeadingsData; fmt: (n: number) => string;
+  onChanged: () => Promise<void>; flash: (ok: boolean, text: string) => void; errText: (message: string) => string;
+}) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!data.can) return null;
+  const nameOf = (id: string | undefined) => data.headings.find((h) => h.id === id)?.text;
+  const list = products.filter((p) => p.active && (!q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())))
+    .sort((a, b) => Number(data.products[b.id] === heading.id) - Number(data.products[a.id] === heading.id) || a.name.localeCompare(b.name));
+  const flip = async (p: PickProduct) => {
+    const inHere = data.products[p.id] === heading.id;
+    setBusy(p.id);
+    try {
+      // Al ponerlo en la categoría también queda en la tienda
+      if (!inHere && !p.in_store) await rpc('set_product_store', { p_product: p.id, p_in_store: true, p_description: p.description });
+      await rpc('set_product_heading', { p_product: p.id, p_heading: inHere ? null : heading.id });
+      await onChanged();
+    } catch (e) { flash(false, errText((e as Error).message)); } finally { setBusy(null); }
+  };
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="mt-2 rounded-full border border-dashed border-slate-400 px-3 py-1.5 text-xs font-bold cursor-pointer dark:border-slate-600">
+        ➕ {t('sh.pickProducts')}
+      </button>
+      {open && (
+        <Sheet label={heading.text} onClose={() => { setOpen(false); setQ(''); }}>
+          <div className="space-y-3">
+            <div>
+              <h2 className="text-lg font-extrabold">{heading.text}</h2>
+              <p className={`text-xs ${ui.muted}`}>{t('sh.pickHint')}</p>
+            </div>
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('prod.search')} className={ui.input} />
+            <ul className="max-h-[60dvh] divide-y divide-slate-200 overflow-y-auto dark:divide-slate-800">
+              {list.map((p) => {
+                const here = data.products[p.id] === heading.id;
+                const other = !here ? nameOf(data.products[p.id]) : undefined;
+                return (
+                  <li key={p.id}>
+                    <label className="flex cursor-pointer items-center gap-3 py-2.5">
+                      <input type="checkbox" checked={here} disabled={busy === p.id} onChange={() => flip(p)} className="h-5 w-5 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{p.name}</span>
+                        <span className={`block truncate text-xs ${ui.muted}`}>
+                          {Number(p.price) > 0 ? fmt(Number(p.price)) : ''}{other ? `${Number(p.price) > 0 ? ' · ' : ''}${other}` : ''}{!p.photo ? ` · 📷 ${t('store.needsPhoto')}` : ''}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+              {list.length === 0 && <li className={`py-3 text-sm ${ui.muted}`}>{t('prod.empty')}</li>}
+            </ul>
+            <button type="button" onClick={() => { setOpen(false); setQ(''); }} className={`${ui.btnPrimary} w-full`}>{t('sh.done')}</button>
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

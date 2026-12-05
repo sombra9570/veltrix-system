@@ -2878,6 +2878,9 @@ const hi: Record<DictKey, string> = {
   "store.pageBgHint": "स्टोर और QR मेनू की पूरी स्क्रीन को ढकता है। फ़ोटो अपलोड करते समय कंप्रेस होती है।",
   "sh.prev": "पिछला",
   "sh.next": "अगला",
+  "sh.pickProducts": "उत्पाद चुनें",
+  "sh.pickHint": "इस श्रेणी में जाने वाले उत्पाद चुनें। किसी अन्य श्रेणी का उत्पाद इसमें आ जाएगा।",
+  "sh.done": "हो गया",
 };
 
 export default hi;

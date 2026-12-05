@@ -2878,6 +2878,9 @@ const ja: Record<DictKey, string> = {
   "store.pageBgHint": "ストアとQRメニューの画面全体に表示されます。写真はアップロード時に圧縮されます。",
   "sh.prev": "前へ",
   "sh.next": "次へ",
+  "sh.pickProducts": "商品を選択",
+  "sh.pickHint": "このカテゴリーに入れる商品を選びます。別のカテゴリーの商品はこちらに移ります。",
+  "sh.done": "完了",
 };
 
 export default ja;

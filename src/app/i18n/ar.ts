@@ -2878,6 +2878,9 @@ const ar: Record<DictKey, string> = {
   "store.pageBgHint": "يغطي شاشة المتجر وقائمة QR بالكامل. تُضغط الصورة عند رفعها.",
   "sh.prev": "السابق",
   "sh.next": "التالي",
+  "sh.pickProducts": "اختيار المنتجات",
+  "sh.pickHint": "حدد المنتجات التي تدخل في هذه الفئة. المنتج الموجود في فئة أخرى ينتقل إلى هذه.",
+  "sh.done": "تم",
 };
 
 export default ar;

@@ -21,7 +21,7 @@ import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
 import { useRestaurant } from '../../supplies';
 import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
-import { BgEditor, HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
+import { BgEditor, CategoryProducts, HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
 import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../notice';
 const BUCKET = 'store-images';
@@ -443,10 +443,17 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                 return (
                   <>
                     {cv.hasSections && <SectionTabs sections={cv.sections} current={cv.current} onPick={setSecIdx} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} />}
+                    {/* La sección misma también es una categoría: sus productos sueltos van primero */}
+                    {cv.section && headings.data && (
+                      <CategoryProducts heading={cv.section} products={data.products} data={headings.data} fmt={fmt} onChanged={async () => { await headings.reload(); await load(); }} flash={flash} errText={(m) => storeError(m, t)} />
+                    )}
                     {cv.blocks.map((b, bi) => (b.heading || b.items.length > 0) && (
                       <div key={b.heading?.id ?? `rest-${bi}`}>
                         {b.heading && <HeadingTitle h={b.heading} />}
                         <ul className="divide-y divide-slate-200 dark:divide-slate-800">{b.items.map(row)}</ul>
+                        {b.heading && headings.data && (
+                          <CategoryProducts heading={b.heading} products={data.products} data={headings.data} fmt={fmt} onChanged={async () => { await headings.reload(); await load(); }} flash={flash} errText={(m) => storeError(m, t)} />
+                        )}
                       </div>
                     ))}
                   </>
