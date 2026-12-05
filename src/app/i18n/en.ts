@@ -2731,6 +2731,7 @@ const en: Record<DictKey, string> = {
   "rest.releaseBack": "Back",
   "rest.releaseYes": "Yes, free it",
   "rest.released": "Order cancelled. The table is free.",
+  "svc.delivery": "Delivery (home delivery)",
 };
 
 export default en;

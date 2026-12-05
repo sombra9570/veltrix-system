@@ -686,7 +686,8 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
           {products.length === 0 && <li className={`py-2 text-sm ${ui.muted}`}>{t('prod.empty')}</li>}
         </ul>
       </Card>
-      <DeliverySetup branchId={branchId} flash={flash} />
+      {/* Delivery: solo si el administrador lo encendió en Permisos → Servicios */}
+      {svc?.delivery && <DeliverySetup branchId={branchId} flash={flash} />}
       {svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
     </div>
   );

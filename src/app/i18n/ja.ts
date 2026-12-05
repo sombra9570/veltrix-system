@@ -2731,6 +2731,7 @@ const ja: Record<DictKey, string> = {
   "rest.releaseBack": "戻る",
   "rest.releaseYes": "はい、空ける",
   "rest.released": "注文を取り消しました。テーブルは空席です。",
+  "svc.delivery": "デリバリー（宅配）",
 };
 
 export default ja;

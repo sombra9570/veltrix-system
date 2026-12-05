@@ -2731,6 +2731,7 @@ const ru: Record<DictKey, string> = {
   "rest.releaseBack": "Назад",
   "rest.releaseYes": "Да, освободить",
   "rest.released": "Заказ отменён. Стол свободен.",
+  "svc.delivery": "Доставка на дом",
 };
 
 export default ru;

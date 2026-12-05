@@ -2731,6 +2731,7 @@ const ko: Record<DictKey, string> = {
   "rest.releaseBack": "뒤로",
   "rest.releaseYes": "예, 비우기",
   "rest.released": "주문이 취소되었습니다. 테이블이 비었습니다.",
+  "svc.delivery": "배달",
 };
 
 export default ko;

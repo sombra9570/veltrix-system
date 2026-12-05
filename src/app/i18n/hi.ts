@@ -2731,6 +2731,7 @@ const hi: Record<DictKey, string> = {
   "rest.releaseBack": "वापस",
   "rest.releaseYes": "हाँ, खाली करें",
   "rest.released": "ऑर्डर रद्द। टेबल खाली है।",
+  "svc.delivery": "होम डिलीवरी",
 };
 
 export default hi;

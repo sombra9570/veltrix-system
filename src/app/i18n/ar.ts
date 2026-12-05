@@ -2731,6 +2731,7 @@ const ar: Record<DictKey, string> = {
   "rest.releaseBack": "رجوع",
   "rest.releaseYes": "نعم، أخلِها",
   "rest.released": "أُلغي الطلب. الطاولة متاحة.",
+  "svc.delivery": "التوصيل إلى المنزل",
 };
 
 export default ar;

@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../lib/supabase';
 
 /** Servicios del restaurante que enciende o apaga el administrador (Permisos → Servicios) */
-export type Services = { tips: boolean; reservations: boolean; split: boolean; qr_menu: boolean; mods: boolean; tickets: boolean };
-export const SERVICE_KEYS: (keyof Services)[] = ['qr_menu', 'tickets', 'tips', 'reservations', 'split', 'mods'];
+export type Services = { tips: boolean; reservations: boolean; split: boolean; qr_menu: boolean; mods: boolean; tickets: boolean; delivery: boolean };
+export const SERVICE_KEYS: (keyof Services)[] = ['qr_menu', 'tickets', 'tips', 'reservations', 'split', 'mods', 'delivery'];
 
 const subs = new Set<(s: Services) => void>();
 let cache: Services | null = null;

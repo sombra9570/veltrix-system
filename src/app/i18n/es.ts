@@ -2740,6 +2740,7 @@ const es = {
   "rest.releaseBack": "Volver",
   "rest.releaseYes": "Sí, liberar",
   "rest.released": "Pedido cancelado. La mesa quedó libre.",
+  "svc.delivery": "Delivery (envíos a domicilio)",
 };
 
 export default es;

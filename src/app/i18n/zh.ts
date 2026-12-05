@@ -2731,6 +2731,7 @@ const zh: Record<DictKey, string> = {
   "rest.releaseBack": "返回",
   "rest.releaseYes": "是，释放",
   "rest.released": "订单已取消，餐桌已空闲。",
+  "svc.delivery": "外卖配送",
 };
 
 export default zh;
