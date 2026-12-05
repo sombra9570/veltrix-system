@@ -124,6 +124,8 @@ begin
   insert into t_res values ('cocina: vuelve a activar el plato', e = '' and not (select sold_out from products where id = plato), e);
 
   -- Cerrar la cuenta y cobrar en caja
+  perform pg_temp.as_user(ow);
+  perform set_org_service(o, 'tips', true); -- propinas: servicio que enciende el administrador
   perform pg_temp.as_user(w1);
   e := pg_temp.try(format('select close_table(%L, 0, 10)', o1));
   insert into t_res values ('mozo: NO aplica descuento (apagado por defecto)', e like '%PERM_DENIED%', e);
