@@ -6,7 +6,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
-import { useOrgCredit } from '../../org-credit';
+import { useOrgCredit, publishCredit } from '../../org-credit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../org-services';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
@@ -112,7 +112,7 @@ export default function PermissionsPage() {
   };
   const setOrgCredit = async (v: boolean) => {
     setBusy(true); setErr('');
-    try { setCredit(await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v })); }
+    try { const on = await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v }); setCredit(on); publishCredit(on); }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };

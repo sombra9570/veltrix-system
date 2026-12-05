@@ -9,6 +9,7 @@ import { Spinner, NoAccess } from '../spinner';
 export { Spinner, NoAccess };
 import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
+import { useOrgCredit } from './org-credit';
 
 type Ctx = { userId: string; userName: string; modules: string[] | null };
 const StaffContext = createContext<Ctx | null>(null);
@@ -38,6 +39,8 @@ export function StaffProvider({
   const [suppliesOk, setSuppliesOk] = useState(false);
   // Delivery aparece solo si hay delivery encendido y el administrador le dio "ver el panel de Delivery"
   const [deliveryOk, setDeliveryOk] = useState(false);
+  // Clientes y créditos: solo si el negocio vende a crédito
+  const usesCredit = useOrgCredit();
   const uid = session?.userId;
   const cid = session?.companyId;
   // Gerente de cobranza en calle: la gestión que el administrador le permitió (se abre en el panel del administrador)
@@ -113,7 +116,7 @@ export function StaffProvider({
     ...(mgr['perms.manage'] ? [{ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' } as NavItem] : []),
   ];
   const backToOwner: NavItem[] = session.role === 'owner' ? [{ href: '/dashboard/owner', icon: '🏠', label: 'role.owner' } as NavItem] : [];
-  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.delivery || deliveryOk)
+  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.delivery || deliveryOk).filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
     .map((n) => (n.href.endsWith('/inventario') && modules && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as DictKey } : n))
     // Cada rol ve solo lo de su rubro. Supervisor de cobranza en calle: únicamente sus rutas, reportes, mensajes y ajustes
     // (lista cerrada, no de exclusión: así nada de otros rubros se cuela, ni siquiera mientras carga el rubro).

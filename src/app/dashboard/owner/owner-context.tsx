@@ -8,6 +8,7 @@ import { AppShell, NavItem, navHas } from '../shell';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Spinner } from '../../spinner';
+import { useOrgCredit } from '../org-credit';
 
 export type Overview = {
   org: {
@@ -161,6 +162,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
   const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
+  // Clientes y créditos: solo si el negocio vende a crédito (se enciende en Permisos)
+  const usesCredit = useOrgCredit();
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [routes, setRoutes] = useState<{ id: string; name: string }[]>([]);
@@ -322,6 +325,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           .filter((n) => !n.href.endsWith('/supervisores') || cobranza)
           .filter((n) => !n.href.endsWith('/tienda') || storeEnabled)
           .filter((n) => !n.href.endsWith('/entregas') || deliveryOn)
+          .filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
           .map((n) => (n.href.endsWith('/rutas') ? { ...n, children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) }
             : n.href.endsWith('/supervisores') ? { ...n, children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) } : n))
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))
