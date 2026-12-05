@@ -2791,6 +2791,20 @@ const ar: Record<DictKey, string> = {
   "por.save": "حفظ",
   "por.saved": "تم حفظ المتاح: {name}.",
   "por.left": "متبقٍ {n}",
+  "nav.delivery": "التوصيل",
+  "dl.panelSub": "الطلبات الواردة والتوصيلات الجارية ونقد المندوبين.",
+  "dl.panelNone": "لا توجد فروع بتوصيل مفعّل أو لا تملك صلاحية العرض.",
+  "perm.delivery.view": "عرض لوحة التوصيل",
+  "perm.delivery.view.d": "رؤية التوصيلات الجارية والمكتملة.",
+  "perm.delivery.accept": "قبول طلبات التوصيل",
+  "perm.delivery.accept.d": "قبول أو رفض طلبات التوصيل الواردة.",
+  "perm.delivery.assign": "تعيين المندوب",
+  "perm.delivery.assign.d": "إسناد الطلب لمندوب وتسجيل الخروج والتسليم.",
+  "perm.delivery.cash": "استلام نقد المندوبين",
+  "perm.delivery.cash.d": "استلام وعدّ النقد الذي حصّله المندوبون.",
+  "rest.kindLabel": "نوع الطلب",
+  "rest.forTable": "للطاولة",
+  "rest.toGo": "سفري",
 };
 
 export default ar;

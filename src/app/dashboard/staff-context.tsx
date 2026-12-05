@@ -36,6 +36,8 @@ export function StaffProvider({
   const [aiOk, setAiOk] = useState(false);
   // Insumos aparece solo si el administrador le dio "ver insumos" en su sucursal
   const [suppliesOk, setSuppliesOk] = useState(false);
+  // Delivery aparece solo si hay delivery encendido y el administrador le dio "ver el panel de Delivery"
+  const [deliveryOk, setDeliveryOk] = useState(false);
   const uid = session?.userId;
   const cid = session?.companyId;
   // Gerente de cobranza en calle: la gestión que el administrador le permitió (se abre en el panel del administrador)
@@ -65,6 +67,7 @@ export function StaffProvider({
   useEffect(() => {
     if (!uid) return;
     rpc<boolean>('my_supplies_access').then((b) => setSuppliesOk(!!b)).catch(() => setSuppliesOk(false));
+    rpc<boolean>('my_delivery_access').then((b) => setDeliveryOk(!!b)).catch(() => setDeliveryOk(false));
   }, [uid]);
   useEffect(() => {
     if (!uid) return;
@@ -110,7 +113,7 @@ export function StaffProvider({
     ...(mgr['perms.manage'] ? [{ href: '/dashboard/owner/permisos', icon: '🔐', label: 'nav.permissions', group: 'nav.g.team' } as NavItem] : []),
   ];
   const backToOwner: NavItem[] = session.role === 'owner' ? [{ href: '/dashboard/owner', icon: '🏠', label: 'role.owner' } as NavItem] : [];
-  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk)
+  const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.delivery || deliveryOk)
     .map((n) => (n.href.endsWith('/inventario') && modules && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as DictKey } : n))
     // Cada rol ve solo lo de su rubro. Supervisor de cobranza en calle: únicamente sus rutas, reportes, mensajes y ajustes
     // (lista cerrada, no de exclusión: así nada de otros rubros se cuela, ni siquiera mientras carga el rubro).

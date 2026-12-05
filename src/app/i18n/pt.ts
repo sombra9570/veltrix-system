@@ -2791,6 +2791,20 @@ const pt: Record<DictKey, string> = {
   "por.save": "Salvar",
   "por.saved": "Disponíveis salvos: {name}.",
   "por.left": "Restam {n}",
+  "nav.delivery": "Delivery",
+  "dl.panelSub": "Pedidos que chegam, entregas em andamento e dinheiro dos entregadores.",
+  "dl.panelNone": "Nenhuma filial com delivery ativado ou sem permissão para vê-lo.",
+  "perm.delivery.view": "Ver o painel de Delivery",
+  "perm.delivery.view.d": "Ver as entregas em andamento e as concluídas.",
+  "perm.delivery.accept": "Aceitar pedidos de delivery",
+  "perm.delivery.accept.d": "Aceitar ou recusar os pedidos de delivery que chegam.",
+  "perm.delivery.assign": "Atribuir entregador",
+  "perm.delivery.assign.d": "Atribuir o pedido a um entregador e marcar a saída e a entrega.",
+  "perm.delivery.cash": "Receber dinheiro dos entregadores",
+  "perm.delivery.cash.d": "Receber e contar o dinheiro que os entregadores cobraram.",
+  "rest.kindLabel": "Tipo de pedido",
+  "rest.forTable": "Para mesa",
+  "rest.toGo": "Para viagem",
 };
 
 export default pt;

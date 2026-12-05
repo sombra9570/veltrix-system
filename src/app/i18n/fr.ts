@@ -2791,6 +2791,20 @@ const fr: Record<DictKey, string> = {
   "por.save": "Enregistrer",
   "por.saved": "Disponibilité enregistrée : {name}.",
   "por.left": "Reste {n}",
+  "nav.delivery": "Livraison",
+  "dl.panelSub": "Commandes reçues, livraisons en cours et espèces des livreurs.",
+  "dl.panelNone": "Aucune succursale avec livraison activée, ou pas d'autorisation.",
+  "perm.delivery.view": "Voir le panneau Livraison",
+  "perm.delivery.view.d": "Voir les livraisons en cours et terminées.",
+  "perm.delivery.accept": "Accepter les commandes à livrer",
+  "perm.delivery.accept.d": "Accepter ou refuser les commandes reçues.",
+  "perm.delivery.assign": "Attribuer un livreur",
+  "perm.delivery.assign.d": "Attribuer la commande à un livreur et marquer départ et livraison.",
+  "perm.delivery.cash": "Recevoir les espèces des livreurs",
+  "perm.delivery.cash.d": "Recevoir et compter les espèces encaissées par les livreurs.",
+  "rest.kindLabel": "Type de commande",
+  "rest.forTable": "Sur place",
+  "rest.toGo": "À emporter",
 };
 
 export default fr;

@@ -2791,6 +2791,20 @@ const zh: Record<DictKey, string> = {
   "por.save": "保存",
   "por.saved": "已保存可售份数：{name}。",
   "por.left": "剩 {n} 份",
+  "nav.delivery": "外卖配送",
+  "dl.panelSub": "新订单、配送中及骑手的现金。",
+  "dl.panelNone": "没有开启配送的分店，或您无权查看。",
+  "perm.delivery.view": "查看配送面板",
+  "perm.delivery.view.d": "查看进行中和已完成的配送。",
+  "perm.delivery.accept": "接受配送订单",
+  "perm.delivery.accept.d": "接受或拒绝新的配送订单。",
+  "perm.delivery.assign": "指派骑手",
+  "perm.delivery.assign.d": "把订单分配给骑手并标记出发与送达。",
+  "perm.delivery.cash": "接收骑手现金",
+  "perm.delivery.cash.d": "接收并清点骑手收取的现金。",
+  "rest.kindLabel": "订单类型",
+  "rest.forTable": "堂食",
+  "rest.toGo": "外带",
 };
 
 export default zh;

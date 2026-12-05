@@ -2800,6 +2800,20 @@ const es = {
   "por.save": "Guardar",
   "por.saved": "Disponibles guardados: {name}.",
   "por.left": "Quedan {n}",
+  "nav.delivery": "Delivery",
+  "dl.panelSub": "Pedidos que llegan, entregas en curso y efectivo de los repartidores.",
+  "dl.panelNone": "No hay sucursales con delivery encendido o no tiene permiso para verlo.",
+  "perm.delivery.view": "Ver el panel de Delivery",
+  "perm.delivery.view.d": "Ver las entregas en curso y las entregadas.",
+  "perm.delivery.accept": "Aceptar pedidos de delivery",
+  "perm.delivery.accept.d": "Aceptar o rechazar los pedidos de delivery que llegan.",
+  "perm.delivery.assign": "Asignar repartidor",
+  "perm.delivery.assign.d": "Asignar el pedido a un repartidor y marcar la salida y la entrega.",
+  "perm.delivery.cash": "Recibir efectivo de repartidores",
+  "perm.delivery.cash.d": "Recibir y contar el efectivo que cobraron los repartidores.",
+  "rest.kindLabel": "Tipo de pedido",
+  "rest.forTable": "Para mesa",
+  "rest.toGo": "Para llevar",
 };
 
 export default es;

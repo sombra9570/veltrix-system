@@ -11,7 +11,7 @@ import { QrRequests, TableQrCard } from './table-qr';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
 import { ReservationsPanel } from './reservations';
 import { useOrgServices } from './org-services';
-import { DeliveryRequests, DeliveryBoard, DeliverySetup, CashReceive, CourierBoard } from './delivery';
+import { DeliverySetup } from './delivery';
 import { useLive } from './live';
 import { SkuTag } from './sku-tag';
 import { IconClose } from '../icons';
@@ -78,13 +78,6 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setPerms(p ?? {})).catch(() => setPerms({}));
   }, [branchId]);
   const branch = branches?.find((b) => b.id === branchId);
-  // El delivery se muestra solo si está encendido en la sucursal (se enciende en ⚙️ Configurar)
-  const [deliveryOn, setDeliveryOn] = useState(false);
-  useEffect(() => {
-    if (!branchId) return;
-    supabase.from('branches').select('delivery_enabled').eq('id', branchId).maybeSingle()
-      .then(({ data }) => setDeliveryOn(!!data?.delivery_enabled));
-  }, [branchId, setup]);
   const fmt = (n: number) => money(Number(n), branch?.currency ?? 'USD', lang);
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
@@ -169,10 +162,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
       {manage && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} />}
 
       {svc?.qr_menu && <QrRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
-      {deliveryOn && <DeliveryRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
-      {deliveryOn && <DeliveryBoard branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} />}
-      {deliveryOn && <CashReceive branchId={branchId} currency={branch?.currency ?? 'USD'} flash={flash} onChanged={loadBoard} />}
-      {manage && deliveryOn && <CourierBoard branchId={branchId} orgId="" currency={branch?.currency ?? 'USD'} flash={flash} manager />}
+      {/* El delivery tiene su propio panel (menú 🛵 Delivery) */}
 
       {tables.filter((x) => x.active).length === 0 && !setup && (
         <Card><p className={`text-sm ${ui.muted}`}>{manage ? t('rest.noTablesOwner') : t('rest.noTables')}</p></Card>
@@ -713,6 +703,8 @@ export function KitchenScreen() {
     try { const v = localStorage.getItem('vx_station'); return v === 'cocina' || v === 'bar' ? v : 'all'; } catch { return 'all'; }
   });
   const pickStation = (v: 'all' | 'cocina' | 'bar') => { setStation(v); try { localStorage.setItem('vx_station', v); } catch { /* */ } };
+  // Pedidos para mesa o para llevar (mostrador, tienda y delivery)
+  const [kind, setKind] = useState<'all' | 'table' | 'togo'>('all');
 
   useEffect(() => {
     // Dueño/supervisor: sus sucursales de venta. Cocina: las de su membresía (no vende).
@@ -776,9 +768,12 @@ export function KitchenScreen() {
   const groups = useMemo(() => {
     const m = new Map<string, KItem[]>();
     items.filter((i) => station === 'all' || !hasBar || i.station === station)
+      .filter((i) => kind === 'all' || (kind === 'table') === (i.order_type === 'dine_in'))
       .forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i]));
     return Array.from(m.values());
-  }, [items, station, hasBar]);
+  }, [items, station, hasBar, kind]);
+  const nTable = new Set(items.filter((i) => i.order_type === 'dine_in').map((i) => i.order_id)).size;
+  const nTogo = new Set(items.filter((i) => i.order_type !== 'dine_in').map((i) => i.order_id)).size;
 
   if (branches === null) return <Loading />;
 
@@ -797,6 +792,14 @@ export function KitchenScreen() {
           )}
           {canSoldOut && <button type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} className={`${ui.btnGhost} max-sm:w-full`}>🚫 {t('rest.soldOutTitle')}{menu && menu.some((x) => x.sold_out) ? ` (${menu.filter((x) => x.sold_out).length})` : ''}</button>}
         </div>
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:max-w-md" role="group" aria-label={t('rest.kindLabel')}>
+        {(['all', 'table', 'togo'] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}
+            className={`rounded-xl px-2 py-2 text-sm font-bold cursor-pointer ${kind === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+            {v === 'all' ? t('rest.st.all') : v === 'table' ? `🍽️ ${t('rest.forTable')} (${nTable})` : `🥡 ${t('rest.toGo')} (${nTogo})`}
+          </button>
+        ))}
       </div>
       {(hasBar || station !== 'all') && (
         <div className="grid grid-cols-3 gap-2 sm:max-w-md">

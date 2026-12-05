@@ -2791,6 +2791,20 @@ const ja: Record<DictKey, string> = {
   "por.save": "保存",
   "por.saved": "提供数を保存：{name}。",
   "por.left": "残り {n}",
+  "nav.delivery": "デリバリー",
+  "dl.panelSub": "届いた注文、配達中の注文、配達員の現金。",
+  "dl.panelNone": "デリバリーが有効な支店がないか、権限がありません。",
+  "perm.delivery.view": "デリバリー画面を見る",
+  "perm.delivery.view.d": "配達中と配達済みの注文を見る。",
+  "perm.delivery.accept": "デリバリー注文を受ける",
+  "perm.delivery.accept.d": "届いたデリバリー注文を受けるか断る。",
+  "perm.delivery.assign": "配達員を割り当てる",
+  "perm.delivery.assign.d": "注文を配達員に割り当て、出発と配達を記録する。",
+  "perm.delivery.cash": "配達員の現金を受け取る",
+  "perm.delivery.cash.d": "配達員が集金した現金を受け取り数える。",
+  "rest.kindLabel": "注文の種類",
+  "rest.forTable": "店内",
+  "rest.toGo": "持ち帰り",
 };
 
 export default ja;

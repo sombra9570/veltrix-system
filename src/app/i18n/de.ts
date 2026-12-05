@@ -2791,6 +2791,20 @@ const de: Record<DictKey, string> = {
   "por.save": "Speichern",
   "por.saved": "Verfügbarkeit gespeichert: {name}.",
   "por.left": "Noch {n}",
+  "nav.delivery": "Lieferung",
+  "dl.panelSub": "Eingehende Bestellungen, laufende Lieferungen und Bargeld der Fahrer.",
+  "dl.panelNone": "Keine Filiale mit Lieferung oder keine Berechtigung.",
+  "perm.delivery.view": "Lieferungs-Bereich ansehen",
+  "perm.delivery.view.d": "Laufende und erledigte Lieferungen sehen.",
+  "perm.delivery.accept": "Lieferbestellungen annehmen",
+  "perm.delivery.accept.d": "Eingehende Bestellungen annehmen oder ablehnen.",
+  "perm.delivery.assign": "Fahrer zuweisen",
+  "perm.delivery.assign.d": "Bestellung einem Fahrer zuweisen und Abfahrt/Lieferung markieren.",
+  "perm.delivery.cash": "Bargeld der Fahrer annehmen",
+  "perm.delivery.cash.d": "Vom Fahrer kassiertes Bargeld annehmen und zählen.",
+  "rest.kindLabel": "Bestellart",
+  "rest.forTable": "Am Tisch",
+  "rest.toGo": "Zum Mitnehmen",
 };
 
 export default de;

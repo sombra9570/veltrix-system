@@ -2791,6 +2791,20 @@ const en: Record<DictKey, string> = {
   "por.save": "Save",
   "por.saved": "Availability saved: {name}.",
   "por.left": "{n} left",
+  "nav.delivery": "Delivery",
+  "dl.panelSub": "Incoming orders, deliveries in progress and drivers' cash.",
+  "dl.panelNone": "No branch has delivery turned on, or you don't have permission to see it.",
+  "perm.delivery.view": "View the Delivery panel",
+  "perm.delivery.view.d": "See deliveries in progress and completed.",
+  "perm.delivery.accept": "Accept delivery orders",
+  "perm.delivery.accept.d": "Accept or reject incoming delivery orders.",
+  "perm.delivery.assign": "Assign driver",
+  "perm.delivery.assign.d": "Assign the order to a driver and mark departure and delivery.",
+  "perm.delivery.cash": "Receive drivers' cash",
+  "perm.delivery.cash.d": "Receive and count the cash collected by drivers.",
+  "rest.kindLabel": "Order type",
+  "rest.forTable": "For tables",
+  "rest.toGo": "To go",
 };
 
 export default en;

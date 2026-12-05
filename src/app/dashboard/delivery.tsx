@@ -101,7 +101,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
 }
 
 /** Entregas en curso: el repartidor toma un pedido, lo entrega y ve cuánto debe cobrar. */
-export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, driver = false }: { branchId: string; currency: string; flash: Flash; showEmpty?: boolean; driver?: boolean }) {
+export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, driver = false, readOnly = false }: { branchId: string; currency: string; flash: Flash; showEmpty?: boolean; driver?: boolean; readOnly?: boolean }) {
   const { t, lang } = useT();
   const [tab, setTab] = useState<'live' | 'done'>('live');
   const [list, setList] = useState<Del[]>([]);
@@ -118,7 +118,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
   }, [branchId, tab]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    if (!branchId) return;
+    if (!branchId || readOnly) return;
     rpc<{ id: string; name: string }[]>('delivery_drivers', { p_branch: branchId }).then((d) => setDrivers(d ?? [])).catch(() => setDrivers(null));
   }, [branchId]);
   useSync(load, 0);
@@ -199,16 +199,16 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
                 <p className="mt-1 text-sm font-extrabold">{due > 0 ? `💵 ${t('dl.collect')}: ${fmt(due)}` : o.cash_mode !== 'none' && Number(o.total) - Number(o.paid) <= 0 ? `✅ ${t('dl.paid')}` : ''}</p>
               )}
               <p className={`text-xs ${ui.muted}`}>{shortTime(o.at, lang)}{o.eta_min ? ` · ~${o.eta_min} min` : ''}{o.driver ? ` · 🛵 ${o.driver}` : ''}</p>
-              {o.status === 'pending' && drivers && drivers.length > 0 && (
+              {!readOnly && o.status === 'pending' && drivers && drivers.length > 0 && (
                 <select defaultValue="" disabled={busy === o.id} onChange={(e) => { if (e.target.value) assign(o, e.target.value); }} className={`${ui.input} mt-2 !py-2 text-sm`}>
                   <option value="">{t('dl.assignTo')}</option>
                   {drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                 </select>
               )}
-              {o.status === 'pending' && (
+              {!readOnly && o.status === 'pending' && (
                 <button type="button" disabled={busy === o.id} onClick={() => setStatus(o, 'dispatched')} className={`${ui.btnPrimary} mt-2 w-full !py-2 text-sm`}>🛵 {t('dl.take')}</button>
               )}
-              {o.status === 'dispatched' && (
+              {!readOnly && o.status === 'dispatched' && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button type="button" disabled={busy === o.id} onClick={() => setStatus(o, 'delivered')} className={`${ui.btnPrimary} !py-2 text-sm`}>✅ {t('dl.delivered')}</button>
                   <button type="button" disabled={busy === o.id} onClick={() => setStatus(o, 'failed')} className={`${ui.btnGhost} !py-2 text-sm`}>❌ {t('dl.failed')}</button>
@@ -361,7 +361,7 @@ export function DeliveryScreen() {
   );
 }
 
-/** Caja / recepción: recibe el efectivo que declararon los repartidores. */
+/** Caja / recepción: pedidos del menú QR de las mesas (el delivery tiene su propio panel). */
 export function CashReceive({ branchId, currency, flash, onChanged }: { branchId: string; currency: string; flash: Flash; onChanged?: () => void }) {
   const { t, lang } = useT();
   type Row = { order_id: string; amount: number; at: string; driver: string | null; address: string };
@@ -417,8 +417,6 @@ export function RestaurantInbox() {
       {branches.map((b) => (
         <div key={b.id} className="space-y-3" aria-label={`${t('dl.board')} ${b.name}`}>
           <QrRequests branchId={b.id} currency={b.currency} onChanged={() => {}} flash={flash} />
-          {b.enabled && <DeliveryRequests branchId={b.id} currency={b.currency} flash={flash} />}
-          <CashReceive branchId={b.id} currency={b.currency} flash={flash} />
         </div>
       ))}
     </div>
@@ -575,5 +573,47 @@ export function CourierBoard({ branchId, orgId, currency, flash, manager = false
         ))}
       </ul>
     </Card>
+  );
+}
+
+type PBr = { id: string; name: string; company: string; currency: string; org_id: string; can: { accept: boolean; assign: boolean; cash: boolean } };
+
+/** Panel de Delivery: pedidos que llegan, entregas en curso y efectivo de los repartidores.
+ *  Lo ve el administrador y quien él autorice (cada acción con su permiso). */
+export function DeliveryPanel() {
+  const { t } = useT();
+  const [branches, setBranches] = useState<PBr[] | null>(null);
+  const [branchId, setBranchId] = useState('');
+  const [msg, setMsg] = useNotice();
+  useEffect(() => {
+    rpc<PBr[]>('my_delivery_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
+  }, []);
+  const flash: Flash = (ok, text) => { setMsg({ ok, text }); if (!ok) setTimeout(() => setMsg(null), 6000); };
+  const br = branches?.find((b) => b.id === branchId);
+  if (branches === null) return <Loading />;
+  if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('dl.panelNone')}</p></Card>;
+  const cur = br?.currency ?? 'USD';
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-xl font-extrabold sm:text-2xl">🛵 {t('nav.delivery')}</h1>
+        <p className={`text-sm ${ui.muted}`}>{t('dl.panelSub')}</p>
+      </div>
+      {branches.length > 1 && (
+        <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${ui.input} max-w-sm`} aria-label={t('nav.branches')}>
+          {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
+        </select>
+      )}
+      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      {br && (
+        <div key={br.id} className="space-y-4">
+          {br.can.accept && <DeliveryRequests branchId={br.id} currency={cur} flash={flash} />}
+          <DeliveryBoard branchId={br.id} currency={cur} flash={flash} showEmpty readOnly={!br.can.assign} />
+          {br.can.cash && <CashReceive branchId={br.id} currency={cur} flash={flash} />}
+          {br.can.assign && <CourierBoard branchId={br.id} orgId={br.org_id} currency={cur} flash={flash} manager />}
+          {br.can.assign && <DriverReport branchId={br.id} currency={cur} />}
+        </div>
+      )}
+    </div>
   );
 }

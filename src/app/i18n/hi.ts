@@ -2791,6 +2791,20 @@ const hi: Record<DictKey, string> = {
   "por.save": "सहेजें",
   "por.saved": "उपलब्धता सहेजी: {name}।",
   "por.left": "{n} बचे",
+  "nav.delivery": "डिलीवरी",
+  "dl.panelSub": "आने वाले ऑर्डर, चल रही डिलीवरी और डिलीवरी कर्मियों की नकदी।",
+  "dl.panelNone": "किसी शाखा में डिलीवरी चालू नहीं है या देखने की अनुमति नहीं।",
+  "perm.delivery.view": "डिलीवरी पैनल देखें",
+  "perm.delivery.view.d": "चल रही और पूरी डिलीवरी देखें।",
+  "perm.delivery.accept": "डिलीवरी ऑर्डर स्वीकार करें",
+  "perm.delivery.accept.d": "आने वाले डिलीवरी ऑर्डर स्वीकार या अस्वीकार करें।",
+  "perm.delivery.assign": "डिलीवरी कर्मी सौंपें",
+  "perm.delivery.assign.d": "ऑर्डर डिलीवरी कर्मी को सौंपें और रवाना/डिलीवर दर्ज करें।",
+  "perm.delivery.cash": "डिलीवरी कर्मियों से नकद लें",
+  "perm.delivery.cash.d": "डिलीवरी कर्मियों द्वारा ली गई नकदी लें और गिनें।",
+  "rest.kindLabel": "ऑर्डर का प्रकार",
+  "rest.forTable": "टेबल के लिए",
+  "rest.toGo": "पैक करके",
 };
 
 export default hi;

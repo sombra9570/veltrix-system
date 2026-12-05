@@ -1,6 +1,6 @@
 'use client';
-import { DeliveryScreen } from '../../delivery';
+import { DeliveryPanel } from '../../delivery';
 
 export default function OwnerDeliveryPage() {
-  return <DeliveryScreen />;
+  return <DeliveryPanel />;
 }

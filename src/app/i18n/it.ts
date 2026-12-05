@@ -2791,6 +2791,20 @@ const it: Record<DictKey, string> = {
   "por.save": "Salva",
   "por.saved": "Disponibilità salvata: {name}.",
   "por.left": "Rimasti {n}",
+  "nav.delivery": "Consegne",
+  "dl.panelSub": "Ordini in arrivo, consegne in corso e contanti dei fattorini.",
+  "dl.panelNone": "Nessuna filiale con consegne attive o senza permesso.",
+  "perm.delivery.view": "Vedere il pannello Consegne",
+  "perm.delivery.view.d": "Vedere le consegne in corso e completate.",
+  "perm.delivery.accept": "Accettare ordini a domicilio",
+  "perm.delivery.accept.d": "Accettare o rifiutare gli ordini in arrivo.",
+  "perm.delivery.assign": "Assegnare il fattorino",
+  "perm.delivery.assign.d": "Assegnare l'ordine a un fattorino e segnare partenza e consegna.",
+  "perm.delivery.cash": "Ricevere contanti dai fattorini",
+  "perm.delivery.cash.d": "Ricevere e contare i contanti incassati dai fattorini.",
+  "rest.kindLabel": "Tipo di ordine",
+  "rest.forTable": "Al tavolo",
+  "rest.toGo": "Da asporto",
 };
 
 export default it;

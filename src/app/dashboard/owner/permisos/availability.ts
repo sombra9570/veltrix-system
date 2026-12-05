@@ -11,7 +11,7 @@ export function keyAvailable(key: string, modules: string[]): boolean {
   if (/^(loans|routes|collector|payments\.record)/.test(key)) return modules.includes('field_collection');
   // Retiros de caja: solo en rubros con caja (en microfinanzas y cobranza en calle todo egreso es un gasto)
   if (key === 'cash.withdraw') return modules.some((m) => ['retail', 'distribution', 'restaurant', 'workshop'].includes(m));
-  if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');
+  if (/^(tables|kitchen|supplies|delivery)\./.test(key)) return modules.includes('restaurant');
   if (/^workshop\./.test(key)) return modules.includes('workshop');
   if (/^(inv|products)\./.test(key) && key !== 'products.see_code') return modules.includes('inventory');
   return true;

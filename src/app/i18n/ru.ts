@@ -2791,6 +2791,20 @@ const ru: Record<DictKey, string> = {
   "por.save": "Сохранить",
   "por.saved": "Доступность сохранена: {name}.",
   "por.left": "Осталось {n}",
+  "nav.delivery": "Доставка",
+  "dl.panelSub": "Входящие заказы, доставки в пути и наличные курьеров.",
+  "dl.panelNone": "Нет филиалов с доставкой или нет доступа.",
+  "perm.delivery.view": "Видеть панель доставки",
+  "perm.delivery.view.d": "Видеть текущие и выполненные доставки.",
+  "perm.delivery.accept": "Принимать заказы на доставку",
+  "perm.delivery.accept.d": "Принимать или отклонять входящие заказы.",
+  "perm.delivery.assign": "Назначать курьера",
+  "perm.delivery.assign.d": "Назначать заказ курьеру и отмечать выезд и доставку.",
+  "perm.delivery.cash": "Принимать наличные курьеров",
+  "perm.delivery.cash.d": "Принимать и пересчитывать наличные от курьеров.",
+  "rest.kindLabel": "Тип заказа",
+  "rest.forTable": "В зал",
+  "rest.toGo": "С собой",
 };
 
 export default ru;

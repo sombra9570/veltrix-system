@@ -2791,6 +2791,20 @@ const ko: Record<DictKey, string> = {
   "por.save": "저장",
   "por.saved": "수량 저장됨: {name}.",
   "por.left": "{n}개 남음",
+  "nav.delivery": "배달",
+  "dl.panelSub": "들어온 주문, 배달 중인 주문, 배달원의 현금.",
+  "dl.panelNone": "배달이 켜진 지점이 없거나 볼 권한이 없습니다.",
+  "perm.delivery.view": "배달 패널 보기",
+  "perm.delivery.view.d": "진행 중·완료된 배달 보기.",
+  "perm.delivery.accept": "배달 주문 수락",
+  "perm.delivery.accept.d": "들어온 배달 주문 수락 또는 거절.",
+  "perm.delivery.assign": "배달원 배정",
+  "perm.delivery.assign.d": "주문을 배달원에게 배정하고 출발·완료 표시.",
+  "perm.delivery.cash": "배달원 현금 받기",
+  "perm.delivery.cash.d": "배달원이 받은 현금을 받고 세기.",
+  "rest.kindLabel": "주문 유형",
+  "rest.forTable": "매장",
+  "rest.toGo": "포장",
 };
 
 export default ko;
