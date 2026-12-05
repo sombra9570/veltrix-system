@@ -796,7 +796,7 @@ export function KitchenScreen() {
       <div className="grid grid-cols-3 gap-2 sm:max-w-md" role="group" aria-label={t('rest.kindLabel')}>
         {(['all', 'table', 'togo'] as const).map((v) => (
           <button key={v} type="button" aria-pressed={kind === v} onClick={() => setKind(v)}
-            className={`rounded-xl px-2 py-2 text-sm font-bold cursor-pointer ${kind === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+            className={`rounded-xl px-1.5 py-2 text-xs font-bold leading-tight cursor-pointer sm:text-sm ${kind === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
             {v === 'all' ? t('rest.st.all') : v === 'table' ? `🍽️ ${t('rest.forTable')} (${nTable})` : `🥡 ${t('rest.toGo')} (${nTogo})`}
           </button>
         ))}
