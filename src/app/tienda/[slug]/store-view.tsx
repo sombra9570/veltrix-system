@@ -11,10 +11,10 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
-import { cartaView, HeadingTitle, sectionBg, SectionTabs, type StoreHeading } from '../headings';
+import { BookNav, cartaView, HeadingTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean };
+type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
 
@@ -198,10 +198,14 @@ export function StoreView({ slug }: { slug: string }) {
       </header>
 
       {/* Catálogo: con secciones se ve como una carta, una pantalla por sección con su propio fondo */}
-      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); const bg = cv.hasSections ? sectionBg(cv.section?.bg, storeImageUrl) : null; return (
-      <div style={bg?.style} className="min-h-[60dvh]">
-      <section className="mx-auto max-w-6xl px-4 py-5">
-        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={(i) => { setSecIdx(i); window.scrollTo({ top: 0, behavior: 'smooth' }); }} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
+      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); const bg = sectionBg((cv.hasSections ? cv.section?.bg : null) ?? store.page_bg, storeImageUrl);
+      const turn = (i: number) => { setSecIdx(i); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      return (
+      <div className="relative z-[1] min-h-[60dvh]">
+      <style>{PAGE_TURN_CSS}</style>
+      <PageBackdrop bg={bg} />
+      <section key={cv.hasSections ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections ? 'vx-page' : ''}`}>
+        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={turn} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
         {store.products.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p>
         ) : list.length === 0 ? (
@@ -279,6 +283,7 @@ export function StoreView({ slug }: { slug: string }) {
           </Fragment>
           ))
         )}
+        {cv.hasSections && <BookNav sections={cv.sections} hasOthers={cv.hasOthers} current={cv.current} onPick={turn} othersLabel={t('sh.others')} prevLabel={t('sh.prev')} nextLabel={t('sh.next')} />}
         <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>
           {t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link>
         </p>

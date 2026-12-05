@@ -2874,6 +2874,10 @@ const ko: Record<DictKey, string> = {
   "sh.bgNone": "배경 없음",
   "sh.bgPick": "이미지 선택",
   "sh.bgSaved": "배경이 저장되었습니다",
+  "store.pageBg": "스토어 배경",
+  "store.pageBgHint": "스토어와 QR 메뉴의 전체 화면을 덮습니다. 사진은 업로드할 때 압축됩니다.",
+  "sh.prev": "이전",
+  "sh.next": "다음",
 };
 
 export default ko;

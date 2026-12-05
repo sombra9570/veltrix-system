@@ -2874,6 +2874,10 @@ const ar: Record<DictKey, string> = {
   "sh.bgNone": "بدون خلفية",
   "sh.bgPick": "اختيار صورة",
   "sh.bgSaved": "تم حفظ الخلفية",
+  "store.pageBg": "خلفية المتجر",
+  "store.pageBgHint": "يغطي شاشة المتجر وقائمة QR بالكامل. تُضغط الصورة عند رفعها.",
+  "sh.prev": "السابق",
+  "sh.next": "التالي",
 };
 
 export default ar;

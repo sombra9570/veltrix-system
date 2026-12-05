@@ -12,7 +12,7 @@ import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPa
 
 type Company = { id: string; legal_name: string };
 type Product = { id: string; name: string; price: number; type: string; in_store: boolean; description: string | null; photo: string | null; active: boolean; variants?: number; sku?: string | null; codes?: string | null };
-type Store = { id: string; company_id: string; branch_id: string; slug: string; name: string; description: string | null; whatsapp: string | null; logo_path: string | null; own_qr_path?: string | null; is_published: boolean; theme?: string; admin_bg?: string; address?: string | null; map_url?: string | null };
+type Store = { id: string; company_id: string; branch_id: string; slug: string; name: string; description: string | null; whatsapp: string | null; logo_path: string | null; own_qr_path?: string | null; is_published: boolean; theme?: string; admin_bg?: string; page_bg?: string | null; address?: string | null; map_url?: string | null };
 type Admin = {
   perms?: { photo: boolean; publish: boolean; edit: boolean; orders?: boolean }; store: Store & { org_id?: string }; currency: string; max_products: number | null; branches: { id: string; name: string }[]; products: Product[] };
 
@@ -21,7 +21,7 @@ import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
 import { useRestaurant } from '../../supplies';
 import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
-import { HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
+import { BgEditor, HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
 import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../notice';
 const BUCKET = 'store-images';
@@ -366,11 +366,28 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         </Card>
       )}
 
-      {headings.data && (pm.publish || headings.data.headings.length > 0) && <HeadingsCard companyId={companyId} orgId={orgId} data={headings.data} onChanged={headings.reload} flash={flash} />}
+      {/* Fondo de la tienda pública y del menú QR: cubre toda la pantalla (cada sección puede tener el suyo en Productos) */}
+      {pe && (
+        <Card className="space-y-3">
+          <div>
+            <h2 className="font-bold">🖼️ {t('store.pageBg')}</h2>
+            <p className={`text-xs ${ui.muted}`}>{t('store.pageBgHint')}</p>
+          </div>
+          <BgEditor value={data.store.page_bg ?? null} label={data.store.name} fileTag="fondo" companyId={companyId} orgId={orgId} busy={busy}
+            onSave={async (bg) => {
+              setBusy(true);
+              try { await rpc('set_store_page_bg', { p_company: companyId, p_bg: bg }); await load(); flash(true, t('sh.bgSaved')); }
+              catch (err) { flash(false, storeError((err as Error).message, t)); } finally { setBusy(false); }
+            }}
+            onError={() => flash(false, t('err.generic'))} />
+        </Card>
+      )}
       {portions.data && <MealWindowsCard companyId={companyId} data={portions.data} onSaved={portions.reload} flash={flash} />}
       </>}
       {porOf && portions.data && <PortionsSheet product={porOf} data={portions.data} onClose={() => setPorOf(null)} onSaved={portions.reload} flash={flash} />}
 
+      {/* La carta se arma desde Productos: secciones (páginas), títulos y subtítulos */}
+      {tab === 'products' && headings.data && (pm.publish || headings.data.headings.length > 0) && <HeadingsCard companyId={companyId} orgId={orgId} data={headings.data} onChanged={headings.reload} flash={flash} />}
       {tab === 'products' && <div className="grid gap-4 desk:grid-cols-5">
       {/* Productos de la tienda */}
         <Card className={`space-y-3 desk:col-span-3 ${pm.photo || pm.publish ? '' : 'hidden'}`}>

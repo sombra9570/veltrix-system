@@ -2874,6 +2874,10 @@ const zh: Record<DictKey, string> = {
   "sh.bgNone": "无背景",
   "sh.bgPick": "选择图片",
   "sh.bgSaved": "背景已保存",
+  "store.pageBg": "店铺背景",
+  "store.pageBgHint": "覆盖店铺和二维码菜单的整个屏幕。照片上传时会压缩。",
+  "sh.prev": "上一页",
+  "sh.next": "下一页",
 };
 
 export default zh;

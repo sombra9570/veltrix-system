@@ -2874,6 +2874,10 @@ const hi: Record<DictKey, string> = {
   "sh.bgNone": "कोई पृष्ठभूमि नहीं",
   "sh.bgPick": "छवि चुनें",
   "sh.bgSaved": "पृष्ठभूमि सहेजी गई",
+  "store.pageBg": "स्टोर की पृष्ठभूमि",
+  "store.pageBgHint": "स्टोर और QR मेनू की पूरी स्क्रीन को ढकता है। फ़ोटो अपलोड करते समय कंप्रेस होती है।",
+  "sh.prev": "पिछला",
+  "sh.next": "अगला",
 };
 
 export default hi;

@@ -2874,6 +2874,10 @@ const en: Record<DictKey, string> = {
   "sh.bgNone": "No background",
   "sh.bgPick": "Select image",
   "sh.bgSaved": "Background saved",
+  "store.pageBg": "Store background",
+  "store.pageBgHint": "Covers the whole screen of the store and the QR menu. The photo is compressed when uploaded.",
+  "sh.prev": "Previous",
+  "sh.next": "Next",
 };
 
 export default en;

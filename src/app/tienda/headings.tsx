@@ -105,3 +105,37 @@ export function cartaView<P extends { heading?: string | null }>(items: P[], hea
   ];
   return { sections, hasSections, hasOthers, current: idx, section: s.section, blocks };
 }
+
+/** Fondo que cubre toda la pantalla (detrás del contenido) */
+export function PageBackdrop({ bg }: { bg: { style: CSSProperties } | null }) {
+  if (!bg) return null;
+  return <div aria-hidden className="pointer-events-none fixed inset-0 z-0" style={bg.style} />;
+}
+
+/** Pasar de página en la carta: anterior y siguiente sección, como un libro */
+export function BookNav({ sections, hasOthers, current, onPick, othersLabel, prevLabel, nextLabel }: {
+  sections: Section[]; hasOthers: boolean; current: number; onPick: (i: number) => void; othersLabel: string; prevLabel: string; nextLabel: string;
+}) {
+  const names = [...sections.map((s) => s.section?.text ?? '—'), ...(hasOthers ? [othersLabel] : [])];
+  if (names.length < 2) return null;
+  const btn = 'min-w-0 rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold cursor-pointer dark:border-slate-700 dark:bg-slate-900';
+  return (
+    <div className="mt-8 grid grid-cols-2 gap-3">
+      {current > 0 ? (
+        <button type="button" onClick={() => onPick(current - 1)} className={`${btn} text-start`}>
+          <span className="block text-xs font-semibold text-slate-500">← {prevLabel}</span>
+          <span className="block truncate">{names[current - 1]}</span>
+        </button>
+      ) : <span />}
+      {current < names.length - 1 ? (
+        <button type="button" onClick={() => onPick(current + 1)} className={`${btn} text-end`}>
+          <span className="block text-xs font-semibold text-slate-500">{nextLabel} →</span>
+          <span className="block truncate">{names[current + 1]}</span>
+        </button>
+      ) : <span />}
+    </div>
+  );
+}
+
+/** Animación al pasar de página */
+export const PAGE_TURN_CSS = '@keyframes vxpage{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}.vx-page{animation:vxpage .35s ease both}@media (prefers-reduced-motion:reduce){.vx-page{animation:none}}';

@@ -93,9 +93,11 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
                 </>
               )}
               {bgOf === h.id && h.level === 0 && data.can && (
-                <SectionBgEditor h={h} companyId={companyId} orgId={orgId} busy={busy}
-                  onSave={(bg) => run(() => rpc('set_store_heading_bg', { p_id: h.id, p_bg: bg }), t('sh.bgSaved'))}
-                  onError={() => flash(false, t('err.generic'))} />
+                <div className="basis-full">
+                  <BgEditor value={h.bg ?? null} label={h.text} fileTag={`sec-${h.id}`} companyId={companyId} orgId={orgId} busy={busy}
+                    onSave={(bg) => run(() => rpc('set_store_heading_bg', { p_id: h.id, p_bg: bg }), t('sh.bgSaved'))}
+                    onError={() => flash(false, t('err.generic'))} />
+                </div>
               )}
             </li>
           ))}
@@ -131,12 +133,13 @@ export function HeadingPicker({ productId, data, onChanged, flash }: {
   );
 }
 
-/** Fondo de una sección de la carta: un color, dos colores mezclados o una imagen */
-function SectionBgEditor({ h, companyId, orgId, busy, onSave, onError }: {
-  h: StoreHeading; companyId: string; orgId: string; busy: boolean; onSave: (bg: string | null) => Promise<unknown>; onError: () => void;
+/** Fondo de la tienda o de una sección de la carta: un color, dos colores mezclados o una foto que cubre la pantalla */
+export function BgEditor({ value, label, fileTag, companyId, orgId, busy, onSave, onError }: {
+  value: string | null; label: string; fileTag: string; companyId: string; orgId: string; busy: boolean;
+  onSave: (bg: string | null) => Promise<unknown>; onError: () => void;
 }) {
   const { t } = useT();
-  const cur = h.bg ?? '';
+  const cur = value ?? '';
   const [mode, setMode] = useState<'color' | 'mix' | 'img'>(cur.startsWith('img:') ? 'img' : cur.includes(',') ? 'mix' : 'color');
   const [a, setA] = useState(/^#/.test(cur) ? cur.split(',')[0] : '#fde68a');
   const [b, setB] = useState(cur.includes(',') ? cur.split(',')[1] : '#f97316');
@@ -148,8 +151,9 @@ function SectionBgEditor({ h, companyId, orgId, busy, onSave, onError }: {
     if (!file || !orgId) return;
     setUp(true);
     try {
-      const blob = await compressImage(file, 1600, 0.72);
-      const path = `${orgId}/${companyId}/sec-${h.id}-${Date.now()}.${extFor(blob)}`;
+      // Comprimida para que ocupe poco: lado mayor 1600 px
+      const blob = await compressImage(file, 1600, 0.7);
+      const path = `${orgId}/${companyId}/${fileTag}-${Date.now()}.${extFor(blob)}`;
       const { error } = await supabase.storage.from('store-images').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (error) throw new Error(error.message);
       await save(`img:${path}`);
@@ -161,7 +165,7 @@ function SectionBgEditor({ h, companyId, orgId, busy, onSave, onError }: {
   );
   const prev = sectionBg(mode === 'mix' ? `${a},${b}` : mode === 'color' ? a : cur.startsWith('img:') ? cur : null, storeImageUrl);
   return (
-    <div className="basis-full space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap gap-2">
         {chip('color', t('sh.bgColor'))}{chip('mix', t('sh.bgMix'))}{chip('img', t('sh.bgImage'))}
         {cur && <button type="button" disabled={busy} onClick={() => save(null)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold cursor-pointer dark:border-slate-700">✕ {t('sh.bgNone')}</button>}
@@ -192,7 +196,7 @@ function SectionBgEditor({ h, companyId, orgId, busy, onSave, onError }: {
       )}
       {prev && (
         <div style={prev.style} className="grid h-16 place-items-center rounded-xl border border-slate-200 dark:border-slate-800">
-          <span className={`text-sm font-extrabold ${prev.light ? 'text-white' : 'text-slate-900'}`}>{h.text}</span>
+          <span className={`text-sm font-extrabold ${prev.light ? 'text-white' : 'text-slate-900'}`}>{label}</span>
         </div>
       )}
       {mode !== 'img' && (

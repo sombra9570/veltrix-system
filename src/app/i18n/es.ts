@@ -2883,6 +2883,10 @@ const es = {
   "sh.bgNone": "Sin fondo",
   "sh.bgPick": "Seleccionar imagen",
   "sh.bgSaved": "Fondo guardado",
+  "store.pageBg": "Fondo de la tienda",
+  "store.pageBgHint": "Cubre toda la pantalla de la tienda y del menú QR. La foto se comprime al subirla.",
+  "sh.prev": "Anterior",
+  "sh.next": "Siguiente",
 };
 
 export default es;

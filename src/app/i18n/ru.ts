@@ -2874,6 +2874,10 @@ const ru: Record<DictKey, string> = {
   "sh.bgNone": "Без фона",
   "sh.bgPick": "Выбрать изображение",
   "sh.bgSaved": "Фон сохранён",
+  "store.pageBg": "Фон магазина",
+  "store.pageBgHint": "Занимает весь экран магазина и QR-меню. Фото сжимается при загрузке.",
+  "sh.prev": "Назад",
+  "sh.next": "Далее",
 };
 
 export default ru;

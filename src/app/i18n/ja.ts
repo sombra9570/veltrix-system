@@ -2874,6 +2874,10 @@ const ja: Record<DictKey, string> = {
   "sh.bgNone": "背景なし",
   "sh.bgPick": "画像を選択",
   "sh.bgSaved": "背景を保存しました",
+  "store.pageBg": "ストアの背景",
+  "store.pageBgHint": "ストアとQRメニューの画面全体に表示されます。写真はアップロード時に圧縮されます。",
+  "sh.prev": "前へ",
+  "sh.next": "次へ",
 };
 
 export default ja;
