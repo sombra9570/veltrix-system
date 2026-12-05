@@ -2860,6 +2860,8 @@ const ru: Record<DictKey, string> = {
   "perm.org.branding": "Логотип и название компании",
   "perm.org.branding.d": "Менять логотип (день и ночь) и название в приложении.",
   "photo.heic": "Этот браузер не читает фото HEIC с iPhone. Загрузите с iPhone (Safari) или в PNG/JPG.",
+  "perm.tables.qr_alert": "Уведомления о заказах со стола (QR)",
+  "perm.tables.qr_alert.d": "Получать уведомление на телефон, когда стол заказывает через QR-меню.",
 };
 
 export default ru;

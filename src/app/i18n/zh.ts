@@ -2860,6 +2860,8 @@ const zh: Record<DictKey, string> = {
   "perm.org.branding": "公司标志和名称",
   "perm.org.branding.d": "更改应用中显示的标志（日间和夜间）和名称。",
   "photo.heic": "此浏览器无法读取 iPhone 的 HEIC 照片。请用 iPhone（Safari）上传，或改为 PNG/JPG。",
+  "perm.tables.qr_alert": "餐桌订单提醒（二维码）",
+  "perm.tables.qr_alert.d": "餐桌通过二维码菜单下单时在手机上收到提醒。",
 };
 
 export default zh;

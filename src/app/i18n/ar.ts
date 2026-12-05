@@ -2860,6 +2860,8 @@ const ar: Record<DictKey, string> = {
   "perm.org.branding": "شعار الشركة واسمها",
   "perm.org.branding.d": "تغيير الشعار (نهارًا وليلًا) والاسم الظاهرين في التطبيق.",
   "photo.heic": "لا يقرأ هذا المتصفح صور HEIC من آيفون. ارفعها من آيفون (Safari) أو بصيغة PNG أو JPG.",
+  "perm.tables.qr_alert": "تنبيه طلبات الطاولة (QR)",
+  "perm.tables.qr_alert.d": "تلقي تنبيه على الهاتف عندما تطلب طاولة من قائمة QR.",
 };
 
 export default ar;

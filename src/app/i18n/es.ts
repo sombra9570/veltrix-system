@@ -2869,6 +2869,8 @@ const es = {
   "perm.org.branding": "Logo y nombre de la empresa",
   "perm.org.branding.d": "Cambiar el logo (día y noche) y el nombre que se ven en la app.",
   "photo.heic": "Este navegador no puede leer fotos HEIC del iPhone. Súbala desde el iPhone (Safari) o como PNG o JPG.",
+  "perm.tables.qr_alert": "Aviso de pedidos de mesa (QR)",
+  "perm.tables.qr_alert.d": "Recibir un aviso en el celular cuando una mesa pide desde el menú QR.",
 };
 
 export default es;

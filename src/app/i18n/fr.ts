@@ -2860,6 +2860,8 @@ const fr: Record<DictKey, string> = {
   "perm.org.branding": "Logo et nom de l'entreprise",
   "perm.org.branding.d": "Changer le logo (jour et nuit) et le nom affichés dans l'app.",
   "photo.heic": "Ce navigateur ne lit pas les photos HEIC de l'iPhone. Envoyez-la depuis l'iPhone (Safari) ou en PNG ou JPG.",
+  "perm.tables.qr_alert": "Alerte des commandes de table (QR)",
+  "perm.tables.qr_alert.d": "Recevoir une alerte sur le téléphone quand une table commande via le menu QR.",
 };
 
 export default fr;

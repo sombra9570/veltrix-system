@@ -23,12 +23,12 @@ type Data = {
 // Permisos delegables por rol (el dueño lo tiene todo; el supervisor parte con todo y el dueño le puede apagar acciones una por una)
 const ROLE_KEYS: Record<string, string[]> = {
   supervisor: ['cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'sales.credit', 'inv.see_cost', 'inv.adjust', 'products.price', 'products.delete', 'customers.edit', 'reports.export', 'store.publish', 'loans.create', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'routes.invest', 'routes.liquidate', 'routes.approve_loans'],
-  cashier: ['products.see_code', 'cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'customers.view_docs', 'customers.upload_docs', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign', 'store.portions', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer'],
+  cashier: ['products.see_code', 'cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'customers.view_docs', 'customers.upload_docs', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign', 'store.portions', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'tables.qr_alert'],
   vendor: ['products.see_code', 'sales.credit', 'inv.see_cost', 'customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign'],
   collector: ['collector.expenses', 'collector.pay_out', 'collector.portfolio', 'loans.create', 'loans.customers', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'payments.reverse', 'routes.liquidate', 'routes.invest', 'customers.photo_gallery', 'customers.change_location'],
   storekeeper: ['products.see_code', 'products.create', 'products.edit', 'products.price', 'products.delete', 'inv.receive', 'inv.purchase', 'inv.adjust', 'inv.out_waste', 'inv.out_damaged', 'inv.out_expired', 'inv.out_internal', 'inv.out_supplier_return', 'inv.out_other', 'inv.transfer', 'inv.see_cost', 'inv.photo', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign'],
   accountant: ['reports.export', 'inv.see_cost'],
-  waiter: ['products.see_code', 'sales.cancel_request', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'tables.fire', 'tables.customer'],
+  waiter: ['products.see_code', 'sales.cancel_request', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'tables.fire', 'tables.customer', 'tables.qr_alert'],
   kitchen: ['products.see_code', 'kitchen.sold_out', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste'],
   delivery: ['products.see_code'],
   technician: ['customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs'],
@@ -66,7 +66,7 @@ export default function PermissionsPage() {
   const [credit, setCredit] = useState<boolean | null>(null);
   useEffect(() => { setCredit(credit0); }, [credit0]);
   const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
-    && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses);
+    && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (x !== 'tables.qr_alert' || !!services?.qr_menu);
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');

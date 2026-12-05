@@ -2860,6 +2860,8 @@ const ko: Record<DictKey, string> = {
   "perm.org.branding": "회사 로고와 이름",
   "perm.org.branding.d": "앱에 표시되는 로고(주간·야간)와 이름 변경.",
   "photo.heic": "이 브라우저는 iPhone HEIC 사진을 읽을 수 없습니다. iPhone(Safari)에서 올리거나 PNG/JPG로 올려 주세요.",
+  "perm.tables.qr_alert": "테이블 주문 알림(QR)",
+  "perm.tables.qr_alert.d": "테이블이 QR 메뉴로 주문하면 휴대폰으로 알림 받기.",
 };
 
 export default ko;

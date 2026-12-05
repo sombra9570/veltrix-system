@@ -18,19 +18,19 @@ const fromB64u = (s: string) => Buffer.from(s, 'base64url');
 type Sub = { endpoint: string; p256dh: string; auth: string; lang: string; role: string };
 
 // Textos del aviso en los 12 idiomas
-const TXT: Record<string, { new: string; msg: string; assigned: string; delivery: string }> = {
-  es: { new: 'Nuevo pedido', msg: 'Mensaje del cliente', assigned: 'Pedido asignado a ti', delivery: 'Delivery' },
-  en: { new: 'New order', msg: 'Customer message', assigned: 'Order assigned to you', delivery: 'Delivery' },
-  pt: { new: 'Novo pedido', msg: 'Mensagem do cliente', assigned: 'Pedido atribuído a você', delivery: 'Entrega' },
-  fr: { new: 'Nouvelle commande', msg: 'Message du client', assigned: 'Commande qui vous est assignée', delivery: 'Livraison' },
-  it: { new: 'Nuovo ordine', msg: 'Messaggio del cliente', assigned: 'Ordine assegnato a te', delivery: 'Consegna' },
-  de: { new: 'Neue Bestellung', msg: 'Nachricht vom Kunden', assigned: 'Dir zugewiesene Bestellung', delivery: 'Lieferung' },
-  ru: { new: 'Новый заказ', msg: 'Сообщение от клиента', assigned: 'Заказ назначен вам', delivery: 'Доставка' },
-  zh: { new: '新订单', msg: '客户消息', assigned: '已分配给你的订单', delivery: '配送' },
-  ja: { new: '新しい注文', msg: 'お客様からのメッセージ', assigned: 'あなたに割り当てられた注文', delivery: '配達' },
-  ko: { new: '새 주문', msg: '고객 메시지', assigned: '나에게 배정된 주문', delivery: '배달' },
-  ar: { new: 'طلب جديد', msg: 'رسالة من العميل', assigned: 'طلب مُسند إليك', delivery: 'توصيل' },
-  hi: { new: 'नया ऑर्डर', msg: 'ग्राहक का संदेश', assigned: 'आपको सौंपा गया ऑर्डर', delivery: 'डिलीवरी' },
+const TXT: Record<string, { new: string; msg: string; assigned: string; delivery: string; table: string }> = {
+  es: { new: 'Nuevo pedido', msg: 'Mensaje del cliente', assigned: 'Pedido asignado a ti', delivery: 'Delivery', table: 'Pedido de mesa' },
+  en: { new: 'New order', msg: 'Customer message', assigned: 'Order assigned to you', delivery: 'Delivery', table: 'Table order' },
+  pt: { new: 'Novo pedido', msg: 'Mensagem do cliente', assigned: 'Pedido atribuído a você', delivery: 'Entrega', table: 'Pedido da mesa' },
+  fr: { new: 'Nouvelle commande', msg: 'Message du client', assigned: 'Commande qui vous est assignée', delivery: 'Livraison', table: 'Commande de table' },
+  it: { new: 'Nuovo ordine', msg: 'Messaggio del cliente', assigned: 'Ordine assegnato a te', delivery: 'Consegna', table: 'Ordine dal tavolo' },
+  de: { new: 'Neue Bestellung', msg: 'Nachricht vom Kunden', assigned: 'Dir zugewiesene Bestellung', delivery: 'Lieferung', table: 'Tischbestellung' },
+  ru: { new: 'Новый заказ', msg: 'Сообщение от клиента', assigned: 'Заказ назначен вам', delivery: 'Доставка', table: 'Заказ со стола' },
+  zh: { new: '新订单', msg: '客户消息', assigned: '已分配给你的订单', delivery: '配送', table: '餐桌订单' },
+  ja: { new: '新しい注文', msg: 'お客様からのメッセージ', assigned: 'あなたに割り当てられた注文', delivery: '配達', table: 'テーブルからの注文' },
+  ko: { new: '새 주문', msg: '고객 메시지', assigned: '나에게 배정된 주문', delivery: '배달', table: '테이블 주문' },
+  ar: { new: 'طلب جديد', msg: 'رسالة من العميل', assigned: 'طلب مُسند إليك', delivery: 'توصيل', table: 'طلب من الطاولة' },
+  hi: { new: 'नया ऑर्डर', msg: 'ग्राहक का संदेश', assigned: 'आपको सौंपा गया ऑर्डर', delivery: 'डिलीवरी', table: 'टेबल से ऑर्डर' },
 };
 
 function vapidHeader(endpoint: string) {
@@ -96,20 +96,21 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return Response.json({ error: 'bad_json' }, { status: 400 }); }
   const id = String(body.request ?? '');
   const ev = String(body.event ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const { data, error } = await admin.rpc('push_claim', { p_request: id, p_event: ev });
   if (error) return Response.json({ error: 'claim_failed' }, { status: 500 });
-  const claim = data as { customer: string; kind: string; subs: Sub[] } | null;
+  const claim = data as { customer: string; kind: string; subs: (Sub & { url?: string })[] } | null;
   if (!claim || !claim.subs.length) return Response.json({ sent: 0 });
 
   let sent = 0;
   await Promise.all(claim.subs.map(async (s) => {
     const tx = TXT[s.lang] ?? TXT[s.lang.slice(0, 2)] ?? TXT.es;
-    const title = `🧾 ${tx[ev as 'new' | 'msg' | 'assigned']}`;
+    // Pedido de mesa (menú QR): título propio y se abre en Mesas o Caja según quién lo recibe
+    const title = ev === 'table' ? `🍽️ ${tx.table}` : `🧾 ${tx[ev as 'new' | 'msg' | 'assigned']}`;
     const text = [claim.customer, claim.kind === 'delivery' ? tx.delivery : ''].filter(Boolean).join(' · ');
-    const payload = JSON.stringify({ title, body: text, url: `/dashboard/${s.role}/tienda`, tag: `order-${id}` });
+    const payload = JSON.stringify({ title, body: text, url: s.url ?? `/dashboard/${s.role}/tienda`, tag: `order-${id}` });
     try {
       const st = await send(s, payload);
       if (st === 404 || st === 410) await admin.rpc('push_drop', { p_endpoint: s.endpoint });

@@ -9,6 +9,7 @@ import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
 import { groupByHeadings, HeadingTitle, type StoreHeading } from '../../tienda/headings';
+import { pushNotify } from '../../push-client';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; mods?: Mod[] };
 type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[]; headings?: StoreHeading[] };
@@ -99,6 +100,8 @@ export function TableMenu({ token }: { token: string }) {
       return;
     }
     const id = data as string;
+    // Aviso al celular del administrador y de quien tenga el permiso (la base decide a quién)
+    pushNotify(id, 'table');
     try { localStorage.setItem(REQ_KEY, id); } catch { /* */ }
     setStatus(null); setQrUrl(null); setReqId(id); setCart([]); setOpen(false); setNote('');
   };
