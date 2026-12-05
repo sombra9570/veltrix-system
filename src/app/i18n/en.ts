@@ -85,11 +85,11 @@ const en: Record<DictKey, string> = {
   'home.extraBranch': 'Extra branch: {price} / month',
   'home.pricesLocal': "Approximate prices in your country's currency, based on the day's reference rate.",
   'plan.starter.desc': "For businesses starting to build a team",
-  "plan.starter.i1": "Ideal for 3–6 people",
+  "plan.starter.i1": "Ideal for 4–7 people",
   'plan.starter.i2': 'Inventory',
   'plan.starter.i3': '1 branch',
   'plan.pro.desc': "For established businesses",
-  "plan.pro.i1": "Ideal for 7–15 people",
+  "plan.pro.i1": "Ideal for 8–15 people",
   'plan.pro.i2': 'Purchasing and finance',
   'plan.pro.i3': 'Credit and field collections',
   'plan.enterprise.desc': "For companies with several branches",
@@ -1625,7 +1625,7 @@ const en: Record<DictKey, string> = {
   "home.sec6.t": "Professional infrastructure",
   "home.sec6.d": "Runs on the Supabase and Vercel cloud, used by companies worldwide.",
   "plan.basic.desc": "Cash and admin for small businesses",
-  "plan.basic.i1": "Ideal for 1–2 people",
+  "plan.basic.i1": "Ideal for 1–3 people",
   "plan.enterprise_plus.desc": "For large operations",
   "plan.enterprise_plus.i1": "31–50 people (up to 65) · priority support",
   "bill.limWorkers": "Up to {n} workers + administrator",
@@ -2822,6 +2822,7 @@ const en: Record<DictKey, string> = {
   "sh.limit": "You reached the maximum of 60 titles and subtitles.",
   "sh.invalid": "Type the text (up to 80 characters).",
   "sh.noHeading": "No title",
+  "legal.back": "Back",
 };
 
 export default en;

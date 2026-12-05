@@ -85,11 +85,11 @@ const zh: Record<DictKey, string> = {
   'home.extraBranch': '额外分店：{price} / 月',
   'home.pricesLocal': "按当日参考汇率换算的本国货币参考价格。",
   'plan.starter.desc': "适合开始组建团队的企业",
-  "plan.starter.i1": "适合 3–6 人",
+  "plan.starter.i1": "适合 4–7 人",
   'plan.starter.i2': '库存',
   'plan.starter.i3': '1 家分店',
   'plan.pro.desc': "适合成熟企业",
-  "plan.pro.i1": "适合 7–15 人",
+  "plan.pro.i1": "适合 8–15 人",
   'plan.pro.i2': '采购与财务',
   'plan.pro.i3': '赊账与上门收款',
   'plan.enterprise.desc': "适合多分店企业",
@@ -1625,7 +1625,7 @@ const zh: Record<DictKey, string> = {
   "home.sec6.t": "专业基础设施",
   "home.sec6.d": "运行在全球企业使用的 Supabase 和 Vercel 云上。",
   "plan.basic.desc": "小型企业的收银与管理",
-  "plan.basic.i1": "适合 1–2 人",
+  "plan.basic.i1": "适合 1–3 人",
   "plan.enterprise_plus.desc": "适合大型运营",
   "plan.enterprise_plus.i1": "31–50 人 (最多 65) · 优先支持",
   "bill.limWorkers": "最多 {n} 名员工 + 管理员",
@@ -2822,6 +2822,7 @@ const zh: Record<DictKey, string> = {
   "sh.limit": "已达到 60 个标题和副标题的上限。",
   "sh.invalid": "请输入文字（最多 80 个字）。",
   "sh.noHeading": "无标题",
+  "legal.back": "返回",
 };
 
 export default zh;

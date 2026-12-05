@@ -85,11 +85,11 @@ const ko: Record<DictKey, string> = {
   'home.extraBranch': '추가 지점: {price} / 월',
   'home.pricesLocal': "당일 기준 환율에 따른 현지 통화 기준 대략적인 가격입니다.",
   'plan.starter.desc': "팀을 꾸리기 시작한 사업장",
-  "plan.starter.i1": "3–6명에 적합",
+  "plan.starter.i1": "4–7명에 적합",
   'plan.starter.i2': '재고',
   'plan.starter.i3': '지점 1개',
   'plan.pro.desc': "자리 잡은 사업장",
-  "plan.pro.i1": "7–15명에 적합",
+  "plan.pro.i1": "8–15명에 적합",
   'plan.pro.i2': '구매와 재무',
   'plan.pro.i3': '외상과 현장 수금',
   'plan.enterprise.desc': "여러 지점을 둔 기업",
@@ -1625,7 +1625,7 @@ const ko: Record<DictKey, string> = {
   "home.sec6.t": "전문 인프라",
   "home.sec6.d": "전 세계 기업이 쓰는 Supabase와 Vercel 클라우드에서 운영됩니다.",
   "plan.basic.desc": "소규모 사업장을 위한 수납과 관리",
-  "plan.basic.i1": "1–2명에 적합",
+  "plan.basic.i1": "1–3명에 적합",
   "plan.enterprise_plus.desc": "대규모 운영",
   "plan.enterprise_plus.i1": "31–50 명 (최대 65) · 우선 지원",
   "bill.limWorkers": "직원 최대 {n}명 + 관리자",
@@ -2822,6 +2822,7 @@ const ko: Record<DictKey, string> = {
   "sh.limit": "제목과 부제목은 최대 60개입니다.",
   "sh.invalid": "텍스트를 입력하세요(최대 80자).",
   "sh.noHeading": "제목 없음",
+  "legal.back": "돌아가기",
 };
 
 export default ko;

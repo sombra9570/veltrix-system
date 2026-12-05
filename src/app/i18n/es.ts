@@ -87,11 +87,11 @@ const es = {
   'home.extraBranch': 'Sucursal adicional: {price} / mes',
   'home.pricesLocal': 'Precios referenciales en moneda local, según el tipo de cambio de referencia del día.',
   'plan.starter.desc': 'Para negocios que conforman su primer equipo',
-  'plan.starter.i1': 'Recomendado para 3 a 6 personas',
+  'plan.starter.i1': 'Recomendado para 4 a 7 personas',
   'plan.starter.i2': 'Inventario',
   'plan.starter.i3': '1 sucursal',
   'plan.pro.desc': "Para negocios establecidos",
-  'plan.pro.i1': 'Recomendado para 7 a 15 personas',
+  'plan.pro.i1': 'Recomendado para 8 a 15 personas',
   'plan.pro.i2': 'Compras y finanzas',
   'plan.pro.i3': 'Créditos y cobranza en calle',
   'plan.enterprise.desc': "Para empresas con varias sucursales",
@@ -1634,7 +1634,7 @@ const es = {
   "home.sec6.t": "Infraestructura profesional",
   "home.sec6.d": "Funciona sobre la nube de Supabase y Vercel, usada por empresas en todo el mundo.",
   "plan.basic.desc": "Caja y administración para negocios pequeños",
-  'plan.basic.i1': 'Recomendado para 1 a 2 personas',
+  'plan.basic.i1': 'Recomendado para 1 a 3 personas',
   "plan.enterprise_plus.desc": "Para grandes operaciones",
   'plan.enterprise_plus.i1': 'Recomendado para 31 a 50 personas (hasta 65)',
   "bill.limWorkers": "Hasta {n} trabajadores + administrador",
@@ -2831,6 +2831,7 @@ const es = {
   "sh.limit": "Llegó al máximo de 60 títulos y subtítulos.",
   "sh.invalid": "Escriba el texto (hasta 80 letras).",
   "sh.noHeading": "Sin título",
+  "legal.back": "Volver",
 };
 
 export default es;

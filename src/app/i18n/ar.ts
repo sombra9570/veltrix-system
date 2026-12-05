@@ -85,11 +85,11 @@ const ar: Record<DictKey, string> = {
   'home.extraBranch': 'فرع إضافي: {price} / شهريًا',
   'home.pricesLocal': "أسعار تقريبية بعملة بلدك وفق سعر الصرف المرجعي لليوم.",
   'plan.starter.desc': "للأعمال التي تبدأ بتكوين فريق",
-  "plan.starter.i1": "مثالي لـ 3–6 أشخاص",
+  "plan.starter.i1": "مثالي لـ 4–7 أشخاص",
   'plan.starter.i2': 'المخزون',
   'plan.starter.i3': 'فرع واحد',
   'plan.pro.desc': "للأعمال المستقرة",
-  "plan.pro.i1": "مثالي لـ 7–15 أشخاص",
+  "plan.pro.i1": "مثالي لـ 8–15 أشخاص",
   'plan.pro.i2': 'المشتريات والمالية',
   'plan.pro.i3': 'الائتمان والتحصيل الميداني',
   'plan.enterprise.desc': "للشركات ذات الفروع المتعددة",
@@ -1625,7 +1625,7 @@ const ar: Record<DictKey, string> = {
   "home.sec6.t": "بنية تحتية احترافية",
   "home.sec6.d": "تعمل على سحابة Supabase وVercel التي تستخدمها شركات حول العالم.",
   "plan.basic.desc": "صندوق وإدارة للأعمال الصغيرة",
-  "plan.basic.i1": "مثالي لـ 1–2 أشخاص",
+  "plan.basic.i1": "مثالي لـ 1–3 أشخاص",
   "plan.enterprise_plus.desc": "للعمليات الكبيرة",
   "plan.enterprise_plus.i1": "31–50 أشخاص (حتى 65) · دعم ذو أولوية",
   "bill.limWorkers": "حتى {n} موظفين + المسؤول",
@@ -2822,6 +2822,7 @@ const ar: Record<DictKey, string> = {
   "sh.limit": "بلغت الحد الأقصى 60 عنوانًا.",
   "sh.invalid": "اكتب النص (حتى 80 حرفًا).",
   "sh.noHeading": "بلا عنوان",
+  "legal.back": "رجوع",
 };
 
 export default ar;

@@ -85,11 +85,11 @@ const hi: Record<DictKey, string> = {
   'home.extraBranch': 'अतिरिक्त शाखा: {price} / माह',
   'home.pricesLocal': "दिन की संदर्भ दर के अनुसार आपके देश की मुद्रा में अनुमानित कीमतें।",
   'plan.starter.desc': "टीम बनाना शुरू कर रहे व्यवसायों के लिए",
-  "plan.starter.i1": "3–6 लोग के लिए",
+  "plan.starter.i1": "4–7 लोग के लिए",
   'plan.starter.i2': 'स्टॉक',
   'plan.starter.i3': '1 शाखा',
   'plan.pro.desc': "स्थापित व्यवसायों के लिए",
-  "plan.pro.i1": "7–15 लोग के लिए",
+  "plan.pro.i1": "8–15 लोग के लिए",
   'plan.pro.i2': 'ख़रीद और वित्त',
   'plan.pro.i3': 'उधार और फ़ील्ड वसूली',
   'plan.enterprise.desc': "कई शाखाओं वाली कंपनियों के लिए",
@@ -1625,7 +1625,7 @@ const hi: Record<DictKey, string> = {
   "home.sec6.t": "पेशेवर इंफ्रास्ट्रक्चर",
   "home.sec6.d": "दुनिया भर की कंपनियों द्वारा इस्तेमाल किए जाने वाले Supabase और Vercel क्लाउड पर चलता है।",
   "plan.basic.desc": "छोटे व्यवसायों के लिए कैश और प्रबंधन",
-  "plan.basic.i1": "1–2 लोग के लिए",
+  "plan.basic.i1": "1–3 लोग के लिए",
   "plan.enterprise_plus.desc": "बड़े संचालन के लिए",
   "plan.enterprise_plus.i1": "31–50 लोग (65 तक) · प्राथमिकता सहायता",
   "bill.limWorkers": "अधिकतम {n} कर्मचारी + व्यवस्थापक",
@@ -2822,6 +2822,7 @@ const hi: Record<DictKey, string> = {
   "sh.limit": "अधिकतम 60 शीर्षक और उपशीर्षक हो चुके हैं।",
   "sh.invalid": "टेक्स्ट लिखें (80 अक्षर तक)।",
   "sh.noHeading": "बिना शीर्षक",
+  "legal.back": "वापस",
 };
 
 export default hi;

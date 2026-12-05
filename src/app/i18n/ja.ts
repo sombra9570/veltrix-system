@@ -85,11 +85,11 @@ const ja: Record<DictKey, string> = {
   'home.extraBranch': '追加支店：{price} / 月',
   'home.pricesLocal': "当日の参考レートに基づく、あなたの国の通貨での概算価格です。",
   'plan.starter.desc': "チームを作り始めた事業向け",
-  "plan.starter.i1": "3–6人向け",
+  "plan.starter.i1": "4–7人向け",
   'plan.starter.i2': '在庫',
   'plan.starter.i3': '1支店',
   'plan.pro.desc': "確立した事業向け",
-  "plan.pro.i1": "7–15人向け",
+  "plan.pro.i1": "8–15人向け",
   'plan.pro.i2': '仕入れと財務',
   'plan.pro.i3': '掛け売りと訪問回収',
   'plan.enterprise.desc': "複数店舗の企業向け",
@@ -1625,7 +1625,7 @@ const ja: Record<DictKey, string> = {
   "home.sec6.t": "プロ仕様の基盤",
   "home.sec6.d": "世界中の企業が使う Supabase と Vercel のクラウドで稼働。",
   "plan.basic.desc": "小規模事業向けのレジと管理",
-  "plan.basic.i1": "1–2人向け",
+  "plan.basic.i1": "1–3人向け",
   "plan.enterprise_plus.desc": "大規模運営向け",
   "plan.enterprise_plus.i1": "31–50 人 (最大65) · 優先サポート",
   "bill.limWorkers": "従業員最大{n}名 + 管理者",
@@ -2822,6 +2822,7 @@ const ja: Record<DictKey, string> = {
   "sh.limit": "見出しは最大60件です。",
   "sh.invalid": "文字を入力してください（80文字まで）。",
   "sh.noHeading": "見出しなし",
+  "legal.back": "戻る",
 };
 
 export default ja;

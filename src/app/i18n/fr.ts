@@ -85,11 +85,11 @@ const fr: Record<DictKey, string> = {
   'home.extraBranch': 'Agence supplémentaire : {price} / mois',
   'home.pricesLocal': "Prix approximatifs dans la monnaie de votre pays, selon le taux de référence du jour.",
   'plan.starter.desc': "Pour les entreprises qui constituent une équipe",
-  "plan.starter.i1": "Idéal pour 3–6 personnes",
+  "plan.starter.i1": "Idéal pour 4–7 personnes",
   'plan.starter.i2': 'Stock',
   'plan.starter.i3': '1 agence',
   'plan.pro.desc': "Pour les entreprises établies",
-  "plan.pro.i1": "Idéal pour 7–15 personnes",
+  "plan.pro.i1": "Idéal pour 8–15 personnes",
   'plan.pro.i2': 'Achats et finances',
   'plan.pro.i3': 'Crédits et recouvrement sur le terrain',
   'plan.enterprise.desc': "Pour les entreprises à plusieurs succursales",
@@ -1625,7 +1625,7 @@ const fr: Record<DictKey, string> = {
   "home.sec6.t": "Infrastructure professionnelle",
   "home.sec6.d": "Fonctionne sur le cloud de Supabase et Vercel, utilisé par des entreprises du monde entier.",
   "plan.basic.desc": "Caisse et gestion pour petites entreprises",
-  "plan.basic.i1": "Idéal pour 1–2 personnes",
+  "plan.basic.i1": "Idéal pour 1–3 personnes",
   "plan.enterprise_plus.desc": "Pour les grandes structures",
   "plan.enterprise_plus.i1": "31–50 personnes (jusqu'à 65) · support prioritaire",
   "bill.limWorkers": "Jusqu’à {n} employés + administrateur",
@@ -2822,6 +2822,7 @@ const fr: Record<DictKey, string> = {
   "sh.limit": "Maximum de 60 titres et sous-titres atteint.",
   "sh.invalid": "Saisissez le texte (80 caractères max.).",
   "sh.noHeading": "Sans titre",
+  "legal.back": "Retour",
 };
 
 export default fr;

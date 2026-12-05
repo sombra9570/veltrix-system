@@ -116,8 +116,8 @@ export function suggestedRoles(categoryIds: string[]): TeamRole[] {
 }
 
 // Tamaños del equipo (personas que trabajan con el dueño) y de sucursales: el tope sirve para recomendar el plan
-// Personas que trabajan con el administrador (él se suma aparte). Tramos de los planes: 1–2 · 3–6 · 7–15 · 16–30 · 31–50 (hasta 65)
-export const TEAM_SIZES = [{ id: 's0', max: 0 }, { id: 's1', max: 1 }, { id: 's2', max: 5 }, { id: 's3', max: 14 }, { id: 's4', max: 29 }, { id: 's5', max: 49 }, { id: 's6', max: 64 }] as const;
+// Personas que trabajan con el administrador (él se suma aparte). Tramos de los planes (personas en total): Básico 1–3 · Startup 4–7 · Empresa 8–15 · 16–30 · 31–50 (hasta 65)
+export const TEAM_SIZES = [{ id: 's0', max: 0 }, { id: 's1', max: 2 }, { id: 's2', max: 6 }, { id: 's3', max: 14 }, { id: 's4', max: 29 }, { id: 's5', max: 49 }, { id: 's6', max: 64 }] as const;
 export const BRANCH_SIZES = [{ id: 'b1', max: 1 }, { id: 'b2', max: 2 }, { id: 'b3', max: 4 }, { id: 'b4', max: 7 }] as const;
 
 type Extra = { max: number | null; price_usd: number | null; price_global_usd: number | null };

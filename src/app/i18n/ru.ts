@@ -85,11 +85,11 @@ const ru: Record<DictKey, string> = {
   'home.extraBranch': 'Доп. филиал: {price} / мес.',
   'home.pricesLocal': "Ориентировочные цены в валюте вашей страны по справочному курсу дня.",
   'plan.starter.desc': "Для бизнеса, который набирает команду",
-  "plan.starter.i1": "Для 3–6 чел.",
+  "plan.starter.i1": "Для 4–7 чел.",
   'plan.starter.i2': 'Склад',
   'plan.starter.i3': '1 филиал',
   'plan.pro.desc': "Для устоявшегося бизнеса",
-  "plan.pro.i1": "Для 7–15 чел.",
+  "plan.pro.i1": "Для 8–15 чел.",
   'plan.pro.i2': 'Закупки и финансы',
   'plan.pro.i3': 'Кредиты и выездное взыскание',
   'plan.enterprise.desc': "Для компаний с несколькими филиалами",
@@ -1625,7 +1625,7 @@ const ru: Record<DictKey, string> = {
   "home.sec6.t": "Профессиональная инфраструктура",
   "home.sec6.d": "Работает в облаке Supabase и Vercel, которым пользуются компании по всему миру.",
   "plan.basic.desc": "Касса и управление для малого бизнеса",
-  "plan.basic.i1": "Для 1–2 чел.",
+  "plan.basic.i1": "Для 1–3 чел.",
   "plan.enterprise_plus.desc": "Для крупного бизнеса",
   "plan.enterprise_plus.i1": "31–50 чел. (до 65) · приоритетная поддержка",
   "bill.limWorkers": "До {n} сотрудников + администратор",
@@ -2822,6 +2822,7 @@ const ru: Record<DictKey, string> = {
   "sh.limit": "Достигнут максимум: 60 заголовков.",
   "sh.invalid": "Введите текст (до 80 символов).",
   "sh.noHeading": "Без заголовка",
+  "legal.back": "Назад",
 };
 
 export default ru;

@@ -12,6 +12,8 @@ import {
 } from '../business-catalog';
 import { SiteHeader, SiteFooter, ui, useCountryChange, PasswordInput } from '../site-header';
 import type { DictKey } from '../i18n/es';
+import { Sheet } from '../dashboard/sheet';
+import { LegalDoc } from '../legal/legal-page';
 import { useQ, type QKey } from './quiz-text';
 import {
   GROUPS, ACTIVITIES, categoriesFor, primaryGroup, groupsOf, canJoin, modulesFor, hasRestaurant, hasSales, kindFor, UNSURE_LIMIT,
@@ -116,6 +118,8 @@ export default function RegistroPage() {
   const router = useRouter();
   const { loaded, session, registerCompany } = useVeltrixAuth();
   const [accepted, setAccepted] = useState(false);
+  // Términos y privacidad se leen encima del formulario: al volver, todo lo llenado sigue ahí
+  const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
   const { country, lang } = useLanguage();
   const { fmt: planMoney, isBo, street: streetMoney } = usePlanMoney();
   const { t } = useT();
@@ -184,8 +188,11 @@ export default function RegistroPage() {
   const branchAll = Array.from({ length: nBiz }, (_, i) => bizBranches[i] ?? null);
   const branchSize: string | null = !branchAll.every(Boolean) ? null : branchAll.includes('unsure') ? 'unsure' : (BRANCH_SIZES.find((x) => x.max >= branchMax)?.id ?? 'b4');
   const modules = modulesFor(allCats, sp);
-  const allowedFor = (i: number) => suggestedRoles(catsOf(i)); // solo los cargos que la matriz permite para el rubro de ese negocio
-  const allowedRoles = suggestedRoles(allCats);
+  // Solo los cargos que la matriz permite para el rubro de ese negocio; Repartidor solo si respondió que hace delivery
+  // (después, desde Equipo, puede sumar otro cargo que el rubro permita)
+  const roleFits = (r: TeamRole) => r !== 'delivery' || delivery === 'yes';
+  const allowedFor = (i: number) => suggestedRoles(catsOf(i)).filter(roleFits);
+  const allowedRoles = suggestedRoles(allCats).filter(roleFits);
   const shownBy = (i: number) => (bizRoles[i] ?? []).filter((x) => allowedFor(i).includes(x)); // el cliente decide; no vienen marcados de entrada
   const shownRoles = [...new Set(Array.from({ length: nBiz }, (_, i) => shownBy(i)).flat())];
   const toggleRole = (i: number, r: TeamRole) => setBizRoles((p) => { const n = [...p]; while (n.length <= i) n.push([]); const cur = shownBy(i); n[i] = cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]; return n; });
@@ -708,6 +715,12 @@ export default function RegistroPage() {
             </>
           )}
 
+          {legal && (
+            <Sheet onClose={() => setLegal(null)} label={t('legal.back')}>
+              <LegalDoc kind={legal} />
+              <button type="button" onClick={() => setLegal(null)} className={`${ui.btnPrimary} mt-6 w-full`}>← {t('legal.back')}</button>
+            </Sheet>
+          )}
           {!helpMode && cur.key === 'owner' && (
             <>
               <h2 className="text-lg font-bold short:text-base">{t('reg.ownerTitle')}</h2>
@@ -744,9 +757,9 @@ export default function RegistroPage() {
               <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 {t('legal.acceptCheck')} (
-                <Link href="/terminos" target="_blank" className="font-semibold underline">{t('legal.terms')}</Link>
+                <button type="button" onClick={(e) => { e.preventDefault(); setLegal('terms'); }} className="font-semibold underline cursor-pointer">{t('legal.terms')}</button>
                 {' · '}
-                <Link href="/privacidad" target="_blank" className="font-semibold underline">{t('legal.privacy')}</Link>)
+                <button type="button" onClick={(e) => { e.preventDefault(); setLegal('privacy'); }} className="font-semibold underline cursor-pointer">{t('legal.privacy')}</button>)
               </span>
             </label>
           )}
