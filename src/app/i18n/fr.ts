@@ -2881,6 +2881,13 @@ const fr: Record<DictKey, string> = {
   "sh.pickProducts": "Choisir des produits",
   "sh.pickHint": "Cochez les produits de cette catégorie. Un produit d'une autre catégorie passe dans celle-ci.",
   "sh.done": "Terminé",
+  "inv.suppliesN": "{n} ingrédients",
+  "inv.emptySupplies": "Aucun ingrédient pour l'instant. Ajoutez le premier avec « + Ajouter un ingrédient ».",
+  "store.cartaMode": "Affichage de la carte",
+  "store.cartaBook": "Livre",
+  "store.cartaBookD": "Une page par section ; on tourne les pages avec les boutons.",
+  "store.cartaScroll": "Défilement",
+  "store.cartaScrollD": "Toutes les sections à la suite sur une seule page.",
 };
 
 export default fr;

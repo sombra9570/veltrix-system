@@ -2881,6 +2881,13 @@ const ru: Record<DictKey, string> = {
   "sh.pickProducts": "Выбрать товары",
   "sh.pickHint": "Отметьте товары этой категории. Товар из другой категории перейдёт в эту.",
   "sh.done": "Готово",
+  "inv.suppliesN": "{n} ингредиентов",
+  "inv.emptySupplies": "Ингредиентов пока нет. Добавьте первый через «+ Добавить ингредиент».",
+  "store.cartaMode": "Вид меню",
+  "store.cartaBook": "Книга",
+  "store.cartaBookD": "Одна страница на раздел; страницы листаются кнопками.",
+  "store.cartaScroll": "Прокрутка",
+  "store.cartaScrollD": "Все разделы подряд на одной странице.",
 };
 
 export default ru;

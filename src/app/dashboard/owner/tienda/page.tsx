@@ -12,7 +12,7 @@ import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPa
 
 type Company = { id: string; legal_name: string };
 type Product = { id: string; name: string; price: number; type: string; in_store: boolean; description: string | null; photo: string | null; active: boolean; variants?: number; sku?: string | null; codes?: string | null };
-type Store = { id: string; company_id: string; branch_id: string; slug: string; name: string; description: string | null; whatsapp: string | null; logo_path: string | null; own_qr_path?: string | null; is_published: boolean; theme?: string; admin_bg?: string; page_bg?: string | null; address?: string | null; map_url?: string | null };
+type Store = { id: string; company_id: string; branch_id: string; slug: string; name: string; description: string | null; whatsapp: string | null; logo_path: string | null; own_qr_path?: string | null; is_published: boolean; theme?: string; admin_bg?: string; page_bg?: string | null; carta_mode?: string; address?: string | null; map_url?: string | null };
 type Admin = {
   perms?: { photo: boolean; publish: boolean; edit: boolean; orders?: boolean }; store: Store & { org_id?: string }; currency: string; max_products: number | null; branches: { id: string; name: string }[]; products: Product[] };
 
@@ -363,6 +363,30 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
             );
           })}
           <p className={`text-xs ${ui.muted}`}>{t('store.lookHint')}</p>
+        </Card>
+      )}
+
+      {/* Vista de la carta: Libro (una página por sección) o Deslizar (todo seguido) */}
+      {pe && (
+        <Card className="space-y-3">
+          <h2 className="font-bold">📖 {t('store.cartaMode')}</h2>
+          <div className="grid grid-cols-2 gap-2">
+            {([['book', '📖', 'store.cartaBook', 'store.cartaBookD'], ['scroll', '📜', 'store.cartaScroll', 'store.cartaScrollD']] as const).map(([m, ic, l, d]) => {
+              const on = (data.store.carta_mode ?? 'book') === m;
+              return (
+                <button key={m} type="button" aria-pressed={on} disabled={busy || on}
+                  onClick={async () => {
+                    setBusy(true);
+                    try { await rpc('set_store_carta_mode', { p_company: companyId, p_mode: m }); await load(); flash(true, t('store.saved')); }
+                    catch (err) { flash(false, storeError((err as Error).message, t)); } finally { setBusy(false); }
+                  }}
+                  className={`rounded-xl border p-3 text-start cursor-pointer disabled:cursor-default ${on ? 'border-blue-600 bg-blue-50 ring-2 ring-blue-600 dark:bg-blue-500/10' : 'border-slate-300 dark:border-slate-700'}`}>
+                  <span className="block font-bold">{ic} {t(l)}</span>
+                  <span className={`mt-0.5 block text-xs ${ui.muted}`}>{t(d)}</span>
+                </button>
+              );
+            })}
+          </div>
         </Card>
       )}
 

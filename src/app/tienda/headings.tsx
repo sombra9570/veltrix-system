@@ -139,3 +139,18 @@ export function BookNav({ sections, hasOthers, current, onPick, othersLabel, pre
 
 /** Animación al pasar de página */
 export const PAGE_TURN_CSS = '@keyframes vxpage{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}.vx-page{animation:vxpage .35s ease both}@media (prefers-reduced-motion:reduce){.vx-page{animation:none}}';
+
+/** Vista «Deslizar»: todas las secciones seguidas (y «Otros» al final), cada una con sus bloques */
+export function cartaPages<P extends { heading?: string | null }>(items: P[], headings: StoreHeading[] | undefined) {
+  const first = cartaView(items, headings, 0, false);
+  const n = first.sections.length + (first.hasOthers ? 1 : 0);
+  return Array.from({ length: n }, (_, i) => {
+    const v = i === 0 ? first : cartaView(items, headings, i, false);
+    return { index: i, section: v.section, blocks: v.blocks };
+  });
+}
+
+/** Nombre de la sección como encabezado grande (vista «Deslizar») */
+export function SectionTitle({ text, light }: { text: string; light?: boolean }) {
+  return <h2 className={`mb-2 text-2xl font-black tracking-tight sm:text-3xl ${light ? 'text-white' : ''}`}>{text}</h2>;
+}

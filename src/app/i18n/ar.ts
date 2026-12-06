@@ -2881,6 +2881,13 @@ const ar: Record<DictKey, string> = {
   "sh.pickProducts": "اختيار المنتجات",
   "sh.pickHint": "حدد المنتجات التي تدخل في هذه الفئة. المنتج الموجود في فئة أخرى ينتقل إلى هذه.",
   "sh.done": "تم",
+  "inv.suppliesN": "{n} مكونات",
+  "inv.emptySupplies": "لا توجد مكونات بعد. أضف أول مكون عبر «+ إضافة مكون».",
+  "store.cartaMode": "طريقة عرض القائمة",
+  "store.cartaBook": "كتاب",
+  "store.cartaBookD": "صفحة لكل قسم؛ تُقلب الصفحات بالأزرار.",
+  "store.cartaScroll": "تمرير",
+  "store.cartaScrollD": "كل الأقسام متتالية في صفحة واحدة.",
 };
 
 export default ar;

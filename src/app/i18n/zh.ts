@@ -2881,6 +2881,13 @@ const zh: Record<DictKey, string> = {
   "sh.pickProducts": "选择商品",
   "sh.pickHint": "勾选属于此分类的商品。原在其他分类的商品会移到这里。",
   "sh.done": "完成",
+  "inv.suppliesN": "{n} 种原料",
+  "inv.emptySupplies": "还没有原料。用“+ 添加原料”添加第一个。",
+  "store.cartaMode": "菜单显示方式",
+  "store.cartaBook": "书本",
+  "store.cartaBookD": "每个分区一页，用按钮翻页。",
+  "store.cartaScroll": "滑动",
+  "store.cartaScrollD": "所有分区在同一页依次向下显示。",
 };
 
 export default zh;

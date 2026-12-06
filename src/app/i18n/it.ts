@@ -2881,6 +2881,13 @@ const it: Record<DictKey, string> = {
   "sh.pickProducts": "Seleziona prodotti",
   "sh.pickHint": "Seleziona i prodotti di questa categoria. Se un prodotto era in un'altra, passa a questa.",
   "sh.done": "Fatto",
+  "inv.suppliesN": "{n} ingredienti",
+  "inv.emptySupplies": "Ancora nessun ingrediente. Aggiungi il primo con «+ Aggiungi ingrediente».",
+  "store.cartaMode": "Vista del menu",
+  "store.cartaBook": "Libro",
+  "store.cartaBookD": "Una pagina per sezione; si gira pagina con i pulsanti.",
+  "store.cartaScroll": "Scorrimento",
+  "store.cartaScrollD": "Tutte le sezioni una dopo l'altra in una sola pagina.",
 };
 
 export default it;

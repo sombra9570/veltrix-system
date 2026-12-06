@@ -2881,6 +2881,13 @@ const hi: Record<DictKey, string> = {
   "sh.pickProducts": "उत्पाद चुनें",
   "sh.pickHint": "इस श्रेणी में जाने वाले उत्पाद चुनें। किसी अन्य श्रेणी का उत्पाद इसमें आ जाएगा।",
   "sh.done": "हो गया",
+  "inv.suppliesN": "{n} सामग्री",
+  "inv.emptySupplies": "अभी कोई सामग्री नहीं है। «+ सामग्री जोड़ें» से पहली जोड़ें।",
+  "store.cartaMode": "मेनू का दृश्य",
+  "store.cartaBook": "किताब",
+  "store.cartaBookD": "हर अनुभाग का एक पेज; बटनों से पेज बदलें।",
+  "store.cartaScroll": "स्क्रॉल",
+  "store.cartaScrollD": "सभी अनुभाग एक ही पेज पर क्रम से नीचे।",
 };
 
 export default hi;

@@ -2881,6 +2881,13 @@ const ja: Record<DictKey, string> = {
   "sh.pickProducts": "商品を選択",
   "sh.pickHint": "このカテゴリーに入れる商品を選びます。別のカテゴリーの商品はこちらに移ります。",
   "sh.done": "完了",
+  "inv.suppliesN": "{n} 件の材料",
+  "inv.emptySupplies": "材料はまだありません。「+ 材料を追加」で最初の材料を追加してください。",
+  "store.cartaMode": "メニューの表示",
+  "store.cartaBook": "ブック",
+  "store.cartaBookD": "セクションごとに1ページ。ボタンでページをめくります。",
+  "store.cartaScroll": "スクロール",
+  "store.cartaScrollD": "すべてのセクションを1ページに続けて表示します。",
 };
 
 export default ja;

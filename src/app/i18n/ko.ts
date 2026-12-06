@@ -2881,6 +2881,13 @@ const ko: Record<DictKey, string> = {
   "sh.pickProducts": "상품 선택",
   "sh.pickHint": "이 카테고리에 들어갈 상품을 선택하세요. 다른 카테고리의 상품은 이곳으로 옮겨집니다.",
   "sh.done": "완료",
+  "inv.suppliesN": "재료 {n}개",
+  "inv.emptySupplies": "아직 재료가 없습니다. «+ 재료 추가»로 첫 재료를 추가하세요.",
+  "store.cartaMode": "메뉴 보기",
+  "store.cartaBook": "책",
+  "store.cartaBookD": "섹션마다 한 페이지, 버튼으로 페이지를 넘깁니다.",
+  "store.cartaScroll": "스크롤",
+  "store.cartaScrollD": "모든 섹션을 한 페이지에 이어서 보여줍니다.",
 };
 
 export default ko;

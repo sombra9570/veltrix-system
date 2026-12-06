@@ -11,10 +11,10 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
-import { BookNav, cartaView, HeadingTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
+import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null };
+type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
 
@@ -198,13 +198,22 @@ export function StoreView({ slug }: { slug: string }) {
       </header>
 
       {/* Catálogo: con secciones se ve como una carta, una pantalla por sección con su propio fondo */}
-      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); const bg = sectionBg((cv.hasSections ? cv.section?.bg : null) ?? store.page_bg, storeImageUrl);
-      const turn = (i: number) => { setSecIdx(i); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); // Libro: una página por sección. Deslizar: todas seguidas hacia abajo (lo elige el negocio en Ajustes)
+      const scroll = cv.hasSections && (store.carta_mode ?? 'book') === 'scroll';
+      const bg = sectionBg((cv.hasSections && !scroll ? cv.section?.bg : null) ?? store.page_bg, storeImageUrl);
+      const pages = scroll
+        ? cartaPages(list, store.headings).map((pg) => ({ ...pg, bg: sectionBg(pg.section?.bg, storeImageUrl) }))
+        : [{ index: cv.current, section: null as StoreHeading | null, blocks: cv.blocks, bg: null as ReturnType<typeof sectionBg> }];
+      const turn = (i: number) => {
+        setSecIdx(i);
+        if (scroll) document.getElementById(`vx-sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        else window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
       return (
       <div className="relative z-[1] min-h-[60dvh]">
       <style>{PAGE_TURN_CSS}</style>
       <PageBackdrop bg={bg} />
-      <section key={cv.hasSections ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections ? 'vx-page' : ''}`}>
+      <section key={cv.hasSections && !scroll ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections && !scroll ? 'vx-page' : ''}`}>
         {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={turn} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
         {store.products.length === 0 ? (
           <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p>
@@ -212,9 +221,12 @@ export function StoreView({ slug }: { slug: string }) {
           <p className={`py-10 text-center ${ui.muted}`}>{t('pos.noResults')}</p>
         ) : (
           // Con títulos y subtítulos: cada uno con sus productos debajo (al buscar, todo junto)
-          cv.blocks.map((b, bi) => (
+          pages.map((pg) => { const light = scroll ? (pg.bg?.light ?? bg?.light) : bg?.light; return (
+          <div key={pg.index} id={`vx-sec-${pg.index}`} style={pg.bg?.style} className={scroll ? `mt-6 scroll-mt-28 rounded-3xl first:mt-0 ${pg.bg ? 'p-4' : ''}` : ''}>
+          {scroll && <SectionTitle text={pg.section?.text ?? t('sh.others')} light={light} />}
+          {pg.blocks.map((b, bi) => (
           <Fragment key={b.heading?.id ?? `rest-${bi}`}>
-          {b.heading && <HeadingTitle h={b.heading} light={bg?.light} />}
+          {b.heading && <HeadingTitle h={b.heading} light={light} />}
           {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
             {b.items.map((p) => {
               const src = storeThumbUrl(p.photo);
@@ -281,9 +293,11 @@ export function StoreView({ slug }: { slug: string }) {
             })}
           </div>}
           </Fragment>
-          ))
+          ))}
+          </div>
+          ); })
         )}
-        {cv.hasSections && <BookNav sections={cv.sections} hasOthers={cv.hasOthers} current={cv.current} onPick={turn} othersLabel={t('sh.others')} prevLabel={t('sh.prev')} nextLabel={t('sh.next')} />}
+        {cv.hasSections && !scroll && <BookNav sections={cv.sections} hasOthers={cv.hasOthers} current={cv.current} onPick={turn} othersLabel={t('sh.others')} prevLabel={t('sh.prev')} nextLabel={t('sh.next')} />}
         <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>
           {t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link>
         </p>

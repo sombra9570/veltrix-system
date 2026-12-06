@@ -2890,6 +2890,13 @@ const es = {
   "sh.pickProducts": "Seleccionar productos",
   "sh.pickHint": "Marque los productos que van en esta categoría. Si un producto estaba en otra, pasa a esta.",
   "sh.done": "Listo",
+  "inv.suppliesN": "{n} insumos",
+  "inv.emptySupplies": "Aún no hay insumos. Agregue el primero con «+ Agregar insumo».",
+  "store.cartaMode": "Vista de la carta",
+  "store.cartaBook": "Libro",
+  "store.cartaBookD": "Una página por sección; se pasa de página con los botones.",
+  "store.cartaScroll": "Deslizar",
+  "store.cartaScrollD": "Todas las secciones seguidas en una sola página, hacia abajo.",
 };
 
 export default es;

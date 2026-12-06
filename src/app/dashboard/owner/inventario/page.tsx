@@ -219,7 +219,7 @@ export default function InventoryPage() {
 
       <div className={`grid gap-3 ${foodOnly ? 'grid-cols-3' : 'grid-cols-2 desk:grid-cols-4'}`}>
         {[
-          [t('inv.value'), s && s.value != null ? fmt(s.value) : '🔒', t('inv.productsN', { n: s?.products ?? 0 })],
+          [t('inv.value'), s && s.value != null ? fmt(s.value) : '🔒', t(foodOnly ? 'inv.suppliesN' : 'inv.productsN', { n: s?.products ?? 0 })],
           // Los insumos no se venden: en restaurante no hay valor a precio de venta
           ...(foodOnly ? [] : [[t('inv.retailValue'), s ? fmt(s.retail_value) : '—', '']]),
           [t('inv.low'), s ? String(s.low) : '—', ''],
@@ -252,7 +252,7 @@ export default function InventoryPage() {
             </label>
           </div>
           {!data ? <Loading list className="p-5" />
-            : items.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{data.items.length === 0 ? t('inv.empty') : t('inv.noMatch')}</p>
+            : items.length === 0 ? <p className={`p-5 text-sm ${ui.muted}`}>{data.items.length === 0 ? t(foodOnly ? 'inv.emptySupplies' : 'inv.empty') : t('inv.noMatch')}</p>
             : (
               <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                 {Array.from(new Set<string>(items.filter((i) => i.model).map((i) => i.model as string))).sort((a, b) => a.localeCompare(b)).map((m) => (
