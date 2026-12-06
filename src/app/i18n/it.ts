@@ -1914,7 +1914,7 @@ const it: Record<DictKey, string> = {
   'team.ownerRolesHint': "Oltre a gestire, puoi lavorare in questi ruoli. Contano nel limite del tuo piano.",
   'team.ownerRolesSaved': "Salvato",
   'err.roleNiche': "Questo ruolo non corrisponde al tipo della tua attività.",
-  'err.roleNeedsDelivery': "La consegna non è attiva: attivala nella filiale prima di assegnare un fattorino.",
+  'err.roleNeedsDelivery': "La consegna è spenta: attivala in Permessi → Servizi prima di aggiungere fattorini.",
   "tr.tab": "Trasferire",
   "tr.title": "Trasferimento ad altra filiale",
   "tr.hint": "Esce da questa filiale ed entra nell'altra nello stesso momento; resta nei movimenti di entrambe.",

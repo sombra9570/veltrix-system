@@ -1914,7 +1914,7 @@ const zh: Record<DictKey, string> = {
   'team.ownerRolesHint': "除管理外，您也可以亲自担任这些角色。它们计入套餐上限。",
   'team.ownerRolesSaved': "已保存",
   'err.roleNiche': "该角色与您的业务类型不符。",
-  'err.roleNeedsDelivery': "配送未开启：请先在分店开启配送，再分配配送员。",
+  'err.roleNeedsDelivery': "外送未开启：请先在“权限 → 服务”中开启，再添加配送员。",
   "tr.tab": "调拨",
   "tr.title": "调拨到其他分店",
   "tr.hint": "同时从本店出库并在另一店入库；两边的库存流水都会记录。",

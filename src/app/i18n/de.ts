@@ -1914,7 +1914,7 @@ const de: Record<DictKey, string> = {
   'team.ownerRolesHint': "Neben der Verwaltung können Sie selbst in diesen Rollen arbeiten. Sie zählen zum Limit Ihres Tarifs.",
   'team.ownerRolesSaved': "Gespeichert",
   'err.roleNiche': "Diese Rolle passt nicht zur Art Ihres Unternehmens.",
-  'err.roleNeedsDelivery': "Die Lieferung ist nicht aktiv: Aktivieren Sie sie in der Filiale, bevor Sie einen Fahrer zuweisen.",
+  'err.roleNeedsDelivery': "Lieferung ist aus: Schalten Sie sie unter Berechtigungen → Dienste ein, bevor Sie Fahrer hinzufügen.",
   "tr.tab": "Umlagern",
   "tr.title": "Umlagerung in eine andere Filiale",
   "tr.hint": "Verlässt diese Filiale und geht gleichzeitig in der anderen ein; erscheint in beiden Bewegungen.",

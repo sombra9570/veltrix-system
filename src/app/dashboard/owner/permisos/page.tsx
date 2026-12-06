@@ -58,7 +58,7 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 
 export default function PermissionsPage() {
   const { t } = useT();
-  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn } = useOwner();
+  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles } = useOwner();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
@@ -106,7 +106,14 @@ export default function PermissionsPage() {
   const services = useOrgServices();
   const setService = async (k: keyof Services, v: boolean) => {
     setBusy(true); setErr('');
-    try { publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v })); }
+    try {
+      publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v }));
+      // Al encender Delivery se activa el rol Repartidor (si el plan lo permite) y aparecen sus permisos
+      if (k === 'delivery' && v && teamRoles.length > 0 && !teamRoles.includes('delivery')) {
+        await rpc('org_add_team_role', { p_org: orgId, p_role: 'delivery' }).catch(() => undefined);
+        await refreshTeamRoles();
+      }
+    }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };

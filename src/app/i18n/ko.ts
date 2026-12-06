@@ -1914,7 +1914,7 @@ const ko: Record<DictKey, string> = {
   'team.ownerRolesHint': "관리 외에 직접 이 역할로 일할 수 있습니다. 요금제 한도에 포함됩니다.",
   'team.ownerRolesSaved': "저장됨",
   'err.roleNiche': "해당 역할은 사업 유형과 맞지 않습니다.",
-  'err.roleNeedsDelivery': "배달이 활성화되지 않았습니다. 배달원을 지정하기 전에 지점에서 활성화하세요.",
+  'err.roleNeedsDelivery': "배달이 꺼져 있습니다: 배달원을 추가하기 전에 «권한 → 서비스»에서 켜세요.",
   "tr.tab": "이동",
   "tr.title": "다른 지점으로 이동",
   "tr.hint": "이 지점에서 출고되고 동시에 다른 지점에 입고됩니다. 양쪽 이력에 남습니다.",

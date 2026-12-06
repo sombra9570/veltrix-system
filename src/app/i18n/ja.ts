@@ -1914,7 +1914,7 @@ const ja: Record<DictKey, string> = {
   'team.ownerRolesHint': "管理に加え、自分でもこれらの役割で働けます。プランの上限に含まれます。",
   'team.ownerRolesSaved': "保存しました",
   'err.roleNiche': "その役割は事業の種類に合いません。",
-  'err.roleNeedsDelivery': "配達が有効ではありません。配達員を割り当てる前に、支店で有効にしてください。",
+  'err.roleNeedsDelivery': "デリバリーがオフです。配達員を追加する前に「権限 → サービス」でオンにしてください。",
   "tr.tab": "移動",
   "tr.title": "他の支店へ移動",
   "tr.hint": "この支店から出庫し、同時に相手の支店へ入庫します。両方の履歴に残ります。",

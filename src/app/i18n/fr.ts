@@ -1914,7 +1914,7 @@ const fr: Record<DictKey, string> = {
   'team.ownerRolesHint': "En plus de gérer, vous pouvez travailler dans ces rôles. Ils comptent dans la limite de votre forfait.",
   'team.ownerRolesSaved': "Enregistré",
   'err.roleNiche': "Ce rôle ne correspond pas au type de votre entreprise.",
-  'err.roleNeedsDelivery': "La livraison n'est pas active : activez-la dans la succursale avant d'affecter un livreur.",
+  'err.roleNeedsDelivery': "La livraison est désactivée : activez-la dans Permissions → Services avant d'ajouter des livreurs.",
   "tr.tab": "Transférer",
   "tr.title": "Transfert vers une autre succursale",
   "tr.hint": "Sort de cette succursale et entre dans l'autre en même temps ; visible dans les mouvements des deux.",

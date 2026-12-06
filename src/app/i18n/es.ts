@@ -1923,7 +1923,7 @@ const es = {
   'team.ownerRolesHint': 'Además de administrar, puede desempeñarse en estos roles. Cuentan dentro del límite del plan.',
   'team.ownerRolesSaved': "Guardado",
   'err.roleNiche': 'Este rol no corresponde al tipo de negocio de la empresa.',
-  'err.roleNeedsDelivery': "El reparto no está activo: actívelo en la sucursal antes de asignar un repartidor.",
+  'err.roleNeedsDelivery': "El delivery no está encendido: enciéndalo en Permisos → Servicios antes de agregar repartidores.",
   "tr.tab": "Traspasar",
   "tr.title": "Traspaso a otra sucursal",
   'tr.hint': 'La mercadería sale de esta sucursal e ingresa en la otra de forma simultánea; queda registrada en los movimientos de ambas.',

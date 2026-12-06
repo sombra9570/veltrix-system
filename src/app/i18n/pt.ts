@@ -1914,7 +1914,7 @@ const pt: Record<DictKey, string> = {
   'team.ownerRolesHint': "Além de administrar, você pode trabalhar nestas funções. Elas contam no limite do seu plano.",
   'team.ownerRolesSaved': "Salvo",
   'err.roleNiche': "Essa função não corresponde ao tipo do seu negócio.",
-  'err.roleNeedsDelivery': "A entrega não está ativa: ative-a na filial antes de atribuir um entregador.",
+  'err.roleNeedsDelivery': "O delivery está desligado: ligue-o em Permissões → Serviços antes de adicionar entregadores.",
   "tr.tab": "Transferir",
   "tr.title": "Transferência para outra filial",
   "tr.hint": "Sai desta filial e entra na outra ao mesmo tempo; fica nos movimentos de ambas.",

@@ -1914,7 +1914,7 @@ const en: Record<DictKey, string> = {
   'team.ownerRolesHint': "Besides managing, you can work in these roles yourself. They count toward your plan's limit.",
   'team.ownerRolesSaved': "Saved",
   'err.roleNiche': "That role doesn't fit your business type.",
-  'err.roleNeedsDelivery': "Delivery is not active: turn it on for the branch before assigning a driver.",
+  'err.roleNeedsDelivery': "Delivery is off: turn it on in Permissions → Services before adding drivers.",
   "tr.tab": "Transfer",
   "tr.title": "Transfer to another branch",
   "tr.hint": "It leaves this branch and enters the other at the same time; it shows in both movement logs.",
