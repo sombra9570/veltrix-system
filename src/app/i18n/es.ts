@@ -2908,6 +2908,9 @@ const es = {
   "plan.roleLimitWhy": "Su plan {plan} permite {max} tipos de trabajador y ya tiene {used} activos ({list}). Para agregar otro, mejore el plan.",
   "plan.upgrade": "Mejorar plan",
   "svc.activateDriver": "Activar el rol Repartidor",
+  "bill.tooSmall.users": "Ese plan permite {max} usuarios y su negocio ya usa {used}. Desactive usuarios o elija un plan mayor.",
+  "bill.tooSmall.branches": "Ese plan permite {max} sucursales y su negocio ya tiene {used}. Elija un plan mayor.",
+  "bill.tooSmall.companies": "Ese plan permite {max} empresas y ya tiene {used}. Elija un plan mayor.",
 };
 
 export default es;

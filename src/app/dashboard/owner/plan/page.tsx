@@ -14,6 +14,8 @@ import { ExportData } from './export-data';
 import { useNotice } from '../../notice';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
+type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
+type Methods = { card: boolean; transfer: PayInfo | null; others: PayInfo[] };
 type Billing = {
   plan_code: string; status: 'active' | 'past_due_grace' | 'suspended'; region: 'latam' | 'global'; price_now: number;
   trial_ends_at: string | null; next_billing_date: string | null; grace_ends_at: string | null;
@@ -38,6 +40,7 @@ export default function PlanPage() {
   const isStreet = !!overview?.street; // cobranza en calle y microfinanzas: no se muestran planes, solo cobradores y supervisores contratados
   const [streetBs, setStreetBs] = useState<number | null>(null);
   const [b, setB] = useState<Billing | null>(null);
+  const [methods, setMethods] = useState<Methods | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useNotice();
   const [ad, setAd] = useState<Addons | null>(null);
@@ -55,6 +58,8 @@ export default function PlanPage() {
     ]);
     if (a) { setAd(a); setQty(Object.fromEntries(a.items.map((i) => [i.code, i.qty]))); }
     if (bill) setB(bill);
+    // Métodos de pago que encendió el superadmin
+    setMethods(await rpc<Methods>('billing_payment_methods').catch(() => null));
   }, [orgId]);
 
   const saveAddons = async () => {
@@ -85,6 +90,20 @@ export default function PlanPage() {
     const h = setTimeout(() => { load(); reload(); }, 6000);
     return () => clearTimeout(h);
   }, [load, reload, t]);
+
+  // Durante la prueba gratuita se cambia de plan sin pagar (si lo que ya usa entra en el plan nuevo)
+  const trialPlan = async (plan: string) => {
+    setBusy(plan); setMsg(null);
+    try {
+      await rpc('set_trial_plan', { p_org: orgId, p_plan: plan });
+      setMsg({ ok: true, text: t('bill.planChanged') });
+      await load(); reload();
+    } catch (e) {
+      const m = /PLAN_TOO_SMALL:(users|branches|companies):(\d+):(\d+)/.exec((e as Error).message);
+      setMsg({ ok: false, text: m ? t(`bill.tooSmall.${m[1]}` as DictKey, { used: m[2], max: m[3] }) : t('bill.error') });
+    }
+    setBusy(null);
+  };
 
   const pay = async (plan?: string) => {
     setBusy(plan ?? 'current'); setMsg(null);
@@ -150,14 +169,14 @@ export default function PlanPage() {
           {b.cancel_at && <li>⏹️ {t('bill.cancelAt', { date: day(b.cancel_at) })}</li>}
         </ul>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
+        {(b.subscribed || methods?.card !== false) && <div className="flex flex-col gap-2 sm:flex-row">
           {b.subscribed ? (
             <button type="button" disabled={!!busy} onClick={() => pay()} className={`${ui.btnPrimary} sm:flex-1`}>{busy ? t('addon.saving') : t('bill.manage')}</button>
           ) : (
             <button type="button" disabled={!!busy} onClick={() => pay()} className={`${ui.btnPrimary} sm:flex-1`}>{busy === 'current' ? t('addon.saving') : t('bill.payCard')}</button>
           )}
-        </div>
-        <p className={`text-xs ${ui.muted}`}>{b.subscribed ? t('bill.manageHint') : t('bill.payHint')}</p>
+        </div>}
+        {(b.subscribed || methods?.card !== false) && <p className={`text-xs ${ui.muted}`}>{b.subscribed ? t('bill.manageHint') : t('bill.payHint')}</p>}
       </Card>
 
       {/* Extras */}
@@ -230,7 +249,7 @@ export default function PlanPage() {
                   <li>✓ {t('bill.limStore', { n: p.max_store_products })}</li>
                 </ul>
                 {!isCurrent && (
-                  <button type="button" disabled={!!busy} onClick={() => pay(p.code)} className={`${ui.btnGhost} mt-4 w-full`}>
+                  <button type="button" disabled={!!busy} onClick={() => (inTrial ? trialPlan(p.code) : pay(p.code))} className={`${ui.btnGhost} mt-4 w-full`}>
                     {busy === p.code ? t('addon.saving') : t('bill.choose')}
                   </button>
                 )}
@@ -241,17 +260,21 @@ export default function PlanPage() {
         <p className={`mt-3 text-xs ${ui.muted}`}>{b.region === 'latam' ? t('bill.regionLatam') : t('bill.regionGlobal')} {t('bill.mor')}</p>
       </div>
 
-      <Card>
+      {!methods?.transfer && !(methods?.others.length) && <Card>
         <h2 className="font-bold">{t('bill.qrTitle')}</h2>
         <p className={`mt-1 text-sm ${ui.muted}`}>{t('bill.qrText')}</p>
         <a href="mailto:hola@veltrixsystem.app?subject=Pago%20Veltrix" className={`${ui.btnGhost} mt-3 max-sm:w-full`}>✉️ hola@veltrixsystem.app</a>
-      </Card>
+      </Card>}
 
       </>)}
 
       {orgId && <StreetPlan orgId={orgId} onPrice={setStreetBs} />}
 
-      {orgId && <TransferPay orgId={orgId} monthly={Number(b.price_now)} currency="USD" monthlyBs={streetBs} />}
+      {/* Transferencia/QR y los otros métodos que encendió el superadmin: el cliente paga y sube el comprobante */}
+      {orgId && methods?.transfer && <TransferPay orgId={orgId} monthly={Number(b.price_now)} currency="USD" monthlyBs={streetBs} method={{ id: 'transfer', info: methods.transfer }} />}
+      {orgId && methods?.others.map((m) => (
+        <TransferPay key={m.id} orgId={orgId} monthly={Number(b.price_now)} currency="USD" monthlyBs={streetBs} method={{ id: m.id ?? 'other', name: m.name, info: m }} />
+      ))}
 
       <ExportData />
 

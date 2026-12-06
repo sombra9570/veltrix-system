@@ -13,11 +13,11 @@ import { grossUp } from '../../../../lib/tax';
 import { useNotice } from '../../notice';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
-type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null };
+type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; method?: string };
 
 /** Pago por transferencia o QR bancario: el cliente sube el comprobante y el superadmin lo aprueba.
  *  Si la función aún no existe o no hay datos de transferencia cargados, la sección no se muestra. */
-export function TransferPay({ orgId, monthly, currency, monthlyBs }: { orgId: string; monthly: number; currency: string; monthlyBs?: number | null }) {
+export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { orgId: string; monthly: number; currency: string; monthlyBs?: number | null; method: { id: string; name?: string; info: Info } }) {
   const { t, lang } = useT();
   const { activeRate, country } = useLanguage();
   const k = (key: string) => t(key as DictKey);
@@ -34,15 +34,16 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs }: { orgId: st
 
   const load = useCallback(async () => {
     try {
-      const i = await rpc<Info>('billing_transfer_info');
+      const i = method.info;
       setInfo(i);
       if (i?.qr_path) {
         const { data } = await supabase.storage.from('billing-proofs').createSignedUrl(i.qr_path, 3600);
         setQr(data?.signedUrl ?? null);
       }
-      setProofs(await rpc<Proof[]>('my_payment_proofs', { p_org: orgId }) ?? []);
+      // Cada método muestra solo sus comprobantes
+      setProofs((await rpc<Proof[]>('my_payment_proofs', { p_org: orgId }) ?? []).filter((x) => (x.method ?? 'transfer') === method.id));
     } catch { setInfo(null); }
-  }, [orgId]);
+  }, [orgId, method.info, method.id]);
   useEffect(() => { load(); }, [load]);
 
   // Monto del mes en la moneda del pago: cobranza en calle en bolivianos; el resto, el precio en dólares llevado a bolivianos
@@ -65,13 +66,13 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs }: { orgId: st
       const path = `${orgId}/${Date.now()}.${ext}`;
       const up = await supabase.storage.from('billing-proofs').upload(path, blob, { contentType: blob.type });
       if (up.error) throw up.error;
-      await rpc('submit_payment_proof', { p_org: orgId, p_months: months, p_amount: amt, p_currency: info.currency || currency, p_reference: ref || null, p_path: path });
+      await rpc('submit_payment_proof', { p_org: orgId, p_months: months, p_amount: amt, p_currency: info.currency || currency, p_reference: ref || null, p_path: path, p_method: method.id });
       setMsg({ ok: true, text: t('tp.sent') });
       setFile(null); setRef(''); setAmount(''); setEdited(false);
       load();
     } catch (e) {
       const m = e instanceof Error ? e.message : '';
-      setMsg({ ok: false, text: m.includes('PROOF_TOO_MANY') ? t('tp.tooMany') : m.includes('PHOTO_UNREADABLE') ? t('photo.unreadable') : m.includes('PHOTO_TOO_BIG') ? t('photo.tooBig') : t('tp.error') });
+      setMsg({ ok: false, text: m.includes('PROOF_TOO_MANY') ? t('tp.tooMany') : m.includes('PAYMENT_METHOD_OFF') ? t('tp.error') : m.includes('PHOTO_UNREADABLE') ? t('photo.unreadable') : m.includes('PHOTO_TOO_BIG') ? t('photo.tooBig') : t('tp.error') });
     } finally { setBusy(false); }
   };
 
@@ -81,7 +82,7 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs }: { orgId: st
   return (
     <Card className="space-y-4">
       <div>
-        <h2 className="text-lg font-extrabold">🏦 {t('tp.title')}</h2>
+        <h2 className="text-lg font-extrabold">🏦 {method.name || t('tp.title')}</h2>
         <p className={`text-sm ${ui.muted}`}>{t('tp.subtitle')}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_auto]">

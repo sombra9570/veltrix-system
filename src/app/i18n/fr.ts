@@ -2899,6 +2899,9 @@ const fr: Record<DictKey, string> = {
   "plan.roleLimitWhy": "Votre forfait {plan} permet {max} types d'employé et en a déjà {used} actifs ({list}). Pour en ajouter un autre, passez à un forfait supérieur.",
   "plan.upgrade": "Améliorer le forfait",
   "svc.activateDriver": "Activer le rôle Livreur",
+  "bill.tooSmall.users": "Ce forfait permet {max} utilisateurs et votre entreprise en utilise déjà {used}. Désactivez des utilisateurs ou choisissez un forfait supérieur.",
+  "bill.tooSmall.branches": "Ce forfait permet {max} succursales et votre entreprise en a déjà {used}. Choisissez un forfait supérieur.",
+  "bill.tooSmall.companies": "Ce forfait permet {max} entreprises et vous en avez déjà {used}. Choisissez un forfait supérieur.",
 };
 
 export default fr;

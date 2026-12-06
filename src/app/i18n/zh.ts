@@ -2899,6 +2899,9 @@ const zh: Record<DictKey, string> = {
   "plan.roleLimitWhy": "您的 {plan} 套餐允许 {max} 种员工类型，已启用 {used} 种（{list}）。要再添加，请升级套餐。",
   "plan.upgrade": "升级套餐",
   "svc.activateDriver": "启用“配送员”角色",
+  "bill.tooSmall.users": "该套餐允许 {max} 个用户，您的企业已使用 {used} 个。请停用用户或选择更大的套餐。",
+  "bill.tooSmall.branches": "该套餐允许 {max} 家分店，您的企业已有 {used} 家。请选择更大的套餐。",
+  "bill.tooSmall.companies": "该套餐允许 {max} 家公司，您已有 {used} 家。请选择更大的套餐。",
 };
 
 export default zh;

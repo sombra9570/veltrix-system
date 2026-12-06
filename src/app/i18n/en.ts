@@ -2899,6 +2899,9 @@ const en: Record<DictKey, string> = {
   "plan.roleLimitWhy": "Your {plan} plan allows {max} worker types and already has {used} active ({list}). To add another, upgrade the plan.",
   "plan.upgrade": "Upgrade plan",
   "svc.activateDriver": "Activate the Driver role",
+  "bill.tooSmall.users": "That plan allows {max} users and your business already uses {used}. Deactivate users or choose a bigger plan.",
+  "bill.tooSmall.branches": "That plan allows {max} branches and your business already has {used}. Choose a bigger plan.",
+  "bill.tooSmall.companies": "That plan allows {max} companies and you already have {used}. Choose a bigger plan.",
 };
 
 export default en;

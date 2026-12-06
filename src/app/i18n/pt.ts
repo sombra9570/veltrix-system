@@ -2899,6 +2899,9 @@ const pt: Record<DictKey, string> = {
   "plan.roleLimitWhy": "Seu plano {plan} permite {max} tipos de funcionário e já tem {used} ativos ({list}). Para adicionar outro, melhore o plano.",
   "plan.upgrade": "Melhorar plano",
   "svc.activateDriver": "Ativar a função Entregador",
+  "bill.tooSmall.users": "Esse plano permite {max} usuários e seu negócio já usa {used}. Desative usuários ou escolha um plano maior.",
+  "bill.tooSmall.branches": "Esse plano permite {max} filiais e seu negócio já tem {used}. Escolha um plano maior.",
+  "bill.tooSmall.companies": "Esse plano permite {max} empresas e você já tem {used}. Escolha um plano maior.",
 };
 
 export default pt;

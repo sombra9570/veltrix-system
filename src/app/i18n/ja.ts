@@ -2899,6 +2899,9 @@ const ja: Record<DictKey, string> = {
   "plan.roleLimitWhy": "{plan} プランで使える従業員タイプは {max} 種類で、すでに {used} 種類が有効です（{list}）。追加するにはプランをアップグレードしてください。",
   "plan.upgrade": "プランをアップグレード",
   "svc.activateDriver": "「配達員」の役割を有効にする",
+  "bill.tooSmall.users": "そのプランは {max} ユーザーまでで、すでに {used} ユーザーを使っています。ユーザーを無効にするか、上位プランを選んでください。",
+  "bill.tooSmall.branches": "そのプランは {max} 店舗までで、すでに {used} 店舗あります。上位プランを選んでください。",
+  "bill.tooSmall.companies": "そのプランは {max} 社までで、すでに {used} 社あります。上位プランを選んでください。",
 };
 
 export default ja;

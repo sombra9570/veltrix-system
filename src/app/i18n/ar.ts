@@ -2899,6 +2899,9 @@ const ar: Record<DictKey, string> = {
   "plan.roleLimitWhy": "تسمح خطتك {plan} بـ {max} أنواع من العاملين ولديك بالفعل {used} مفعّلة ({list}). لإضافة نوع آخر، رقِّ الخطة.",
   "plan.upgrade": "ترقية الخطة",
   "svc.activateDriver": "تفعيل دور عامل التوصيل",
+  "bill.tooSmall.users": "تسمح تلك الخطة بـ {max} مستخدمين ونشاطك يستخدم بالفعل {used}. عطّل مستخدمين أو اختر خطة أكبر.",
+  "bill.tooSmall.branches": "تسمح تلك الخطة بـ {max} فروع ولديك بالفعل {used}. اختر خطة أكبر.",
+  "bill.tooSmall.companies": "تسمح تلك الخطة بـ {max} شركات ولديك بالفعل {used}. اختر خطة أكبر.",
 };
 
 export default ar;

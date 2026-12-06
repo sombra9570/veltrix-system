@@ -2899,6 +2899,9 @@ const ko: Record<DictKey, string> = {
   "plan.roleLimitWhy": "{plan} 요금제는 직원 유형을 {max}개까지 허용하며 이미 {used}개가 활성화되어 있습니다({list}). 더 추가하려면 요금제를 올리세요.",
   "plan.upgrade": "요금제 업그레이드",
   "svc.activateDriver": "배달원 역할 활성화",
+  "bill.tooSmall.users": "그 요금제는 사용자 {max}명까지이며 이미 {used}명을 사용 중입니다. 사용자를 비활성화하거나 더 큰 요금제를 선택하세요.",
+  "bill.tooSmall.branches": "그 요금제는 지점 {max}개까지이며 이미 {used}개가 있습니다. 더 큰 요금제를 선택하세요.",
+  "bill.tooSmall.companies": "그 요금제는 회사 {max}개까지이며 이미 {used}개가 있습니다. 더 큰 요금제를 선택하세요.",
 };
 
 export default ko;

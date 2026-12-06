@@ -2899,6 +2899,9 @@ const ru: Record<DictKey, string> = {
   "plan.roleLimitWhy": "Ваш тариф {plan} допускает {max} типа сотрудников, уже активно {used} ({list}). Чтобы добавить ещё, улучшите тариф.",
   "plan.upgrade": "Улучшить тариф",
   "svc.activateDriver": "Включить роль «Курьер»",
+  "bill.tooSmall.users": "Этот тариф допускает {max} пользователей, а у вас уже {used}. Отключите пользователей или выберите тариф больше.",
+  "bill.tooSmall.branches": "Этот тариф допускает {max} филиалов, а у вас уже {used}. Выберите тариф больше.",
+  "bill.tooSmall.companies": "Этот тариф допускает {max} компаний, а у вас уже {used}. Выберите тариф больше.",
 };
 
 export default ru;

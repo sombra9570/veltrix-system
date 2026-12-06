@@ -2899,6 +2899,9 @@ const de: Record<DictKey, string> = {
   "plan.roleLimitWhy": "Ihr Tarif {plan} erlaubt {max} Mitarbeitertypen und hat bereits {used} aktiv ({list}). Für einen weiteren wechseln Sie den Tarif.",
   "plan.upgrade": "Tarif upgraden",
   "svc.activateDriver": "Rolle Fahrer aktivieren",
+  "bill.tooSmall.users": "Dieser Tarif erlaubt {max} Nutzer und Ihr Betrieb nutzt bereits {used}. Deaktivieren Sie Nutzer oder wählen Sie einen größeren Tarif.",
+  "bill.tooSmall.branches": "Dieser Tarif erlaubt {max} Filialen und Ihr Betrieb hat bereits {used}. Wählen Sie einen größeren Tarif.",
+  "bill.tooSmall.companies": "Dieser Tarif erlaubt {max} Unternehmen und Sie haben bereits {used}. Wählen Sie einen größeren Tarif.",
 };
 
 export default de;
