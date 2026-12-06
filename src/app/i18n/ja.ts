@@ -2979,6 +2979,8 @@ const ja: Record<DictKey, string> = {
   "rest.prevOrders": "前の注文",
   "rest.nextOrders": "次の注文",
   "rest.kitchenOrders1": "注文 1 件",
+  "svc.card": "カード決済",
+  "cash.cardOff": "この店舗ではカード決済が有効になっていません。",
 };
 
 export default ja;

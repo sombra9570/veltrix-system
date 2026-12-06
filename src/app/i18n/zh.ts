@@ -2979,6 +2979,8 @@ const zh: Record<DictKey, string> = {
   "rest.prevOrders": "上一组订单",
   "rest.nextOrders": "下一组订单",
   "rest.kitchenOrders1": "1 个订单",
+  "svc.card": "刷卡收款",
+  "cash.cardOff": "本店未开启刷卡收款。",
 };
 
 export default zh;

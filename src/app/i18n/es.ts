@@ -2988,6 +2988,8 @@ const es = {
   "rest.prevOrders": "Pedidos anteriores",
   "rest.nextOrders": "Pedidos siguientes",
   "rest.kitchenOrders1": "1 pedido",
+  "svc.card": "Cobro con tarjeta",
+  "cash.cardOff": "El cobro con tarjeta no está habilitado en este negocio.",
 };
 
 export default es;

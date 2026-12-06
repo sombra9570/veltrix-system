@@ -2979,6 +2979,8 @@ const hi: Record<DictKey, string> = {
   "rest.prevOrders": "पिछले ऑर्डर",
   "rest.nextOrders": "अगले ऑर्डर",
   "rest.kitchenOrders1": "1 ऑर्डर",
+  "svc.card": "कार्ड से भुगतान",
+  "cash.cardOff": "इस व्यवसाय में कार्ड से भुगतान चालू नहीं है।",
 };
 
 export default hi;

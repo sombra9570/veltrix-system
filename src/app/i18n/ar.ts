@@ -2979,6 +2979,8 @@ const ar: Record<DictKey, string> = {
   "rest.prevOrders": "الطلبات السابقة",
   "rest.nextOrders": "الطلبات التالية",
   "rest.kitchenOrders1": "طلب واحد",
+  "svc.card": "الدفع بالبطاقة",
+  "cash.cardOff": "الدفع بالبطاقة غير مفعّل في هذا النشاط.",
 };
 
 export default ar;

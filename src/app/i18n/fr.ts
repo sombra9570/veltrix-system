@@ -2979,6 +2979,8 @@ const fr: Record<DictKey, string> = {
   "rest.prevOrders": "Commandes précédentes",
   "rest.nextOrders": "Commandes suivantes",
   "rest.kitchenOrders1": "1 commande",
+  "svc.card": "Paiement par carte",
+  "cash.cardOff": "Le paiement par carte n'est pas activé pour ce commerce.",
 };
 
 export default fr;

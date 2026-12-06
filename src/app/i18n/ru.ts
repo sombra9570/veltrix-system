@@ -2979,6 +2979,8 @@ const ru: Record<DictKey, string> = {
   "rest.prevOrders": "Предыдущие заказы",
   "rest.nextOrders": "Следующие заказы",
   "rest.kitchenOrders1": "1 заказ",
+  "svc.card": "Оплата картой",
+  "cash.cardOff": "Оплата картой не включена в этом заведении.",
 };
 
 export default ru;

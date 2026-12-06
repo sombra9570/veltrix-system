@@ -22,6 +22,8 @@ import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
 import { useFoodOnly, useRestaurant } from './supplies';
 import { storeThumbUrl } from './image';
+import { QrPayBox, attachPaymentProof, useShiftQr } from './sale-files';
+import { useOrgServices } from './org-services';
 import { PosTabs } from './pos-tabs';
 
 type Branch = { id: string; name: string; company: string; currency: string };
@@ -51,6 +53,7 @@ function posError(msg: string, t: (k: DictKey, v?: Record<string, string | numbe
   if (over) return t('pos.discountOver', { n: Number(over[1]) });
   const opt = modsError(msg, t);
   if (opt) return opt;
+  if (/CARD_OFF/.test(msg)) return t('cash.cardOff');
   if (/CREDIT_OFF/.test(msg)) return t('err.creditOff');
   if (/SERVICE_OFF/.test(msg)) return t('err.serviceOff');
   if (/PERM_DENIED/.test(msg)) return t('err.permDenied');
@@ -94,7 +97,12 @@ export function PosScreen() {
   useEffect(() => { if (!creditOk) setMode('cash'); }, [creditOk]);
   // El administrador con su caja abierta puede cobrar él mismo la venta (si no, va a "Por cobrar" como siempre)
   const [myShift, setMyShift] = useState<string | null>(null);
-  const [payNow, setPayNow] = useState<'cash' | 'card'>('cash');
+  const shiftQr = useShiftQr(myShift ?? '');
+  const svcPay = useOrgServices();
+  // Formas de cobro: en restaurante Efectivo, QR y Tarjeta (solo si el negocio la habilitó); los demás rubros siguen igual
+  const payMethods: ('cash' | 'qr_transfer' | 'card')[] = restaurant ? (['cash', 'qr_transfer', 'card'] as const).filter((m) => m !== 'card' || !!svcPay?.card) : ['cash', 'card'];
+  const [payNow, setPayNow] = useState<'cash' | 'qr_transfer' | 'card'>('cash');
+  const [proof, setProof] = useState<File | null>(null);
   const [custQuery, setCustQuery] = useState('');
   const [custs, setCusts] = useState<Cust[]>([]);
   const [customer, setCustomer] = useState<Cust | null>(null);
@@ -353,8 +361,12 @@ export function PosScreen() {
             const q = await rpc<{ order_id: string; customer_id: string; balance: number }[]>('get_cashier_queue');
             const row = (q ?? []).find((x) => x.order_id === orderId);
             if (!row) throw new Error('turno de caja');
-            await rpc('register_payment', { p_customer: row.customer_id, p_origin: 'pos_counter', p_method: payNow, p_amount: Number(row.balance), p_shift: myShift, p_order: orderId, p_offline_uuid: crypto.randomUUID() });
-            flash(true, ticket + t('pos.collectedOk', { amount: fmt(total) }));
+            const payId = crypto.randomUUID();
+            await rpc('register_payment', { p_customer: row.customer_id, p_origin: 'pos_counter', p_method: payNow, p_amount: Number(row.balance), p_shift: myShift, p_order: orderId, p_offline_uuid: payId });
+            // Cobro por QR: la foto del comprobante queda unida al cobro
+            const okProof = payNow !== 'qr_transfer' || await attachPaymentProof(shiftQr, payId, proof);
+            setProof(null);
+            flash(okProof, okProof ? ticket + t('pos.collectedOk', { amount: fmt(total) }) : t('qr.proofFailed'));
           } else flash(true, ticket + t('pos.sent', { amount: fmt(total) }));
         } catch (err) {
           if (!isNetworkError((err as Error).message)) throw err;
@@ -497,14 +509,15 @@ export function PosScreen() {
       </div>
       {mode === 'cash' && myShift && online && (
         <div className="space-y-2 rounded-xl border border-emerald-300 p-3 dark:border-emerald-500/30">
-          <div className="grid grid-cols-2 gap-2">
-            {(['cash', 'card'] as const).map((m) => (
+          <div className={`grid gap-2 ${payMethods.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {payMethods.map((m) => (
               <button key={m} type="button" onClick={() => setPayNow(m)}
                 className={`rounded-xl px-2 py-2 text-sm font-bold cursor-pointer ${payNow === m ? 'bg-emerald-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
                 {t(`cash.m.${m}` as DictKey)}
               </button>
             ))}
           </div>
+          {payNow === 'qr_transfer' && <QrPayBox info={shiftQr} photo={proof} onPhoto={setProof} disabled={busy} />}
           <button type="button" disabled={busy || cart.length === 0} onClick={() => send(true)} className={`${ui.btnPrimary} w-full !bg-emerald-600 py-3 text-base`}>
             {busy ? t('common.wait') : `💵 ${t('pos.collectNow')}`}
           </button>

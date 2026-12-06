@@ -16,6 +16,7 @@ import { ReceiptButtons } from '../receipt-buttons';
 import { IconClose } from '../../icons';
 import { Loading } from '../fit';
 import { useOrgServices } from '../org-services';
+import { useRestaurant } from '../supplies';
 import { useNotice } from '../notice';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
@@ -55,7 +56,15 @@ const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-eme
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 /** Mensajes de la base → texto claro en el idioma del usuario */
+/** Formas de cobro: en restaurante, Tarjeta solo si el negocio la habilitó (Servicios del restaurante) */
+function usePayMethods(): Method[] {
+  const svc = useOrgServices();
+  const restaurant = useRestaurant();
+  return METHODS.filter((m) => m !== 'card' || restaurant === false || !!svc?.card);
+}
+
 function cashError(msg: string, t: (k: DictKey) => string) {
+  if (msg.includes('CARD_OFF')) return t('cash.cardOff');
   if (/turno de caja abierto/i.test(msg)) return t('cash.needShift');
   if (/excede/i.test(msg)) return t('cash.exceeds');
   if (/suspendida/i.test(msg)) return t('err.suspended');
@@ -348,6 +357,7 @@ function QueueTab({
   const [active, setActive] = useState<QueueRow | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [method, setMethod] = useState<Method>('cash');
+  const methods = usePayMethods();
   const [received, setReceived] = useState('');
   const qr = useShiftQr(shiftId);
   const [proof, setProof] = useState<File | null>(null);
@@ -508,8 +518,8 @@ function QueueTab({
 
           <div>
             <p className={ui.label}>{t('cash.method')}</p>
-            <div className="grid grid-cols-3 gap-2">
-              {METHODS.map((m) => (
+            <div className={`grid gap-2 ${methods.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              {methods.map((m) => (
                 <button
                   key={m}
                   type="button"
@@ -564,6 +574,7 @@ function DebtsTab({
   const [sel, setSel] = useState<Debtor | null>(null);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<Method>('cash');
+  const methods = usePayMethods();
   const qr = useShiftQr(shiftId);
   const [proof, setProof] = useState<File | null>(null);
 
@@ -632,8 +643,8 @@ function DebtsTab({
             <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${ui.input} text-lg`} />
             {!Number.isNaN(n) && n > Number(sel.balance) && <p className="mt-1 text-sm font-semibold text-red-600 dark:text-red-400">{t('cash.exceeds')}</p>}
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {METHODS.map((m) => (
+          <div className={`grid gap-2 ${methods.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+            {methods.map((m) => (
               <button key={m} type="button" onClick={() => setMethod(m)}
                 className={`rounded-xl px-2 py-2.5 text-xs font-bold transition cursor-pointer sm:text-sm ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
                 {t(`cash.m.${m}` as DictKey)}

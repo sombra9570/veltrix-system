@@ -2979,6 +2979,8 @@ const ko: Record<DictKey, string> = {
   "rest.prevOrders": "이전 주문",
   "rest.nextOrders": "다음 주문",
   "rest.kitchenOrders1": "주문 1건",
+  "svc.card": "카드 결제",
+  "cash.cardOff": "이 매장은 카드 결제가 활성화되어 있지 않습니다.",
 };
 
 export default ko;

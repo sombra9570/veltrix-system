@@ -98,6 +98,7 @@ export function PayQrSetup({ branchId }: { branchId: string }) {
 export function useShiftQr(shiftId: string) {
   const [info, setInfo] = useState<QrInfo | null>(null);
   useEffect(() => {
+    if (!shiftId) return;
     rpc<QrInfo>('pay_qr_info', { p_branch: null, p_shift: shiftId }).then(setInfo).catch(() => setInfo(null));
   }, [shiftId]);
   return info;
