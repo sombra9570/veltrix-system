@@ -2920,6 +2920,12 @@ const ja: Record<DictKey, string> = {
   "pcat.exists": "同じ名前のカテゴリーがあります。",
   "pcat.limit": "カテゴリーは最大60件です。",
   "pos.tabSell": "販売",
+  "cmd.progress": "{done}/{n} 完了",
+  "cmd.title": "キッチン伝票",
+  "cmd.added": "追加注文",
+  "cmd.units": "{n} 点",
+  "cmd.serve": "盛り付け",
+  "cmd.pack": "包装",
 };
 
 export default ja;

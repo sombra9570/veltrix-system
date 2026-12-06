@@ -2929,6 +2929,12 @@ const es = {
   "pcat.exists": "Ya hay una categoría con ese nombre.",
   "pcat.limit": "Se alcanzó el máximo de 60 categorías.",
   "pos.tabSell": "Vender",
+  "cmd.progress": "{done}/{n} listos",
+  "cmd.title": "Comanda",
+  "cmd.added": "Agregado al pedido",
+  "cmd.units": "{n} unidades",
+  "cmd.serve": "Servir",
+  "cmd.pack": "Empacar",
 };
 
 export default es;

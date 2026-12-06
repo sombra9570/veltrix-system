@@ -2920,6 +2920,12 @@ const ko: Record<DictKey, string> = {
   "pcat.exists": "같은 이름의 카테고리가 이미 있습니다.",
   "pcat.limit": "카테고리는 최대 60개입니다.",
   "pos.tabSell": "판매",
+  "cmd.progress": "{done}/{n} 완료",
+  "cmd.title": "주방 주문서",
+  "cmd.added": "추가 주문",
+  "cmd.units": "{n}개",
+  "cmd.serve": "매장 제공",
+  "cmd.pack": "포장",
 };
 
 export default ko;

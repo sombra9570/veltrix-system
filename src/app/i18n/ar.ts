@@ -2920,6 +2920,12 @@ const ar: Record<DictKey, string> = {
   "pcat.exists": "توجد فئة بهذا الاسم بالفعل.",
   "pcat.limit": "تم بلوغ الحد الأقصى وهو 60 فئة.",
   "pos.tabSell": "بيع",
+  "cmd.progress": "جاهز {done}/{n}",
+  "cmd.title": "طلب المطبخ",
+  "cmd.added": "إضافة إلى الطلب",
+  "cmd.units": "{n} قطع",
+  "cmd.serve": "تقديم",
+  "cmd.pack": "تغليف",
 };
 
 export default ar;

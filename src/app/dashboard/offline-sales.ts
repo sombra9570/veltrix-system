@@ -11,6 +11,8 @@ export type PendingSale = {
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];
+  /** Restaurante: para mesa (counter) o para llevar (takeaway) */
+  type?: 'counter' | 'takeaway';
 };
 export type RejectedSale = PendingSale & { reason: string };
 

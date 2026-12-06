@@ -2920,6 +2920,12 @@ const de: Record<DictKey, string> = {
   "pcat.exists": "Es gibt bereits eine Kategorie mit diesem Namen.",
   "pcat.limit": "Das Maximum von 60 Kategorien ist erreicht.",
   "pos.tabSell": "Verkaufen",
+  "cmd.progress": "{done}/{n} fertig",
+  "cmd.title": "Küchenbon",
+  "cmd.added": "Nachbestellung",
+  "cmd.units": "{n} Stück",
+  "cmd.serve": "Servieren",
+  "cmd.pack": "Einpacken",
 };
 
 export default de;

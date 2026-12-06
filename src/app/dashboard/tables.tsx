@@ -724,7 +724,19 @@ function SetupPanel({ branchId, tables, onChanged, flash }: {
 }
 
 /* ---------- Pantalla de cocina ---------- */
-type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null; station?: string | null; ticket_no?: number | null; course?: number | null };
+type KItem = { item_id: string; order_id: string; order_type: string; table_name: string | null; description: string; qty: number; notes: string | null; modifiers: string | null; kitchen_status: 'pending' | 'preparing' | 'ready'; created_at: string; sku?: string | null; station?: string | null; ticket_no?: number | null; course?: number | null; waiter?: string | null; guests?: number | null; order_notes?: string | null; order_at?: string };
+
+/** Comanda ordenada: por tiempo (entrada, fondo, postre), luego cocina antes que bar, y en el orden en que llegó */
+const kitchenSort = (g: KItem[]) => g.map((it, i) => ({ it, i }))
+  .sort((a, b) => (a.it.course ?? 0) - (b.it.course ?? 0) || Number(a.it.station === 'bar') - Number(b.it.station === 'bar') || a.i - b.i)
+  .map((x) => x.it);
+/** Para llevar o delivery: la cocina lo empaca; en el local se sirve en plato */
+const packs = (it: KItem) => it.order_type === 'takeaway' || it.order_type === 'delivery';
+/** Título de la comanda: la mesa, o el N.º de pedido con su tipo */
+const kitchenHead = (it: KItem, t: (k: DictKey) => string) => ({
+  title: it.table_name ?? (it.ticket_no ? `#${it.ticket_no}` : t(`rest.type.${it.order_type}` as DictKey)),
+  type: t(`rest.type.${it.order_type}` as DictKey),
+});
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -787,6 +799,20 @@ export function KitchenScreen() {
   useSync(load, 0);
   useLive('tables', load);
 
+  // Comandas automáticas: imprime solo lo que entra nuevo (lo que ya estaba al abrir la pantalla no se reimprime)
+  useEffect(() => {
+    if (!branchId) return;
+    const seen = printed.current;
+    if (seen === null) { printed.current = new Set(items.map((i) => i.item_id)); return; }
+    const fresh = items.filter((i) => !seen.has(i.item_id) && i.kitchen_status === 'pending');
+    items.forEach((i) => seen.add(i.item_id));
+    if (!autoPrint || fresh.length === 0) return;
+    const byOrder = new Map<string, KItem[]>();
+    fresh.forEach((i) => byOrder.set(i.order_id, [...(byOrder.get(i.order_id) ?? []), i]));
+    byOrder.forEach((g) => printComanda(g, t, lang, items.some((x) => x.order_id === g[0].order_id && !fresh.includes(x))));
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { printed.current = null; }, [branchId]);
+
   useEffect(() => {
     if (!branchId) return;
     rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setCanSoldOut(!!p?.['kitchen.sold_out'])).catch(() => setCanSoldOut(false));
@@ -819,7 +845,7 @@ export function KitchenScreen() {
     items.filter((i) => station === 'all' || !hasBar || i.station === station)
       .filter((i) => kind === 'all' || (kind === 'table') === (i.order_type === 'dine_in'))
       .forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i]));
-    return Array.from(m.values());
+    return Array.from(m.values()).map(kitchenSort);
   }, [items, station, hasBar, kind]);
   const nTable = new Set(items.filter((i) => i.order_type === 'dine_in').map((i) => i.order_id)).size;
   const nTogo = new Set(items.filter((i) => i.order_type !== 'dine_in').map((i) => i.order_id)).size;
@@ -896,37 +922,77 @@ export function KitchenScreen() {
         </Sheet>
       )}
       {groups.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('rest.kitchenEmpty')}</p></Card>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {groups.map((g) => {
-          const mins = Math.floor((now - new Date(g[0].created_at).getTime()) / 60000);
+          const first = g.reduce((a, b) => (a.created_at < b.created_at ? a : b));
+          const mins = Math.max(0, Math.floor((now - new Date(first.created_at).getTime()) / 60000));
+          const urg = mins >= 20 ? 'late' : mins >= 10 ? 'warn' : 'ok';
+          const head = kitchenHead(g[0], t);
+          const done = g.filter((x) => x.kitchen_status === 'ready').length;
           return (
-            <Card key={g[0].order_id} className={`space-y-3 ${mins >= 20 ? 'border-red-400 dark:border-red-500/50' : ''}`}>
-              <div className="flex items-center justify-between">
-                <p className="text-lg font-extrabold">{g[0].table_name ?? (g[0].ticket_no ? `#${g[0].ticket_no} · ${t(`rest.type.${g[0].order_type}` as DictKey)}` : t(`rest.type.${g[0].order_type}` as DictKey))}</p>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button type="button" onClick={() => printComanda(g, t, lang)} aria-label={t('cmd.print')} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700">🖨️</button>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${mins >= 20 ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>⏱ {Math.max(0, mins)} min</span>
+            <article key={g[0].order_id} className={`flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${
+              urg === 'late' ? 'border-red-400 dark:border-red-500/60' : urg === 'warn' ? 'border-amber-400 dark:border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
+              {/* Encabezado: mesa o N.º, tipo, quién lo tomó, personas, hora y tiempo de espera */}
+              <header className={`flex items-start justify-between gap-3 px-4 py-3 ${
+                urg === 'late' ? 'bg-red-600 text-white' : urg === 'warn' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-white dark:bg-slate-800'}`}>
+                <div className="min-w-0">
+                  <p className="truncate text-xl font-black uppercase leading-tight tracking-wide">{head.title}</p>
+                  <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-semibold opacity-90">
+                    <span>{g[0].order_type === 'dine_in' ? '🍽️' : g[0].order_type === 'delivery' ? '🛵' : '🥡'} {head.type}</span>
+                    {g[0].guests ? <span>· 👥 {g[0].guests}</span> : null}
+                    {g[0].waiter ? <span className="truncate">· 👤 {g[0].waiter}</span> : null}
+                    <span>· {new Date(g[0].order_at ?? first.created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>
+                  </p>
                 </div>
-              </div>
-              <ul className="space-y-2">
-                {g.map((it) => (
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <span className={`rounded-lg px-2 py-1 text-xs font-black uppercase ${packs(g[0]) ? 'bg-white text-slate-950' : 'bg-black/20'}`}>{packs(g[0]) ? `🥡 ${t('cmd.pack')}` : `🍽️ ${t('cmd.serve')}`}</span>
+                  <span className="rounded-lg bg-black/20 px-2 py-1 text-sm font-extrabold tabular-nums">⏱ {mins}′</span>
+                  <button type="button" onClick={() => printComanda(g, t, lang)} aria-label={t('cmd.print')} title={t('cmd.print')}
+                    className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 cursor-pointer hover:bg-white/25">🖨️</button>
+                </div>
+              </header>
+
+              {g[0].order_notes && (
+                <p className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">📝 {g[0].order_notes}</p>
+              )}
+
+              {/* Platos: agrupados por tiempo (entrada, fondo, postre); cada uno avanza al tocarlo */}
+              <ul className="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+                {g.map((it, k) => (
                   <li key={it.item_id}>
+                    {it.course && it.course !== g[k - 1]?.course && (
+                      <p className="bg-violet-50 px-4 py-1 text-[11px] font-extrabold uppercase tracking-wider text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">{t(`crs.c${it.course}` as DictKey)}</p>
+                    )}
                     <button type="button" onClick={() => move(it)}
-                      className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition cursor-pointer ${
-                        it.kitchen_status === 'ready' ? 'bg-emerald-100 dark:bg-emerald-500/15'
-                          : it.kitchen_status === 'preparing' ? 'bg-blue-100 dark:bg-blue-500/15' : 'bg-amber-50 dark:bg-amber-500/10'}`}>
-                      <span className="text-2xl font-extrabold">{Number(it.qty)}</span>
+                      className={`flex w-full items-start gap-3 border-s-4 px-3 py-2.5 text-left transition cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
+                        it.kitchen_status === 'ready' ? 'border-emerald-500 bg-emerald-50/60 dark:bg-emerald-500/10'
+                          : it.kitchen_status === 'preparing' ? 'border-blue-500' : 'border-amber-400'}`}>
+                      <span className={`grid h-9 min-w-9 shrink-0 place-items-center rounded-lg px-1.5 text-lg font-black tabular-nums ${
+                        it.kitchen_status === 'ready' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white dark:bg-slate-700'}`}>{Number(it.qty)}</span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-bold">{it.course ? <span className="me-1.5 rounded-full bg-violet-600 px-1.5 py-0.5 text-[11px] text-white">{t(`crs.c${it.course}` as DictKey)}</span> : null}{it.description}<SkuTag sku={it.sku} />{!it.station && <span className="ms-1.5 rounded-full border border-slate-300 px-1.5 py-0.5 text-[11px] font-semibold dark:border-slate-600">{t('rest.direct')}</span>}</span>
-                        {(it.notes || it.modifiers) && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">📝 {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
+                        <span className={`block font-bold leading-snug ${it.kitchen_status === 'ready' ? 'line-through decoration-2 opacity-60' : ''}`}>
+                          {station === 'all' && it.station === 'bar' ? '🍹 ' : ''}{it.description}<SkuTag sku={it.sku} />
+                        </span>
+                        {(it.notes || it.modifiers) && <span className="mt-0.5 block text-sm font-semibold text-red-700 dark:text-red-300">↳ {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
+                        {!it.station && <span className="mt-1 inline-block rounded-full border border-slate-300 px-1.5 py-0.5 text-[11px] font-semibold dark:border-slate-600">{t('rest.direct')}</span>}
                       </span>
-                      <span className="text-xs font-bold">{t(`rest.next.${it.kitchen_status}` as DictKey)} →</span>
+                      <span className={`shrink-0 self-center rounded-lg px-2 py-1 text-xs font-bold ${
+                        it.kitchen_status === 'ready' ? 'bg-emerald-600 text-white' : it.kitchen_status === 'preparing' ? 'bg-blue-600 text-white' : 'border border-amber-400 text-amber-700 dark:text-amber-300'}`}>
+                        {t(`rest.next.${it.kitchen_status}` as DictKey)} →
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
-              <p className={`text-[11px] ${ui.muted}`}>{new Date(g[0].created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</p>
-            </Card>
+
+              {/* Avance del pedido */}
+              <footer className="flex items-center gap-3 border-t border-slate-100 px-4 py-2 dark:border-slate-800">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                  <span className="block h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${(done / g.length) * 100}%` }} />
+                </span>
+                <span className={`text-xs font-bold tabular-nums ${ui.muted}`}>{t('cmd.progress', { done, n: g.length })}</span>
+              </footer>
+            </article>
           );
         })}
       </div>
@@ -985,11 +1051,21 @@ function CustomerSheet({ orderId, hasCustomer, onClose, onDone, flash }: {
 }
 
 /** Comanda para la impresora de cocina o bar (ticket de 80 mm) */
-function printComanda(g: KItem[], t: (k: DictKey, v?: Record<string, string | number>) => string, lang: string) {
+function printComanda(g: KItem[], t: (k: DictKey, v?: Record<string, string | number>) => string, lang: string, added = false) {
   const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
-  const head = g[0].table_name ?? (g[0].ticket_no ? `#${g[0].ticket_no} · ${t(`rest.type.${g[0].order_type}` as DictKey)}` : t(`rest.type.${g[0].order_type}` as DictKey));
+  const items = kitchenSort(g);
+  const head = kitchenHead(items[0], t);
+  const o = items[0];
   const when = new Date().toLocaleString(lang, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-  const lines = g.map((i) => `<div class="l"><b>${Number(i.qty)} × ${i.course ? `[${esc(t(`crs.c${i.course}` as DictKey))}] ` : ''}${esc(i.description)}</b>${i.notes ? `<div class="n">→ ${esc(i.notes)}</div>` : ''}</div>`).join('');
+  const info = [head.title === head.type ? '' : head.type, o.guests ? `👥 ${o.guests}` : '', o.waiter ? `${o.waiter}` : ''].filter(Boolean).map(esc).join(' · ');
+  let course: number | null | undefined;
+  const lines = items.map((i) => {
+    const sec = i.course && i.course !== course ? `<div class="c">— ${esc(t(`crs.c${i.course}` as DictKey).toUpperCase())} —</div>` : '';
+    course = i.course;
+    const note = [i.modifiers, i.notes].filter(Boolean).join(' · ');
+    return `${sec}<div class="l"><span class="q">${Number(i.qty)}</span><span class="d">${esc(i.description.toUpperCase())}${note ? `<span class="n">* ${esc(note)}</span>` : ''}</span></div>`;
+  }).join('');
+  const units = items.reduce((n, i) => n + Number(i.qty), 0);
   const f = document.createElement('iframe');
   f.setAttribute('aria-hidden', 'true');
   f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
@@ -997,7 +1073,18 @@ function printComanda(g: KItem[], t: (k: DictKey, v?: Record<string, string | nu
   const d = f.contentDocument;
   if (!d || !f.contentWindow) { f.remove(); return; }
   d.open();
-  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(head)}</title><style>@page{size:80mm auto;margin:4mm}body{font-family:ui-monospace,monospace;font-size:15px;color:#000}h1{font-size:22px;margin:0 0 4px}.l{margin:6px 0}.n{font-size:13px;margin-left:8px}hr{border:0;border-top:1px dashed #000}</style></head><body><h1>${esc(head)}</h1><div>${esc(when)}</div><hr>${lines}<hr></body></html>`);
+  d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(head.title)}</title><style>
+@page{size:80mm auto;margin:3mm}*{box-sizing:border-box}body{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;color:#000}
+.t{font-size:26px;font-weight:900;text-align:center;letter-spacing:1px;margin:0}.k{text-align:center;font-weight:700;font-size:12px;margin:2px 0 0}
+.a{display:block;text-align:center;font-weight:900;border:2px solid #000;padding:2px;margin:4px 0}.i{text-align:center;font-size:13px;margin:2px 0}
+hr{border:0;border-top:1px dashed #000;margin:6px 0}.c{text-align:center;font-weight:800;font-size:12px;margin:8px 0 2px}
+.l{display:flex;gap:8px;margin:5px 0;align-items:flex-start}.q{min-width:28px;font-size:18px;font-weight:900;text-align:right}.d{flex:1;font-size:15px;font-weight:800}
+.n{display:block;font-size:13px;font-weight:600;margin-top:1px}.o{border:1px solid #000;padding:4px;font-weight:700;margin:6px 0}.f{display:flex;justify-content:space-between;font-size:12px}
+</style></head><body>
+<p class="k">${esc(t('cmd.title').toUpperCase())}</p><p class="t">${esc(head.title)}</p><span class="a">${packs(o) ? `*** ${esc(t('cmd.pack').toUpperCase())} ***` : esc(t('cmd.serve').toUpperCase())}</span>${added ? `<span class="a">${esc(t('cmd.added').toUpperCase())}</span>` : ''}
+${info ? `<p class="i">${info}</p>` : ''}<p class="i">${esc(when)}</p><hr>${lines}<hr>
+${o.order_notes ? `<div class="o">${esc(o.order_notes)}</div>` : ''}<div class="f"><span>${esc(t('cmd.units', { n: units }))}</span><span>#${esc(o.order_id.slice(0, 6).toUpperCase())}</span></div>
+</body></html>`);
   d.close();
   setTimeout(() => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 2000); }, 50);
 }

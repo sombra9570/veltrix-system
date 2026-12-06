@@ -20,7 +20,7 @@ import { IconClose } from '../icons';
 import { Loading } from './fit';
 import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
-import { useFoodOnly } from './supplies';
+import { useFoodOnly, useRestaurant } from './supplies';
 import { storeThumbUrl } from './image';
 import { PosTabs } from './pos-tabs';
 
@@ -67,6 +67,9 @@ export function PosScreen() {
   const [catalog, setCatalog] = useState<Product[]>([]);
   const [disc, setDisc] = useState('');
   const [query, setQuery] = useState('');
+  // Restaurante: para mesa o para llevar (la cocina sirve o empaca)
+  const restaurant = useRestaurant() === true;
+  const [serve, setServe] = useState<'counter' | 'takeaway'>('counter');
   // Categorías de Productos: agrupan los cuadros para vender más rápido
   const [posCats, setPosCats] = useState<PosCat[]>([]);
   const [catSel, setCatSel] = useState(''); // '' = todas · 'none' = sin categoría
@@ -174,7 +177,7 @@ export function PosScreen() {
       while (list.length) {
         const s = list[0];
         try {
-          await rpc('create_sale_idem', { p_branch: s.branchId, p_items: s.items, p_notes: s.notes, p_discount: s.discount, p_uuid: s.id, p_at: s.at });
+          await rpc('create_sale_idem', { p_branch: s.branchId, p_items: s.items, p_notes: s.notes, p_discount: s.discount, p_uuid: s.id, p_at: s.at, p_type: s.type ?? null });
           sent++;
         } catch (err) {
           const m = (err as Error).message;
@@ -334,15 +337,17 @@ export function PosScreen() {
         const sale: PendingSale = {
           id: crypto.randomUUID(), branchId, items, notes, discount: pct, at: new Date().toISOString(),
           total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.opts?.label ? `${l.product.name} · ${l.opts.label}` : l.product.name, qty: l.qty })),
+          ...(restaurant ? { type: serve } : {}),
         };
         try {
-          const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at });
+          const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at, p_type: sale.type ?? null });
           // Si algo va a cocina o bar, el pedido lleva su número del día
           let ticket = '';
           if (cart.some((l) => l.product.station)) {
             const no = await rpc<number | null>('order_ticket', { p_order: orderId }).catch(() => null);
             if (no) ticket = `${t('pos.orderNo', { n: no })} · `;
           }
+          if (sale.type === 'takeaway') ticket = `🥡 ${t('rest.toGo')} · ${ticket}`;
           if (collect && myShift) {
             // Cobra en su propia caja: la venta aparece en su cola con el saldo exacto
             const q = await rpc<{ order_id: string; customer_id: string; balance: number }[]>('get_cashier_queue');
@@ -358,6 +363,7 @@ export function PosScreen() {
         }
       }
       setCart([]);
+      setServe('counter');
       setNotes('');
       setDisc('');
       setSheet(false);
@@ -382,6 +388,16 @@ export function PosScreen() {
           </button>
         )}
       </div>
+      {restaurant && mode !== 'credit' && (
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('rest.kindLabel')}>
+          {(['counter', 'takeaway'] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={serve === v} onClick={() => setServe(v)}
+              className={`rounded-xl px-2 py-2.5 text-sm font-bold cursor-pointer ${serve === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+              {v === 'counter' ? `🍽️ ${t('rest.forTable')}` : `🥡 ${t('rest.toGo')}`}
+            </button>
+          ))}
+        </div>
+      )}
       {cart.length === 0 ? (
         <p className={`text-sm ${ui.muted}`}>{t('pos.cartEmpty')}</p>
       ) : (

@@ -2920,6 +2920,12 @@ const hi: Record<DictKey, string> = {
   "pcat.exists": "इस नाम की श्रेणी पहले से है।",
   "pcat.limit": "अधिकतम 60 श्रेणियाँ हो गईं।",
   "pos.tabSell": "बेचें",
+  "cmd.progress": "{done}/{n} तैयार",
+  "cmd.title": "किचन टिकट",
+  "cmd.added": "ऑर्डर में जोड़ा गया",
+  "cmd.units": "{n} आइटम",
+  "cmd.serve": "परोसें",
+  "cmd.pack": "पैक करें",
 };
 
 export default hi;

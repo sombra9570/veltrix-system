@@ -2920,6 +2920,12 @@ const zh: Record<DictKey, string> = {
   "pcat.exists": "已有同名分类。",
   "pcat.limit": "已达到 60 个分类的上限。",
   "pos.tabSell": "销售",
+  "cmd.progress": "已完成 {done}/{n}",
+  "cmd.title": "厨房单",
+  "cmd.added": "加单",
+  "cmd.units": "共 {n} 份",
+  "cmd.serve": "堂食",
+  "cmd.pack": "打包",
 };
 
 export default zh;

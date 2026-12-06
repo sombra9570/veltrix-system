@@ -2920,6 +2920,12 @@ const en: Record<DictKey, string> = {
   "pcat.exists": "A category with that name already exists.",
   "pcat.limit": "The 60-category maximum was reached.",
   "pos.tabSell": "Sell",
+  "cmd.progress": "{done}/{n} ready",
+  "cmd.title": "Kitchen ticket",
+  "cmd.added": "Added to order",
+  "cmd.units": "{n} items",
+  "cmd.serve": "Plate",
+  "cmd.pack": "Pack",
 };
 
 export default en;

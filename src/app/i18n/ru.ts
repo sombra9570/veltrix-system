@@ -2920,6 +2920,12 @@ const ru: Record<DictKey, string> = {
   "pcat.exists": "Категория с таким названием уже есть.",
   "pcat.limit": "Достигнут максимум — 60 категорий.",
   "pos.tabSell": "Продажа",
+  "cmd.progress": "Готово {done}/{n}",
+  "cmd.title": "Заказ на кухню",
+  "cmd.added": "Дозаказ",
+  "cmd.units": "{n} шт.",
+  "cmd.serve": "Подать",
+  "cmd.pack": "Упаковать",
 };
 
 export default ru;
