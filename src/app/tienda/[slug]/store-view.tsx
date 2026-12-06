@@ -202,7 +202,7 @@ export function StoreView({ slug }: { slug: string }) {
       const scroll = cv.hasSections && (store.carta_mode ?? 'book') === 'scroll';
       const bg = sectionBg((cv.hasSections && !scroll ? cv.section?.bg : null) ?? store.page_bg, storeImageUrl);
       const pages = scroll
-        ? cartaPages(list, store.headings).map((pg) => ({ ...pg, bg: sectionBg(pg.section?.bg, storeImageUrl) }))
+        ? cartaPages(list, store.headings).map((pg) => ({ ...pg, bg: null as ReturnType<typeof sectionBg> }))
         : [{ index: cv.current, section: null as StoreHeading | null, blocks: cv.blocks, bg: null as ReturnType<typeof sectionBg> }];
       const turn = (i: number) => {
         setSecIdx(i);
@@ -212,7 +212,7 @@ export function StoreView({ slug }: { slug: string }) {
       return (
       <div className="relative z-[1] min-h-[60dvh]">
       <style>{PAGE_TURN_CSS}</style>
-      <PageBackdrop bg={bg} />
+      <PageBackdrop bg={bg} scroll={scroll} />
       <section key={cv.hasSections && !scroll ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections && !scroll ? 'vx-page' : ''}`}>
         {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={turn} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
         {store.products.length === 0 ? (

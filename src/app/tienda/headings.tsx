@@ -52,7 +52,11 @@ export function sectionBg(bg: string | null | undefined, imageUrl: (path: string
     const url = imageUrl(bg.slice(4));
     if (!url) return null;
     return {
-      style: { backgroundImage: `linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url("${url}")`, backgroundSize: 'cover', backgroundPosition: 'center'},
+      // La foto ocupa el ancho y se repite hacia abajo las veces necesarias hasta cubrir todo
+      style: {
+        backgroundImage: `linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),url("${url}")`,
+        backgroundSize: '100% 100%, 100% auto', backgroundRepeat: 'no-repeat, repeat-y', backgroundPosition: 'top center',
+      },
       light: true,
     };
   }
@@ -106,10 +110,13 @@ export function cartaView<P extends { heading?: string | null }>(items: P[], hea
   return { sections, hasSections, hasOthers, current: idx, section: s.section, blocks };
 }
 
-/** Fondo que cubre toda la pantalla (detrás del contenido) */
-export function PageBackdrop({ bg }: { bg: { style: CSSProperties } | null }) {
+/**
+ * Fondo detrás del contenido. Libro: fijo a la pantalla (cada página trae el suyo).
+ * Deslizar: uno solo para toda la carta, que baja con el contenido y se repite hasta el final.
+ */
+export function PageBackdrop({ bg, scroll }: { bg: { style: CSSProperties } | null; scroll?: boolean }) {
   if (!bg) return null;
-  return <div aria-hidden className="pointer-events-none fixed inset-0 z-0" style={bg.style} />;
+  return <div aria-hidden className={`pointer-events-none inset-0 z-0 ${scroll ? 'absolute' : 'fixed'}`} style={bg.style} />;
 }
 
 /** Pasar de página en la carta: anterior y siguiente sección, como un libro */
