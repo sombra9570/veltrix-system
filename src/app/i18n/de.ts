@@ -2978,6 +2978,7 @@ const de: Record<DictKey, string> = {
   "rest.kitchenOrders": "{n} Bestellungen · wischen für mehr",
   "rest.prevOrders": "Vorherige Bestellungen",
   "rest.nextOrders": "Nächste Bestellungen",
+  "rest.kitchenOrders1": "1 Bestellung",
 };
 
 export default de;

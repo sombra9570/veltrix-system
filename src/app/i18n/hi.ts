@@ -2978,6 +2978,7 @@ const hi: Record<DictKey, string> = {
   "rest.kitchenOrders": "{n} ऑर्डर · और देखने के लिए स्वाइप करें",
   "rest.prevOrders": "पिछले ऑर्डर",
   "rest.nextOrders": "अगले ऑर्डर",
+  "rest.kitchenOrders1": "1 ऑर्डर",
 };
 
 export default hi;

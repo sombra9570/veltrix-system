@@ -2978,6 +2978,7 @@ const ko: Record<DictKey, string> = {
   "rest.kitchenOrders": "주문 {n}건 · 밀어서 더 보기",
   "rest.prevOrders": "이전 주문",
   "rest.nextOrders": "다음 주문",
+  "rest.kitchenOrders1": "주문 1건",
 };
 
 export default ko;

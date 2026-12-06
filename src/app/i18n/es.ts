@@ -2987,6 +2987,7 @@ const es = {
   "rest.kitchenOrders": "{n} pedidos · desliza para ver más",
   "rest.prevOrders": "Pedidos anteriores",
   "rest.nextOrders": "Pedidos siguientes",
+  "rest.kitchenOrders1": "1 pedido",
 };
 
 export default es;

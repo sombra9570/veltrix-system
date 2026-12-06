@@ -2978,6 +2978,7 @@ const ru: Record<DictKey, string> = {
   "rest.kitchenOrders": "Заказов: {n} · листайте, чтобы увидеть ещё",
   "rest.prevOrders": "Предыдущие заказы",
   "rest.nextOrders": "Следующие заказы",
+  "rest.kitchenOrders1": "1 заказ",
 };
 
 export default ru;

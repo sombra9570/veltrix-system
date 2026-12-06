@@ -2978,6 +2978,7 @@ const zh: Record<DictKey, string> = {
   "rest.kitchenOrders": "{n} 个订单 · 滑动查看更多",
   "rest.prevOrders": "上一组订单",
   "rest.nextOrders": "下一组订单",
+  "rest.kitchenOrders1": "1 个订单",
 };
 
 export default zh;

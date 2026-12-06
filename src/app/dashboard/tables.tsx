@@ -1004,8 +1004,8 @@ export function KitchenScreen() {
       {/* Pedidos en fila: entran unas 4 tarjetas a lo ancho (2 en celular) y el resto se desliza; cada tarjeta cabe en la pantalla */}
       {groups.length > 0 && (
         <div className="flex items-center justify-between gap-2">
-          <p className={`text-xs font-semibold ${ui.muted}`}>{t('rest.kitchenOrders', { n: groups.length })}</p>
-          <div className="flex gap-1.5">
+          <p className={`text-xs font-semibold ${ui.muted}`}>{groups.length === 1 ? t('rest.kitchenOrders1') : t('rest.kitchenOrders', { n: groups.length })}</p>
+          <div className={`gap-1.5 ${groups.length > 2 ? 'flex' : 'hidden'}`}>
             <button type="button" onClick={() => rail.current?.scrollBy({ left: -rail.current.clientWidth, behavior: 'smooth' })} aria-label={t('rest.prevOrders')}
               className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-lg font-bold cursor-pointer dark:border-slate-700">‹</button>
             <button type="button" onClick={() => rail.current?.scrollBy({ left: rail.current.clientWidth, behavior: 'smooth' })} aria-label={t('rest.nextOrders')}

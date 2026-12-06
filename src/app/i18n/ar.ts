@@ -2978,6 +2978,7 @@ const ar: Record<DictKey, string> = {
   "rest.kitchenOrders": "{n} طلبات · اسحب لرؤية المزيد",
   "rest.prevOrders": "الطلبات السابقة",
   "rest.nextOrders": "الطلبات التالية",
+  "rest.kitchenOrders1": "طلب واحد",
 };
 
 export default ar;

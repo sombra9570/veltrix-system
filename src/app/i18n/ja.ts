@@ -2978,6 +2978,7 @@ const ja: Record<DictKey, string> = {
   "rest.kitchenOrders": "注文 {n} 件 · スワイプで続きを表示",
   "rest.prevOrders": "前の注文",
   "rest.nextOrders": "次の注文",
+  "rest.kitchenOrders1": "注文 1 件",
 };
 
 export default ja;
