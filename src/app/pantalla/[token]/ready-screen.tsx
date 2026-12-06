@@ -60,7 +60,7 @@ export function ReadyScreen({ token }: { token: string }) {
   return (
     <main className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-white">
       <style>{`@keyframes vx-belt { from { transform: translateX(0); } to { transform: translateX(-50%); } }`}</style>
-      <h1 className="px-6 pt-4 text-center text-2xl font-extrabold sm:text-4xl">{d.name}</h1>
+      <h1 className="px-6 pt-4 text-center text-[clamp(1.5rem,3vw,3.5rem)] font-extrabold">{d.name}</h1>
 
       {/* Productos disponibles */}
       <section className="flex min-h-0 flex-1 items-center overflow-hidden py-4" aria-label={t('scr.menu')}>
@@ -74,9 +74,9 @@ export function ReadyScreen({ token }: { token: string }) {
                 className="flex h-full w-[22vw] min-w-56 max-w-sm shrink-0 flex-col overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={storeImageUrl(p.photo) ?? ''} alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
-                <div className="flex items-end justify-between gap-3 p-4">
-                  <p className="line-clamp-2 text-xl font-extrabold leading-tight sm:text-2xl">{p.name}</p>
-                  <p className="shrink-0 rounded-xl bg-amber-400 px-3 py-1 text-xl font-black text-slate-950 sm:text-2xl">{fmt(p.price)}</p>
+                <div className="space-y-2 p-4">
+                  <p className="line-clamp-2 text-[clamp(1.25rem,2.1vw,2.75rem)] font-extrabold leading-tight">{p.name}</p>
+                  <p className="inline-block rounded-xl bg-amber-400 px-3 py-1 text-[clamp(1.25rem,2.2vw,2.75rem)] font-black text-slate-950">{fmt(p.price)}</p>
                 </div>
               </article>
             ))}
@@ -87,18 +87,18 @@ export function ReadyScreen({ token }: { token: string }) {
       {/* Franja de pedidos: en preparación y listos para retirar */}
       <section className="grid shrink-0 grid-cols-[1fr_2fr] border-t-4 border-emerald-500 bg-slate-900">
         <div className="min-w-0 border-e border-slate-800 px-5 py-4">
-          <h2 className="text-lg font-extrabold uppercase tracking-wide text-amber-300 sm:text-2xl">⏳ {t('scr.preparing')}</h2>
+          <h2 className="text-[clamp(1rem,1.8vw,2.25rem)] font-extrabold uppercase tracking-wide text-amber-300">⏳ {t('scr.preparing')}</h2>
           <div className="mt-2 flex flex-wrap gap-2.5">
             {d.preparing.length === 0 ? <span className="text-2xl font-bold text-slate-600">—</span>
-              : d.preparing.map((n) => <span key={n} className="min-w-16 rounded-xl bg-slate-800 px-3 py-1 text-center text-3xl font-extrabold sm:text-4xl">{n}</span>)}
+              : d.preparing.map((n) => <span key={n} className="min-w-16 rounded-xl bg-slate-800 px-3 py-1 text-center text-[clamp(1.75rem,3vw,4rem)] font-extrabold">{n}</span>)}
           </div>
         </div>
         <div className="min-w-0 bg-emerald-950 px-5 py-4">
-          <h2 className="text-lg font-extrabold uppercase tracking-wide text-emerald-300 sm:text-2xl">✅ {t('scr.ready')}</h2>
+          <h2 className="text-[clamp(1rem,1.8vw,2.25rem)] font-extrabold uppercase tracking-wide text-emerald-300">✅ {t('scr.ready')}</h2>
           <div className="mt-2 flex flex-wrap gap-3">
             {d.ready.length === 0 ? <span className="text-2xl font-bold text-emerald-800">—</span>
               : d.ready.map((n) => (
-                <span key={n} className={`min-w-20 rounded-2xl px-4 py-1.5 text-center text-4xl font-black sm:text-6xl ${fresh.includes(n) ? 'animate-pulse bg-emerald-400 text-slate-950' : 'bg-emerald-700'}`}>{n}</span>
+                <span key={n} className={`min-w-20 rounded-2xl px-4 py-1.5 text-center text-[clamp(2.25rem,4.5vw,6rem)] font-black ${fresh.includes(n) ? 'animate-pulse bg-emerald-400 text-slate-950' : 'bg-emerald-700'}`}>{n}</span>
               ))}
           </div>
         </div>
@@ -106,7 +106,7 @@ export function ReadyScreen({ token }: { token: string }) {
 
       {/* Pie: nombre de la app y hora local (si el negocio lo permite) */}
       {d.brand !== false && (
-        <footer className="flex shrink-0 items-center justify-between bg-black px-5 py-1.5 text-sm font-semibold text-slate-400 sm:text-base">
+        <footer className="flex shrink-0 items-center justify-between bg-black px-5 py-1.5 text-[clamp(0.875rem,1.2vw,1.5rem)] font-semibold text-slate-400">
           <span>Veltrix</span>
           <span className="tabular-nums text-white">🕒 {clock}</span>
         </footer>
