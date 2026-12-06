@@ -10,7 +10,7 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { useLive } from './live';
 
-type Kind = 'kitchen_new' | 'table_new' | 'preparing' | 'ready' | 'togo' | 'late';
+type Kind = 'kitchen_new' | 'table_new' | 'preparing' | 'ready' | 'togo' | 'late' | 'void';
 type Ev = { k: Kind; id: string; title: string | null; type: string; n: number; items?: string | null; opt?: boolean };
 type Res = { now: string; on: boolean; events: Ev[] } | null;
 type Shown = Ev & { key: string; at: number };
@@ -22,6 +22,7 @@ const LOOK: Record<Kind, { icon: string; cls: string; label: DictKey; sticky?: b
   ready: { icon: '✅', cls: 'border-emerald-500 bg-emerald-600', label: 'al.ready', sticky: true },
   togo: { icon: '🥡', cls: 'border-emerald-500 bg-emerald-600', label: 'al.togo', sticky: true },
   late: { icon: '⏰', cls: 'border-red-500 bg-red-600', label: 'al.late', sticky: true },
+  void: { icon: '🚫', cls: 'border-red-700 bg-red-700', label: 'al.void', sticky: true },
 };
 
 // Sonidos distintos para reconocer el aviso sin mirar la pantalla
@@ -31,6 +32,7 @@ const TONES: Record<Kind, { f: number; d: number; w?: OscillatorType }[]> = {
   preparing: [{ f: 523, d: 0.22 }],
   ready: [{ f: 660, d: 0.16 }, { f: 880, d: 0.16 }, { f: 1175, d: 0.32 }],
   togo: [{ f: 784, d: 0.16 }, { f: 1047, d: 0.3 }, { f: 0, d: 0.1 }, { f: 784, d: 0.16 }, { f: 1047, d: 0.3 }],
+  void: [{ f: 988, d: 0.18 }, { f: 784, d: 0.18 }, { f: 587, d: 0.18 }, { f: 392, d: 0.34 }],
   late: [{ f: 1000, d: 0.14, w: 'square' }, { f: 0, d: 0.08 }, { f: 1000, d: 0.14, w: 'square' }, { f: 0, d: 0.08 }, { f: 1000, d: 0.14, w: 'square' }, { f: 0, d: 0.08 }, { f: 1000, d: 0.3, w: 'square' }],
 };
 
@@ -65,7 +67,7 @@ const TABLES = ['/dashboard/waiter', '/dashboard/owner/mesas', '/dashboard/super
 /** A qué pantalla lleva cada aviso según el panel de quien lo recibe */
 function target(k: Kind, path: string) {
   const base = path.split('/').slice(0, 3).join('/');
-  if (k === 'kitchen_new' || k === 'late') return base === '/dashboard/kitchen' ? base : ['/dashboard/owner', '/dashboard/supervisor'].includes(base) ? `${base}/cocina` : null;
+  if (k === 'kitchen_new' || k === 'late' || k === 'void') return base === '/dashboard/kitchen' ? base : ['/dashboard/owner', '/dashboard/supervisor'].includes(base) ? `${base}/cocina` : null;
   if (k === 'togo') return base === '/dashboard/cashier' || base === '/dashboard/vendor' ? base : base === '/dashboard/owner' ? '/dashboard/owner/cocina' : null;
   if (base === '/dashboard/waiter' || base === '/dashboard/cashier') return base;
   return ['/dashboard/owner', '/dashboard/supervisor'].includes(base) ? `${base}/mesas` : null;
@@ -95,7 +97,7 @@ export function ServiceAlerts() {
       // El administrador recibe "pedido nuevo para preparar", "en preparación" y "listo" solo si está en Cocina o Mesas
       const here = pathRef.current;
       const fresh = (r.events ?? []).filter((e) => {
-        if (e.opt && e.k === 'kitchen_new' && !KITCHEN.includes(here)) return false;
+        if (e.opt && (e.k === 'kitchen_new' || e.k === 'void') && !KITCHEN.includes(here)) return false;
         if (e.opt && (e.k === 'ready' || e.k === 'preparing') && !TABLES.includes(here)) return false;
         const key = `${e.k}:${e.id}:${e.n}`;
         if (seen.current.has(key)) return false;
@@ -107,7 +109,7 @@ export function ServiceAlerts() {
       const now = Date.now();
       setShown((s) => [...fresh.map((e) => ({ ...e, key: `${e.k}:${e.id}:${now}`, at: now })), ...s.filter((x) => !fresh.some((f) => f.k === x.k && f.id === x.id))].slice(0, 5));
       // El más importante suena (demorado > listo > nuevo > en preparación)
-      const order: Kind[] = ['late', 'ready', 'togo', 'kitchen_new', 'table_new', 'preparing'];
+      const order: Kind[] = ['void', 'late', 'ready', 'togo', 'kitchen_new', 'table_new', 'preparing'];
       const top = order.find((k) => fresh.some((e) => e.k === k))!;
       if (!mutedRef.current) {
         play(top);
