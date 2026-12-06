@@ -462,7 +462,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
             <ol className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
               {history.map((h, k) => (
                 <li key={k} className="flex gap-2">
-                  <span className={`w-11 shrink-0 tabular-nums ${ui.muted}`}>{new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                  <span className={`w-12 shrink-0 tabular-nums ${ui.muted}`}>{new Date(h.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${h.event === 'cancelled' || h.event === 'removed' ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : 'bg-slate-100 dark:bg-slate-800'}`}>{t(`rest.ev.${h.event}` as DictKey)}</span>
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{Number(h.qty)} × {h.description}{h.event === 'moved' && h.from_table ? ` · ${t('rest.evFrom', { table: h.from_table })}` : ''}{h.by ? <span className={ui.muted}> · {h.by}</span> : null}</span>
                 </li>
@@ -866,6 +866,8 @@ export function KitchenScreen() {
   }, [load]);
   useSync(load, 0);
   useLive('tables', load);
+  // Los minutos de espera avanzan solos
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
 
   // Comandas automáticas: imprime solo lo que entra nuevo (lo que ya estaba al abrir la pantalla no se reimprime)
   useEffect(() => {
@@ -1013,7 +1015,8 @@ export function KitchenScreen() {
               <header className={`flex items-start justify-between gap-3 px-4 py-3 ${
                 urg === 'late' ? 'bg-red-600 text-white' : urg === 'warn' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-white dark:bg-slate-800'}`}>
                 <div className="min-w-0">
-                  <p className="truncate text-xl font-black uppercase leading-tight tracking-wide">{head.title}</p>
+                  <p className="text-xl font-black uppercase leading-tight tracking-wide [overflow-wrap:anywhere]">{head.title}</p>
+                  <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${packs(g[0]) ? 'bg-white text-slate-950' : 'bg-black/25'}`}>{packs(g[0]) ? `🥡 ${t('cmd.pack')}` : `🍽️ ${t('cmd.serve')}`}</span>
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-semibold opacity-90">
                     <span>{g[0].order_type === 'dine_in' ? '🍽️' : g[0].order_type === 'delivery' ? '🛵' : '🥡'} {head.type}</span>
                     {g[0].guests ? <span>· 👥 {g[0].guests}</span> : null}
@@ -1022,7 +1025,6 @@ export function KitchenScreen() {
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className={`rounded-lg px-2 py-1 text-xs font-black uppercase ${packs(g[0]) ? 'bg-white text-slate-950' : 'bg-black/20'}`}>{packs(g[0]) ? `🥡 ${t('cmd.pack')}` : `🍽️ ${t('cmd.serve')}`}</span>
                   <span className="rounded-lg bg-black/20 px-2 py-1 text-sm font-extrabold tabular-nums">⏱ {mins}′</span>
                   <button type="button" onClick={() => printComanda(g, t, lang)} aria-label={t('cmd.print')} title={t('cmd.print')}
                     className="grid h-8 w-8 place-items-center rounded-lg bg-white/15 cursor-pointer hover:bg-white/25">🖨️</button>

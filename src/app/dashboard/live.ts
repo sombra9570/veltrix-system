@@ -18,15 +18,16 @@ export function useOrgId(): string | null {
     try { return localStorage.getItem(ORG_KEY); } catch { return null; }
   });
   useEffect(() => {
-    if (org) return;
+    // Siempre se confirma con la sesión actual: el equipo puede tener guardada otra empresa
+    // (otra cuenta usada antes, o una empresa que ya no existe) y los avisos en vivo irían a otro lado.
     orgPromise ??= rpc<string | null>('chat_org').then((o) => {
-      if (o) { try { localStorage.setItem(ORG_KEY, o); } catch { /* */ } }
+      try { if (o) localStorage.setItem(ORG_KEY, o); else localStorage.removeItem(ORG_KEY); } catch { /* */ }
       return o ?? null;
     }).catch(() => null);
     let alive = true;
-    orgPromise.then((o) => { if (alive && o) setOrg(o); });
+    orgPromise.then((o) => { if (alive && o !== null) setOrg((cur) => (cur === o ? cur : o)); });
     return () => { alive = false; };
-  }, [org]);
+  }, []);
   return org;
 }
 

@@ -273,3 +273,12 @@ begin
 end $function$;
 revoke all on function public.merge_tables(uuid, uuid) from public, anon;
 grant execute on function public.merge_tables(uuid, uuid) to authenticated;
+
+-- Orden estable en cocina: los platos no cambian de lugar al avanzar de estado
+do $mig$
+declare d text; n text;
+begin
+  d := pg_get_functiondef('public.get_kitchen_queue(uuid,text)'::regprocedure);
+  n := replace(d, $x$   order by coalesce(oi.fired_at, oi.created_at);$x$, $x$   order by coalesce(oi.fired_at, oi.created_at), o.id, oi.course nulls first, oi.description, oi.id;$x$);
+  if n <> d then execute n; end if;
+end $mig$;
