@@ -2975,6 +2975,9 @@ const en: Record<DictKey, string> = {
   "perm.tables.merge.d": "Move a table's whole order into another occupied table's bill; the first table is freed.",
   "perm.tables.history": "View order history",
   "perm.tables.history.d": "See who sent, started, marked ready, served, voided or moved each dish and when.",
+  "rest.kitchenOrders": "{n} orders · swipe to see more",
+  "rest.prevOrders": "Previous orders",
+  "rest.nextOrders": "Next orders",
 };
 
 export default en;

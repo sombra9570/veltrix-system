@@ -827,6 +827,7 @@ export function KitchenScreen() {
   // Comanda impresa: en este equipo se puede imprimir sola cada vez que entra un pedido
   const [autoPrint, setAutoPrint] = useState(() => { try { return localStorage.getItem('vx_autoprint') === '1'; } catch { return false; } });
   const printed = useRef<Map<string, string> | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
   // Pantalla de pedidos listos (TV): la abre el encargado
   const svcK = useOrgServices();
   const [screen, setScreen] = useState<string | null>(null);
@@ -1000,7 +1001,19 @@ export function KitchenScreen() {
         </Sheet>
       )}
       {groups.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('rest.kitchenEmpty')}</p></Card>}
-      <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {/* Pedidos en fila: entran unas 4 tarjetas a lo ancho (2 en celular) y el resto se desliza; cada tarjeta cabe en la pantalla */}
+      {groups.length > 0 && (
+        <div className="flex items-center justify-between gap-2">
+          <p className={`text-xs font-semibold ${ui.muted}`}>{t('rest.kitchenOrders', { n: groups.length })}</p>
+          <div className="flex gap-1.5">
+            <button type="button" onClick={() => rail.current?.scrollBy({ left: -rail.current.clientWidth, behavior: 'smooth' })} aria-label={t('rest.prevOrders')}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-lg font-bold cursor-pointer dark:border-slate-700">‹</button>
+            <button type="button" onClick={() => rail.current?.scrollBy({ left: rail.current.clientWidth, behavior: 'smooth' })} aria-label={t('rest.nextOrders')}
+              className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 text-lg font-bold cursor-pointer dark:border-slate-700">›</button>
+          </div>
+        </div>
+      )}
+      <div ref={rail} className="-mx-1 flex snap-x snap-mandatory items-start gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2 [scrollbar-width:thin]">
         {groups.map((g) => {
           const first = g.reduce((a, b) => (a.created_at < b.created_at ? a : b));
           const mins = Math.max(0, Math.floor((now - new Date(first.created_at).getTime()) / 60000));
@@ -1009,7 +1022,7 @@ export function KitchenScreen() {
           const live = g.filter((x) => x.kitchen_status !== 'cancelled');
           const done = live.filter((x) => x.kitchen_status === 'ready').length;
           return (
-            <article key={g[0].order_id} className={`flex flex-col overflow-hidden rounded-2xl border bg-white shadow-sm dark:bg-slate-900 ${
+            <article key={g[0].order_id} className={`flex max-h-[calc(100dvh-15rem)] min-h-64 w-[calc(50%-0.375rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-white shadow-sm lg:w-[calc(33.333%-0.5rem)] xl:w-[calc(25%-0.5625rem)] dark:bg-slate-900 ${
               urg === 'late' ? 'border-red-400 dark:border-red-500/60' : urg === 'warn' ? 'border-amber-400 dark:border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
               {/* Encabezado: mesa o N.º, tipo, quién lo tomó, personas, hora y tiempo de espera */}
               <header className={`flex items-start justify-between gap-3 px-4 py-3 ${
@@ -1036,7 +1049,7 @@ export function KitchenScreen() {
               )}
 
               {/* Platos: agrupados por tiempo (entrada, fondo, postre); cada uno avanza al tocarlo */}
-              <ul className="flex-1 divide-y divide-slate-100 dark:divide-slate-800">
+              <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto overscroll-contain dark:divide-slate-800">
                 {g.map((it, k) => (
                   <li key={it.item_id}>
                     {it.course && it.course !== g[k - 1]?.course && (

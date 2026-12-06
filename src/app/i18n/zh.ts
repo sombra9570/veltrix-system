@@ -2975,6 +2975,9 @@ const zh: Record<DictKey, string> = {
   "perm.tables.merge.d": "将一张餐桌的全部订单并入另一张有人的餐桌，原餐桌空出。",
   "perm.tables.history": "查看订单记录",
   "perm.tables.history.d": "查看每道菜由谁、何时送出、开做、完成、上菜、作废或移动。",
+  "rest.kitchenOrders": "{n} 个订单 · 滑动查看更多",
+  "rest.prevOrders": "上一组订单",
+  "rest.nextOrders": "下一组订单",
 };
 
 export default zh;

@@ -2975,6 +2975,9 @@ const fr: Record<DictKey, string> = {
   "perm.tables.merge.d": "Transférer toute la commande d'une table vers une autre table occupée ; la première est libérée.",
   "perm.tables.history": "Voir l'historique de la commande",
   "perm.tables.history.d": "Voir qui a envoyé, commencé, marqué prêt, servi, annulé ou déplacé chaque plat, et quand.",
+  "rest.kitchenOrders": "{n} commandes · faites glisser pour en voir plus",
+  "rest.prevOrders": "Commandes précédentes",
+  "rest.nextOrders": "Commandes suivantes",
 };
 
 export default fr;

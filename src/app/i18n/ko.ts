@@ -2975,6 +2975,9 @@ const ko: Record<DictKey, string> = {
   "perm.tables.merge.d": "한 테이블의 주문 전체를 다른 사용 중인 테이블 계산으로 옮기고 원래 테이블은 비웁니다.",
   "perm.tables.history": "주문 기록 보기",
   "perm.tables.history.d": "각 요리를 누가 언제 전송, 시작, 완료, 서빙, 취소, 이동했는지 봅니다.",
+  "rest.kitchenOrders": "주문 {n}건 · 밀어서 더 보기",
+  "rest.prevOrders": "이전 주문",
+  "rest.nextOrders": "다음 주문",
 };
 
 export default ko;

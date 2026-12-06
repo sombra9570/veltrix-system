@@ -2975,6 +2975,9 @@ const ja: Record<DictKey, string> = {
   "perm.tables.merge.d": "テーブルの注文をすべて別の使用中テーブルの会計にまとめ、元のテーブルを空けます。",
   "perm.tables.history": "注文履歴を見る",
   "perm.tables.history.d": "各料理を誰がいつ送信・調理開始・完成・提供・取消・移動したかを見ます。",
+  "rest.kitchenOrders": "注文 {n} 件 · スワイプで続きを表示",
+  "rest.prevOrders": "前の注文",
+  "rest.nextOrders": "次の注文",
 };
 
 export default ja;

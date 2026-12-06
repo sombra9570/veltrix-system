@@ -2975,6 +2975,9 @@ const ru: Record<DictKey, string> = {
   "perm.tables.merge.d": "Перенести весь заказ стола на другой занятый стол в один счёт; первый освобождается.",
   "perm.tables.history": "Видеть историю заказа",
   "perm.tables.history.d": "Видеть, кто и когда отправил, начал, отметил готовым, подал, отменил или перенёс каждое блюдо.",
+  "rest.kitchenOrders": "Заказов: {n} · листайте, чтобы увидеть ещё",
+  "rest.prevOrders": "Предыдущие заказы",
+  "rest.nextOrders": "Следующие заказы",
 };
 
 export default ru;

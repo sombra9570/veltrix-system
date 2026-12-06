@@ -2975,6 +2975,9 @@ const ar: Record<DictKey, string> = {
   "perm.tables.merge.d": "نقل طلب الطاولة كاملًا إلى طاولة مشغولة أخرى في حساب واحد؛ وتصبح الأولى شاغرة.",
   "perm.tables.history": "عرض سجل الطلب",
   "perm.tables.history.d": "معرفة من أرسل كل طبق أو بدأه أو جهّزه أو قدّمه أو ألغاه أو نقله ومتى.",
+  "rest.kitchenOrders": "{n} طلبات · اسحب لرؤية المزيد",
+  "rest.prevOrders": "الطلبات السابقة",
+  "rest.nextOrders": "الطلبات التالية",
 };
 
 export default ar;

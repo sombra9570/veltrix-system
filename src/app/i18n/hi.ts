@@ -2975,6 +2975,9 @@ const hi: Record<DictKey, string> = {
   "perm.tables.merge.d": "एक टेबल का पूरा ऑर्डर दूसरी भरी टेबल के बिल में डालना; पहली टेबल खाली हो जाती है।",
   "perm.tables.history": "ऑर्डर का इतिहास देखना",
   "perm.tables.history.d": "कौन-सी डिश किसने कब भेजी, शुरू की, तैयार की, परोसी, रद्द की या हटाई—यह देखना।",
+  "rest.kitchenOrders": "{n} ऑर्डर · और देखने के लिए स्वाइप करें",
+  "rest.prevOrders": "पिछले ऑर्डर",
+  "rest.nextOrders": "अगले ऑर्डर",
 };
 
 export default hi;

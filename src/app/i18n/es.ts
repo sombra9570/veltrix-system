@@ -2984,6 +2984,9 @@ const es = {
   "perm.tables.merge.d": "Pasar todo el pedido de una mesa a otra mesa ocupada en una sola cuenta; la primera queda libre.",
   "perm.tables.history": "Ver el historial del pedido",
   "perm.tables.history.d": "Ver quién envió, empezó, marcó listo, sirvió, anuló o movió cada plato de la mesa y a qué hora.",
+  "rest.kitchenOrders": "{n} pedidos · desliza para ver más",
+  "rest.prevOrders": "Pedidos anteriores",
+  "rest.nextOrders": "Pedidos siguientes",
 };
 
 export default es;

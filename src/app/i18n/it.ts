@@ -2975,6 +2975,9 @@ const it: Record<DictKey, string> = {
   "perm.tables.merge.d": "Spostare tutto l'ordine di un tavolo su un altro tavolo occupato; il primo resta libero.",
   "perm.tables.history": "Vedere la cronologia dell'ordine",
   "perm.tables.history.d": "Vedere chi ha inviato, iniziato, segnato pronto, servito, annullato o spostato ogni piatto e quando.",
+  "rest.kitchenOrders": "{n} ordini · scorri per vederne altri",
+  "rest.prevOrders": "Ordini precedenti",
+  "rest.nextOrders": "Ordini successivi",
 };
 
 export default it;
