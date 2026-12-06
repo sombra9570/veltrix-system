@@ -211,6 +211,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   // Rutas de cobro activas: se despliegan debajo de "Rutas de cobro" en el menú
   const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
   const fixedHome = cobranza && pathname === '/dashboard/owner';
+  const planStrip = pathname === '/dashboard/owner' && !fixedHome;
   useEffect(() => {
     if (!orgId || !modules.includes('field_collection')) return;
     const load = () => rpc<{ id: string; name: string }[]>('owner_routes', { p_org: orgId }).then((r) => setRoutes(r ?? [])).catch(() => setRoutes([]));
@@ -322,6 +323,9 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // Días de prueba: solo en Inicio y Mi plan (no en cada pantalla). Suspensión y periodo de gracia sí salen en todas.
+  if (banner && o && o.status !== 'suspended' && o.status !== 'past_due_grace'
+      && pathname !== '/dashboard/owner' && pathname !== '/dashboard/owner/plan') banner = null;
   // Cualquier aviso de suscripción lleva directo a "Mi plan"
   if (banner) banner = <Link href="/dashboard/owner/plan" className="block hover:opacity-95">{banner}</Link>;
 
@@ -353,10 +357,11 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
         helpScope={{ cobranza, field: modules.includes('field_collection'), store: storeEnabled }}
         banner={banner}
       >
-        {/* La franja del plan va siempre al pie, debajo de la pantalla: no sube y baja mientras carga cada pantalla.
-            Inicio de cobranza: cabe en una sola pantalla, sin franja (el plan sigue en el menú y en el aviso de arriba) */}
-        <div className={fixedHome ? '' : 'min-h-[calc(100dvh-5.5rem)]'}>{children}</div>
-        {o && !fixedHome && (
+        {/* La franja del plan va solo al pie del Inicio (no en cada pantalla). El plan sigue en el menú,
+            y los avisos de pago o de límite salen arriba o donde se necesitan.
+            Inicio de cobranza: cabe en una sola pantalla, sin franja */}
+        <div className={fixedHome || !planStrip ? '' : 'min-h-[calc(100dvh-5.5rem)]'}>{children}</div>
+        {o && planStrip && (
           <Link href="/dashboard/owner/plan"
             className="mt-8 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs text-slate-500 hover:border-blue-300 dark:border-slate-800">
             <span>💳 {overview?.street ? t('street.nav') : t('owner.planStrip', { plan: o.plan_name })}{o.next_billing_date ? ` · ${t('owner.renews', { date: new Date(o.next_billing_date.slice(0, 10) + 'T12:00:00').toLocaleDateString() })}` : ''}</span>
