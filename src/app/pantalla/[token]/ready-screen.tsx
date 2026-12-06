@@ -19,6 +19,32 @@ export function ReadyScreen({ token }: { token: string }) {
   const prevReady = useRef<number[]>([]);
   const [fresh, setFresh] = useState<number[]>([]);
   const [clock, setClock] = useState('');
+  // Pantalla completa (sin la barra del navegador): el navegador solo lo permite al tocar un botón
+  const [full, setFull] = useState(false);
+  const [showBtn, setShowBtn] = useState(true);
+  useEffect(() => {
+    const onChange = () => setFull(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    // El botón se esconde solo y vuelve al mover el mouse o tocar la pantalla
+    let hide = setTimeout(() => setShowBtn(false), 8000);
+    const wake = () => { setShowBtn(true); clearTimeout(hide); hide = setTimeout(() => setShowBtn(false), 5000); };
+    window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      clearTimeout(hide);
+      document.removeEventListener('fullscreenchange', onChange);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
+  const toggleFull = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    } catch { /* el navegador de la TV no lo permite */ }
+  };
 
   useEffect(() => {
     let stop = false;
@@ -99,6 +125,12 @@ export function ReadyScreen({ token }: { token: string }) {
           <span>Veltrix</span>
           <span className="tabular-nums text-white">🕒 {clock}</span>
         </footer>
+      )}
+      {(
+        <button type="button" onClick={toggleFull}
+          className={`fixed bottom-12 right-4 z-10 rounded-2xl bg-white/90 px-5 py-3 text-lg font-extrabold text-slate-950 shadow-xl transition-opacity cursor-pointer ${showBtn ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+          {full ? `↙ ${t('scr.exitFull')}` : `⛶ ${t('scr.full')}`}
+        </button>
       )}
     </main>
   );

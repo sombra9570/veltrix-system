@@ -2987,6 +2987,8 @@ const de: Record<DictKey, string> = {
   "sh.copyManual": "Dieser Browser kopiert nicht automatisch: Tippen Sie auf den Link, um ihn zu markieren, und wählen Sie Kopieren.",
   "scr.readyOne": "Bestellung fertig",
   "scr.hintTv": "Öffnen Sie diesen Link auf dem Fernseher im Lokal: Er zeigt die verfügbaren Produkte mit Preis und die Nummer der zuletzt fertigen Bestellung. Er aktualisiert sich selbst.",
+  "scr.full": "Vollbild",
+  "scr.exitFull": "Vollbild beenden",
 };
 
 export default de;

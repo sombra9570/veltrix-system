@@ -2987,6 +2987,8 @@ const ja: Record<DictKey, string> = {
   "sh.copyManual": "このブラウザでは自動でコピーできません。リンクをタップして選択し、「コピー」を選んでください。",
   "scr.readyOne": "ご注文の準備ができました",
   "scr.hintTv": "店内のテレビでこのリンクを開いてください。注文できる商品と価格、受け取り可能になった最新の注文番号を表示し、自動で更新されます。",
+  "scr.full": "全画面表示",
+  "scr.exitFull": "全画面を終了",
 };
 
 export default ja;

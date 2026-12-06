@@ -2987,6 +2987,8 @@ const ko: Record<DictKey, string> = {
   "sh.copyManual": "이 브라우저는 자동 복사가 되지 않습니다. 링크를 눌러 선택한 뒤 복사를 선택하세요.",
   "scr.readyOne": "주문 준비 완료",
   "scr.hintTv": "매장 TV에서 이 링크를 여세요. 주문 가능한 상품과 가격, 가장 최근에 준비된 주문 번호를 보여 주며 자동으로 업데이트됩니다.",
+  "scr.full": "전체 화면",
+  "scr.exitFull": "전체 화면 종료",
 };
 
 export default ko;

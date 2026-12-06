@@ -2987,6 +2987,8 @@ const zh: Record<DictKey, string> = {
   "sh.copyManual": "此浏览器无法自动复制：点击链接将其选中，然后选择“复制”。",
   "scr.readyOne": "订单已好",
   "scr.hintTv": "在店内电视上打开此链接：显示可点商品及价格，以及最新可取餐的订单号。会自动更新。",
+  "scr.full": "全屏",
+  "scr.exitFull": "退出全屏",
 };
 
 export default zh;

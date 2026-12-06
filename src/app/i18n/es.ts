@@ -2996,6 +2996,8 @@ const es = {
   "sh.copyManual": "Este navegador no deja copiar solo: toque el enlace, quedará seleccionado, y elija Copiar.",
   "scr.readyOne": "Pedido listo",
   "scr.hintTv": "Abra este enlace en la TV del local: muestra los productos disponibles con su precio y el número del último pedido listo para retirar. Se actualiza sola.",
+  "scr.full": "Pantalla completa",
+  "scr.exitFull": "Salir de pantalla completa",
 };
 
 export default es;
