@@ -2888,6 +2888,7 @@ const ja: Record<DictKey, string> = {
   "store.cartaBookD": "セクションごとに1ページ。ボタンでページをめくります。",
   "store.cartaScroll": "スクロール",
   "store.cartaScrollD": "すべてのセクションを1ページに続けて表示します。",
+  "dl.zonePick": "配達エリアを選んでください",
 };
 
 export default ja;

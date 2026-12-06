@@ -2888,6 +2888,7 @@ const ar: Record<DictKey, string> = {
   "store.cartaBookD": "صفحة لكل قسم؛ تُقلب الصفحات بالأزرار.",
   "store.cartaScroll": "تمرير",
   "store.cartaScrollD": "كل الأقسام متتالية في صفحة واحدة.",
+  "dl.zonePick": "اختر منطقة التوصيل",
 };
 
 export default ar;

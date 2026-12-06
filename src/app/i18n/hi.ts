@@ -2888,6 +2888,7 @@ const hi: Record<DictKey, string> = {
   "store.cartaBookD": "हर अनुभाग का एक पेज; बटनों से पेज बदलें।",
   "store.cartaScroll": "स्क्रॉल",
   "store.cartaScrollD": "सभी अनुभाग एक ही पेज पर क्रम से नीचे।",
+  "dl.zonePick": "अपना डिलीवरी क्षेत्र चुनें",
 };
 
 export default hi;

@@ -2888,6 +2888,7 @@ const ko: Record<DictKey, string> = {
   "store.cartaBookD": "섹션마다 한 페이지, 버튼으로 페이지를 넘깁니다.",
   "store.cartaScroll": "스크롤",
   "store.cartaScrollD": "모든 섹션을 한 페이지에 이어서 보여줍니다.",
+  "dl.zonePick": "배달 지역을 선택하세요",
 };
 
 export default ko;

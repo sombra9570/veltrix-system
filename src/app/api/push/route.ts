@@ -96,7 +96,7 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return Response.json({ error: 'bad_json' }, { status: 400 }); }
   const id = String(body.request ?? '');
   const ev = String(body.event ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table', 'driver'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const { data, error } = await admin.rpc('push_claim', { p_request: id, p_event: ev });
@@ -108,7 +108,8 @@ export async function POST(req: Request) {
   await Promise.all(claim.subs.map(async (s) => {
     const tx = TXT[s.lang] ?? TXT[s.lang.slice(0, 2)] ?? TXT.es;
     // Pedido de mesa (menú QR): título propio y se abre en Mesas o Caja según quién lo recibe
-    const title = ev === 'table' ? `🍽️ ${tx.table}` : `🧾 ${tx[ev as 'new' | 'msg' | 'assigned']}`;
+    // Repartidor: aviso de pedido asignado para entregar
+    const title = ev === 'table' ? `🍽️ ${tx.table}` : ev === 'driver' ? `🛵 ${tx.assigned}` : `🧾 ${tx[ev as 'new' | 'msg' | 'assigned']}`;
     const text = [claim.customer, claim.kind === 'delivery' ? tx.delivery : ''].filter(Boolean).join(' · ');
     const payload = JSON.stringify({ title, body: text, url: s.url ?? `/dashboard/${s.role}/tienda`, tag: `order-${id}` });
     try {

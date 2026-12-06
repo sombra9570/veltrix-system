@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 
 /** Avisa al servidor que pasó algo con un pedido; él decide a quién notificar (validado en la base). */
-export function pushNotify(request: string, event: 'new' | 'msg' | 'assigned' | 'table') {
+export function pushNotify(request: string, event: 'new' | 'msg' | 'assigned' | 'table' | 'driver') {
   try {
     void fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request, event }), keepalive: true }).catch(() => {});
   } catch { /* sin conexión */ }

@@ -2888,6 +2888,7 @@ const ru: Record<DictKey, string> = {
   "store.cartaBookD": "Одна страница на раздел; страницы листаются кнопками.",
   "store.cartaScroll": "Прокрутка",
   "store.cartaScrollD": "Все разделы подряд на одной странице.",
+  "dl.zonePick": "Выберите зону доставки",
 };
 
 export default ru;

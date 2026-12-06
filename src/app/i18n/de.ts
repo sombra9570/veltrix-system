@@ -2888,6 +2888,7 @@ const de: Record<DictKey, string> = {
   "store.cartaBookD": "Eine Seite pro Bereich; mit den Schaltflächen wird umgeblättert.",
   "store.cartaScroll": "Scrollen",
   "store.cartaScrollD": "Alle Bereiche nacheinander auf einer Seite.",
+  "dl.zonePick": "Wählen Sie Ihre Lieferzone",
 };
 
 export default de;

@@ -2888,6 +2888,7 @@ const pt: Record<DictKey, string> = {
   "store.cartaBookD": "Uma página por seção; passa-se de página com os botões.",
   "store.cartaScroll": "Deslizar",
   "store.cartaScrollD": "Todas as seções seguidas em uma só página, para baixo.",
+  "dl.zonePick": "Escolha sua zona de entrega",
 };
 
 export default pt;

@@ -14,7 +14,8 @@ import { IconClose } from '../../icons';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string };
+type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
+type Zone = { id: string; name: string; fee: number; free_over: number | null; eta_min: number | null };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
 
@@ -36,6 +37,7 @@ export function StoreView({ slug }: { slug: string }) {
   const [pay, setPay] = useState<'qr' | 'cash'>('cash');
   const [address, setAddress] = useState('');
   const [reference, setReference] = useState('');
+  const [zoneId, setZoneId] = useState(''); // zona de entrega que eligió el cliente (las define el administrador)
   const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [dBusy, setDBusy] = useState(false);
@@ -88,6 +90,12 @@ export function StoreView({ slug }: { slug: string }) {
   });
   const change = (id: string, d: number) => setCart((c) => c.map((l) => (l.p.id === id ? { ...l, qty: l.qty + d } : l)).filter((l) => l.qty > 0));
   const total = cart.reduce((s, l) => s + l.qty * Number(l.p.price), 0);
+  // Envío según la zona elegida: costo de la zona, gratis desde el monto que puso el administrador
+  const zones = store?.zones ?? [];
+  const zone = zones.find((z) => z.id === zoneId) ?? null;
+  const isDelivery = !!store?.delivery && method === 'delivery';
+  const fee = isDelivery && zone ? (zone.free_over != null && total >= Number(zone.free_over) ? 0 : Number(zone.fee)) : 0;
+  const needZone = isDelivery && zones.length > 0 && !zone;
   const units = cart.reduce((s, l) => s + l.qty, 0);
 
   const useMyLocation = () => {
@@ -104,11 +112,12 @@ export function StoreView({ slug }: { slug: string }) {
     const { data, error } = await supabase.rpc('public_store_pickup', {
       p_slug: slug, p_items: cart.map((l) => ({ product_id: l.p.id, qty: l.qty })), p_name: name, p_phone: phone, p_notes: note, p_pay: pay,
       p_kind: store.delivery ? method : 'pickup', p_address: address, p_reference: reference, p_lat: method === 'delivery' ? coords?.lat ?? null : null, p_lng: method === 'delivery' ? coords?.lng ?? null : null,
+      p_zone: isDelivery ? zone?.id ?? null : null,
     });
     setDBusy(false);
     if (error) {
       const m = error.message;
-      setDErr(/PRODUCT_UNAVAILABLE/.test(m) ? t('tq.errUnavailable') : /TOO_MANY/.test(m) ? t('dl.errMany') : /PHONE|DATA/.test(m) ? t('dl.errData') : t('err.generic'));
+      setDErr(/ZONE_REQUIRED/.test(m) ? t('dl.zonePick') : /PRODUCT_UNAVAILABLE/.test(m) ? t('tq.errUnavailable') : /TOO_MANY/.test(m) ? t('dl.errMany') : /PHONE|DATA/.test(m) ? t('dl.errData') : t('err.generic'));
       return;
     }
     try { localStorage.setItem(DREQ_KEY, data as string); if (method === 'pickup') localStorage.setItem(`${DREQ_KEY}_pk`, '1'); else localStorage.removeItem(`${DREQ_KEY}_pk`); } catch { /* */ }
@@ -336,8 +345,9 @@ export function StoreView({ slug }: { slug: string }) {
             </ul>
             <div className="flex items-baseline justify-between border-t border-slate-200 pt-3 dark:border-slate-800">
               <span className="font-semibold">{t('pos.total')}</span>
-              <span className="text-2xl font-extrabold">{fmt(total)}</span>
+              <span className="text-2xl font-extrabold">{fmt(total + fee)}</span>
             </div>
+            {isDelivery && zone && <p className={`-mt-2 text-end text-xs ${ui.muted}`}>{t('dl.fee')}: {fee > 0 ? fmt(fee) : t('dl.free')}</p>}
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={t('shop2.yourName')} className={ui.input} />
             <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} placeholder={t('shop2.noteHint')} className={ui.input} />
             <input value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" maxLength={20} placeholder={t('dl.phone')} className={ui.input} />
@@ -360,6 +370,17 @@ export function StoreView({ slug }: { slug: string }) {
             ) : (
               <div className="space-y-2">
                 <p className={`text-xs ${ui.muted}`}>{t('pk.deliveryHint')}</p>
+                {zones.length > 0 && (
+                  <select value={zoneId} onChange={(e) => setZoneId(e.target.value)} aria-label={t('dl.zoneName')} className={ui.input}>
+                    <option value="">{t('dl.zonePick')}</option>
+                    {zones.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.name} · {Number(z.fee) > 0 ? fmt(Number(z.fee)) : t('dl.free')}{z.eta_min ? ` · ~${z.eta_min} min` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {zone?.free_over != null && fee > 0 && <p className={`text-xs ${ui.muted}`}>{t('dl.zoneFreeOver')} {fmt(Number(zone.free_over))}</p>}
                 <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} placeholder={t('pk.address')} className={ui.input} />
                 <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={150} placeholder={t('pk.reference')} className={ui.input} />
                 <button type="button" onClick={useMyLocation} className={`${ui.btnGhost} w-full !py-2 text-sm`}>{coords ? `✅ ${t('dl.locationSet')}` : `📍 ${t('dl.useLocation')}`}</button>
@@ -376,7 +397,7 @@ export function StoreView({ slug }: { slug: string }) {
               </div>
             </div>
             {dErr && <p className="rounded-xl border border-red-300 bg-red-50 p-2 text-sm font-semibold text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">{dErr}</p>}
-            <button type="button" disabled={dBusy || name.trim().length < 2 || phone.trim().length < 6 || (method === 'delivery' && address.trim().length < 5 && !coords)} onClick={sendOrder}
+            <button type="button" disabled={dBusy || needZone || name.trim().length < 2 || phone.trim().length < 6 || (method === 'delivery' && address.trim().length < 5 && !coords)} onClick={sendOrder}
               className={`${ui.btnPrimary} w-full py-3 text-base`}>
               ✅ {dBusy ? t('common.wait') : t('pk.sendOrder')}
             </button>

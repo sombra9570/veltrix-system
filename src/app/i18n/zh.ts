@@ -2888,6 +2888,7 @@ const zh: Record<DictKey, string> = {
   "store.cartaBookD": "每个分区一页，用按钮翻页。",
   "store.cartaScroll": "滑动",
   "store.cartaScrollD": "所有分区在同一页依次向下显示。",
+  "dl.zonePick": "请选择配送区域",
 };
 
 export default zh;

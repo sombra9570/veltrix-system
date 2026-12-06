@@ -2897,6 +2897,7 @@ const es = {
   "store.cartaBookD": "Una página por sección; se pasa de página con los botones.",
   "store.cartaScroll": "Deslizar",
   "store.cartaScrollD": "Todas las secciones seguidas en una sola página, hacia abajo.",
+  "dl.zonePick": "Elija su zona de entrega",
 };
 
 export default es;

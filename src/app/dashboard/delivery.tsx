@@ -1,4 +1,5 @@
 'use client';
+import { pushNotify } from '../push-client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../lib/supabase';
 import { Card } from './shell';
@@ -143,7 +144,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
   };
   const assign = async (o: Del, driverId: string) => {
     setBusy(o.id);
-    try { await rpc('delivery_assign', { p_order: o.id, p_driver: driverId }); flash(true, t('dl.assigned')); await load(); }
+    try { await rpc('delivery_assign', { p_order: o.id, p_driver: driverId }); pushNotify(o.id, 'driver'); flash(true, t('dl.assigned')); await load(); }
     catch (e) { flash(false, friendlyError((e as Error).message, t)); }
     setBusy('');
   };
