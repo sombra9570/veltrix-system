@@ -2984,6 +2984,7 @@ const en: Record<DictKey, string> = {
   "svc.screen_brand": "Order screen: show Veltrix and the time",
   "scr.menu": "Available products",
   "scr.noProducts": "More products coming soon",
+  "sh.copyManual": "This browser won't copy automatically: tap the link to select it, then choose Copy.",
 };
 
 export default en;

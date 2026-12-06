@@ -2993,6 +2993,7 @@ const es = {
   "svc.screen_brand": "Pantalla de pedidos: mostrar Veltrix y la hora",
   "scr.menu": "Productos disponibles",
   "scr.noProducts": "Pronto más productos",
+  "sh.copyManual": "Este navegador no deja copiar solo: toque el enlace, quedará seleccionado, y elija Copiar.",
 };
 
 export default es;

@@ -1,4 +1,5 @@
 'use client';
+import { copyText } from '../../../copy';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
@@ -30,7 +31,7 @@ export default function InvitePage() {
   const message = d ? t('ref.shareText', { link }) : '';
 
   const copy = async () => {
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* */ }
+    if (await copyText(link)) { setCopied(true); setTimeout(() => setCopied(false), 2500); }
   };
   const share = async () => {
     if (typeof navigator !== 'undefined' && 'share' in navigator) {

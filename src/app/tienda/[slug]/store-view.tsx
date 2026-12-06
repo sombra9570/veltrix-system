@@ -1,4 +1,5 @@
 'use client';
+import { copyText } from '../../copy';
 import { pushNotify } from '../../push-client';
 import { OrderChat } from './order-chat';
 import { resolveTheme } from '../../store-theme';
@@ -129,7 +130,7 @@ export function StoreView({ slug }: { slug: string }) {
     const url = window.location.href;
     try {
       if (navigator.share) await navigator.share({ title: store?.name, url });
-      else await navigator.clipboard.writeText(url);
+      else await copyText(url);
     } catch { /* cancelado */ }
   };
 

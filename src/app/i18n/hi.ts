@@ -2984,6 +2984,7 @@ const hi: Record<DictKey, string> = {
   "svc.screen_brand": "ऑर्डर स्क्रीन: Veltrix और समय दिखाएँ",
   "scr.menu": "उपलब्ध उत्पाद",
   "scr.noProducts": "जल्द ही और उत्पाद",
+  "sh.copyManual": "यह ब्राउज़र अपने-आप कॉपी नहीं करता: लिंक को चुनने के लिए टैप करें, फिर कॉपी चुनें।",
 };
 
 export default hi;

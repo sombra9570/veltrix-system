@@ -2984,6 +2984,7 @@ const zh: Record<DictKey, string> = {
   "svc.screen_brand": "订单屏幕：显示 Veltrix 和时间",
   "scr.menu": "可点商品",
   "scr.noProducts": "更多商品即将上架",
+  "sh.copyManual": "此浏览器无法自动复制：点击链接将其选中，然后选择“复制”。",
 };
 
 export default zh;

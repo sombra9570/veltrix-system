@@ -1,4 +1,5 @@
 'use client';
+import { copyText, publicUrl } from '../../../copy';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
@@ -67,7 +68,7 @@ export default function StoreAdminPage() {
   const headings = useStoreHeadings(companyId);
 
   useEffect(() => {
-    setOrigin(window.location.origin);
+    setOrigin(publicUrl(''));
     supabase.from('companies').select('id, legal_name, org_id').is('deleted_at', null).order('created_at')
       .then(({ data: c }) => {
         setCompanies((c ?? []) as Company[]);
@@ -218,7 +219,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
   const share = async () => {
     try {
       if (navigator.share) await navigator.share({ title: form?.name, url: link });
-      else { await navigator.clipboard.writeText(link); flash(true, t('store.copied')); }
+      else { const ok = await copyText(link); flash(ok, ok ? t('store.copied') : t('sh.copyManual')); }
     } catch { /* cancelado */ }
   };
 

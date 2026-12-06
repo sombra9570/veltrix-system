@@ -2984,6 +2984,7 @@ const pt: Record<DictKey, string> = {
   "svc.screen_brand": "Tela de pedidos: mostrar Veltrix e a hora",
   "scr.menu": "Produtos disponíveis",
   "scr.noProducts": "Em breve mais produtos",
+  "sh.copyManual": "Este navegador não copia sozinho: toque no link para selecioná-lo e escolha Copiar.",
 };
 
 export default pt;

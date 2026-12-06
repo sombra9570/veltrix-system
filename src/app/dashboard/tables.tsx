@@ -1,5 +1,6 @@
 'use client';
 import { pushNotify } from '../push-client';
+import { copyText, publicUrl } from '../copy';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card } from './shell';
@@ -832,6 +833,7 @@ export function KitchenScreen() {
   const svcK = useOrgServices();
   const [screen, setScreen] = useState<string | null>(null);
   const [screenErr, setScreenErr] = useState(false);
+  const [screenCopied, setScreenCopied] = useState<'ok' | 'no' | null>(null);
   const openScreen = async () => {
     try { setScreen(await rpc<string>('ready_screen_info', { p_branch: branchId, p_regenerate: false })); } catch { setScreenErr(true); }
   };
@@ -992,11 +994,15 @@ export function KitchenScreen() {
           <div className="space-y-3">
             <h2 className="text-lg font-extrabold">📺 {t('scr.button')}</h2>
             <p className={`text-sm ${ui.muted}`}>{t('scr.hint')}</p>
-            <p className="break-all rounded-xl border border-slate-200 p-3 font-mono text-sm dark:border-slate-800">{`${window.location.origin}/pantalla/${screen}`}</p>
+            {/* Al tocarlo queda todo seleccionado, por si el navegador no deja copiar con el botón */}
+            <input readOnly value={publicUrl(`/pantalla/${screen}`)} onFocus={(e) => e.currentTarget.select()} aria-label={t('scr.button')}
+              className="w-full rounded-xl border border-slate-200 bg-transparent p-3 font-mono text-sm dark:border-slate-800" />
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => { void navigator.clipboard?.writeText(`${window.location.origin}/pantalla/${screen}`); }} className={ui.btnGhost}>{t('sh.copy')}</button>
+              <button type="button" onClick={async () => { setScreenCopied(await copyText(publicUrl(`/pantalla/${screen}`)) ? 'ok' : 'no'); setTimeout(() => setScreenCopied(null), 3000); }}
+                className={screenCopied === 'ok' ? `${ui.btnPrimary} !bg-emerald-600` : ui.btnGhost}>{screenCopied === 'ok' ? `✓ ${t('sh.copied')}` : t('sh.copy')}</button>
               <a href={`/pantalla/${screen}`} target="_blank" rel="noreferrer" className={`${ui.btnPrimary} text-center`}>{t('scr.open')}</a>
             </div>
+            {screenCopied === 'no' && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('sh.copyManual')}</p>}
           </div>
         </Sheet>
       )}

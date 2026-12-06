@@ -1,4 +1,5 @@
 'use client';
+import { publicUrl } from '../copy';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../lib/supabase';
 import { Card } from './shell';
@@ -90,7 +91,7 @@ type QrTable = { id: string; name: string; token: string; active: boolean };
 export function TableQrCard({ branchId, flash }: { branchId: string; flash: (ok: boolean, text: string) => void }) {
   const { t } = useT();
   const [tables, setTables] = useState<QrTable[]>([]);
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const origin = publicUrl('');
 
   const load = useCallback(async () => {
     try { setTables(await rpc<QrTable[]>('table_qr_info', { p_branch: branchId, p_regenerate: null }) ?? []); } catch { /* */ }

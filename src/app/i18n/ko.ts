@@ -2984,6 +2984,7 @@ const ko: Record<DictKey, string> = {
   "svc.screen_brand": "주문 화면: Veltrix와 시간 표시",
   "scr.menu": "주문 가능한 상품",
   "scr.noProducts": "곧 더 많은 상품이 추가됩니다",
+  "sh.copyManual": "이 브라우저는 자동 복사가 되지 않습니다. 링크를 눌러 선택한 뒤 복사를 선택하세요.",
 };
 
 export default ko;

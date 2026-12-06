@@ -1,4 +1,5 @@
 'use client';
+import { copyText } from '../copy';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card, UsageBar } from './shell';
@@ -142,7 +143,7 @@ export default function AiPage() {
                     x.role === 'user' ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-slate-800'}`}>
                     {x.content}
                     {x.role === 'assistant' && (
-                      <button type="button" onClick={() => navigator.clipboard?.writeText(x.content)}
+                      <button type="button" onClick={() => { void copyText(x.content); }}
                         className={`mt-2 block text-xs font-semibold ${ui.muted} hover:underline cursor-pointer`}>
                         📋 {t('ai.copy')}
                       </button>

@@ -2984,6 +2984,7 @@ const fr: Record<DictKey, string> = {
   "svc.screen_brand": "Écran des commandes : afficher Veltrix et l'heure",
   "scr.menu": "Produits disponibles",
   "scr.noProducts": "D'autres produits bientôt",
+  "sh.copyManual": "Ce navigateur ne copie pas automatiquement : touchez le lien pour le sélectionner, puis choisissez Copier.",
 };
 
 export default fr;

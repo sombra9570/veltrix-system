@@ -1,4 +1,5 @@
 'use client';
+import { copyText, publicUrl } from '../copy';
 import { useState } from 'react';
 import { rpc } from '../../lib/supabase';
 import { ui } from '../site-header';
@@ -22,9 +23,9 @@ export function ShareStoreButton({ branchId }: { branchId: string }) {
       setState(s ? 'ready' : 'none');
     } catch { setState('none'); }
   };
-  const url = share ? `${typeof window !== 'undefined' ? window.location.origin : ''}/tienda/${share.slug}` : '';
+  const url = share ? publicUrl(`/tienda/${share.slug}`) : '';
   const text = share ? t('sh.message', { name: share.name, url }) : '';
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* sin permiso */ } };
+  const copy = async () => { if (await copyText(url)) { setCopied(true); setTimeout(() => setCopied(false), 2500); } };
 
   return (
     <div className="space-y-2">

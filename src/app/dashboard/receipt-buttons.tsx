@@ -1,4 +1,5 @@
 'use client';
+import { copyText } from '../copy';
 import { useState } from 'react';
 import { rpc } from '../../lib/supabase';
 import { ui } from '../site-header';
@@ -19,7 +20,7 @@ export function ReceiptButtons({ orderId }: { orderId: string }) {
       if (kind === 'print') { printReceipt(r, t, lang); return; }
       const text = receiptText(r, t, lang);
       const w = window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-      if (!w) { await navigator.clipboard?.writeText(text); say(t('rc.copied')); }
+      if (!w) { if (await copyText(text)) say(t('rc.copied')); }
     } catch { say(t('rc.error')); } finally { setBusy(false); }
   };
 
