@@ -2919,6 +2919,7 @@ const ar: Record<DictKey, string> = {
   "pcat.deleted": "تمت إزالة الفئة",
   "pcat.exists": "توجد فئة بهذا الاسم بالفعل.",
   "pcat.limit": "تم بلوغ الحد الأقصى وهو 60 فئة.",
+  "pos.tabSell": "بيع",
 };
 
 export default ar;

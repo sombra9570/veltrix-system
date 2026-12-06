@@ -2919,6 +2919,7 @@ const pt: Record<DictKey, string> = {
   "pcat.deleted": "Categoria removida",
   "pcat.exists": "Já existe uma categoria com esse nome.",
   "pcat.limit": "O máximo de 60 categorias foi atingido.",
+  "pos.tabSell": "Vender",
 };
 
 export default pt;

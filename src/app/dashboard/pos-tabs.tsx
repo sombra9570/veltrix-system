@@ -1,0 +1,58 @@
+'use client';
+// Punto de venta con sus pestañas: Vender · Mesas · Mi caja · Caja · Ventas (según el panel y el rubro).
+// El administrador ve todas las ventas; cada trabajador solo las suyas ("Mis ventas").
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useT } from '../i18n';
+import type { DictKey } from '../i18n/es';
+import { useOwnerOptional } from './owner/owner-context';
+
+type Tab = { href: string; icon: string; label: DictKey; module?: string };
+
+const O = '/dashboard/owner';
+export const OWNER_POS_TABS: Tab[] = [
+  { href: `${O}/vender`, icon: '🛒', label: 'pos.tabSell' },
+  { href: `${O}/mesas`, icon: '🍽️', label: 'nav.tables', module: 'restaurant' },
+  { href: `${O}/mi-caja`, icon: '🧮', label: 'nav.myCash' },
+  { href: `${O}/caja`, icon: '💵', label: 'nav.cash' },
+  { href: `${O}/ventas`, icon: '🧾', label: 'nav.sales' },
+];
+const CASHIER_TABS: Tab[] = [
+  { href: '/dashboard/cashier/vender', icon: '🛒', label: 'pos.tabSell' },
+  { href: '/dashboard/cashier', icon: '💵', label: 'nav.cash' },
+  { href: '/dashboard/cashier/ventas', icon: '🧾', label: 'nav.mySales' },
+];
+const VENDOR_TABS: Tab[] = [
+  { href: '/dashboard/vendor', icon: '🛒', label: 'pos.tabSell' },
+  { href: '/dashboard/vendor/ventas', icon: '🧾', label: 'nav.mySales' },
+];
+/** Rubros con punto de venta */
+export const POS_MODULES = ['retail', 'restaurant', 'workshop'];
+
+export function PosTabs() {
+  const { t } = useT();
+  const pathname = usePathname() ?? '';
+  const owner = useOwnerOptional();
+  const modules: string[] = owner?.modules ?? [];
+  let tabs: Tab[] = [];
+  if (OWNER_POS_TABS.some((x) => x.href === pathname)) {
+    if (owner?.manager || !modules.some((m) => POS_MODULES.includes(m))) return null;
+    tabs = OWNER_POS_TABS.filter((x) => !x.module || modules.includes(x.module));
+  } else if (CASHIER_TABS.some((x) => x.href === pathname)) tabs = CASHIER_TABS;
+  else if (VENDOR_TABS.some((x) => x.href === pathname)) tabs = VENDOR_TABS;
+  if (tabs.length < 2) return null;
+
+  return (
+    <nav aria-label={t('nav.pos')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      {tabs.map((x) => {
+        const on = x.href === pathname;
+        return (
+          <Link key={x.href} href={x.href} aria-current={on ? 'page' : undefined}
+            className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold ${on ? 'bg-blue-600 text-white' : 'border border-slate-300 hover:border-blue-400 dark:border-slate-700'}`}>
+            {x.icon} {t(x.label)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

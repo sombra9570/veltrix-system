@@ -101,6 +101,8 @@ const MANAGER_PAGES: { path: string; keys: string[] }[] = [
 ];
 
 const DAY = 86_400_000;
+/** Pantallas que viven como pestañas dentro de "Punto de venta" */
+const POS_INSIDE = ['/dashboard/owner/mesas', '/dashboard/owner/mi-caja', '/dashboard/owner/caja', '/dashboard/owner/ventas'];
 
 /** Traduce los errores de la base (límites del plan, etc.) a un mensaje claro */
 export function friendlyError(msg: string, t: (k: DictKey) => string): string {
@@ -212,6 +214,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
   const fixedHome = cobranza && pathname === '/dashboard/owner';
   const planStrip = pathname === '/dashboard/owner' && !fixedHome;
+  const posInside = !isMgr && modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
   useEffect(() => {
     if (!orgId || !modules.includes('field_collection')) return;
     const load = () => rpc<{ id: string; name: string }[]>('owner_routes', { p_org: orgId }).then((r) => setRoutes(r ?? [])).catch(() => setRoutes([]));
@@ -339,6 +342,9 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           .filter((n) => !n.href.endsWith('/tienda') || storeEnabled)
           .filter((n) => !n.href.endsWith('/entregas') || deliveryOn)
           .filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
+          // Con punto de venta: Mesas, Mi caja, Caja y Ventas van como pestañas dentro de "Punto de venta"
+          .filter((n) => !posInside || !POS_INSIDE.includes(n.href))
+          .map((n) => (posInside && n.href === '/dashboard/owner/vender' ? { ...n, also: POS_INSIDE } : n))
           .map((n) => (n.href.endsWith('/rutas') ? { ...n, children: routes.map((r) => ({ href: `/dashboard/owner/ruta?r=${r.id}`, label: r.name })) }
             : n.href.endsWith('/supervisores') ? { ...n, children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) } : n))
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))

@@ -2919,6 +2919,7 @@ const ko: Record<DictKey, string> = {
   "pcat.deleted": "카테고리가 삭제되었습니다",
   "pcat.exists": "같은 이름의 카테고리가 이미 있습니다.",
   "pcat.limit": "카테고리는 최대 60개입니다.",
+  "pos.tabSell": "판매",
 };
 
 export default ko;

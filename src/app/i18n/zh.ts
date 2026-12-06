@@ -2919,6 +2919,7 @@ const zh: Record<DictKey, string> = {
   "pcat.deleted": "分类已删除",
   "pcat.exists": "已有同名分类。",
   "pcat.limit": "已达到 60 个分类的上限。",
+  "pos.tabSell": "销售",
 };
 
 export default zh;

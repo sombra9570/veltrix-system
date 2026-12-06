@@ -11,6 +11,7 @@ import { Sheet, BranchOpt } from '../../sheet';
 import { friendlyError, useOwnerOptional } from '../owner-context';
 import { Loading } from '../../fit';
 import { useNotice } from '../../notice';
+import { PosTabs } from '../../pos-tabs';
 
 type OpenShift = { id: string; cashier: string | null; opened_at: string; opening: number; expected: number; cash_in: number; digital_in: number; count: number };
 type Register = { id: string; name: string; active: boolean; shift: OpenShift | null };
@@ -98,6 +99,7 @@ export default function CashPage() {
 
   return (
     <div className="space-y-5">
+      <PosTabs />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold sm:text-2xl">💵 {t('nav.cash')}</h1>

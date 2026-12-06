@@ -24,7 +24,7 @@ export const navHas = (modules: string[] | null, need?: string) =>
 
 /** Sub-ítem desplegable del menú (por ejemplo, cada ruta activa); su texto viene de los datos, no del diccionario */
 export type NavChild = { href: string; label: string };
-export type NavItem = { href: string; icon: string; label: DictKey; soon?: boolean; module?: string; ai?: boolean; supplies?: boolean; delivery?: boolean; charge?: boolean; group?: DictKey; children?: NavChild[] };
+export type NavItem = { href: string; icon: string; label: DictKey; soon?: boolean; module?: string; ai?: boolean; supplies?: boolean; delivery?: boolean; charge?: boolean; also?: string[]; group?: DictKey; children?: NavChild[] };
 
 function ChildLink({ child, onGo }: { child: NavChild; onGo: () => void }) {
   const pathname = usePathname();
@@ -117,7 +117,7 @@ export function AppShell({
 
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {nav.map((item, i) => {
-          const active = pathname === item.href;
+          const active = pathname === item.href || !!item.also?.includes(pathname);
           const heading = item.group !== nav[i - 1]?.group && (item.group || i > 0) ? (
             item.group
               ? <li aria-hidden className={`px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 ${i === 0 ? 'pt-1' : 'pt-4'}`}>{t(item.group)}</li>

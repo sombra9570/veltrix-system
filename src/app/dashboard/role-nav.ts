@@ -3,8 +3,7 @@ import type { NavItem } from './shell';
 
 export const ROLE_NAV = {
   vendor: [
-  { href: '/dashboard/vendor', icon: '🛒', label: 'nav.pos' },
-  { href: '/dashboard/vendor/ventas', icon: '🧾', label: 'nav.mySales' },
+  { href: '/dashboard/vendor', icon: '🛒', label: 'nav.pos', also: ['/dashboard/vendor/ventas'] },
   { href: '/dashboard/vendor/clientes', icon: '🤝', label: 'nav.customers' },
   { href: '/dashboard/vendor/tienda', icon: '🛍️', label: 'nav.store' },
   { href: '/dashboard/vendor/ia', icon: '✨', label: 'nav.ai', ai: true },
@@ -79,18 +78,14 @@ export const ROLE_NAV = {
   { href: '/dashboard/accountant/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
   cashier: [
-  { href: '/dashboard/cashier', icon: '💵', label: 'nav.cash' },
-  { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos' },
-  { href: '/dashboard/cashier/ventas', icon: '🧾', label: 'nav.mySales' },
+  { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
   { href: '/dashboard/cashier/tienda', icon: '🛍️', label: 'nav.store' },
   { href: '/dashboard/cashier/delivery', icon: '🛵', label: 'nav.delivery', delivery: true },
   { href: '/dashboard/cashier/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/cashier/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
   reception: [
-  { href: '/dashboard/cashier', icon: '💵', label: 'nav.cash' },
-  { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos' },
-  { href: '/dashboard/cashier/ventas', icon: '🧾', label: 'nav.mySales' },
+  { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
   { href: '/dashboard/workshop', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
   { href: '/dashboard/cashier/delivery', icon: '🛵', label: 'nav.delivery', delivery: true },
   { href: '/dashboard/cashier/clientes', icon: '🤝', label: 'nav.customers' },

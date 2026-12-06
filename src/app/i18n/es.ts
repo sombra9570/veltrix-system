@@ -2928,6 +2928,7 @@ const es = {
   "pcat.deleted": "Categoría quitada",
   "pcat.exists": "Ya hay una categoría con ese nombre.",
   "pcat.limit": "Se alcanzó el máximo de 60 categorías.",
+  "pos.tabSell": "Vender",
 };
 
 export default es;

@@ -2919,6 +2919,7 @@ const ru: Record<DictKey, string> = {
   "pcat.deleted": "Категория удалена",
   "pcat.exists": "Категория с таким названием уже есть.",
   "pcat.limit": "Достигнут максимум — 60 категорий.",
+  "pos.tabSell": "Продажа",
 };
 
 export default ru;

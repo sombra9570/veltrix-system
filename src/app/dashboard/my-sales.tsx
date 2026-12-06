@@ -8,6 +8,8 @@ import { useT } from '../i18n';
 import { money } from './format';
 import { ReceiptButtons } from './receipt-buttons';
 import { Loading } from './fit';
+import { PosTabs } from './pos-tabs';
+import { useNotice } from './notice';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Sale = { id: string; at: string; status: string; total: number; currency: string; items: number; condition: string; customer: string | null; paid: boolean };
@@ -26,6 +28,7 @@ export function MySalesScreen() {
   const [q, setQ] = useState('');
   const [data, setData] = useState<Result | null>(null);
   const [err, setErr] = useState(false);
+  const [msg, setMsg] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
@@ -48,8 +51,25 @@ export function MySalesScreen() {
   if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
+  // Pedir anulación o devolución: si es supervisor o dueño se anula directo; si no, va a la bandeja de aprobaciones
+  const askCancel = async (id: string) => {
+    const reason = window.prompt(t('appr.reasonAsk'));
+    if (!reason?.trim()) return;
+    try {
+      const r = await rpc<string | null>('request_cancel_sale', { p_order: id, p_reason: reason.trim() });
+      setMsg({ ok: true, text: r ? t('appr.requested') : t('appr.cancelled') });
+      await load();
+    } catch (e) {
+      const m = (e as Error).message;
+      setMsg({ ok: false, text: m.includes('REQUEST_PENDING') ? t('appr.alreadyPending') : m.includes('REFUND_SHARED_PAYMENT') ? t('appr.sharedPayment')
+        : /PERM_DENIED/.test(m) ? t('err.permDenied') : t('err.generic') });
+    }
+  };
+
   return (
     <div className="space-y-5">
+      <PosTabs />
+      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
       <div>
         <h1 className="text-xl font-extrabold sm:text-2xl">🧾 {t('ms.title')}</h1>
         <p className={`text-sm ${ui.muted}`}>{t('ms.subtitle')}</p>
@@ -107,6 +127,10 @@ export function MySalesScreen() {
                     </span>
                     <span className={`w-24 text-right font-bold ${voided ? 'line-through opacity-60' : ''}`}>{fmt(s.total, s.currency)}</span>
                     <ReceiptButtons orderId={s.id} />
+                    {!voided && (
+                      <button type="button" onClick={() => askCancel(s.id)} aria-label={s.paid ? t('appr.askRefund') : t('appr.askCancel')} title={s.paid ? t('appr.askRefund') : t('appr.askCancel')}
+                        className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>{s.paid ? '↩️' : '🚫'}</button>
+                    )}
                   </li>
                 );
               })}

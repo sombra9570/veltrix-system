@@ -2919,6 +2919,7 @@ const ja: Record<DictKey, string> = {
   "pcat.deleted": "カテゴリーを削除しました",
   "pcat.exists": "同じ名前のカテゴリーがあります。",
   "pcat.limit": "カテゴリーは最大60件です。",
+  "pos.tabSell": "販売",
 };
 
 export default ja;

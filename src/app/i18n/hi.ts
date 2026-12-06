@@ -2919,6 +2919,7 @@ const hi: Record<DictKey, string> = {
   "pcat.deleted": "श्रेणी हटाई गई",
   "pcat.exists": "इस नाम की श्रेणी पहले से है।",
   "pcat.limit": "अधिकतम 60 श्रेणियाँ हो गईं।",
+  "pos.tabSell": "बेचें",
 };
 
 export default hi;

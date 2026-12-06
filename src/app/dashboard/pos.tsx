@@ -10,7 +10,6 @@ import type { DictKey } from '../i18n/es';
 import { money, shortTime } from './format';
 import { useOrgCredit } from './org-credit';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
-import { ReceiptButtons } from './receipt-buttons';
 import { ShareStoreButton } from './share-store';
 import { useVeltrixAuth } from '../auth-system';
 import {
@@ -23,11 +22,11 @@ import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
 import { useFoodOnly } from './supplies';
 import { storeThumbUrl } from './image';
+import { PosTabs } from './pos-tabs';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null };
 type PosCat = { id: string; name: string };
-type Sale = { id: string; at: string; total: number; currency: string; items: number; paid: boolean };
 type Line = { product: Product; qty: number; opts?: Picked | null };
 /** Renglón del carrito: mismo producto con las mismas opciones */
 const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}`;
@@ -66,7 +65,6 @@ export function PosScreen() {
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [branchId, setBranchId] = useState('');
   const [catalog, setCatalog] = useState<Product[]>([]);
-  const [sales, setSales] = useState<Sale[]>([]);
   const [disc, setDisc] = useState('');
   const [query, setQuery] = useState('');
   // Categorías de Productos: agrupan los cuadros para vender más rápido
@@ -118,10 +116,7 @@ export function PosScreen() {
   const load = useCallback(async () => {
     if (!branchId) return;
     try {
-      const [c, s] = await Promise.all([
-        rpc<Product[]>('pos_catalog', { p_branch: branchId }),
-        rpc<Sale[]>('my_sales_today', { p_branch: branchId }),
-      ]);
+      const c = await rpc<Product[]>('pos_catalog', { p_branch: branchId });
       rpc<PosCat[]>('pos_categories', { p_branch: branchId }).then((x) => setPosCats(x ?? [])).catch(() => setPosCats([]));
       // El stock mostrado descuenta lo vendido sin internet que todavía no llegó al servidor
       const waiting = userId ? loadPending(userId).filter((q) => q.branchId === branchId) : [];
@@ -133,7 +128,6 @@ export function PosScreen() {
       });
       setCatalog(shown);
       cacheCatalog(branchId, shown);
-      setSales(s ?? []);
     } catch {
       // Sin conexión: se vende con el catálogo de la última vez
       setCatalog((cur) => (cur.length ? cur : readCatalog<Product>(branchId)));
@@ -317,20 +311,6 @@ export function PosScreen() {
   const total = pct > 0 ? cart.reduce((s, l) => s + l.qty * Math.round(lprice(l) * (1 - pct / 100) * 100) / 100, 0) : gross;
   const units = cart.reduce((s, l) => s + l.qty, 0);
   const nInst = Math.max(1, Math.min(120, parseInt(count, 10) || 1));
-
-  // Pedir anulación: si es supervisor o dueño se anula directo; si no, va a la bandeja de aprobaciones
-  const askCancel = async (id: string) => {
-    const reason = window.prompt(t('appr.reasonAsk'));
-    if (!reason?.trim()) return;
-    try {
-      const r = await rpc<string | null>('request_cancel_sale', { p_order: id, p_reason: reason.trim() });
-      flash(true, r ? t('appr.requested') : t('appr.cancelled'));
-      await load();
-    } catch (err) {
-      const m = (err as Error).message;
-      flash(false, m.includes('REQUEST_PENDING') ? t('appr.alreadyPending') : m.includes('REFUND_SHARED_PAYMENT') ? t('appr.sharedPayment') : posError(m, t));
-    }
-  };
 
   const send = async (collect = false) => {
     if (!cart.length || !branchId) return;
@@ -522,6 +502,7 @@ export function PosScreen() {
 
   return (
     <div className="space-y-5 pb-24 desk:pb-0">
+      <PosTabs />
       {picking && (
         <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
           onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />
@@ -695,30 +676,6 @@ export function PosScreen() {
           </ul>
         </Card>
       )}
-
-      {/* Mis ventas de hoy */}
-      <Card className="!p-0 overflow-hidden">
-        <h2 className="border-b border-slate-200 px-5 py-3 font-bold dark:border-slate-800">{t('pos.today')}</h2>
-        {sales.length === 0 ? (
-          <p className={`p-5 text-sm ${ui.muted}`}>{t('pos.todayEmpty')}</p>
-        ) : (
-          <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-            {sales.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3">
-                <span className={`w-12 shrink-0 text-xs ${ui.muted}`}>{shortTime(s.at, lang)}</span>
-                <span className={`min-w-16 flex-1 text-sm ${ui.muted}`}>{t('pos.items', { n: s.items })}</span>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${s.paid ? okBox : 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'}`}>
-                  {s.paid ? t('pos.paid') : t('pos.pending')}
-                </span>
-                <span className="w-24 text-right font-bold">{money(Number(s.total), s.currency, lang)}</span>
-                <ReceiptButtons orderId={s.id} />
-                <button type="button" onClick={() => askCancel(s.id)} aria-label={s.paid ? t('appr.askRefund') : t('appr.askCancel')} title={s.paid ? t('appr.askRefund') : t('appr.askCancel')}
-                  className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>{s.paid ? '↩️' : '🚫'}</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
 
       {/* Celular: barra inferior con el total y hoja con el pedido */}
       {cart.length > 0 && !sheet && (

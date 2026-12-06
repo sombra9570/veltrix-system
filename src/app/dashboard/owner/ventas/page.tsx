@@ -12,6 +12,7 @@ import { friendlyError } from '../owner-context';
 import { SkuTag } from '../../sku-tag';
 import { Loading } from '../../fit';
 import { useNotice } from '../../notice';
+import { PosTabs } from '../../pos-tabs';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';
@@ -126,6 +127,7 @@ export default function SalesPage() {
 
   return (
     <div className="space-y-5">
+      <PosTabs />
       <div className="min-w-0">
         <h1 className="text-xl font-extrabold sm:text-2xl">🧾 {t('nav.sales')}</h1>
         <p className={`text-sm ${ui.muted}`}>{t(branches.length > 1 ? 'sales.subtitle' : 'sales.subtitleOne')}</p>

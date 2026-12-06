@@ -1,4 +1,5 @@
 'use client';
+import { PosTabs } from '../pos-tabs';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { Card } from '../shell';
@@ -138,6 +139,7 @@ export default function CashierPage() {
 
   return (
     <div className="space-y-5">
+      <PosTabs />
       {msg && (
         <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>
       )}
