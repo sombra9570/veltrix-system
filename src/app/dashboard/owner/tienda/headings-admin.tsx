@@ -152,8 +152,8 @@ export function BgEditor({ value, label, fileTag, companyId, orgId, busy, onSave
     if (!file || !orgId) return;
     setUp(true);
     try {
-      // Comprimida para que ocupe poco: lado mayor 1600 px
-      const blob = await compressImage(file, 1600, 0.7);
+      // Comprimida para que ocupe poco: lado mayor 1280 px y ~250 KB como máximo
+      const blob = await compressImage(file, 1280, 0.7);
       const path = `${orgId}/${companyId}/${fileTag}-${Date.now()}.${extFor(blob)}`;
       const { error } = await supabase.storage.from('store-images').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (error) throw new Error(error.message);

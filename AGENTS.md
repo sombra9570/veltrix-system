@@ -11,3 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Veltrix: pantallas
 
 Toda pantalla nueva o cambiada sigue `BRAND_KIT.md` (sección "Pantallas fluidas") y se comprueba con `scripts/auditoria-fluidez.js` antes de darla por terminada.
+
+## Veltrix: imágenes
+
+Toda imagen que se sube, en cualquier pantalla, rubro o rol, se comprime y se le baja la resolución antes de subirla, con las funciones de `src/app/dashboard/image.ts`: `compressImage` (por defecto lado mayor 1280 px y ~250 KB), `prepareLogo` para logos (también SVG, que se guarda como imagen liviana) y `makeThumb` para miniaturas. Nunca se sube el archivo original. Los buckets solo aceptan WebP/JPEG/PNG de hasta 1 MB.
