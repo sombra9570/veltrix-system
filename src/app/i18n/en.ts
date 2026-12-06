@@ -2986,6 +2986,7 @@ const en: Record<DictKey, string> = {
   "scr.noProducts": "More products coming soon",
   "sh.copyManual": "This browser won't copy automatically: tap the link to select it, then choose Copy.",
   "scr.readyOne": "Order ready",
+  "scr.hintTv": "Open this link on the venue's TV: it shows the available products with prices and the number of the latest order ready for pickup. It updates on its own.",
 };
 
 export default en;

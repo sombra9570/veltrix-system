@@ -993,7 +993,7 @@ export function KitchenScreen() {
         <Sheet onClose={() => setScreen(null)} label={t('pos.close')}>
           <div className="space-y-3">
             <h2 className="text-lg font-extrabold">📺 {t('scr.button')}</h2>
-            <p className={`text-sm ${ui.muted}`}>{t('scr.hint')}</p>
+            <p className={`text-sm ${ui.muted}`}>{t('scr.hintTv')}</p>
             {/* Al tocarlo queda todo seleccionado, por si el navegador no deja copiar con el botón */}
             <input readOnly value={publicUrl(`/pantalla/${screen}`)} onFocus={(e) => e.currentTarget.select()} aria-label={t('scr.button')}
               className="w-full rounded-xl border border-slate-200 bg-transparent p-3 font-mono text-sm dark:border-slate-800" />
