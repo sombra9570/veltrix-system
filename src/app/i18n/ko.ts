@@ -2895,6 +2895,10 @@ const ko: Record<DictKey, string> = {
   "perm.infoRest.r4": "계산대로 보낸 계산서는 결제 전이라면 «마감된 계산서 다시 열기»로 다시 열 수 있습니다. 결제 후에는 안 됩니다.",
   "perm.infoRest.r5": "요리에는 자체 재고가 없습니다. 판매하면 레시피의 수량만큼 재료에서 차감됩니다.",
   "perm.infoRest.r6": "배달: 배달원은 관리자가 정한 만큼만 받습니다(없음, 배달비만 또는 전액). 그 현금은 근무가 열린 계산대에 넘깁니다.",
+  "plan.roleLimitTitle": "«{role}»을(를) 활성화할 수 없습니다",
+  "plan.roleLimitWhy": "{plan} 요금제는 직원 유형을 {max}개까지 허용하며 이미 {used}개가 활성화되어 있습니다({list}). 더 추가하려면 요금제를 올리세요.",
+  "plan.upgrade": "요금제 업그레이드",
+  "svc.activateDriver": "배달원 역할 활성화",
 };
 
 export default ko;

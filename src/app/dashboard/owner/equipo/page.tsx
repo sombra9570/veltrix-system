@@ -6,6 +6,7 @@ import { Skel } from '../../fit';
 import { ui, PasswordInput } from '../../../site-header';
 import { rpc, supabase } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
+import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { Sheet } from '../../sheet';
 import type { DictKey } from '../../../i18n/es';
 import { suggestedRoles } from '../../../business-catalog';
@@ -51,6 +52,7 @@ export default function TeamPage() {
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useNotice();
   const [limitHit, setLimitHit] = useState(false); // el aviso de límite sale solo al intentar agregar
+  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null } | null>(null); // el plan no deja otro tipo de trabajador
 
   const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician' };
   const rubroRoles: string[] = niches.length ? [...suggestedRoles(niches), 'accountant'] : [];
@@ -61,8 +63,12 @@ export default function TeamPage() {
     try {
       await rpc('org_add_team_role', { p_org: orgId, p_role: role });
       await refreshTeamRoles();
-      setForm((f) => ({ ...f, role })); setHelper(false); setPicked([]);
-    } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
+      setForm((f) => ({ ...f, role })); setHelper(false); setPicked([]); setRoleLimit(null);
+    } catch (e) {
+      const lim = roleLimitOf((e as Error).message);
+      if (lim !== undefined) setRoleLimit({ role, max: lim });
+      else setMsg({ ok: false, text: friendlyError((e as Error).message, t) });
+    }
     finally { setBusy(false); }
   };
 
@@ -262,7 +268,11 @@ export default function TeamPage() {
     try {
       await rpc('set_owner_roles', { p_org: orgId, p_roles: next });
       setOwnerRoles(next); setMsg({ ok: true, text: t('team.ownerRolesSaved') });
-    } catch (e) { setMsg({ ok: false, text: friendlyError(e instanceof Error ? e.message : '', t) }); }
+    } catch (e) {
+      const lim = roleLimitOf(e instanceof Error ? e.message : '');
+      if (lim !== undefined) setRoleLimit({ role: r, max: lim });
+      else setMsg({ ok: false, text: friendlyError(e instanceof Error ? e.message : '', t) });
+    }
   };
 
   const users = overview?.usage.users;
@@ -308,6 +318,8 @@ export default function TeamPage() {
       </Card>
 
       {full && limitHit && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitUsers')}</p>}
+
+      {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
 
       {msg && (
         <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok

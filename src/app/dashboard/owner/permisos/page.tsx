@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
 import { useOrgCredit, publishCredit } from '../../org-credit';
+import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../org-services';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
@@ -58,7 +59,7 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 
 export default function PermissionsPage() {
   const { t } = useT();
-  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles } = useOwner();
+  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles, overview } = useOwner();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
@@ -106,6 +107,7 @@ export default function PermissionsPage() {
   }, [orgId, manager]);
   // Servicios del restaurante (encendidos o apagados por el administrador)
   const services = useOrgServices();
+  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null } | null>(null); // el plan no deja activar Repartidor
   // Info de permisos: cada rubro con sus propias medidas y reglas (cobranza en calle, restaurante)
   const street = cobranza || modules.includes('field_collection');
   const food = modules.includes('restaurant');
@@ -113,15 +115,21 @@ export default function PermissionsPage() {
     ...(street ? (['perm.info.r1', 'perm.info.r2', 'perm.info.r3', 'perm.info.r4', 'perm.info.r5'] as DictKey[]) : []),
     ...(food ? (['perm.infoRest.r1', 'perm.infoRest.r2', 'perm.infoRest.r3', 'perm.infoRest.r4', 'perm.infoRest.r5', 'perm.infoRest.r6'] as DictKey[]) : []),
   ];
+  // Rol Repartidor: se activa al encender Delivery; si el plan no lo permite, se avisa por qué y se ofrece mejorar el plan
+  const activateDriver = async () => {
+    try { await rpc('org_add_team_role', { p_org: orgId, p_role: 'delivery' }); setRoleLimit(null); }
+    catch (e) {
+      const lim = roleLimitOf((e as Error).message);
+      if (lim !== undefined) setRoleLimit({ role: 'delivery', max: lim }); else setErr(friendlyError((e as Error).message, t));
+    }
+    await refreshTeamRoles();
+  };
   const setService = async (k: keyof Services, v: boolean) => {
     setBusy(true); setErr('');
     try {
       publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v }));
       // Al encender Delivery se activa el rol Repartidor (si el plan lo permite) y aparecen sus permisos
-      if (k === 'delivery' && v && teamRoles.length > 0 && !teamRoles.includes('delivery')) {
-        await rpc('org_add_team_role', { p_org: orgId, p_role: 'delivery' }).catch(() => undefined);
-        await refreshTeamRoles();
-      }
+      if (k === 'delivery' && v && teamRoles.length > 0 && !teamRoles.includes('delivery')) await activateDriver();
     }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
@@ -186,6 +194,11 @@ export default function PermissionsPage() {
                 </li>
               ))}
             </ul>
+            {services.delivery && teamRoles.length > 0 && !teamRoles.includes('delivery') && !roleLimit && (
+              <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await activateDriver(); } finally { setBusy(false); } }}
+                className={`${ui.btnGhost} w-full !py-2 text-sm`}>🛵 {t('svc.activateDriver')}</button>
+            )}
+            {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
           </Card>}
 
           {/* Topes */}

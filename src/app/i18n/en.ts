@@ -2895,6 +2895,10 @@ const en: Record<DictKey, string> = {
   "perm.infoRest.r4": "A bill sent to the cashier can be reopened with “Reopen closed bills” as long as it has not been paid. Once paid, it can't.",
   "perm.infoRest.r5": "Dishes have no stock of their own: when sold, the quantities in their recipe are deducted from Supplies.",
   "perm.infoRest.r6": "Delivery: the driver collects at most what the administrator set (nothing, only the delivery fee or the total) and hands that cash in at a register with an open shift.",
+  "plan.roleLimitTitle": "“{role}” can't be activated",
+  "plan.roleLimitWhy": "Your {plan} plan allows {max} worker types and already has {used} active ({list}). To add another, upgrade the plan.",
+  "plan.upgrade": "Upgrade plan",
+  "svc.activateDriver": "Activate the Driver role",
 };
 
 export default en;

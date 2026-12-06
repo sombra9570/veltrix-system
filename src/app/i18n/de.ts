@@ -2895,6 +2895,10 @@ const de: Record<DictKey, string> = {
   "perm.infoRest.r4": "Eine an die Kasse gesendete Rechnung kann mit „Geschlossene Rechnungen wieder öffnen“ wieder geöffnet werden, solange sie nicht bezahlt ist. Danach nicht mehr.",
   "perm.infoRest.r5": "Gerichte haben keinen eigenen Bestand: Beim Verkauf werden die Mengen ihres Rezepts von den Zutaten abgezogen.",
   "perm.infoRest.r6": "Lieferung: Der Fahrer kassiert höchstens, was der Administrator festgelegt hat (nichts, nur die Liefergebühr oder den Gesamtbetrag), und gibt das Bargeld an einer Kasse mit offener Schicht ab.",
+  "plan.roleLimitTitle": "„{role}“ kann nicht aktiviert werden",
+  "plan.roleLimitWhy": "Ihr Tarif {plan} erlaubt {max} Mitarbeitertypen und hat bereits {used} aktiv ({list}). Für einen weiteren wechseln Sie den Tarif.",
+  "plan.upgrade": "Tarif upgraden",
+  "svc.activateDriver": "Rolle Fahrer aktivieren",
 };
 
 export default de;

@@ -2895,6 +2895,10 @@ const pt: Record<DictKey, string> = {
   "perm.infoRest.r4": "Uma conta enviada ao caixa pode ser reaberta com «Reabrir contas fechadas» enquanto não for cobrada. Depois de cobrada, não.",
   "perm.infoRest.r5": "Os pratos não têm estoque próprio: ao vendê-los, as quantidades da receita são descontadas dos Insumos.",
   "perm.infoRest.r6": "Delivery: o entregador cobra no máximo o que o administrador definiu (nada, só a entrega ou o total) e entrega esse dinheiro num caixa com turno aberto.",
+  "plan.roleLimitTitle": "Não é possível ativar «{role}»",
+  "plan.roleLimitWhy": "Seu plano {plan} permite {max} tipos de funcionário e já tem {used} ativos ({list}). Para adicionar outro, melhore o plano.",
+  "plan.upgrade": "Melhorar plano",
+  "svc.activateDriver": "Ativar a função Entregador",
 };
 
 export default pt;

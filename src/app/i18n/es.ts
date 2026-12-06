@@ -2904,6 +2904,10 @@ const es = {
   "perm.infoRest.r4": "Una cuenta enviada a caja se puede reabrir con «Reabrir cuentas cerradas» mientras no se haya cobrado. Una vez cobrada, ya no.",
   "perm.infoRest.r5": "Los platos no llevan stock propio: al venderlos se descuentan de Insumos las cantidades de su receta.",
   "perm.infoRest.r6": "Delivery: el repartidor cobra como máximo lo que fijó el administrador (nada, solo el envío o el total) y entrega ese efectivo en una caja con turno abierto.",
+  "plan.roleLimitTitle": "No se puede activar «{role}»",
+  "plan.roleLimitWhy": "Su plan {plan} permite {max} tipos de trabajador y ya tiene {used} activos ({list}). Para agregar otro, mejore el plan.",
+  "plan.upgrade": "Mejorar plan",
+  "svc.activateDriver": "Activar el rol Repartidor",
 };
 
 export default es;

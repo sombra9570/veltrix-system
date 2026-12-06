@@ -2895,6 +2895,10 @@ const it: Record<DictKey, string> = {
   "perm.infoRest.r4": "Un conto mandato in cassa si può riaprire con «Riaprire conti chiusi» finché non è stato incassato. Una volta incassato, no.",
   "perm.infoRest.r5": "I piatti non hanno scorta propria: quando si vendono, le quantità della ricetta si scalano dagli Ingredienti.",
   "perm.infoRest.r6": "Consegna: il fattorino incassa al massimo quanto stabilito dall'amministratore (niente, solo la consegna o il totale) e consegna quel contante in una cassa con turno aperto.",
+  "plan.roleLimitTitle": "Impossibile attivare «{role}»",
+  "plan.roleLimitWhy": "Il tuo piano {plan} consente {max} tipi di lavoratore e ne ha già {used} attivi ({list}). Per aggiungerne un altro, migliora il piano.",
+  "plan.upgrade": "Migliora il piano",
+  "svc.activateDriver": "Attiva il ruolo Fattorino",
 };
 
 export default it;

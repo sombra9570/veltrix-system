@@ -2895,6 +2895,10 @@ const zh: Record<DictKey, string> = {
   "perm.infoRest.r4": "已送到收银台的账单在未收款前可用“重新打开已关闭的账单”重新打开；收款后则不行。",
   "perm.infoRest.r5": "菜品没有自己的库存：售出时会按配方从原料中扣减相应数量。",
   "perm.infoRest.r6": "外送：配送员最多只能收取管理员设定的金额（不收、只收运费或全额），并把现金交到已开班的收银台。",
+  "plan.roleLimitTitle": "无法启用“{role}”",
+  "plan.roleLimitWhy": "您的 {plan} 套餐允许 {max} 种员工类型，已启用 {used} 种（{list}）。要再添加，请升级套餐。",
+  "plan.upgrade": "升级套餐",
+  "svc.activateDriver": "启用“配送员”角色",
 };
 
 export default zh;

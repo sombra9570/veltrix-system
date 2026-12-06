@@ -2895,6 +2895,10 @@ const fr: Record<DictKey, string> = {
   "perm.infoRest.r4": "Une addition envoyée en caisse peut être rouverte avec « Rouvrir les additions clôturées » tant qu'elle n'est pas encaissée. Une fois encaissée, non.",
   "perm.infoRest.r5": "Les plats n'ont pas de stock propre : à la vente, les quantités de leur recette sont déduites des Ingrédients.",
   "perm.infoRest.r6": "Livraison : le livreur encaisse au plus ce que l'administrateur a fixé (rien, seulement les frais ou le total) et remet cet argent à une caisse avec une session ouverte.",
+  "plan.roleLimitTitle": "Impossible d'activer « {role} »",
+  "plan.roleLimitWhy": "Votre forfait {plan} permet {max} types d'employé et en a déjà {used} actifs ({list}). Pour en ajouter un autre, passez à un forfait supérieur.",
+  "plan.upgrade": "Améliorer le forfait",
+  "svc.activateDriver": "Activer le rôle Livreur",
 };
 
 export default fr;

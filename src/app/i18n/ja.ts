@@ -2895,6 +2895,10 @@ const ja: Record<DictKey, string> = {
   "perm.infoRest.r4": "レジに送った会計は、支払い前なら「締めた会計を再開する」で再開できます。支払い後はできません。",
   "perm.infoRest.r5": "料理自体には在庫がありません。売れるとレシピの分量が材料から差し引かれます。",
   "perm.infoRest.r6": "デリバリー：配達員が受け取れるのは管理者が決めた分まで（なし、配達料のみ、または全額）で、その現金はシフト中のレジに渡します。",
+  "plan.roleLimitTitle": "「{role}」を有効にできません",
+  "plan.roleLimitWhy": "{plan} プランで使える従業員タイプは {max} 種類で、すでに {used} 種類が有効です（{list}）。追加するにはプランをアップグレードしてください。",
+  "plan.upgrade": "プランをアップグレード",
+  "svc.activateDriver": "「配達員」の役割を有効にする",
 };
 
 export default ja;
