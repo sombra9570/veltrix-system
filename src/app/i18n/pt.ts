@@ -2889,6 +2889,12 @@ const pt: Record<DictKey, string> = {
   "store.cartaScroll": "Deslizar",
   "store.cartaScrollD": "Todas as seções seguidas em uma só página, para baixo.",
   "dl.zonePick": "Escolha sua zona de entrega",
+  "perm.infoRest.r1": "Um prato que a cozinha ainda não começou é retirado com «Retirar itens da conta». Se já está sendo preparado ou pronto, é preciso «Anular pratos já enviados à cozinha» e fica registrado.",
+  "perm.infoRest.r2": "O desconto ao fechar a conta não pode passar o limite de % de cada função. O administrador e o supervisor não têm limite.",
+  "perm.infoRest.r3": "O garçom fecha a conta e envia ao caixa. Só cobra se tiver «Cobrar as contas no seu caixa»: abre o próprio turno e responde pelo seu dinheiro.",
+  "perm.infoRest.r4": "Uma conta enviada ao caixa pode ser reaberta com «Reabrir contas fechadas» enquanto não for cobrada. Depois de cobrada, não.",
+  "perm.infoRest.r5": "Os pratos não têm estoque próprio: ao vendê-los, as quantidades da receita são descontadas dos Insumos.",
+  "perm.infoRest.r6": "Delivery: o entregador cobra no máximo o que o administrador definiu (nada, só a entrega ou o total) e entrega esse dinheiro num caixa com turno aberto.",
 };
 
 export default pt;

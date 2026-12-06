@@ -2889,6 +2889,12 @@ const de: Record<DictKey, string> = {
   "store.cartaScroll": "Scrollen",
   "store.cartaScrollD": "Alle Bereiche nacheinander auf einer Seite.",
   "dl.zonePick": "Wählen Sie Ihre Lieferzone",
+  "perm.infoRest.r1": "Ein Gericht, das die Küche noch nicht begonnen hat, wird mit „Positionen von der Rechnung entfernen“ entfernt. Ist es in Zubereitung oder fertig, braucht es „Bereits an die Küche gesendete Gerichte stornieren“, und es wird protokolliert.",
+  "perm.infoRest.r2": "Der Rabatt beim Schließen der Rechnung darf die %-Grenze der Rolle nicht überschreiten. Administrator und Supervisor haben keine Grenze.",
+  "perm.infoRest.r3": "Der Kellner schließt die Rechnung und schickt sie an die Kasse. Er kassiert nur mit „Rechnungen an eigener Kasse kassieren“: Er öffnet seine eigene Schicht und haftet für sein Bargeld.",
+  "perm.infoRest.r4": "Eine an die Kasse gesendete Rechnung kann mit „Geschlossene Rechnungen wieder öffnen“ wieder geöffnet werden, solange sie nicht bezahlt ist. Danach nicht mehr.",
+  "perm.infoRest.r5": "Gerichte haben keinen eigenen Bestand: Beim Verkauf werden die Mengen ihres Rezepts von den Zutaten abgezogen.",
+  "perm.infoRest.r6": "Lieferung: Der Fahrer kassiert höchstens, was der Administrator festgelegt hat (nichts, nur die Liefergebühr oder den Gesamtbetrag), und gibt das Bargeld an einer Kasse mit offener Schicht ab.",
 };
 
 export default de;

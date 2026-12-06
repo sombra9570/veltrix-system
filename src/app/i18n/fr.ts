@@ -2889,6 +2889,12 @@ const fr: Record<DictKey, string> = {
   "store.cartaScroll": "Défilement",
   "store.cartaScrollD": "Toutes les sections à la suite sur une seule page.",
   "dl.zonePick": "Choisissez votre zone de livraison",
+  "perm.infoRest.r1": "Un plat que la cuisine n'a pas commencé se retire avec « Retirer des articles de l'addition ». S'il est en préparation ou prêt, il faut « Annuler des plats déjà envoyés en cuisine » et c'est enregistré.",
+  "perm.infoRest.r2": "La remise à la clôture de l'addition ne peut pas dépasser le plafond en % de chaque rôle. L'administrateur et le superviseur n'ont pas de plafond.",
+  "perm.infoRest.r3": "Le serveur clôture l'addition et l'envoie en caisse. Il n'encaisse que s'il a « Encaisser les additions dans sa caisse » : il ouvre sa propre session et répond de son argent.",
+  "perm.infoRest.r4": "Une addition envoyée en caisse peut être rouverte avec « Rouvrir les additions clôturées » tant qu'elle n'est pas encaissée. Une fois encaissée, non.",
+  "perm.infoRest.r5": "Les plats n'ont pas de stock propre : à la vente, les quantités de leur recette sont déduites des Ingrédients.",
+  "perm.infoRest.r6": "Livraison : le livreur encaisse au plus ce que l'administrateur a fixé (rien, seulement les frais ou le total) et remet cet argent à une caisse avec une session ouverte.",
 };
 
 export default fr;

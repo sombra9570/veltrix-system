@@ -66,7 +66,9 @@ export default function PermissionsPage() {
   const [credit, setCredit] = useState<boolean | null>(null);
   useEffect(() => { setCredit(credit0); }, [credit0]);
   const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
-    && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (x !== 'tables.qr_alert' || !!services?.qr_menu);
+    && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (x !== 'tables.qr_alert' || !!services?.qr_menu)
+    // Fotos del documento del cliente: solo donde se vende a crédito o se cobra en calle
+    && (!(x === 'customers.view_docs' || x === 'customers.upload_docs') || credit === true || cobranza || modules.includes('field_collection'));
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -104,6 +106,13 @@ export default function PermissionsPage() {
   }, [orgId, manager]);
   // Servicios del restaurante (encendidos o apagados por el administrador)
   const services = useOrgServices();
+  // Info de permisos: cada rubro con sus propias medidas y reglas (cobranza en calle, restaurante)
+  const street = cobranza || modules.includes('field_collection');
+  const food = modules.includes('restaurant');
+  const infoKeys: DictKey[] = [
+    ...(street ? (['perm.info.r1', 'perm.info.r2', 'perm.info.r3', 'perm.info.r4', 'perm.info.r5'] as DictKey[]) : []),
+    ...(food ? (['perm.infoRest.r1', 'perm.infoRest.r2', 'perm.infoRest.r3', 'perm.infoRest.r4', 'perm.infoRest.r5', 'perm.infoRest.r6'] as DictKey[]) : []),
+  ];
   const setService = async (k: keyof Services, v: boolean) => {
     setBusy(true); setErr('');
     try {
@@ -138,13 +147,13 @@ export default function PermissionsPage() {
       <div className="min-w-0">
         <h1 className="text-xl font-extrabold sm:text-2xl">🔐 {t('nav.permissions')}</h1>
         <p className={`text-sm ${ui.muted}`}>{t('perm.subtitle')}</p>
-        <button type="button" onClick={() => setInfo((v) => !v)} aria-expanded={info} className={`${ui.btnGhost} mt-3 !py-2 text-sm`}>ℹ️ {t('perm.info.btn')}</button>
+        {infoKeys.length > 0 && <button type="button" onClick={() => setInfo((v) => !v)} aria-expanded={info} className={`${ui.btnGhost} mt-3 !py-2 text-sm`}>ℹ️ {t('perm.info.btn')}</button>}
       </div>
-      {info && (
+      {info && infoKeys.length > 0 && (
         <Card className="!p-0 overflow-hidden">
           <h2 className="border-b border-slate-200 p-4 font-bold dark:border-slate-800">{t('perm.info.title')}</h2>
           <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
-            {(['r1', 'r2', 'r3', 'r4', 'r5'] as const).map((r) => <li key={r} className="p-4">{t(`perm.info.${r}` as DictKey)}</li>)}
+            {infoKeys.map((k) => <li key={k} className="p-4">{t(k)}</li>)}
           </ul>
         </Card>
       )}

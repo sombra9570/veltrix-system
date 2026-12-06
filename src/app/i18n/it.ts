@@ -2889,6 +2889,12 @@ const it: Record<DictKey, string> = {
   "store.cartaScroll": "Scorrimento",
   "store.cartaScrollD": "Tutte le sezioni una dopo l'altra in una sola pagina.",
   "dl.zonePick": "Scegli la tua zona di consegna",
+  "perm.infoRest.r1": "Un piatto che la cucina non ha ancora iniziato si toglie con «Togliere voci dal conto». Se è in preparazione o pronto, serve «Annullare piatti già inviati in cucina» e resta registrato.",
+  "perm.infoRest.r2": "Lo sconto alla chiusura del conto non può superare il tetto in % di ogni ruolo. L'amministratore e il supervisore non hanno tetto.",
+  "perm.infoRest.r3": "Il cameriere chiude il conto e lo manda in cassa. Incassa solo se ha «Incassare i conti nella propria cassa»: apre il proprio turno e risponde del suo contante.",
+  "perm.infoRest.r4": "Un conto mandato in cassa si può riaprire con «Riaprire conti chiusi» finché non è stato incassato. Una volta incassato, no.",
+  "perm.infoRest.r5": "I piatti non hanno scorta propria: quando si vendono, le quantità della ricetta si scalano dagli Ingredienti.",
+  "perm.infoRest.r6": "Consegna: il fattorino incassa al massimo quanto stabilito dall'amministratore (niente, solo la consegna o il totale) e consegna quel contante in una cassa con turno aperto.",
 };
 
 export default it;

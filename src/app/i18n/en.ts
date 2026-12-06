@@ -2889,6 +2889,12 @@ const en: Record<DictKey, string> = {
   "store.cartaScroll": "Scroll",
   "store.cartaScrollD": "All sections one after another on a single page.",
   "dl.zonePick": "Choose your delivery zone",
+  "perm.infoRest.r1": "A dish the kitchen hasn't started is removed with “Remove items from the bill”. If it is being prepared or ready, “Void dishes already sent to the kitchen” is needed and it is logged.",
+  "perm.infoRest.r2": "The discount when closing the bill cannot exceed each role's % cap. The administrator and the supervisor have no cap.",
+  "perm.infoRest.r3": "The waiter closes the bill and sends it to the cashier. They only collect payment with “Charge bills at own register”: they open their own shift and answer for their cash.",
+  "perm.infoRest.r4": "A bill sent to the cashier can be reopened with “Reopen closed bills” as long as it has not been paid. Once paid, it can't.",
+  "perm.infoRest.r5": "Dishes have no stock of their own: when sold, the quantities in their recipe are deducted from Supplies.",
+  "perm.infoRest.r6": "Delivery: the driver collects at most what the administrator set (nothing, only the delivery fee or the total) and hands that cash in at a register with an open shift.",
 };
 
 export default en;

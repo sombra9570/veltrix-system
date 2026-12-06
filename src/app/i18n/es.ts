@@ -2898,6 +2898,12 @@ const es = {
   "store.cartaScroll": "Deslizar",
   "store.cartaScrollD": "Todas las secciones seguidas en una sola página, hacia abajo.",
   "dl.zonePick": "Elija su zona de entrega",
+  "perm.infoRest.r1": "Un plato que la cocina todavía no empezó se quita con «Quitar ítems de la cuenta». Si ya se está preparando o está listo, hace falta «Anular platos ya enviados a cocina» y queda registrado.",
+  "perm.infoRest.r2": "El descuento al cerrar la cuenta no puede pasar el tope de % de cada rol. El administrador y el supervisor no tienen tope.",
+  "perm.infoRest.r3": "El mesero cierra la cuenta y la envía a caja. Solo cobra si tiene «Cobrar las cuentas en su caja»: abre su propio turno y responde por su efectivo.",
+  "perm.infoRest.r4": "Una cuenta enviada a caja se puede reabrir con «Reabrir cuentas cerradas» mientras no se haya cobrado. Una vez cobrada, ya no.",
+  "perm.infoRest.r5": "Los platos no llevan stock propio: al venderlos se descuentan de Insumos las cantidades de su receta.",
+  "perm.infoRest.r6": "Delivery: el repartidor cobra como máximo lo que fijó el administrador (nada, solo el envío o el total) y entrega ese efectivo en una caja con turno abierto.",
 };
 
 export default es;
