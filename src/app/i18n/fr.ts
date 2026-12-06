@@ -2902,6 +2902,23 @@ const fr: Record<DictKey, string> = {
   "bill.tooSmall.users": "Ce forfait permet {max} utilisateurs et votre entreprise en utilise déjà {used}. Désactivez des utilisateurs ou choisissez un forfait supérieur.",
   "bill.tooSmall.branches": "Ce forfait permet {max} succursales et votre entreprise en a déjà {used}. Choisissez un forfait supérieur.",
   "bill.tooSmall.companies": "Ce forfait permet {max} entreprises et vous en avez déjà {used}. Choisissez un forfait supérieur.",
+  "pcat.title": "Catégories",
+  "pcat.all": "Tous",
+  "pcat.none": "Sans catégorie",
+  "pcat.others": "Autres",
+  "pcat.category": "Catégorie",
+  "pcat.add": "Catégorie",
+  "pcat.name": "Nom de la catégorie",
+  "pcat.placeholder": "Grillades",
+  "pcat.rename": "Renommer",
+  "pcat.left": "Déplacer à gauche",
+  "pcat.right": "Déplacer à droite",
+  "pcat.delete": "Supprimer la catégorie",
+  "pcat.confirmDelete": "Supprimer la catégorie « {name} » ? Ses produits resteront sans catégorie.",
+  "pcat.saved": "Catégorie enregistrée",
+  "pcat.deleted": "Catégorie supprimée",
+  "pcat.exists": "Une catégorie porte déjà ce nom.",
+  "pcat.limit": "Le maximum de 60 catégories est atteint.",
 };
 
 export default fr;

@@ -2911,6 +2911,23 @@ const es = {
   "bill.tooSmall.users": "Ese plan permite {max} usuarios y su negocio ya usa {used}. Desactive usuarios o elija un plan mayor.",
   "bill.tooSmall.branches": "Ese plan permite {max} sucursales y su negocio ya tiene {used}. Elija un plan mayor.",
   "bill.tooSmall.companies": "Ese plan permite {max} empresas y ya tiene {used}. Elija un plan mayor.",
+  "pcat.title": "Categorías",
+  "pcat.all": "Todos",
+  "pcat.none": "Sin categoría",
+  "pcat.others": "Otros",
+  "pcat.category": "Categoría",
+  "pcat.add": "Categoría",
+  "pcat.name": "Nombre de la categoría",
+  "pcat.placeholder": "Parrilla",
+  "pcat.rename": "Renombrar",
+  "pcat.left": "Mover a la izquierda",
+  "pcat.right": "Mover a la derecha",
+  "pcat.delete": "Quitar categoría",
+  "pcat.confirmDelete": "¿Quitar la categoría «{name}»? Sus productos quedan sin categoría.",
+  "pcat.saved": "Categoría guardada",
+  "pcat.deleted": "Categoría quitada",
+  "pcat.exists": "Ya hay una categoría con ese nombre.",
+  "pcat.limit": "Se alcanzó el máximo de 60 categorías.",
 };
 
 export default es;

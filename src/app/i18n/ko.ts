@@ -2902,6 +2902,23 @@ const ko: Record<DictKey, string> = {
   "bill.tooSmall.users": "그 요금제는 사용자 {max}명까지이며 이미 {used}명을 사용 중입니다. 사용자를 비활성화하거나 더 큰 요금제를 선택하세요.",
   "bill.tooSmall.branches": "그 요금제는 지점 {max}개까지이며 이미 {used}개가 있습니다. 더 큰 요금제를 선택하세요.",
   "bill.tooSmall.companies": "그 요금제는 회사 {max}개까지이며 이미 {used}개가 있습니다. 더 큰 요금제를 선택하세요.",
+  "pcat.title": "카테고리",
+  "pcat.all": "전체",
+  "pcat.none": "카테고리 없음",
+  "pcat.others": "기타",
+  "pcat.category": "카테고리",
+  "pcat.add": "카테고리",
+  "pcat.name": "카테고리 이름",
+  "pcat.placeholder": "그릴",
+  "pcat.rename": "이름 변경",
+  "pcat.left": "왼쪽으로",
+  "pcat.right": "오른쪽으로",
+  "pcat.delete": "카테고리 삭제",
+  "pcat.confirmDelete": "«{name}» 카테고리를 삭제할까요? 해당 상품은 카테고리 없음이 됩니다.",
+  "pcat.saved": "카테고리가 저장되었습니다",
+  "pcat.deleted": "카테고리가 삭제되었습니다",
+  "pcat.exists": "같은 이름의 카테고리가 이미 있습니다.",
+  "pcat.limit": "카테고리는 최대 60개입니다.",
 };
 
 export default ko;

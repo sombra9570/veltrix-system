@@ -12,6 +12,8 @@ import { NewPhotoField, uploadNewPhoto, useCanPhoto } from './new-photo';
 import { photoErrorKey } from '../../photo-picker';
 import { Loading } from '../../fit';
 import { ModsManager } from '../../mods';
+import { storeThumbUrl } from '../../image';
+import { CategoryBar, type Cat } from './categories';
 import { RecipeEditor } from './recipe-editor';
 import { useOrgServices } from '../../org-services';
 import { useNotice } from '../../notice';
@@ -21,12 +23,12 @@ type Product = {
   id: string; sku: string; name: string; price: number; currency: string;
   type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; active: boolean;
   stock: Record<string, number>; model?: string | null; size?: string | null; color?: string | null;
-  cost?: number | null; recipe_n?: number; recipe_cost?: number | null;
+  cost?: number | null; recipe_n?: number; recipe_cost?: number | null; category?: string | null; photo?: string | null;
 };
 type Admin = { branches: { id: string; name: string }[]; products: Product[] };
-type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string };
+type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string };
 
-const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '' };
+const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '' };
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
@@ -54,6 +56,14 @@ export default function ProductsPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const canPhoto = useCanPhoto(companyId);
   const [msg, setMsg] = useNotice();
+  // Categorías: se crean aquí y ordenan los productos en el Punto de venta
+  const [cats, setCats] = useState<Cat[]>([]);
+  const [catSel, setCatSel] = useState<string>(''); // '' = todas · 'none' = sin categoría
+  const loadCats = useCallback(async () => {
+    if (!companyId) return;
+    setCats(await rpc<Cat[]>('product_categories_list', { p_company: companyId }).catch(() => []) ?? []);
+  }, [companyId]);
+  useEffect(() => { loadCats(); }, [loadCats]);
 
   useEffect(() => {
     supabase.from('companies').select('id, org_id, legal_name, base_currency').is('deleted_at', null).order('created_at')
@@ -84,9 +94,10 @@ export default function ProductsPage() {
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = (data?.products ?? []).filter((x) => !x.model && !(suppliesApart && x.type === 'ingredient')); // las prendas con talla y color se ven agrupadas en Inventario
+    const all = (data?.products ?? []).filter((x) => !x.model && !(suppliesApart && x.type === 'ingredient')) // las prendas con talla y color se ven agrupadas en Inventario
+      .filter((x) => !catSel || (catSel === 'none' ? !x.category : x.category === catSel));
     return q ? all.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) : all;
-  }, [data, query, suppliesApart]);
+  }, [data, query, suppliesApart, catSel]);
   const paged = usePaged(list, 40, list);
 
   const save = async (e: React.FormEvent) => {
@@ -102,6 +113,9 @@ export default function ProductsPage() {
         p_type: form.type, p_track: form.type === 'ingredient' || (form.type === 'good' && form.track && !suppliesApart),
         p_sku: form.sku || null, p_unit: form.unit, p_active: true,
       });
+      // Categoría del producto (para el Punto de venta)
+      const prev = form.id ? data?.products.find((x) => x.id === form.id)?.category ?? '' : '';
+      if (id && form.type !== 'ingredient' && (form.category || '') !== (prev || '')) await rpc('set_product_category', { p_product: id, p_category: form.category || null });
       // Insumo: lo que se escribe es su costo por unidad
       if (id && form.type === 'ingredient') await rpc('set_product_cost', { p_product: id, p_cost: price });
       const q = form.type === 'ingredient' ? parseAmount(form.stock || '0') : Math.floor(Number(form.stock));
@@ -113,7 +127,7 @@ export default function ProductsPage() {
         await rpc('set_product_store', { p_product: id, p_in_store: true, p_description: null }).catch(() => undefined);
       }
       let photoFailed = '';
-      if (photo && id && !form.id) {
+      if (photo && id) {
         const org = companies.find((c) => c.id === companyId)?.org_id;
         try {
           if (!org) throw new Error('');
@@ -246,7 +260,23 @@ export default function ProductsPage() {
                 <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })} placeholder="0" className={ui.input} />
               </div>
             )}
-            {canPhoto && !form.id && form.type === 'good' && <NewPhotoField onFile={setPhoto} />}
+            {form.type !== 'ingredient' && cats.length > 0 && (
+              <div>
+                <label className={ui.label}>{t('pcat.category')}</label>
+                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={ui.input}>
+                  <option value="">{t('pcat.none')}</option>
+                  {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </div>
+            )}
+            {canPhoto && (form.type === 'good' || form.type === 'combo') && (
+              <div className="space-y-2">
+                {form.id && data?.products.find((x) => x.id === form.id)?.photo && !photo && (
+                  <img src={storeThumbUrl(data.products.find((x) => x.id === form.id)?.photo) ?? ''} alt="" className="h-16 w-16 rounded-xl object-cover" />
+                )}
+                <NewPhotoField onFile={setPhoto} />
+              </div>
+            )}
             <div>
               <label className={ui.label}>{t('prod.sku')}</label>
               <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={ui.input} />
@@ -257,6 +287,13 @@ export default function ProductsPage() {
             </div>
           </form>
         </Card>
+      )}
+
+      {company && (
+        <CategoryBar companyId={company.id} cats={cats} selected={catSel} onSelect={setCatSel}
+          total={(data?.products ?? []).filter((x) => !x.model && x.type !== 'ingredient').length}
+          without={(data?.products ?? []).filter((x) => !x.model && x.type !== 'ingredient' && !x.category).length}
+          onChanged={async () => { await loadCats(); await load(); }} flash={flash} />
       )}
 
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('prod.search')} className={ui.input} />
@@ -272,8 +309,9 @@ export default function ProductsPage() {
               const qty = p.stock?.[branchId] ?? 0;
               return (
                 <li key={p.id} className={`flex flex-wrap items-center gap-3 p-4 ${p.active ? '' : 'opacity-60'}`}>
+                  {p.photo ? <img src={storeThumbUrl(p.photo) ?? ''} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : null}
                   <div className="min-w-0 flex-1 basis-48">
-                    <p className="truncate font-semibold">{p.type === 'service' ? '🛠️' : p.type === 'ingredient' ? '🧂' : p.type === 'combo' ? '🍔' : '📦'} {p.name}</p>
+                    <p className="truncate font-semibold">{p.photo ? '' : `${p.type === 'service' ? '🛠️' : p.type === 'ingredient' ? '🧂' : p.type === 'combo' ? '🍔' : '📦'} `}{p.name}</p>
                     <p className={`truncate text-xs ${ui.muted}`}>
                       {p.type === 'ingredient'
                         ? `${t('rec.ingredientType')} · ${t('rec.cost')} ${money(Number(p.cost ?? 0), p.currency, lang)} / ${p.unit}`
@@ -283,6 +321,8 @@ export default function ProductsPage() {
                       {p.active ? '' : ` · ${t('prod.inactive')}`}
                     </p>
                   </div>
+                  <button type="button" onClick={() => { setForm({ id: p.id, name: p.name, price: String(p.type === 'ingredient' ? p.cost ?? 0 : p.price), type: p.type, track: p.track, unit: p.unit, sku: p.sku, stock: '', category: p.category ?? '' }); setPhoto(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold cursor-pointer dark:border-slate-700">✏️ {t('prod.edit')}</button>
                   {food && (p.type === 'good' || p.type === 'combo') && (
                     <button type="button" onClick={() => setRecipeOf(p)}
                       className={`rounded-lg border px-3 py-1.5 text-sm font-semibold cursor-pointer ${Number(p.recipe_n ?? 0) > 0 ? 'border-blue-300 text-blue-700 dark:border-blue-500/40 dark:text-blue-300' : 'border-slate-300 dark:border-slate-700'}`}>

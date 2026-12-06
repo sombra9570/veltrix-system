@@ -2902,6 +2902,23 @@ const ar: Record<DictKey, string> = {
   "bill.tooSmall.users": "تسمح تلك الخطة بـ {max} مستخدمين ونشاطك يستخدم بالفعل {used}. عطّل مستخدمين أو اختر خطة أكبر.",
   "bill.tooSmall.branches": "تسمح تلك الخطة بـ {max} فروع ولديك بالفعل {used}. اختر خطة أكبر.",
   "bill.tooSmall.companies": "تسمح تلك الخطة بـ {max} شركات ولديك بالفعل {used}. اختر خطة أكبر.",
+  "pcat.title": "الفئات",
+  "pcat.all": "الكل",
+  "pcat.none": "بدون فئة",
+  "pcat.others": "أخرى",
+  "pcat.category": "الفئة",
+  "pcat.add": "فئة",
+  "pcat.name": "اسم الفئة",
+  "pcat.placeholder": "مشويات",
+  "pcat.rename": "إعادة تسمية",
+  "pcat.left": "تحريك لليسار",
+  "pcat.right": "تحريك لليمين",
+  "pcat.delete": "إزالة الفئة",
+  "pcat.confirmDelete": "إزالة الفئة «{name}»؟ ستبقى منتجاتها بلا فئة.",
+  "pcat.saved": "تم حفظ الفئة",
+  "pcat.deleted": "تمت إزالة الفئة",
+  "pcat.exists": "توجد فئة بهذا الاسم بالفعل.",
+  "pcat.limit": "تم بلوغ الحد الأقصى وهو 60 فئة.",
 };
 
 export default ar;

@@ -2902,6 +2902,23 @@ const de: Record<DictKey, string> = {
   "bill.tooSmall.users": "Dieser Tarif erlaubt {max} Nutzer und Ihr Betrieb nutzt bereits {used}. Deaktivieren Sie Nutzer oder wählen Sie einen größeren Tarif.",
   "bill.tooSmall.branches": "Dieser Tarif erlaubt {max} Filialen und Ihr Betrieb hat bereits {used}. Wählen Sie einen größeren Tarif.",
   "bill.tooSmall.companies": "Dieser Tarif erlaubt {max} Unternehmen und Sie haben bereits {used}. Wählen Sie einen größeren Tarif.",
+  "pcat.title": "Kategorien",
+  "pcat.all": "Alle",
+  "pcat.none": "Ohne Kategorie",
+  "pcat.others": "Weitere",
+  "pcat.category": "Kategorie",
+  "pcat.add": "Kategorie",
+  "pcat.name": "Name der Kategorie",
+  "pcat.placeholder": "Grill",
+  "pcat.rename": "Umbenennen",
+  "pcat.left": "Nach links",
+  "pcat.right": "Nach rechts",
+  "pcat.delete": "Kategorie entfernen",
+  "pcat.confirmDelete": "Kategorie „{name}“ entfernen? Ihre Produkte bleiben ohne Kategorie.",
+  "pcat.saved": "Kategorie gespeichert",
+  "pcat.deleted": "Kategorie entfernt",
+  "pcat.exists": "Es gibt bereits eine Kategorie mit diesem Namen.",
+  "pcat.limit": "Das Maximum von 60 Kategorien ist erreicht.",
 };
 
 export default de;

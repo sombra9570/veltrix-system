@@ -2902,6 +2902,23 @@ const ru: Record<DictKey, string> = {
   "bill.tooSmall.users": "Этот тариф допускает {max} пользователей, а у вас уже {used}. Отключите пользователей или выберите тариф больше.",
   "bill.tooSmall.branches": "Этот тариф допускает {max} филиалов, а у вас уже {used}. Выберите тариф больше.",
   "bill.tooSmall.companies": "Этот тариф допускает {max} компаний, а у вас уже {used}. Выберите тариф больше.",
+  "pcat.title": "Категории",
+  "pcat.all": "Все",
+  "pcat.none": "Без категории",
+  "pcat.others": "Другое",
+  "pcat.category": "Категория",
+  "pcat.add": "Категория",
+  "pcat.name": "Название категории",
+  "pcat.placeholder": "Гриль",
+  "pcat.rename": "Переименовать",
+  "pcat.left": "Влево",
+  "pcat.right": "Вправо",
+  "pcat.delete": "Удалить категорию",
+  "pcat.confirmDelete": "Удалить категорию «{name}»? Её товары останутся без категории.",
+  "pcat.saved": "Категория сохранена",
+  "pcat.deleted": "Категория удалена",
+  "pcat.exists": "Категория с таким названием уже есть.",
+  "pcat.limit": "Достигнут максимум — 60 категорий.",
 };
 
 export default ru;

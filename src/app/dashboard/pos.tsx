@@ -22,9 +22,11 @@ import { Loading } from './fit';
 import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
 import { useFoodOnly } from './supplies';
+import { storeThumbUrl } from './image';
 
 type Branch = { id: string; name: string; company: string; currency: string };
-type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null };
+type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null };
+type PosCat = { id: string; name: string };
 type Sale = { id: string; at: string; total: number; currency: string; items: number; paid: boolean };
 type Line = { product: Product; qty: number; opts?: Picked | null };
 /** Renglón del carrito: mismo producto con las mismas opciones */
@@ -67,6 +69,9 @@ export function PosScreen() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [disc, setDisc] = useState('');
   const [query, setQuery] = useState('');
+  // Categorías de Productos: agrupan los cuadros para vender más rápido
+  const [posCats, setPosCats] = useState<PosCat[]>([]);
+  const [catSel, setCatSel] = useState(''); // '' = todas · 'none' = sin categoría
   const [cart, setCart] = useState<Line[]>([]);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -117,6 +122,7 @@ export function PosScreen() {
         rpc<Product[]>('pos_catalog', { p_branch: branchId }),
         rpc<Sale[]>('my_sales_today', { p_branch: branchId }),
       ]);
+      rpc<PosCat[]>('pos_categories', { p_branch: branchId }).then((x) => setPosCats(x ?? [])).catch(() => setPosCats([]));
       // El stock mostrado descuenta lo vendido sin internet que todavía no llegó al servidor
       const waiting = userId ? loadPending(userId).filter((q) => q.branchId === branchId) : [];
       const shown = (c ?? []).map((p) => {
@@ -266,6 +272,16 @@ export function PosScreen() {
     if (!q) return catalog;
     return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
   }, [catalog, query]);
+
+  // Grupos de cuadros: por categoría y en su orden; al buscar o elegir una categoría, un solo grupo
+  const groups = useMemo(() => {
+    const known = new Set(posCats.map((c) => c.id));
+    const of = (id: string) => filtered.filter((p) => (id === 'none' ? !p.category || !known.has(p.category) : p.category === id));
+    if (query.trim() || posCats.length === 0) return [{ id: 'all', name: '', items: filtered }];
+    if (catSel) return [{ id: catSel, name: '', items: of(catSel) }];
+    return [...posCats.map((c) => ({ id: c.id, name: c.name, items: of(c.id) })), { id: 'none', name: t('pcat.others'), items: of('none') }].filter((g) => g.items.length > 0);
+  }, [filtered, posCats, catSel, query, t]);
+  const catCount = (id: string) => catalog.filter((p) => (id === 'none' ? !p.category || !posCats.some((c) => c.id === p.category) : p.category === id)).length;
 
   const inCart = (id: string) => cart.filter((l) => l.product.id === id).reduce((n, l) => n + l.qty, 0);
   // Producto con opciones (término, tamaño, extras…): primero se eligen
@@ -551,13 +567,28 @@ export function PosScreen() {
             placeholder={t('pos.search')}
             className={ui.input}
           />
+          {posCats.length > 0 && !query.trim() && (
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label={t('pcat.title')}>
+              {[{ id: '', name: t('pcat.all'), n: catalog.length }, ...posCats.map((c) => ({ id: c.id, name: c.name, n: catCount(c.id) })), ...(catCount('none') > 0 ? [{ id: 'none', name: t('pcat.others'), n: catCount('none') }] : [])]
+                .filter((c) => c.id === '' || c.n > 0).map((c) => (
+                <button key={c.id || 'all'} type="button" aria-pressed={catSel === c.id} onClick={() => setCatSel(c.id)}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold cursor-pointer ${catSel === c.id ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
           {catalog.length === 0 ? (
             <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noProducts')}</p></Card>
           ) : filtered.length === 0 ? (
             <p className={`text-sm ${ui.muted}`}>{t('pos.noResults')}</p>
           ) : (
-            <div className={compact ? 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4'}>
-              {filtered.map((p) => {
+            <div className="space-y-4">
+            {groups.map((g) => (
+            <section key={g.id}>
+            {g.name && <h2 className="mb-2 text-sm font-extrabold">{g.name}</h2>}
+            <div className={compact ? 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-5'}>
+              {g.items.map((p) => {
                 const out = p.stock !== null && Number(p.stock) - inCart(p.id) <= 0;
                 const qty = inCart(p.id);
                 return (
@@ -567,17 +598,17 @@ export function PosScreen() {
                     disabled={out && qty === 0}
                     onClick={() => { if (!out) add(p); }}
                     onContextMenu={(e) => { if (qty > 0) { e.preventDefault(); change(p.id, -1); } }}
-                    className={`relative flex w-full flex-col justify-between text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${ui.card} ${
-                      compact ? 'min-h-20 rounded-xl !p-2' : 'min-h-28 rounded-2xl p-3'} ${
-                      qty > 0 ? `ring-2 ring-blue-500 ${compact ? 'pb-10' : 'pb-12'}` : 'hover:border-blue-400'
+                    className={`relative flex w-full flex-col justify-between overflow-hidden text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${ui.card} min-h-20 rounded-xl !p-2 ${
+                      qty > 0 ? 'ring-2 ring-blue-500 pb-10' : 'hover:border-blue-400'
                     }`}
                   >
                     {qty > 0 && (
                       <span className="absolute end-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-blue-600 px-1.5 text-xs font-bold text-white">{qty}</span>
                     )}
-                    <span className={`line-clamp-2 pe-6 font-semibold ${compact ? 'text-xs leading-tight' : 'text-sm'}`}>{p.name}</span>
+                    {p.photo && <img src={storeThumbUrl(p.photo) ?? ''} alt="" loading="lazy" className="-mx-2 -mt-2 mb-1.5 aspect-[4/3] w-[calc(100%+1rem)] max-w-none object-cover" />}
+                    <span className="line-clamp-2 pe-5 text-xs font-semibold leading-tight">{p.name}</span>
                     <span>
-                      <span className={`block font-extrabold ${compact ? 'text-sm' : 'text-lg'}`}>{fmt(p.price)}</span>
+                      <span className="block text-sm font-extrabold">{fmt(p.price)}</span>
                       {(!compact || out) && <span className={`block text-[11px] ${ui.muted}`}>
                         {p.type === 'service'
                           ? t('pos.service')
@@ -597,16 +628,19 @@ export function PosScreen() {
                       {/* − a la izquierda (quita uno), + a la derecha (agrega uno) */}
                       <div className="absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-1">
                         <button type="button" onClick={() => change(p.id, -1)} aria-label="−"
-                          className={`${compact ? 'h-7 text-base' : 'h-9 text-lg'} flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer hover:bg-red-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200`}>−</button>
-                        <span className={`${compact ? 'w-5 text-xs' : 'w-8 text-sm'} text-center font-extrabold tabular-nums`}>{qty}</span>
+                          className={`h-7 text-base flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer hover:bg-red-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200`}>−</button>
+                        <span className={`w-5 text-xs text-center font-extrabold tabular-nums`}>{qty}</span>
                         <button type="button" disabled={out} onClick={() => add(p)} aria-label="+"
-                          className={`${compact ? 'h-7 text-base' : 'h-9 text-lg'} flex-1 rounded-lg bg-blue-600 font-bold text-white cursor-pointer hover:bg-blue-700 disabled:opacity-40`}>+</button>
+                          className={`h-7 text-base flex-1 rounded-lg bg-blue-600 font-bold text-white cursor-pointer hover:bg-blue-700 disabled:opacity-40`}>+</button>
                       </div>
                     </>
                   )}
                   </div>
                 );
               })}
+            </div>
+            </section>
+            ))}
             </div>
           )}
         </div>

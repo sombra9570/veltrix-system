@@ -2902,6 +2902,23 @@ const ja: Record<DictKey, string> = {
   "bill.tooSmall.users": "そのプランは {max} ユーザーまでで、すでに {used} ユーザーを使っています。ユーザーを無効にするか、上位プランを選んでください。",
   "bill.tooSmall.branches": "そのプランは {max} 店舗までで、すでに {used} 店舗あります。上位プランを選んでください。",
   "bill.tooSmall.companies": "そのプランは {max} 社までで、すでに {used} 社あります。上位プランを選んでください。",
+  "pcat.title": "カテゴリー",
+  "pcat.all": "すべて",
+  "pcat.none": "カテゴリーなし",
+  "pcat.others": "その他",
+  "pcat.category": "カテゴリー",
+  "pcat.add": "カテゴリー",
+  "pcat.name": "カテゴリー名",
+  "pcat.placeholder": "グリル",
+  "pcat.rename": "名前を変更",
+  "pcat.left": "左へ移動",
+  "pcat.right": "右へ移動",
+  "pcat.delete": "カテゴリーを削除",
+  "pcat.confirmDelete": "カテゴリー「{name}」を削除しますか？商品はカテゴリーなしになります。",
+  "pcat.saved": "カテゴリーを保存しました",
+  "pcat.deleted": "カテゴリーを削除しました",
+  "pcat.exists": "同じ名前のカテゴリーがあります。",
+  "pcat.limit": "カテゴリーは最大60件です。",
 };
 
 export default ja;

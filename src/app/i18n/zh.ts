@@ -2902,6 +2902,23 @@ const zh: Record<DictKey, string> = {
   "bill.tooSmall.users": "该套餐允许 {max} 个用户，您的企业已使用 {used} 个。请停用用户或选择更大的套餐。",
   "bill.tooSmall.branches": "该套餐允许 {max} 家分店，您的企业已有 {used} 家。请选择更大的套餐。",
   "bill.tooSmall.companies": "该套餐允许 {max} 家公司，您已有 {used} 家。请选择更大的套餐。",
+  "pcat.title": "分类",
+  "pcat.all": "全部",
+  "pcat.none": "未分类",
+  "pcat.others": "其他",
+  "pcat.category": "分类",
+  "pcat.add": "分类",
+  "pcat.name": "分类名称",
+  "pcat.placeholder": "烧烤",
+  "pcat.rename": "重命名",
+  "pcat.left": "左移",
+  "pcat.right": "右移",
+  "pcat.delete": "删除分类",
+  "pcat.confirmDelete": "删除分类“{name}”？其商品将变为未分类。",
+  "pcat.saved": "分类已保存",
+  "pcat.deleted": "分类已删除",
+  "pcat.exists": "已有同名分类。",
+  "pcat.limit": "已达到 60 个分类的上限。",
 };
 
 export default zh;

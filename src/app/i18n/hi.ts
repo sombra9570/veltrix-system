@@ -2902,6 +2902,23 @@ const hi: Record<DictKey, string> = {
   "bill.tooSmall.users": "वह प्लान {max} उपयोगकर्ताओं की अनुमति देता है और आपका व्यवसाय पहले से {used} उपयोग कर रहा है। उपयोगकर्ता निष्क्रिय करें या बड़ा प्लान चुनें।",
   "bill.tooSmall.branches": "वह प्लान {max} शाखाओं की अनुमति देता है और आपके पास पहले से {used} हैं। बड़ा प्लान चुनें।",
   "bill.tooSmall.companies": "वह प्लान {max} कंपनियों की अनुमति देता है और आपके पास पहले से {used} हैं। बड़ा प्लान चुनें।",
+  "pcat.title": "श्रेणियाँ",
+  "pcat.all": "सभी",
+  "pcat.none": "बिना श्रेणी",
+  "pcat.others": "अन्य",
+  "pcat.category": "श्रेणी",
+  "pcat.add": "श्रेणी",
+  "pcat.name": "श्रेणी का नाम",
+  "pcat.placeholder": "ग्रिल",
+  "pcat.rename": "नाम बदलें",
+  "pcat.left": "बाएँ ले जाएँ",
+  "pcat.right": "दाएँ ले जाएँ",
+  "pcat.delete": "श्रेणी हटाएँ",
+  "pcat.confirmDelete": "श्रेणी «{name}» हटाएँ? इसके उत्पाद बिना श्रेणी के रहेंगे।",
+  "pcat.saved": "श्रेणी सहेजी गई",
+  "pcat.deleted": "श्रेणी हटाई गई",
+  "pcat.exists": "इस नाम की श्रेणी पहले से है।",
+  "pcat.limit": "अधिकतम 60 श्रेणियाँ हो गईं।",
 };
 
 export default hi;

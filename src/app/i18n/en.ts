@@ -2902,6 +2902,23 @@ const en: Record<DictKey, string> = {
   "bill.tooSmall.users": "That plan allows {max} users and your business already uses {used}. Deactivate users or choose a bigger plan.",
   "bill.tooSmall.branches": "That plan allows {max} branches and your business already has {used}. Choose a bigger plan.",
   "bill.tooSmall.companies": "That plan allows {max} companies and you already have {used}. Choose a bigger plan.",
+  "pcat.title": "Categories",
+  "pcat.all": "All",
+  "pcat.none": "No category",
+  "pcat.others": "Others",
+  "pcat.category": "Category",
+  "pcat.add": "Category",
+  "pcat.name": "Category name",
+  "pcat.placeholder": "Grill",
+  "pcat.rename": "Rename",
+  "pcat.left": "Move left",
+  "pcat.right": "Move right",
+  "pcat.delete": "Remove category",
+  "pcat.confirmDelete": "Remove the category “{name}”? Its products will have no category.",
+  "pcat.saved": "Category saved",
+  "pcat.deleted": "Category removed",
+  "pcat.exists": "A category with that name already exists.",
+  "pcat.limit": "The 60-category maximum was reached.",
 };
 
 export default en;
