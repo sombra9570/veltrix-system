@@ -2985,6 +2985,7 @@ const hi: Record<DictKey, string> = {
   "scr.menu": "उपलब्ध उत्पाद",
   "scr.noProducts": "जल्द ही और उत्पाद",
   "sh.copyManual": "यह ब्राउज़र अपने-आप कॉपी नहीं करता: लिंक को चुनने के लिए टैप करें, फिर कॉपी चुनें।",
+  "scr.readyOne": "ऑर्डर तैयार",
 };
 
 export default hi;

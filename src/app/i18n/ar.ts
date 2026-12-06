@@ -2985,6 +2985,7 @@ const ar: Record<DictKey, string> = {
   "scr.menu": "المنتجات المتاحة",
   "scr.noProducts": "المزيد من المنتجات قريبًا",
   "sh.copyManual": "هذا المتصفح لا ينسخ تلقائيًا: المس الرابط لتحديده ثم اختر نسخ.",
+  "scr.readyOne": "الطلب جاهز",
 };
 
 export default ar;

@@ -2994,6 +2994,7 @@ const es = {
   "scr.menu": "Productos disponibles",
   "scr.noProducts": "Pronto más productos",
   "sh.copyManual": "Este navegador no deja copiar solo: toque el enlace, quedará seleccionado, y elija Copiar.",
+  "scr.readyOne": "Pedido listo",
 };
 
 export default es;

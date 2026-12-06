@@ -2985,6 +2985,7 @@ const ko: Record<DictKey, string> = {
   "scr.menu": "주문 가능한 상품",
   "scr.noProducts": "곧 더 많은 상품이 추가됩니다",
   "sh.copyManual": "이 브라우저는 자동 복사가 되지 않습니다. 링크를 눌러 선택한 뒤 복사를 선택하세요.",
+  "scr.readyOne": "주문 준비 완료",
 };
 
 export default ko;

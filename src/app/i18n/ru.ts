@@ -2985,6 +2985,7 @@ const ru: Record<DictKey, string> = {
   "scr.menu": "Доступные товары",
   "scr.noProducts": "Скоро больше товаров",
   "sh.copyManual": "Этот браузер не копирует сам: нажмите на ссылку, чтобы выделить её, и выберите «Копировать».",
+  "scr.readyOne": "Заказ готов",
 };
 
 export default ru;

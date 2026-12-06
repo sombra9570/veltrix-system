@@ -6,11 +6,11 @@ import { money } from '../../dashboard/format';
 import { storeImageUrl } from '../../dashboard/image';
 
 type Product = { name: string; price: number; photo: string };
-type Data = { name: string; currency?: string; brand?: boolean; preparing: number[]; ready: number[]; products?: Product[] };
+type Data = { name: string; currency?: string; brand?: boolean; ready: number[]; products?: Product[] };
 
 /**
  * Pantalla para la TV del local. Arriba pasan en horizontal los productos que hoy se pueden pedir (foto, nombre y precio);
- * abajo, la franja con los números de pedido en preparación y listos para retirar. Se actualiza sola.
+ * abajo, la franja con el último pedido listo para retirar. Se actualiza sola.
  * Si el negocio lo permite (Servicios del restaurante), al pie salen el nombre de la app y la hora local.
  */
 export function ReadyScreen({ token }: { token: string }) {
@@ -84,24 +84,13 @@ export function ReadyScreen({ token }: { token: string }) {
         )}
       </section>
 
-      {/* Franja de pedidos: en preparación y listos para retirar */}
-      <section className="grid shrink-0 grid-cols-[1fr_2fr] border-t-4 border-emerald-500 bg-slate-900">
-        <div className="min-w-0 border-e border-slate-800 px-5 py-4">
-          <h2 className="text-[clamp(1rem,1.8vw,2.25rem)] font-extrabold uppercase tracking-wide text-amber-300">⏳ {t('scr.preparing')}</h2>
-          <div className="mt-2 flex flex-wrap gap-2.5">
-            {d.preparing.length === 0 ? <span className="text-2xl font-bold text-slate-600">—</span>
-              : d.preparing.map((n) => <span key={n} className="min-w-16 rounded-xl bg-slate-800 px-3 py-1 text-center text-[clamp(1.75rem,3vw,4rem)] font-extrabold">{n}</span>)}
-          </div>
-        </div>
-        <div className="min-w-0 bg-emerald-950 px-5 py-4">
-          <h2 className="text-[clamp(1rem,1.8vw,2.25rem)] font-extrabold uppercase tracking-wide text-emerald-300">✅ {t('scr.ready')}</h2>
-          <div className="mt-2 flex flex-wrap gap-3">
-            {d.ready.length === 0 ? <span className="text-2xl font-bold text-emerald-800">—</span>
-              : d.ready.map((n) => (
-                <span key={n} className={`min-w-20 rounded-2xl px-4 py-1.5 text-center text-[clamp(2.25rem,4.5vw,6rem)] font-black ${fresh.includes(n) ? 'animate-pulse bg-emerald-400 text-slate-950' : 'bg-emerald-700'}`}>{n}</span>
-              ))}
-          </div>
-        </div>
+      {/* Franja del pedido listo: solo el último; cuando cocina termina el siguiente, el anterior sale de la pantalla */}
+      <section className="flex shrink-0 items-center justify-center gap-[3vw] border-t-4 border-emerald-500 bg-emerald-950 px-5 py-3">
+        <h2 className="text-[clamp(1.25rem,2.4vw,3rem)] font-extrabold uppercase tracking-wide text-emerald-300">✅ {t('scr.readyOne')}</h2>
+        {d.ready.length === 0 ? <span className="text-[clamp(2.5rem,5vw,6.5rem)] font-black text-emerald-800">—</span>
+          : d.ready.map((n) => (
+            <span key={n} className={`min-w-[9vw] rounded-2xl px-6 py-1 text-center text-[clamp(2.5rem,6vw,8rem)] font-black leading-none ${fresh.includes(n) ? 'animate-pulse bg-emerald-400 text-slate-950' : 'bg-emerald-600 text-white'}`}>{n}</span>
+          ))}
       </section>
 
       {/* Pie: nombre de la app y hora local (si el negocio lo permite) */}

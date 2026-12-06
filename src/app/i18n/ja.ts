@@ -2985,6 +2985,7 @@ const ja: Record<DictKey, string> = {
   "scr.menu": "注文できる商品",
   "scr.noProducts": "まもなく商品を追加します",
   "sh.copyManual": "このブラウザでは自動でコピーできません。リンクをタップして選択し、「コピー」を選んでください。",
+  "scr.readyOne": "ご注文の準備ができました",
 };
 
 export default ja;

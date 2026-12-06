@@ -2985,6 +2985,7 @@ const it: Record<DictKey, string> = {
   "scr.menu": "Prodotti disponibili",
   "scr.noProducts": "Presto altri prodotti",
   "sh.copyManual": "Questo browser non copia da solo: tocca il link per selezionarlo e scegli Copia.",
+  "scr.readyOne": "Ordine pronto",
 };
 
 export default it;
