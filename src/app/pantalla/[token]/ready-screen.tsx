@@ -71,12 +71,12 @@ export function ReadyScreen({ token }: { token: string }) {
             style={moving ? { animation: `vx-belt ${secs}s linear infinite` } : undefined}>
             {belt.map((p, i) => (
               <article key={i} aria-hidden={i >= products.length || undefined}
-                className="flex w-[22vw] min-w-56 max-w-sm shrink-0 flex-col overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
+                className="flex w-[26vw] min-w-60 max-w-[36rem] shrink-0 flex-col overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={storeImageUrl(p.photo) ?? ''} alt="" loading="lazy" className="aspect-[4/3] w-full shrink-0 bg-slate-800 object-cover" />
-                <div className="space-y-2 p-4">
-                  <p className="line-clamp-2 min-h-[2.5em] text-[clamp(1.25rem,2.1vw,2.75rem)] font-extrabold leading-[1.25]">{p.name}</p>
-                  <p className="inline-block rounded-xl bg-amber-400 px-3 py-1 text-[clamp(1.25rem,2.2vw,2.75rem)] font-black text-slate-950">{fmt(p.price)}</p>
+                <img src={storeImageUrl(p.photo) ?? ''} alt="" loading="lazy" className="aspect-square w-full shrink-0 bg-slate-800 object-cover" />
+                <div className="flex items-center justify-between gap-2 px-3 py-2">
+                  <p className="line-clamp-1 min-w-0 text-[clamp(0.95rem,1.3vw,1.75rem)] font-bold leading-tight">{p.name}</p>
+                  <p className="shrink-0 rounded-lg bg-amber-400 px-2 py-0.5 text-[clamp(0.95rem,1.3vw,1.75rem)] font-black text-slate-950">{fmt(p.price)}</p>
                 </div>
               </article>
             ))}
