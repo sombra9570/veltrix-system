@@ -1,4 +1,5 @@
 'use client';
+import { useOrgServices } from '../org-services';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -163,6 +164,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
   const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
+  // Al encender o apagar el servicio Delivery en Permisos se vuelve a mirar (aparece o se va el rol Repartidor)
+  const svcDelivery = useOrgServices()?.delivery;
   // Clientes y créditos: solo si el negocio vende a crédito (se enciende en Permisos)
   const usesCredit = useOrgCredit();
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
@@ -187,7 +190,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!orgId) return;
     rpc<boolean>('org_delivery_on', { p_org: orgId }).then((b) => setDeliveryOn(!!b)).catch(() => setDeliveryOn(false));
-  }, [orgId, modules]);
+  }, [orgId, modules, svcDelivery]);
 
   const refreshTeamRoles = useCallback(async () => {
     if (!orgId) return;
