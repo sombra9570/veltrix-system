@@ -32,14 +32,19 @@ export function AvisosPanel({ orgs }: { orgs: { org_id: string; name: string }[]
         <p className="text-[11px] text-slate-500">Se muestra en la parte superior de la aplicación de los usuarios de la organización hasta que lo cierren o venza.</p>
         <input value={f.title} maxLength={120} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Título" className={inp} />
         <textarea rows={4} value={f.body} maxLength={1000} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Mensaje" className={inp} />
-        <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <select value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} className={inp}>
-            <option value="">Todas las organizaciones</option>
-            {orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.name}</option>)}
-          </select>
-          <input inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} className={inp} aria-label="Días de vigencia" />
+        {/* Cada campo con su nombre: el número es la vigencia en días, no la cantidad de organizaciones */}
+        <div className="grid grid-cols-[1fr_7rem] gap-2">
+          <label className="block text-[11px] font-semibold text-slate-500">Para
+            <select value={f.org} onChange={(e) => setF({ ...f, org: e.target.value })} className={`${inp} mt-1`}>
+              <option value="">Todas las organizaciones ({orgs.length})</option>
+              {orgs.map((o) => <option key={o.org_id} value={o.org_id}>{o.name}</option>)}
+            </select>
+          </label>
+          <label className="block text-[11px] font-semibold text-slate-500">Vigencia (días)
+            <input inputMode="numeric" value={f.days} onChange={(e) => setF({ ...f, days: e.target.value })} className={`${inp} mt-1`} />
+          </label>
         </div>
-        <p className="text-[11px] text-slate-500">Vigencia en días: de 1 a 90.</p>
+        <p className="text-[11px] text-slate-500">Vigencia: de 1 a 90 días.</p>
         {msg && <p className="text-xs font-semibold text-amber-300">{msg}</p>}
         <button type="submit" disabled={busy || !f.title.trim() || !f.body.trim()} className="w-full cursor-pointer rounded-xl bg-blue-600 py-3 text-sm font-bold disabled:opacity-50">{busy ? 'Publicando…' : 'Publicar aviso'}</button>
       </form>
