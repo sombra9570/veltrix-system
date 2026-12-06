@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ThemeToggle } from '../theme';
 import { StoreOrdersBell } from './store-orders-alert';
+import { ServiceAlerts } from './service-alerts';
 import { HelpButton, type HelpScope } from './help';
 import { BrandMark, RegionSelectors, ui } from '../site-header';
 import { useT } from '../i18n';
@@ -243,6 +244,7 @@ export function AppShell({
         <AnnouncementsBanner />
         {banner}
         <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-5 pb-[calc(1.5rem+var(--vx-bubble-pad,0px)+env(safe-area-inset-bottom))] sm:px-6 md:p-8">{children}</main>
+        <ServiceAlerts />
       </div>
       <AiBubble />
     </div>

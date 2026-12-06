@@ -1,4 +1,5 @@
 'use client';
+import { pushNotify } from '../push-client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card } from './shell';
@@ -835,7 +836,12 @@ export function KitchenScreen() {
 
   const move = async (it: KItem) => {
     const next = it.kitchen_status === 'pending' ? 'preparing' : it.kitchen_status === 'preparing' ? 'ready' : 'served';
-    try { await rpc('set_kitchen_item_status', { p_item: it.item_id, p_status: next }); await load(); } catch { /* */ }
+    try {
+      await rpc('set_kitchen_item_status', { p_item: it.item_id, p_status: next });
+      // Plato listo: aviso al celular del mesero (o a caja si es para llevar y ya está todo)
+      if (next === 'ready') pushNotify(it.order_id, 'ready');
+      await load();
+    } catch { /* */ }
   };
 
   const hasBar = items.some((i) => i.station === 'bar');
