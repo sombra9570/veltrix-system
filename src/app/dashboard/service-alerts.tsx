@@ -164,7 +164,7 @@ export function ServiceAlerts() {
             <span className="text-2xl leading-none">{L.icon}</span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-extrabold uppercase tracking-wide">{t(L.label)}</p>
-              <p className="truncate text-base font-black">{[e.title, t(`rest.type.${e.type}` as DictKey)].filter(Boolean).join(' · ')}</p>
+              <p className="truncate text-base font-black">{[e.title, e.type === 'dine_in' && e.title ? '' : t(`rest.type.${e.type}` as DictKey)].filter(Boolean).join(' · ')}</p>
               <p className="text-xs font-semibold opacity-90">{e.items ? e.items : t('al.units', { n: Number(e.n) })}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {href && href !== path && <Link href={href} onClick={close} className="rounded-lg bg-white px-3 py-1 text-xs font-extrabold text-slate-900">{t('al.view')}</Link>}
