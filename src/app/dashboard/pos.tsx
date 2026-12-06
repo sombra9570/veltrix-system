@@ -21,6 +21,7 @@ import { IconClose } from '../icons';
 import { Loading } from './fit';
 import { useManyBranches } from './many-branches';
 import { useNotice } from './notice';
+import { useFoodOnly } from './supplies';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null };
@@ -258,6 +259,8 @@ export function PosScreen() {
     return () => clearTimeout(id);
   }, [mode, branchId, custQuery, customer]);
 
+  // Restaurante: venta desde caja con cuadros pequeños para tocar rápido (en mesas se usa la comanda)
+  const compact = useFoodOnly() === true;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return catalog;
@@ -553,7 +556,7 @@ export function PosScreen() {
           ) : filtered.length === 0 ? (
             <p className={`text-sm ${ui.muted}`}>{t('pos.noResults')}</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div className={compact ? 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6' : 'grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4'}>
               {filtered.map((p) => {
                 const out = p.stock !== null && Number(p.stock) - inCart(p.id) <= 0;
                 const qty = inCart(p.id);
@@ -564,17 +567,18 @@ export function PosScreen() {
                     disabled={out && qty === 0}
                     onClick={() => { if (!out) add(p); }}
                     onContextMenu={(e) => { if (qty > 0) { e.preventDefault(); change(p.id, -1); } }}
-                    className={`relative flex min-h-28 w-full flex-col justify-between rounded-2xl p-3 text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${ui.card} ${
-                      qty > 0 ? 'ring-2 ring-blue-500 pb-12' : 'hover:border-blue-400'
+                    className={`relative flex w-full flex-col justify-between text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${ui.card} ${
+                      compact ? 'min-h-20 rounded-xl !p-2' : 'min-h-28 rounded-2xl p-3'} ${
+                      qty > 0 ? `ring-2 ring-blue-500 ${compact ? 'pb-10' : 'pb-12'}` : 'hover:border-blue-400'
                     }`}
                   >
                     {qty > 0 && (
                       <span className="absolute end-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-blue-600 px-1.5 text-xs font-bold text-white">{qty}</span>
                     )}
-                    <span className="line-clamp-2 pe-6 text-sm font-semibold">{p.name}</span>
+                    <span className={`line-clamp-2 pe-6 font-semibold ${compact ? 'text-xs leading-tight' : 'text-sm'}`}>{p.name}</span>
                     <span>
-                      <span className="block text-lg font-extrabold">{fmt(p.price)}</span>
-                      <span className={`block text-[11px] ${ui.muted}`}>
+                      <span className={`block font-extrabold ${compact ? 'text-sm' : 'text-lg'}`}>{fmt(p.price)}</span>
+                      {(!compact || out) && <span className={`block text-[11px] ${ui.muted}`}>
                         {p.type === 'service'
                           ? t('pos.service')
                           : p.stock === null
@@ -582,7 +586,7 @@ export function PosScreen() {
                             : out
                               ? t('pos.out')
                               : t('pos.stock', { n: Number(p.stock) - qty })}
-                      </span>
+                      </span>}
                     </span>
                   </button>
                   {qty > 0 && (
@@ -593,10 +597,10 @@ export function PosScreen() {
                       {/* − a la izquierda (quita uno), + a la derecha (agrega uno) */}
                       <div className="absolute inset-x-2 bottom-2 z-10 flex items-center justify-between gap-1">
                         <button type="button" onClick={() => change(p.id, -1)} aria-label="−"
-                          className="h-9 flex-1 rounded-lg border border-slate-300 bg-white text-lg font-bold text-slate-700 cursor-pointer hover:bg-red-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200">−</button>
-                        <span className="w-8 text-center text-sm font-extrabold tabular-nums">{qty}</span>
+                          className={`${compact ? 'h-7 text-base' : 'h-9 text-lg'} flex-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700 cursor-pointer hover:bg-red-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200`}>−</button>
+                        <span className={`${compact ? 'w-5 text-xs' : 'w-8 text-sm'} text-center font-extrabold tabular-nums`}>{qty}</span>
                         <button type="button" disabled={out} onClick={() => add(p)} aria-label="+"
-                          className="h-9 flex-1 rounded-lg bg-blue-600 text-lg font-bold text-white cursor-pointer hover:bg-blue-700 disabled:opacity-40">+</button>
+                          className={`${compact ? 'h-7 text-base' : 'h-9 text-lg'} flex-1 rounded-lg bg-blue-600 font-bold text-white cursor-pointer hover:bg-blue-700 disabled:opacity-40`}>+</button>
                       </div>
                     </>
                   )}
