@@ -2981,6 +2981,9 @@ const ru: Record<DictKey, string> = {
   "rest.kitchenOrders1": "1 заказ",
   "svc.card": "Оплата картой",
   "cash.cardOff": "Оплата картой не включена в этом заведении.",
+  "svc.screen_brand": "Экран заказов: показывать Veltrix и время",
+  "scr.menu": "Доступные товары",
+  "scr.noProducts": "Скоро больше товаров",
 };
 
 export default ru;

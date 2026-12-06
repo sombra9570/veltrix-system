@@ -2981,6 +2981,9 @@ const fr: Record<DictKey, string> = {
   "rest.kitchenOrders1": "1 commande",
   "svc.card": "Paiement par carte",
   "cash.cardOff": "Le paiement par carte n'est pas activé pour ce commerce.",
+  "svc.screen_brand": "Écran des commandes : afficher Veltrix et l'heure",
+  "scr.menu": "Produits disponibles",
+  "scr.noProducts": "D'autres produits bientôt",
 };
 
 export default fr;

@@ -2981,6 +2981,9 @@ const hi: Record<DictKey, string> = {
   "rest.kitchenOrders1": "1 ऑर्डर",
   "svc.card": "कार्ड से भुगतान",
   "cash.cardOff": "इस व्यवसाय में कार्ड से भुगतान चालू नहीं है।",
+  "svc.screen_brand": "ऑर्डर स्क्रीन: Veltrix और समय दिखाएँ",
+  "scr.menu": "उपलब्ध उत्पाद",
+  "scr.noProducts": "जल्द ही और उत्पाद",
 };
 
 export default hi;

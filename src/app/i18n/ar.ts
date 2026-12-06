@@ -2981,6 +2981,9 @@ const ar: Record<DictKey, string> = {
   "rest.kitchenOrders1": "طلب واحد",
   "svc.card": "الدفع بالبطاقة",
   "cash.cardOff": "الدفع بالبطاقة غير مفعّل في هذا النشاط.",
+  "svc.screen_brand": "شاشة الطلبات: إظهار Veltrix والوقت",
+  "scr.menu": "المنتجات المتاحة",
+  "scr.noProducts": "المزيد من المنتجات قريبًا",
 };
 
 export default ar;

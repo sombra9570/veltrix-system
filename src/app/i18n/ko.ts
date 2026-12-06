@@ -2981,6 +2981,9 @@ const ko: Record<DictKey, string> = {
   "rest.kitchenOrders1": "주문 1건",
   "svc.card": "카드 결제",
   "cash.cardOff": "이 매장은 카드 결제가 활성화되어 있지 않습니다.",
+  "svc.screen_brand": "주문 화면: Veltrix와 시간 표시",
+  "scr.menu": "주문 가능한 상품",
+  "scr.noProducts": "곧 더 많은 상품이 추가됩니다",
 };
 
 export default ko;

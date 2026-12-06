@@ -2981,6 +2981,9 @@ const ja: Record<DictKey, string> = {
   "rest.kitchenOrders1": "注文 1 件",
   "svc.card": "カード決済",
   "cash.cardOff": "この店舗ではカード決済が有効になっていません。",
+  "svc.screen_brand": "注文画面：Veltrix と時刻を表示",
+  "scr.menu": "注文できる商品",
+  "scr.noProducts": "まもなく商品を追加します",
 };
 
 export default ja;

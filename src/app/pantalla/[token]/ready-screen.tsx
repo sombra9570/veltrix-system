@@ -2,15 +2,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
+import { money } from '../../dashboard/format';
+import { storeImageUrl } from '../../dashboard/image';
 
-type Data = { name: string; preparing: number[]; ready: number[] };
+type Product = { name: string; price: number; photo: string };
+type Data = { name: string; currency?: string; brand?: boolean; preparing: number[]; ready: number[]; products?: Product[] };
 
-/** Pantalla para la TV del local: números en preparación y listos para retirar. Se actualiza sola. */
+/**
+ * Pantalla para la TV del local. Arriba pasan en horizontal los productos que hoy se pueden pedir (foto, nombre y precio);
+ * abajo, la franja con los números de pedido en preparación y listos para retirar. Se actualiza sola.
+ * Si el negocio lo permite (Servicios del restaurante), al pie salen el nombre de la app y la hora local.
+ */
 export function ReadyScreen({ token }: { token: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [d, setD] = useState<Data | null | undefined>(undefined);
   const prevReady = useRef<number[]>([]);
   const [fresh, setFresh] = useState<number[]>([]);
+  const [clock, setClock] = useState('');
+
   useEffect(() => {
     let stop = false;
     const tick = async () => {
@@ -29,25 +38,79 @@ export function ReadyScreen({ token }: { token: string }) {
     return () => { stop = true; clearInterval(id); };
   }, [token]);
 
+  // Hora local de la TV, al minuto
+  useEffect(() => {
+    const set = () => setClock(new Date().toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+    set();
+    let id: ReturnType<typeof setInterval> | undefined;
+    const first = setTimeout(() => { set(); id = setInterval(set, 60_000); }, (60 - new Date().getSeconds()) * 1000);
+    return () => { clearTimeout(first); if (id) clearInterval(id); };
+  }, [lang]);
+
   if (d === undefined) return <main className="min-h-dvh bg-slate-950" />;
   if (d === null) return <main className="grid min-h-dvh place-items-center bg-slate-950 p-6 text-center text-xl font-bold text-white">{t('scr.invalid')}</main>;
+
+  const products = d.products ?? [];
+  // Con pocos productos quedan quietos y centrados; con más, pasan en una cinta continua
+  const moving = products.length > 4;
+  const belt = moving ? [...products, ...products] : products;
+  const secs = Math.max(20, products.length * 5);
+  const fmt = (n: number) => money(Number(n), d.currency ?? 'USD', lang);
+
   return (
-    <main className="flex min-h-dvh flex-col bg-slate-950 p-6 text-white">
-      <h1 className="text-center text-3xl font-extrabold sm:text-5xl">{d.name}</h1>
-      <div className="mt-6 grid flex-1 gap-6 md:grid-cols-2">
-        <section className="rounded-3xl bg-slate-900 p-6">
-          <h2 className="text-center text-2xl font-extrabold text-amber-300 sm:text-4xl">⏳ {t('scr.preparing')}</h2>
-          <div className="mt-6 flex flex-wrap justify-center gap-4">
-            {d.preparing.map((n) => <span key={n} className="min-w-24 rounded-2xl bg-slate-800 px-5 py-3 text-center text-4xl font-extrabold sm:text-6xl">{n}</span>)}
+    <main className="flex h-dvh flex-col overflow-hidden bg-slate-950 text-white">
+      <style>{`@keyframes vx-belt { from { transform: translateX(0); } to { transform: translateX(-50%); } }`}</style>
+      <h1 className="px-6 pt-4 text-center text-2xl font-extrabold sm:text-4xl">{d.name}</h1>
+
+      {/* Productos disponibles */}
+      <section className="flex min-h-0 flex-1 items-center overflow-hidden py-4" aria-label={t('scr.menu')}>
+        {products.length === 0 ? (
+          <p className="w-full text-center text-xl font-semibold text-slate-400">{t('scr.noProducts')}</p>
+        ) : (
+          <div className={`flex h-full gap-5 px-5 ${moving ? 'w-max' : 'w-full justify-center'}`}
+            style={moving ? { animation: `vx-belt ${secs}s linear infinite` } : undefined}>
+            {belt.map((p, i) => (
+              <article key={i} aria-hidden={i >= products.length || undefined}
+                className="flex h-full w-[22vw] min-w-56 max-w-sm shrink-0 flex-col overflow-hidden rounded-3xl bg-slate-900 shadow-lg">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={storeImageUrl(p.photo) ?? ''} alt="" loading="lazy" className="min-h-0 w-full flex-1 object-cover" />
+                <div className="flex items-end justify-between gap-3 p-4">
+                  <p className="line-clamp-2 text-xl font-extrabold leading-tight sm:text-2xl">{p.name}</p>
+                  <p className="shrink-0 rounded-xl bg-amber-400 px-3 py-1 text-xl font-black text-slate-950 sm:text-2xl">{fmt(p.price)}</p>
+                </div>
+              </article>
+            ))}
           </div>
-        </section>
-        <section className="rounded-3xl bg-emerald-950 p-6">
-          <h2 className="text-center text-2xl font-extrabold text-emerald-300 sm:text-4xl">✅ {t('scr.ready')}</h2>
-          <div className="mt-6 flex flex-wrap justify-center gap-4">
-            {d.ready.map((n) => <span key={n} className={`min-w-24 rounded-2xl px-5 py-3 text-center text-4xl font-extrabold sm:text-6xl ${fresh.includes(n) ? 'animate-pulse bg-emerald-500 text-slate-950' : 'bg-emerald-700'}`}>{n}</span>)}
+        )}
+      </section>
+
+      {/* Franja de pedidos: en preparación y listos para retirar */}
+      <section className="grid shrink-0 grid-cols-[1fr_2fr] border-t-4 border-emerald-500 bg-slate-900">
+        <div className="min-w-0 border-e border-slate-800 px-5 py-4">
+          <h2 className="text-lg font-extrabold uppercase tracking-wide text-amber-300 sm:text-2xl">⏳ {t('scr.preparing')}</h2>
+          <div className="mt-2 flex flex-wrap gap-2.5">
+            {d.preparing.length === 0 ? <span className="text-2xl font-bold text-slate-600">—</span>
+              : d.preparing.map((n) => <span key={n} className="min-w-16 rounded-xl bg-slate-800 px-3 py-1 text-center text-3xl font-extrabold sm:text-4xl">{n}</span>)}
           </div>
-        </section>
-      </div>
+        </div>
+        <div className="min-w-0 bg-emerald-950 px-5 py-4">
+          <h2 className="text-lg font-extrabold uppercase tracking-wide text-emerald-300 sm:text-2xl">✅ {t('scr.ready')}</h2>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {d.ready.length === 0 ? <span className="text-2xl font-bold text-emerald-800">—</span>
+              : d.ready.map((n) => (
+                <span key={n} className={`min-w-20 rounded-2xl px-4 py-1.5 text-center text-4xl font-black sm:text-6xl ${fresh.includes(n) ? 'animate-pulse bg-emerald-400 text-slate-950' : 'bg-emerald-700'}`}>{n}</span>
+              ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Pie: nombre de la app y hora local (si el negocio lo permite) */}
+      {d.brand !== false && (
+        <footer className="flex shrink-0 items-center justify-between bg-black px-5 py-1.5 text-sm font-semibold text-slate-400 sm:text-base">
+          <span>Veltrix</span>
+          <span className="tabular-nums text-white">🕒 {clock}</span>
+        </footer>
+      )}
     </main>
   );
 }

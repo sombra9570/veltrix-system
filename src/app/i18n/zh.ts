@@ -2981,6 +2981,9 @@ const zh: Record<DictKey, string> = {
   "rest.kitchenOrders1": "1 个订单",
   "svc.card": "刷卡收款",
   "cash.cardOff": "本店未开启刷卡收款。",
+  "svc.screen_brand": "订单屏幕：显示 Veltrix 和时间",
+  "scr.menu": "可点商品",
+  "scr.noProducts": "更多商品即将上架",
 };
 
 export default zh;

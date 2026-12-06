@@ -2981,6 +2981,9 @@ const en: Record<DictKey, string> = {
   "rest.kitchenOrders1": "1 order",
   "svc.card": "Card payments",
   "cash.cardOff": "Card payments are not enabled for this business.",
+  "svc.screen_brand": "Order screen: show Veltrix and the time",
+  "scr.menu": "Available products",
+  "scr.noProducts": "More products coming soon",
 };
 
 export default en;

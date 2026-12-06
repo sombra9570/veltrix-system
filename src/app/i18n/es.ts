@@ -2990,6 +2990,9 @@ const es = {
   "rest.kitchenOrders1": "1 pedido",
   "svc.card": "Cobro con tarjeta",
   "cash.cardOff": "El cobro con tarjeta no está habilitado en este negocio.",
+  "svc.screen_brand": "Pantalla de pedidos: mostrar Veltrix y la hora",
+  "scr.menu": "Productos disponibles",
+  "scr.noProducts": "Pronto más productos",
 };
 
 export default es;
