@@ -24,9 +24,9 @@ export function RoleLimitNotice({ role, max, active, plan, onClose }: {
   );
 }
 
-/** Lee el máximo del error PLAN_ROLES_LIMIT:<n> */
-export function roleLimitOf(message: string): number | null | undefined {
-  const m = /PLAN_ROLES_LIMIT(?::(\d+))?/.exec(message);
+/** Lee el máximo y los tipos en uso del error PLAN_ROLES_LIMIT:<n>[:<rol,rol>] */
+export function roleLimitOf(message: string): { max: number | null; used: string[] | null } | undefined {
+  const m = /PLAN_ROLES_LIMIT(?::(\d+))?(?::([a-z_,]*))?/.exec(message);
   if (!m) return undefined;
-  return m[1] ? Number(m[1]) : null;
+  return { max: m[1] ? Number(m[1]) : null, used: m[2] != null ? m[2].split(',').filter(Boolean) : null };
 }

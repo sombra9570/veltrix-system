@@ -52,7 +52,7 @@ export default function TeamPage() {
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useNotice();
   const [limitHit, setLimitHit] = useState(false); // el aviso de límite sale solo al intentar agregar
-  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null } | null>(null); // el plan no deja otro tipo de trabajador
+  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null; used: string[] | null } | null>(null); // el plan no deja otro tipo de trabajador
 
   const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician' };
   const rubroRoles: string[] = niches.length ? [...suggestedRoles(niches), 'accountant'] : [];
@@ -66,7 +66,7 @@ export default function TeamPage() {
       setForm((f) => ({ ...f, role })); setHelper(false); setPicked([]); setRoleLimit(null);
     } catch (e) {
       const lim = roleLimitOf((e as Error).message);
-      if (lim !== undefined) setRoleLimit({ role, max: lim });
+      if (lim !== undefined) setRoleLimit({ role, ...lim });
       else setMsg({ ok: false, text: friendlyError((e as Error).message, t) });
     }
     finally { setBusy(false); }
@@ -270,7 +270,7 @@ export default function TeamPage() {
       setOwnerRoles(next); setMsg({ ok: true, text: t('team.ownerRolesSaved') });
     } catch (e) {
       const lim = roleLimitOf(e instanceof Error ? e.message : '');
-      if (lim !== undefined) setRoleLimit({ role: r, max: lim });
+      if (lim !== undefined) setRoleLimit({ role: r, ...lim });
       else setMsg({ ok: false, text: friendlyError(e instanceof Error ? e.message : '', t) });
     }
   };
@@ -319,7 +319,7 @@ export default function TeamPage() {
 
       {full && limitHit && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('err.limitUsers')}</p>}
 
-      {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
+      {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={roleLimit.used ?? teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
 
       {msg && (
         <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok

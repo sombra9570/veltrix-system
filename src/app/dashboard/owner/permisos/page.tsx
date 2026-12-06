@@ -107,7 +107,7 @@ export default function PermissionsPage() {
   }, [orgId, manager]);
   // Servicios del restaurante (encendidos o apagados por el administrador)
   const services = useOrgServices();
-  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null } | null>(null); // el plan no deja activar Repartidor
+  const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null; used: string[] | null } | null>(null); // el plan no deja activar Repartidor
   // Info de permisos: cada rubro con sus propias medidas y reglas (cobranza en calle, restaurante)
   const street = cobranza || modules.includes('field_collection');
   const food = modules.includes('restaurant');
@@ -120,7 +120,7 @@ export default function PermissionsPage() {
     try { await rpc('org_add_team_role', { p_org: orgId, p_role: 'delivery' }); setRoleLimit(null); }
     catch (e) {
       const lim = roleLimitOf((e as Error).message);
-      if (lim !== undefined) setRoleLimit({ role: 'delivery', max: lim }); else setErr(friendlyError((e as Error).message, t));
+      if (lim !== undefined) setRoleLimit({ role: 'delivery', ...lim }); else setErr(friendlyError((e as Error).message, t));
     }
     await refreshTeamRoles();
   };
@@ -198,7 +198,7 @@ export default function PermissionsPage() {
               <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await activateDriver(); } finally { setBusy(false); } }}
                 className={`${ui.btnGhost} w-full !py-2 text-sm`}>🛵 {t('svc.activateDriver')}</button>
             )}
-            {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
+            {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={roleLimit.used ?? teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
           </Card>}
 
           {/* Topes */}
