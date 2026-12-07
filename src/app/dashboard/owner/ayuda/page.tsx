@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { useOwner, friendlyError } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { rpc } from '../../../../lib/supabase';
@@ -9,6 +9,7 @@ import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; updated_at: string; last: string | null };
 type Thread = { ticket: { id: string; subject: string; status: Ticket['status'] }; messages: { id: string; kind: 'customer' | 'staff'; body: string; at: string; by: string | null }[] };

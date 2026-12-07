@@ -6,7 +6,6 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { money, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
-import { friendlyError } from '../owner-context';
 import { EvidenceFields, EvidenceLog, OutForm, addEvidence, emptyEvidence, uploadEvidencePhoto, type Evidence } from './evidence';
 import { photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
 import { PhotoThumb, ProductPhotoEditor } from './product-photo';
@@ -19,6 +18,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { SupplyForm, useFoodOnly } from '../../_rubros/restaurante/supplies';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };

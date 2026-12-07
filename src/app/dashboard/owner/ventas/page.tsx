@@ -8,12 +8,12 @@ import { useT } from '../../../i18n';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { useOrgCredit } from '../../_nucleo/organizacion/org-credit';
 import { Sheet, BranchOpt, isoDay } from '../../_nucleo/interfaz/sheet';
-import { friendlyError } from '../owner-context';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';

@@ -7,7 +7,6 @@ import { ui } from '../../../site-header';
 import { useSync } from '../../_nucleo/datos/sync';
 import { useT } from '../../../i18n';
 import { money, shortTime, parseAmount } from '../../_nucleo/datos/format';
-import { friendlyError } from '../../owner/owner-context';
 import { DeliveryMap, directionsUrl, type MapPoint } from './delivery-map';
 import { uploadSaleFile, useSignedUrls } from '../../_nucleo/ventas/sale-files';
 import { compressImage } from '../../_nucleo/datos/image';
@@ -19,6 +18,7 @@ import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Flash = (ok: boolean, text: string) => void;
 type Req = {

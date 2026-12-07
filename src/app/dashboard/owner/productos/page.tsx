@@ -6,7 +6,7 @@ import { ui } from '../../../site-header';
 import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
 import { money, parseAmount } from '../../_nucleo/datos/format';
-import { friendlyError, useOwner } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { ModelForm } from './model-form';
 import { uploadNewPhoto, useCanPhoto } from './new-photo';
 import { PhotoSlot, photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
@@ -19,6 +19,7 @@ import { useOrgServices } from '../../_nucleo/organizacion/org-services';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { BUSINESS_CATEGORIES } from '../../../business-catalog';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -261,7 +262,7 @@ export default function ProductsPage() {
               await load(); await loadCats();
             } catch (e2) {
               const m = (e2 as Error).message;
-              flash(false, /MODEL_EXISTS/.test(m) ? t('mod.exists') : friendlyError(m, t));
+              flash(false, friendlyError(m, t, [{ match: 'MODEL_EXISTS', key: 'mod.exists' }]));
             } finally { setBusy(false); }
           }} className="space-y-3">
             <div className="flex items-center justify-between gap-2">

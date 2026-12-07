@@ -12,6 +12,7 @@ import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 
 type Branch = { id: string; name: string; currency: string };
 type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
@@ -43,12 +44,12 @@ const pill: Record<Status, string> = {
   cancelled: 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300',
 };
 
-function woError(msg: string, t: (k: DictKey) => string) {
-  if (/facturada/i.test(msg)) return t('shop.alreadyInvoiced');
-  if (/factura|confirma/i.test(msg)) return t('shop.invoiceFirst');
-  if (/suspendida/i.test(msg)) return t('err.suspended');
-  return t('err.generic');
-}
+/** Errores de órdenes de trabajo (además de los comunes) */
+const WORKSHOP_ERRORS: ErrorRule[] = [
+  { match: /facturada/i, key: 'shop.alreadyInvoiced' },
+  { match: /factura|confirma/i, key: 'shop.invoiceFirst' },
+];
+const woError = (msg: string, t: Translate) => friendlyError(msg, t, WORKSHOP_ERRORS);
 
 /** Taller: órdenes de trabajo. Lo usan el técnico y el dueño. */
 export function WorkshopScreen() {

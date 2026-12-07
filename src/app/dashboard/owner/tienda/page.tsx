@@ -5,7 +5,6 @@ import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import type { DictKey } from '../../../i18n/es';
 import { money } from '../../_nucleo/datos/format';
 import { StoreOrders } from './orders';
 import { PhotoSlot } from '../../_nucleo/interfaz/photo-picker';
@@ -26,22 +25,19 @@ import { BgEditor, CategoryProducts, HeadingsCard, HeadingPicker, useStoreHeadin
 import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError, PHOTO_ERRORS, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 const BUCKET = 'store-images';
 
-function storeError(msg: string, t: (k: DictKey) => string) {
-  if (msg.includes('PHOTO_HEIC')) return t('photo.heic');
-  if (msg.includes('PHOTO_UNREADABLE')) return t('photo.unreadable');
-  if (msg.includes('PHOTO_TOO_BIG')) return t('photo.tooBig');
-  if (msg.includes('STORE_SLUG_INVALID')) return t('store.slugInvalid');
-  if (msg.includes('STORE_SLUG_TAKEN')) return t('store.slugTaken');
-  if (msg.includes('STORE_NEEDS_WHATSAPP')) return t('store.needsWhatsapp');
-  if (msg.includes('PERM_DENIED')) return t('err.permDenied');
-  if (msg.includes('MODEL_EXISTS')) return t('sp.exists');
-  if (msg.includes('STORE_PHOTO_REQUIRED')) return t('store.photoRequired');
-  if (msg.includes('PLAN_LIMIT_STORE')) return t('store.limit');
-  if (/row-level|storage/i.test(msg)) return t('cust.uploadFailed');
-  return t('err.generic');
-}
+/** Errores de la tienda virtual (además de fotos y comunes) */
+const STORE_ERRORS: ErrorRule[] = [
+  { match: 'STORE_SLUG_INVALID', key: 'store.slugInvalid' },
+  { match: 'STORE_SLUG_TAKEN', key: 'store.slugTaken' },
+  { match: 'STORE_NEEDS_WHATSAPP', key: 'store.needsWhatsapp' },
+  { match: 'MODEL_EXISTS', key: 'sp.exists' },
+  { match: 'STORE_PHOTO_REQUIRED', key: 'store.photoRequired' },
+  { match: 'PLAN_LIMIT_STORE', key: 'store.limit' },
+];
+const storeError = (msg: string, t: Translate) => friendlyError(msg, t, STORE_ERRORS, PHOTO_ERRORS);
 
 export default function StoreAdminPage() {
   const { t, lang } = useT();

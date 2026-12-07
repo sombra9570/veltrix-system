@@ -20,6 +20,7 @@ import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { useRestaurant } from '../_rubros/restaurante/supplies';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
+import { friendlyError, type ErrorRule, type Translate } from '../_nucleo/datos/errores';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
 type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
@@ -63,14 +64,13 @@ function usePayMethods(): Method[] {
   return METHODS.filter((m) => m !== 'card' || restaurant === false || !!svc?.card);
 }
 
-function cashError(msg: string, t: (k: DictKey) => string) {
-  if (msg.includes('CARD_OFF')) return t('cash.cardOff');
-  if (/turno de caja abierto/i.test(msg)) return t('cash.needShift');
-  if (/excede/i.test(msg)) return t('cash.exceeds');
-  if (/suspendida/i.test(msg)) return t('err.suspended');
-  if (/Monto inválido|efectivo contado/i.test(msg)) return t('cash.invalidAmount');
-  return t('err.generic');
-}
+/** Errores de caja (además de los comunes) */
+const CASH_ERRORS: ErrorRule[] = [
+  { match: /turno de caja abierto/i, key: 'cash.needShift' },
+  { match: /excede/i, key: 'cash.exceeds' },
+  { match: /Monto inválido|efectivo contado/i, key: 'cash.invalidAmount' },
+];
+const cashError = (msg: string, t: Translate) => friendlyError(msg, t, CASH_ERRORS);
 
 export default function CashierPage() {
   const { t, lang } = useT();

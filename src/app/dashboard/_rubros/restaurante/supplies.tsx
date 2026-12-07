@@ -4,13 +4,12 @@ import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import type { DictKey } from '../../../i18n/es';
 import { money, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { Loading } from '../../_nucleo/interfaz/fit';
-import { friendlyError } from '../../owner/owner-context';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 
 // Insumos del restaurante: lo que se usa para preparar los platos.
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
@@ -21,12 +20,12 @@ type SData = { currency: string; can: { create: boolean; receive: boolean; waste
 export const SUPPLY_UNITS = ['kg', 'g', 'L', 'ml', 'unid'];
 
 
-function supplyError(m: string, t: (k: DictKey) => string) {
-  if (m.includes('SUPPLY_EXISTS')) return t('supl.exists');
-  if (m.includes('HAS_STOCK')) return t('prod.hasStock');
-  if (m.includes('No hay suficiente stock')) return t('supl.notEnough');
-  return friendlyError(m, t);
-}
+/** Errores de insumos (además de los comunes) */
+const SUPPLY_ERRORS: ErrorRule[] = [
+  { match: 'SUPPLY_EXISTS', key: 'supl.exists' },
+  { match: 'No hay suficiente stock', key: 'supl.notEnough' },
+];
+const supplyError = (m: string, t: Translate) => friendlyError(m, t, SUPPLY_ERRORS);
 
 /** Negocio solo de comida (restaurante sin tienda, distribución ni taller): Inventario se llama Insumos */
 let modsCache: string[] | null = null;

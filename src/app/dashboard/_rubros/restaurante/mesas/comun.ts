@@ -1,5 +1,5 @@
-import type { DictKey } from '../../../../i18n/es';
-import { modsError, type Mod, type Picked } from '../mods';
+import { MODS_ERRORS, type Mod, type Picked } from '../mods';
+import { friendlyError, type ErrorRule, type Translate } from '../../../_nucleo/datos/errores';
 
 /** Tipos y utilidades que comparten las pantallas de mesas. */
 
@@ -24,16 +24,12 @@ export const statusPill: Record<string, string> = {
 };
 
 /** Errores del servidor del restaurante en palabras para quien atiende */
-export function restError(m: string, t: (k: DictKey, v?: Record<string, string | number>) => string) {
-  const sold = m.match(/SOLD_OUT:(.+?)(?:$|\n|")/);
-  if (sold) return t('rest.soldOutErr', { name: sold[1].trim() });
-  const opt = modsError(m, t);
-  if (opt) return opt;
-  if (m.includes('TABLE_BUSY')) return t('rest.busy');
-  if (m.includes('MERGE_SAME') || m.includes('MERGE_BRANCH')) return t('rest.mergeErr');
-  if (m.includes('SERVICE_OFF')) return t('err.serviceOff');
-  if (m.includes('PERM_DENIED') || m.includes('TABLE_NOT_YOURS')) return t('err.permDenied');
-  const over = m.match(/DISCOUNT_OVER_LIMIT:([\d.]+)/);
-  if (over) return t('pos.discountOver', { n: Number(over[1]) });
-  return t('err.generic');
-}
+/** Errores de mesas y pedidos de mesa (además de los comunes) */
+export const REST_ERRORS: ErrorRule[] = [
+  { match: /SOLD_OUT:(.+?)(?:$|\n|")/, key: 'rest.soldOutErr', vars: (m) => ({ name: m[1].trim() }) },
+  ...MODS_ERRORS,
+  { match: 'TABLE_BUSY', key: 'rest.busy' },
+  { match: /MERGE_SAME|MERGE_BRANCH/, key: 'rest.mergeErr' },
+  { match: 'TABLE_NOT_YOURS', key: 'err.permDenied' },
+];
+export const restError = (m: string, t: Translate) => friendlyError(m, t, REST_ERRORS);

@@ -7,8 +7,8 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
-import { friendlyError } from '../owner-context';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 export type Account = { id: string; name: string; type: 'cash' | 'bank' | 'wallet'; currency: string; active: boolean; paid: number };
 const TYPES = ['cash', 'bank', 'wallet'] as const;

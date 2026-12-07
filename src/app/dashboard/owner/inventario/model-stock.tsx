@@ -3,8 +3,8 @@ import { useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { friendlyError } from '../owner-context';
 import { PhotoThumb, ProductPhotoEditor } from './product-photo';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 export type VariantItem = { id: string; name: string; sku?: string; qty: number; min: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
 

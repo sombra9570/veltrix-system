@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { useOwner, friendlyError } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
@@ -9,6 +9,7 @@ import { COUNTRIES, CountryCode, LANGUAGES } from '../../../language-selector';
 import { useT, countryName } from '../../../i18n';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Company = { id: string; legal_name: string; country_code: string; base_currency: string; tax_id: string | null };
 type Branch = { id: string; company_id: string; code: string; name: string; timezone: string; address: string | null; is_active: boolean; lang: string | null };

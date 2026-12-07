@@ -5,9 +5,9 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { parseAmount } from '../../_nucleo/datos/format';
-import { friendlyError } from '../owner-context';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Target = { id: string; name: string; company: string };
 type StockItem = { id: string; name: string; unit: string; qty: number };

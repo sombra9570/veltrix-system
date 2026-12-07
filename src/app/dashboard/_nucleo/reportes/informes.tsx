@@ -7,9 +7,9 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Sheet, isoDay } from '../interfaz/sheet';
-import { friendlyError } from '../../owner/owner-context';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { friendlyError } from '../datos/errores';
 
 type Summary = {
   by_status: { status: string; n: number; amount: number }[];

@@ -8,7 +8,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { moneyWhole } from '../../_nucleo/datos/format';
-import { useOwner, friendlyError } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { ExpenseList } from '../../_rubros/cobranza/expense-list';
@@ -23,6 +23,7 @@ import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';

@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
 import { useLive } from '../../_nucleo/datos/live';
+import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 
 type Res = { id: string; table_id: string | null; table: string | null; name: string; phone: string | null; guests: number; at: string; notes: string | null; status: 'booked' | 'seated' | 'cancelled' | 'no_show' };
 type Form = { id: string | null; name: string; phone: string; guests: string; at: string; table: string; notes: string };
@@ -15,16 +16,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /** Fecha y hora local para <input type="datetime-local"> */
 const localDT = (d: Date) => `${isoDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
-export function resError(m: string, t: (k: DictKey) => string): string {
-  if (m.includes('RES_CONFLICT')) return t('res.e.conflict');
-  if (m.includes('RES_TIME')) return t('res.e.time');
-  if (m.includes('RES_NAME')) return t('res.e.name');
-  if (m.includes('RES_GUESTS')) return t('res.e.guests');
-  if (m.includes('RES_CLOSED')) return t('res.e.closed');
-  if (m.includes('TABLE_BUSY')) return t('rest.busy');
-  if (m.includes('PERM_DENIED')) return t('err.permDenied');
-  return t('err.generic');
-}
+/** Errores de reservas (además de los comunes) */
+const RES_ERRORS: ErrorRule[] = [
+  { match: 'RES_CONFLICT', key: 'res.e.conflict' },
+  { match: 'RES_TIME', key: 'res.e.time' },
+  { match: 'RES_NAME', key: 'res.e.name' },
+  { match: 'RES_GUESTS', key: 'res.e.guests' },
+  { match: 'RES_CLOSED', key: 'res.e.closed' },
+  { match: 'TABLE_BUSY', key: 'rest.busy' },
+];
+export const resError = (m: string, t: Translate) => friendlyError(m, t, RES_ERRORS);
 
 /** Reservas de mesa del día: anotar, sentar al cliente (abre la mesa), "no vino" o cancelar. */
 export function ReservationsPanel({ branchId, tables, onSeat, flash }: {

@@ -7,7 +7,6 @@ import { useVeltrixAuth, homeForRole } from '../../auth-system';
 import { supabase, rpc } from '../../../lib/supabase';
 import { AppShell, NavItem, navHas } from '../_nucleo/interfaz/shell';
 import { useT } from '../../i18n';
-import type { DictKey } from '../../i18n/es';
 import { Spinner } from '../../spinner';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
@@ -104,42 +103,6 @@ const DAY = 86_400_000;
 /** Pantallas que viven como pestañas dentro de "Punto de venta" */
 const POS_INSIDE = ['/dashboard/owner/mesas', '/dashboard/owner/mi-caja', '/dashboard/owner/caja', '/dashboard/owner/ventas'];
 
-/** Traduce los errores de la base (límites del plan, etc.) a un mensaje claro */
-export function friendlyError(msg: string, t: (k: DictKey) => string): string {
-  if (msg.includes('CREDIT_OFF')) return t('err.creditOff');
-  if (msg.includes('SERVICE_OFF')) return t('err.serviceOff');
-  if (msg.includes('PERM_DENIED')) return t('err.permDenied');
-  if (msg.includes('AFTER_CLOSE')) return t('col.delClosed');
-  if (msg.includes('LOAN_NO_PERMISSION')) return t('loan.e.perm');
-  if (msg.includes('REPORT_ALREADY_SENT')) return t('rep.sent');
-  if (msg.includes('PLAN_LIMIT_BRANCHES')) return t('err.limitBranches');
-  if (msg.includes('STREET_COLLECTORS_LIMIT')) return t('err.streetCollectors');
-  if (msg.includes('ROUTE_LOCKED')) return t('err.routeLocked');
-  if (msg.includes('STREET_SUPERVISOR_NEEDS_WORKER')) return t('err.streetSupNeedsWorker');
-  if (msg.includes('STREET_SUPERVISORS_LIMIT')) return t('err.streetSupervisors');
-  if (msg.includes('STREET_MANAGER_LOCKED')) return t('err.streetManagerLocked').replace('{n}', msg.match(/STREET_MANAGER_LOCKED:(\d+)/)?.[1] ?? '6');
-  if (msg.includes('STREET_MANAGER_LIMIT')) return t('err.streetManagerLimit');
-  if (msg.includes('PLAN_LIMIT_USERS')) return t('err.limitUsers');
-  if (msg.includes('PLAN_LIMIT_COMPANIES')) return t('err.limitCompanies');
-  if (msg.includes('PLAN_COMBO_LIMIT') || msg.includes('PLAN_BIG_LIMIT')) return t('err.limitCombo');
-  if (msg.includes('PLAN_CUSTOM_LIMIT')) return t('err.limitCustom');
-  if (msg.includes('ROLE_NOT_IN_PLAN')) return t('err.roleNotInPlan');
-  if (msg.includes('ROLE_NOT_COMBINABLE')) return t('err.roleNotCombinable');
-  if (msg.includes('REPORT_LOCKED')) return t('rep.locked');
-  if (msg.includes('REPORT_NOT_PENDING')) return t('rep.notPending');
-  if (msg.includes('ROLE_NEEDS_DELIVERY')) return t('err.roleNeedsDelivery');
-  if (msg.includes('ROLE_NOT_IN_NICHE')) return t('err.roleNiche');
-  if (msg.includes('PLAN_TOTAL_ROLES_LIMIT')) return t('err.limitTotalRoles');
-  if (msg.includes('PLAN_ROLES_LIMIT')) return t('err.limitRoles');
-  if (/TASK_TAKEN|DELIVERY_TAKEN/.test(msg)) return t('err.taken');
-  if (/CASH_OVER_LIMIT|CASH_NOT_ALLOWED/.test(msg)) return t('err.cashOver');
-  if (/REQUEST_NOT_PENDING|REQUEST_NOT_FOUND|CASH_NOT_PENDING|LOAN_NOT_PENDING|REVERSAL_EXISTS|DELIVERY_INVALID|DISPATCH_INVALID|TASK_INVALID/.test(msg)) return t('err.requestDone');
-  if (msg.includes('TOO_MANY_REQUESTS')) return t('err.tooMany');
-  if (/[A-Z]+_INVALID/.test(msg)) return t('err.invalidData');
-  if (/suspendida/i.test(msg)) return t('err.suspended');
-  if (/already (been )?registered|already exists/i.test(msg)) return t('err.emailTaken');
-  return t('err.generic');
-}
 
 /** Menú del gerente: sus rutas (panel de supervisión) + la gestión que el administrador le permitió */
 function managerNav(can: (k: string) => boolean, routes: { id: string; name: string }[], sups: { membership_id: string; name: string }[]): NavItem[] {

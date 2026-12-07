@@ -16,6 +16,7 @@ import { IconClose } from '../../../icons';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { friendlyError, PHOTO_ERRORS, type Translate } from '../datos/errores';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Row = {
@@ -49,14 +50,8 @@ const blank: Form = { id: null, name: '', tax_id: '', phone: '', address: '', li
 const BUCKET = 'customer-files';
 const pill = 'rounded-full px-2.5 py-0.5 text-[11px] font-bold';
 
-function custError(msg: string, t: (k: DictKey) => string) {
-  if (msg.includes('PHOTO_UNREADABLE')) return t('photo.unreadable');
-  if (msg.includes('PHOTO_TOO_BIG')) return t('photo.tooBig');
-  if (/consentimiento/i.test(msg)) return t('cust.needConsent');
-  if (/row-level security|storage/i.test(msg)) return t('cust.uploadFailed');
-  if (/suspendida/i.test(msg)) return t('err.suspended');
-  return t('err.generic');
-}
+/** Errores al guardar un cliente: falta el consentimiento, o falla una foto (además de los comunes) */
+const custError = (msg: string, t: Translate) => friendlyError(msg, t, [{ match: /consentimiento/i, key: 'cust.needConsent' }], PHOTO_ERRORS);
 
 /** Clientes y crédito: lo usan el vendedor, el supervisor y el dueño. */
 export function CustomersScreen() {

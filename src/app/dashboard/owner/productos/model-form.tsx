@@ -5,9 +5,9 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { parseAmount } from '../../_nucleo/datos/format';
-import { friendlyError } from '../owner-context';
 import { NewPhotoField, uploadNewPhoto } from './new-photo';
 import { photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 const PRESETS = ['XS, S, M, L, XL, XXL', '28, 30, 32, 34, 36, 38', '35, 36, 37, 38, 39, 40, 41, 42, 43, 44', 'Única'];
 const split = (v: string) => v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);

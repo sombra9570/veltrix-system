@@ -6,9 +6,10 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { moneyWhole } from '../../_nucleo/datos/format';
-import { friendlyError, useOwner } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Route = { id: string; name: string; collector_id: string | null; collector: string | null; active: boolean; customers: number };

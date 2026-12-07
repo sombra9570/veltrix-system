@@ -7,11 +7,12 @@ import { useScrollMemory } from '../../_nucleo/datos/scroll-memory';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { useOwner, friendlyError } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub } from '../../_nucleo/reportes/reports-view';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';

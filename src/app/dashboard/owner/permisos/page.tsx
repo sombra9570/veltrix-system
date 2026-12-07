@@ -5,7 +5,7 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { friendlyError, useOwner } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-credit';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
@@ -13,6 +13,7 @@ import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parsePercent } from '../../_nucleo/datos/format';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type Data = {
   keys: string[];

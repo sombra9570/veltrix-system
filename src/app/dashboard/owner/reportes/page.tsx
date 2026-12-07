@@ -6,10 +6,11 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { money } from '../../_nucleo/datos/format';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
-import { friendlyError, useOwner } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { useOrgServices } from '../../_nucleo/organizacion/org-services';
 import { useOrgCredit } from '../../_nucleo/organizacion/org-credit';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Report = {

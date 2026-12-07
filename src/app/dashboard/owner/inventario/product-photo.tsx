@@ -4,7 +4,7 @@ import { supabase, rpc } from '../../../../lib/supabase';
 import { PhotoSlot, photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
 import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath } from '../../_nucleo/datos/image';
 import { useT } from '../../../i18n';
-import { friendlyError } from '../owner-context';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 export type PhotoInfo = { id: string; photo_path?: string | null; org_id?: string; company_id?: string };
 const BUCKET = 'store-images';

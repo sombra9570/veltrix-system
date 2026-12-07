@@ -8,11 +8,12 @@ import { useSync } from '../../_nucleo/datos/sync';
 import { useT } from '../../../i18n';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { Sheet, BranchOpt } from '../../_nucleo/interfaz/sheet';
-import { friendlyError, useOwnerOptional } from '../owner-context';
+import { useOwnerOptional } from '../owner-context';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 type OpenShift = { id: string; cashier: string | null; opened_at: string; opening: number; expected: number; cash_in: number; digital_in: number; count: number };
 type Register = { id: string; name: string; active: boolean; shift: OpenShift | null };

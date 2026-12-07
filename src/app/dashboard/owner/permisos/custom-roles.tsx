@@ -6,8 +6,9 @@ import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { friendlyError, useOwner } from '../owner-context';
+import { useOwner } from '../owner-context';
 import { roleAvailable, keyAvailable } from './availability';
+import { friendlyError } from '../../_nucleo/datos/errores';
 
 export type CustomRole = { id: string; name: string; base_role: string; also_roles: string[]; permissions: Record<string, boolean>; members: number };
 

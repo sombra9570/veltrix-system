@@ -8,6 +8,7 @@ import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { matchError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 
 /** Grupo de opciones de un producto (Término, Tamaño, Extras…) */
 export type ModOption = { id: string; name: string; price: number };
@@ -19,16 +20,16 @@ export type Picked = { ids: string[]; label: string; delta: number };
 export const pickedKey = (p?: Picked | null) => (p?.ids.length ? [...p.ids].sort().join(',') : '');
 
 /** Error del servidor sobre opciones, en palabras */
-export function modsError(msg: string, t: (k: DictKey, v?: Record<string, string | number>) => string): string | null {
-  const req = msg.match(/OPTIONS_REQUIRED:(.+)/);
-  if (req) return t('mods.e.required', { name: req[1].trim() });
-  const bad = msg.match(/OPTIONS_INVALID:(.+)/);
-  if (bad) return t('mods.e.invalid', { name: bad[1].trim() });
-  if (msg.includes('MODS_NAME')) return t('mods.e.name');
-  if (msg.includes('MODS_OPTIONS')) return t('mods.e.options');
-  if (msg.includes('MODS_RANGE')) return t('mods.e.range');
-  return null;
-}
+/** Errores de las opciones del plato (obligatorias, inválidas, mal configuradas) */
+export const MODS_ERRORS: ErrorRule[] = [
+  { match: /OPTIONS_REQUIRED:(.+)/, key: 'mods.e.required', vars: (m) => ({ name: m[1].trim() }) },
+  { match: /OPTIONS_INVALID:(.+)/, key: 'mods.e.invalid', vars: (m) => ({ name: m[1].trim() }) },
+  { match: 'MODS_NAME', key: 'mods.e.name' },
+  { match: 'MODS_OPTIONS', key: 'mods.e.options' },
+  { match: 'MODS_RANGE', key: 'mods.e.range' },
+];
+/** Mensaje de un error de opciones, o null si el error es de otro tipo */
+export const modsError = (msg: string, t: Translate): string | null => matchError(msg, t, MODS_ERRORS);
 
 /* ---------- Elegir opciones al pedir ---------- */
 export function ModsPicker({ name, price, mods, fmt, onPick, onClose }: {
