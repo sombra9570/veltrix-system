@@ -1,0 +1,172 @@
+'use client';
+import { ui } from '../../../../site-header';
+import { useT } from '../../../../i18n';
+import type { DictKey } from '../../../../i18n/es';
+import { QrPayBox, type useShiftQr } from '../sale-files';
+import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod } from './tipos';
+
+/** Piezas del pedido del punto de venta. Solo muestran y avisan: las decisiones las toma PosScreen. */
+
+/** Restaurante: para mesa (con número de mesa opcional) o para llevar */
+export function ServeKind({ serve, onServe, tables, table, onTable }: {
+  serve: 'counter' | 'takeaway'; onServe: (v: 'counter' | 'takeaway') => void;
+  tables: { id: string; name: string }[]; table: string; onTable: (id: string) => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('rest.kindLabel')}>
+      {(['counter', 'takeaway'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={serve === v} onClick={() => onServe(v)}
+          className={`rounded-xl px-2 py-2.5 text-sm font-bold cursor-pointer ${serve === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+          {v === 'counter' ? `🍽️ ${t('rest.forTable')}` : `🥡 ${t('rest.toGo')}`}
+        </button>
+      ))}
+      {serve === 'counter' && tables.length > 0 && (
+        <select value={table} onChange={(e) => onTable(e.target.value)} aria-label={t('pos.tableNo')} className={`${ui.input} col-span-2 !py-2 text-sm`}>
+          <option value="">{t('pos.ticketNo')}</option>
+          {tables.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
+
+/** Renglones del pedido con − y + */
+export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: number) => string; onChange: (key: string, delta: number) => void }) {
+  return (
+    <ul className="space-y-2">
+      {cart.map((l) => (
+        <li key={lkey(l)} className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{l.product.name}</p>
+            {l.opts?.label && <p className={`truncate text-xs ${ui.muted}`}>{l.opts.label}</p>}
+            <p className={`text-xs ${ui.muted}`}>{fmt(lprice(l))}</p>
+          </div>
+          <div className="flex items-center gap-1">
+            <button type="button" onClick={() => onChange(lkey(l), -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
+            <span className="w-8 text-center font-bold">{l.qty}</span>
+            <button type="button" onClick={() => onChange(lkey(l), 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">+</button>
+          </div>
+          <span className="w-20 shrink-0 text-right text-sm font-bold">{fmt(l.qty * lprice(l))}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Venta a crédito: cliente, cuotas, frecuencia y primer vencimiento */
+export function CreditForm({ customer, onCustomer, custQuery, onCustQuery, custs, count, onCount, every, onEvery, firstDue, onFirstDue, installment, fmt }: {
+  customer: Cust | null; onCustomer: (c: Cust | null) => void;
+  custQuery: string; onCustQuery: (q: string) => void; custs: Cust[];
+  count: string; onCount: (v: string) => void;
+  every: number; onEvery: (days: number) => void;
+  firstDue: string; onFirstDue: (d: string) => void;
+  /** Cuota calculada (solo si hay productos en el pedido) */
+  installment: { n: number; amount: number } | null;
+  fmt: (n: number) => string;
+}) {
+  const { t } = useT();
+  return (
+    <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
+      {customer ? (
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate font-semibold">{customer.name}</p>
+            <p className={`text-xs ${ui.muted}`}>{t('cust.balance')}: {fmt(customer.balance)} · {t('cust.limit')}: {fmt(customer.credit_limit)}</p>
+          </div>
+          <button type="button" onClick={() => onCustomer(null)} className={`text-xs font-semibold ${ui.muted} hover:underline cursor-pointer`}>{t('pos.change')}</button>
+        </div>
+      ) : (
+        <div>
+          <label className={ui.label}>{t('cash.customer')}</label>
+          <input type="search" value={custQuery} onChange={(e) => onCustQuery(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
+          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+            {custs.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => onCustomer(c)} className="flex w-full justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white cursor-pointer dark:hover:bg-slate-800">
+                  <span className="truncate">{c.name}</span>
+                  <span className={`shrink-0 text-xs ${ui.muted}`}>{c.tax_id ?? ''}</span>
+                </button>
+              </li>
+            ))}
+            {custs.length === 0 && <li className={`px-2 text-xs ${ui.muted}`}>{t('pos.noCustomers')}</li>}
+          </ul>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className={ui.label}>{t('pos.installments')}</label>
+          <input inputMode="numeric" value={count} onChange={(e) => onCount(e.target.value.replace(/\D/g, ''))} className={ui.input} />
+        </div>
+        <div>
+          <label className={ui.label}>{t('pos.every')}</label>
+          <select value={every} onChange={(e) => onEvery(Number(e.target.value))} className={ui.input}>
+            {FREQS.map((f) => <option key={f.days} value={f.days}>{t(f.label)}</option>)}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className={ui.label}>{t('pos.firstDue')}</label>
+        <input type="date" value={firstDue} min={addDays(0)} onChange={(e) => onFirstDue(e.target.value)} className={ui.input} />
+      </div>
+      {installment && (
+        <p className={`text-xs ${ui.muted}`}>{t('pos.installmentOf', { n: installment.n, amount: fmt(installment.amount) })}</p>
+      )}
+      <p className={`text-[11px] ${ui.muted}`}>⚖️ {t('legal.creditNotice')}</p>
+    </div>
+  );
+}
+
+/** Cobrar en la caja propia: forma de pago, QR con comprobante o efectivo con vuelto */
+export function PayHere({ methods, method, onMethod, qr, proof, onProof, received, onReceived, total, busy, disabled, onCharge, fmt }: {
+  methods: PayMethod[]; method: PayMethod; onMethod: (m: PayMethod) => void;
+  qr: ReturnType<typeof useShiftQr>; proof: File | null; onProof: (f: File | null) => void;
+  received: string; onReceived: (v: string) => void;
+  total: number; busy: boolean; disabled: boolean; onCharge: () => void; fmt: (n: number) => string;
+}) {
+  const { t } = useT();
+  return (
+    <div className="space-y-2 rounded-xl border border-emerald-300 p-3 dark:border-emerald-500/30">
+      <div className={`grid gap-2 ${methods.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        {methods.map((m) => (
+          <button key={m} type="button" onClick={() => onMethod(m)}
+            className={`rounded-xl px-2 py-2 text-sm font-bold cursor-pointer ${method === m ? 'bg-emerald-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+            {t(`cash.m.${m}` as DictKey)}
+          </button>
+        ))}
+      </div>
+      {method === 'qr_transfer' && <QrPayBox info={qr} photo={proof} onPhoto={onProof} disabled={busy} />}
+      {method === 'cash' && (
+        <div className="grid grid-cols-2 items-center gap-2">
+          <input inputMode="decimal" value={received} onChange={(e) => onReceived(e.target.value)} placeholder={t('cash.received')} aria-label={t('cash.received')} className={`${ui.input} !py-2`} />
+          <p className="text-end text-sm">{t('cash.change')}: <b className="text-base text-emerald-600 dark:text-emerald-400">{fmt(Math.max(0, (parseFloat(received.replace(',', '.')) || 0) - total))}</b></p>
+        </div>
+      )}
+      <button type="button" disabled={disabled} onClick={onCharge} className={`${ui.btnPrimary} w-full !bg-emerald-600 py-3 text-base`}>
+        {busy ? t('common.wait') : `💵 ${t('pos.chargeHere')} · ${fmt(total)}`}
+      </button>
+    </div>
+  );
+}
+
+/** Abrir la caja aquí mismo para poder cobrar en el punto de venta */
+export function OpenShiftHere({ registers, register, onRegister, cash, onCash, busy, onOpen }: {
+  registers: { id: string; name: string }[]; register: string; onRegister: (id: string) => void;
+  cash: string; onCash: (v: string) => void; busy: boolean; onOpen: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className="space-y-2 rounded-xl border border-dashed border-emerald-400 p-3">
+      <p className="text-sm font-bold">🔓 {t('pos.openHere')}</p>
+      <div className="flex gap-2">
+        {registers.length > 1 && (
+          <select value={register} onChange={(e) => onRegister(e.target.value)} aria-label={t('cash.register')} className={`${ui.input} !py-2 text-sm`}>
+            {registers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        )}
+        <input inputMode="decimal" value={cash} onChange={(e) => onCash(e.target.value)} placeholder={t('pos.openingCash')} aria-label={t('pos.openingCash')} className={`${ui.input} !py-2 text-sm`} />
+        <button type="button" disabled={busy} onClick={onOpen} className={`${ui.btnPrimary} shrink-0 !bg-emerald-600 !py-2 text-sm`}>{t('pos.open')}</button>
+      </div>
+    </div>
+  );
+}
