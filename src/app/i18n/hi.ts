@@ -2991,6 +2991,7 @@ const hi: Record<DictKey, string> = {
   "scr.exitFull": "पूरी स्क्रीन से बाहर निकलें",
   "prod.more": "और विकल्प",
   "prod.saveAndNew": "सहेजें और एक और बनाएँ",
+  "sh.fromCats": "स्टोर के सेक्शन उत्पादों की श्रेणियाँ हैं, उसी क्रम में। यहाँ हर एक की पृष्ठभूमि चुनें।",
 };
 
 export default hi;

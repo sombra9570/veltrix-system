@@ -2991,6 +2991,7 @@ const ja: Record<DictKey, string> = {
   "scr.exitFull": "全画面を終了",
   "prod.more": "その他のオプション",
   "prod.saveAndNew": "保存して続けて作成",
+  "sh.fromCats": "ストアのセクションは「商品」のカテゴリーと同じ順番です。ここで各セクションの背景を選びます。",
 };
 
 export default ja;

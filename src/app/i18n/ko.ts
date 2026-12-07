@@ -2991,6 +2991,7 @@ const ko: Record<DictKey, string> = {
   "scr.exitFull": "전체 화면 종료",
   "prod.more": "추가 옵션",
   "prod.saveAndNew": "저장하고 하나 더 만들기",
+  "sh.fromCats": "스토어 섹션은 상품의 카테고리와 같은 순서입니다. 여기서 각 섹션의 배경을 고릅니다.",
 };
 
 export default ko;

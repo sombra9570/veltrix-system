@@ -3000,6 +3000,7 @@ const es = {
   "scr.exitFull": "Salir de pantalla completa",
   "prod.more": "Más opciones",
   "prod.saveAndNew": "Guardar y crear otro",
+  "sh.fromCats": "Las secciones de la tienda son las categorías de Productos, en el mismo orden. Aquí se elige el fondo de cada una.",
 };
 
 export default es;

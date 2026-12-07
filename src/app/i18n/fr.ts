@@ -2991,6 +2991,7 @@ const fr: Record<DictKey, string> = {
   "scr.exitFull": "Quitter le plein écran",
   "prod.more": "Plus d'options",
   "prod.saveAndNew": "Enregistrer et en créer un autre",
+  "sh.fromCats": "Les sections de la boutique sont les catégories de Produits, dans le même ordre. Choisissez ici le fond de chacune.",
 };
 
 export default fr;

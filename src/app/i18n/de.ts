@@ -2991,6 +2991,7 @@ const de: Record<DictKey, string> = {
   "scr.exitFull": "Vollbild beenden",
   "prod.more": "Weitere Optionen",
   "prod.saveAndNew": "Speichern und weiteres anlegen",
+  "sh.fromCats": "Die Shop-Bereiche sind die Kategorien aus Produkte, in derselben Reihenfolge. Hier wählen Sie den Hintergrund jedes Bereichs.",
 };
 
 export default de;

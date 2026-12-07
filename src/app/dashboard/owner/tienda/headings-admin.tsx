@@ -14,7 +14,7 @@ type Lv = 0 | 1 | 2;
 
 // Secciones, títulos y subtítulos de la tienda: la sección es una pantalla de la carta (ej. «Almuerzos») con su fondo;
 // los títulos y subtítulos separan los productos dentro (ej. «Almuerzo completo» · «13 Bs + refresco»).
-export type HeadingsData = { can: boolean; headings: StoreHeading[]; products: Record<string, string> };
+export type HeadingsData = { can: boolean; headings: StoreHeading[]; products: Record<string, string>; from_categories?: boolean };
 
 export function useStoreHeadings(companyId: string) {
   const [data, setData] = useState<HeadingsData | null>(null);
@@ -56,7 +56,7 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
     <Card className="space-y-3">
       <div>
         <h2 className="font-bold">📑 {t('sh.cardTitle')}</h2>
-        <p className={`text-xs ${ui.muted}`}>{t('sh.hint')}</p>
+        <p className={`text-xs ${ui.muted}`}>{data.from_categories ? t('sh.fromCats') : t('sh.hint')}</p>
       </div>
       {data.headings.length > 0 && (
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -85,10 +85,12 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
                           {h.bg ? '' : '🎨'}
                         </button>
                       )}
+                      {!data.from_categories && <>
                       <button type="button" aria-label={t('sh.up')} disabled={busy || i === 0} onClick={() => run(() => rpc('move_store_heading', { p_id: h.id, p_dir: -1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↑</button>
                       <button type="button" aria-label={t('sh.down')} disabled={busy || i === data.headings.length - 1} onClick={() => run(() => rpc('move_store_heading', { p_id: h.id, p_dir: 1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↓</button>
                       <button type="button" aria-label={t('sh.edit')} disabled={busy} onClick={() => setEdit({ id: h.id, text: h.text, level: h.level })} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">✏️</button>
                       <button type="button" aria-label={t('sh.remove')} disabled={busy} onClick={() => run(() => rpc('remove_store_heading', { p_id: h.id }), t('sh.removed'))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800">🗑️</button>
+                      </>}
                     </div>
                   )}
                 </>
@@ -104,7 +106,7 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
           ))}
         </ul>
       )}
-      {data.can && (
+      {data.can && !data.from_categories && (
         <form onSubmit={add} className="flex flex-wrap items-center gap-2">
           <input maxLength={80} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('sh.placeholder')} className={`${ui.input} min-w-0 flex-1 basis-48`} />
           {lv(0, level === 0, setLevel)}{lv(1, level === 1, setLevel)}{lv(2, level === 2, setLevel)}
@@ -120,7 +122,8 @@ export function HeadingPicker({ productId, data, onChanged, flash }: {
   productId: string; data: HeadingsData; onChanged: () => Promise<void>; flash: (ok: boolean, text: string) => void;
 }) {
   const { t } = useT();
-  if (!data.headings.length) return null;
+  // Con categorías, la sección del producto se elige en Productos
+  if (!data.headings.length || data.from_categories) return null;
   return (
     <select value={data.products[productId] ?? ''} disabled={!data.can}
       onChange={async (e) => {

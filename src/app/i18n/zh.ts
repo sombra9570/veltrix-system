@@ -2991,6 +2991,7 @@ const zh: Record<DictKey, string> = {
   "scr.exitFull": "退出全屏",
   "prod.more": "更多选项",
   "prod.saveAndNew": "保存并继续新建",
+  "sh.fromCats": "商店的分区就是“商品”中的分类，顺序相同。在这里为每个分区选择背景。",
 };
 
 export default zh;

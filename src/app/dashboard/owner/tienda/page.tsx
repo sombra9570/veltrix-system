@@ -469,14 +469,14 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                   <>
                     {cv.hasSections && <SectionTabs sections={cv.sections} current={cv.current} onPick={setSecIdx} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} />}
                     {/* La sección misma también es una categoría: sus productos sueltos van primero */}
-                    {cv.section && headings.data && (
+                    {cv.section && headings.data && !headings.data.from_categories && (
                       <CategoryProducts heading={cv.section} products={data.products} data={headings.data} fmt={fmt} onChanged={async () => { await headings.reload(); await load(); }} flash={flash} errText={(m) => storeError(m, t)} />
                     )}
                     {cv.blocks.map((b, bi) => (b.heading || b.items.length > 0) && (
                       <div key={b.heading?.id ?? `rest-${bi}`}>
                         {b.heading && <HeadingTitle h={b.heading} />}
                         <ul className="divide-y divide-slate-200 dark:divide-slate-800">{b.items.map(row)}</ul>
-                        {b.heading && headings.data && (
+                        {b.heading && headings.data && !headings.data.from_categories && (
                           <CategoryProducts heading={b.heading} products={data.products} data={headings.data} fmt={fmt} onChanged={async () => { await headings.reload(); await load(); }} flash={flash} errText={(m) => storeError(m, t)} />
                         )}
                       </div>

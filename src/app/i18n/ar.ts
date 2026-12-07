@@ -2991,6 +2991,7 @@ const ar: Record<DictKey, string> = {
   "scr.exitFull": "الخروج من ملء الشاشة",
   "prod.more": "خيارات أخرى",
   "prod.saveAndNew": "حفظ وإنشاء آخر",
+  "sh.fromCats": "أقسام المتجر هي فئات المنتجات بنفس الترتيب. اختر خلفية كل قسم هنا.",
 };
 
 export default ar;
