@@ -104,6 +104,16 @@ const DAY = 86_400_000;
 const POS_INSIDE = ['/dashboard/owner/mesas', '/dashboard/owner/mi-caja', '/dashboard/owner/caja', '/dashboard/owner/ventas'];
 
 
+/** Pega los perfiles propios del administrador junto a Rutas y Supervisión, en su mismo grupo del menú:
+ *  así se ven como parte de ese trabajo y no se confunden con los de sus trabajadores. */
+function withOwnRoles(items: NavItem[], own: NavItem[]): NavItem[] {
+  let at = -1;
+  items.forEach((n, i) => { if (n.href.endsWith('/rutas') || n.href.endsWith('/supervisores')) at = i; });
+  if (!own.length || at < 0) return [...items, ...own];
+  const group = items[at].group;
+  return [...items.slice(0, at + 1), ...own.map((n) => ({ ...n, group })), ...items.slice(at + 1)];
+}
+
 /** Menú del gerente: sus rutas (panel de supervisión) + la gestión que el administrador le permitió */
 function managerNav(can: (k: string) => boolean, routes: { id: string; name: string }[], sups: { membership_id: string; name: string }[]): NavItem[] {
   const out: NavItem[] = [];
@@ -295,10 +305,17 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   // Cualquier aviso de suscripción lleva directo a "Mi plan"
   if (banner) banner = <Link href="/dashboard/owner/plan" className="block hover:opacity-95">{banner}</Link>;
 
+  // Perfiles que el administrador activó para sí ("Mis roles"): su ruta y su supervisión
+  const ownRoles: NavItem[] = [];
+  if (modules.includes('field_collection')) {
+    if ((session.alsoRoles ?? []).includes('collector')) ownRoles.push({ href: '/dashboard/collector', icon: '🛵', label: 'nav.route' });
+    if ((session.alsoRoles ?? []).includes('supervisor')) ownRoles.push({ href: '/dashboard/supervisor', icon: '📍', label: 'sp.title' });
+  }
+
   return (
     <OwnerContext.Provider value={{ orgId, overview, reload, userName: session.name, modules, teamRoles, storeEnabled, deliveryOn, categories, refreshTeamRoles, cobranza, manager: isMgr, mgrCan }}>
       <AppShell
-        nav={isMgr ? managerNav(mgrCan, routes, sups) : NAV
+        nav={isMgr ? managerNav(mgrCan, routes, sups) : withOwnRoles(NAV
           .filter((n) => navHas(modules, n.module) && (!n.href.endsWith('/informes') || ['pro', 'enterprise', 'enterprise_plus'].includes(o?.plan_code ?? ''))
             && !(cobranza && ['/clientes', '/prestamos', '/caja'].some((x) => n.href.endsWith(x))))
           .filter((n) => !n.href.endsWith('/supervisores') || cobranza)
@@ -314,9 +331,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           // Negocio solo de comida: el inventario son los insumos de la cocina
           .map((n) => (n.href.endsWith('/inventario') && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
-          // Roles que el administrador activó para sí ("Mis roles"): acceso a esos paneles
-          .concat((session.alsoRoles ?? []).includes('collector') && modules.includes('field_collection') ? [{ href: '/dashboard/collector', icon: '🛵', label: 'nav.route', group: 'role.collector' } as NavItem] : [])
-          .concat((session.alsoRoles ?? []).includes('supervisor') && modules.includes('field_collection') ? [{ href: '/dashboard/supervisor', icon: '📍', label: 'sp.title', group: 'role.supervisor' } as NavItem] : [])}
+          , ownRoles)}
         orgName={o?.name ?? ''}
         orgId={orgId}
         userName={session.name || session.email}
