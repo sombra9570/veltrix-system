@@ -236,13 +236,13 @@ export function KitchenScreen() {
           const live = g.filter((x) => x.kitchen_status !== 'cancelled');
           const done = live.filter((x) => x.kitchen_status === 'ready').length;
           return (
-            <article key={g[0].order_id} className={`flex max-h-[calc(100dvh-15rem)] min-h-64 w-[calc(50%-0.375rem)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-white shadow-sm lg:w-[calc(33.333%-0.5rem)] xl:w-[calc(25%-0.5625rem)] dark:bg-slate-900 ${
+            <article key={g[0].order_id} className={`flex max-h-[calc(100dvh-15rem)] min-h-64 w-full shrink-0 snap-start flex-col overflow-hidden rounded-2xl border bg-white shadow-sm sm:w-[calc(50%-0.375rem)] lg:w-[calc(33.333%-0.5rem)] xl:w-[calc(25%-0.5625rem)] dark:bg-slate-900 ${
               urg === 'late' ? 'border-red-400 dark:border-red-500/60' : urg === 'warn' ? 'border-amber-400 dark:border-amber-500/50' : 'border-slate-200 dark:border-slate-800'}`}>
               {/* Encabezado: mesa o N.º, tipo, quién lo tomó, personas, hora y tiempo de espera */}
               <header className={`flex items-start justify-between gap-3 px-4 py-3 ${
                 urg === 'late' ? 'bg-red-600 text-white' : urg === 'warn' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-white dark:bg-slate-800'}`}>
                 <div className="min-w-0">
-                  <p className="text-xl font-black uppercase leading-tight tracking-wide [overflow-wrap:anywhere]">{head.title}</p>
+                  <p className="text-lg font-black uppercase leading-tight tracking-wide [overflow-wrap:break-word]">{head.title}</p>
                   <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${packs(g[0]) ? 'bg-white text-slate-950' : 'bg-black/25'}`}>{packs(g[0]) ? `🥡 ${t('cmd.pack')}` : `🍽️ ${t('cmd.serve')}`}</span>
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-semibold opacity-90">
                     <span>{g[0].order_type === 'delivery' ? '🛵' : packs(g[0]) ? '🥡' : '🍽️'} {head.type}</span>
@@ -274,7 +274,7 @@ export function KitchenScreen() {
                         <span className="flex items-start gap-3">
                           <span className="grid h-9 min-w-9 shrink-0 place-items-center rounded-lg bg-red-600 px-1.5 text-lg font-black tabular-nums text-white">{Number(it.qty)}</span>
                           <span className="min-w-0 flex-1 [overflow-wrap:break-word]">
-                            <span className="block font-bold leading-snug text-red-700 line-through decoration-2 dark:text-red-300">{it.description}</span>
+                            <span className="block text-sm font-bold leading-snug text-red-700 line-through decoration-2 dark:text-red-300">{it.description}</span>
                             {it.cancelled_at && <span className="block text-xs font-semibold text-red-700 dark:text-red-300">{new Date(it.cancelled_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>}
                           </span>
                         </span>
@@ -291,7 +291,7 @@ export function KitchenScreen() {
                         <span className={`grid h-9 min-w-9 shrink-0 place-items-center rounded-lg px-1.5 text-lg font-black tabular-nums ${
                           it.kitchen_status === 'ready' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white dark:bg-slate-700'}`}>{Number(it.qty)}</span>
                         <span className="min-w-0 flex-1 [overflow-wrap:break-word]">
-                          <span className={`block font-bold leading-snug ${it.kitchen_status === 'ready' ? 'line-through decoration-2 opacity-60' : ''}`}>
+                          <span className={`block text-sm font-bold leading-snug ${it.kitchen_status === 'ready' ? 'line-through decoration-2 opacity-60' : ''}`}>
                             {station === 'all' && it.station === 'bar' ? '🍹 ' : ''}{it.description}
                           </span>
                           {(it.notes || it.modifiers) && <span className="mt-0.5 block text-sm font-semibold text-red-700 dark:text-red-300">↳ {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
