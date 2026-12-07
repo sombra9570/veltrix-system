@@ -3006,6 +3006,12 @@ const ko: Record<DictKey, string> = {
   "pos.paidLast": "{amount} 결제 완료",
   "pos.chargeHere": "여기서 결제",
   "sa.viewStore": "온라인 스토어 주문 보기",
+  "mod.addVariants": "사이즈 또는 색상 추가 · {name}",
+  "mod.addSave": "추가",
+  "mod.editHint": "모든 사이즈와 색상에 적용됩니다. 사이즈·색상별 재고는 재고에 있습니다.",
+  "mod.sizesColors": "사이즈 또는 색상",
+  "mod.units": "개",
+  "mod.exists": "같은 이름의 상품이 이미 있습니다",
 };
 
 export default ko;

@@ -3006,6 +3006,12 @@ const fr: Record<DictKey, string> = {
   "pos.paidLast": "Encaissé {amount}",
   "pos.chargeHere": "Encaisser ici",
   "sa.viewStore": "Voir les commandes de la boutique en ligne",
+  "mod.addVariants": "Ajouter tailles ou couleurs · {name}",
+  "mod.addSave": "Ajouter",
+  "mod.editHint": "S'applique à toutes ses tailles et couleurs. Le stock par taille et couleur est dans Inventaire.",
+  "mod.sizesColors": "Tailles ou couleurs",
+  "mod.units": "unités",
+  "mod.exists": "Un produit portant ce nom existe déjà",
 };
 
 export default fr;

@@ -3006,6 +3006,12 @@ const it: Record<DictKey, string> = {
   "pos.paidLast": "Incassato {amount}",
   "pos.chargeHere": "Incassa qui",
   "sa.viewStore": "Vedi ordini del negozio online",
+  "mod.addVariants": "Aggiungi taglie o colori · {name}",
+  "mod.addSave": "Aggiungi",
+  "mod.editHint": "Si applica a tutte le taglie e i colori. Lo stock per taglia e colore è in Inventario.",
+  "mod.sizesColors": "Taglie o colori",
+  "mod.units": "pz",
+  "mod.exists": "Esiste già un prodotto con questo nome",
 };
 
 export default it;

@@ -13,12 +13,18 @@ const PRESETS = ['XS, S, M, L, XL, XXL', '28, 30, 32, 34, 36, 38', '35, 36, 37, 
 const split = (v: string) => v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
 /** Modelo con tallas y colores: cada combinación queda como un producto con su propio stock. La foto es opcional y vale para todo el modelo. */
-export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCancel }: {
+export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCancel, cats = [], initial }: {
   companyId: string; orgId: string; canPhoto?: boolean; currency: string; onDone: (text: string) => void; onCancel: () => void;
+  /** Categorías de Productos (la prenda queda en la que se elija) */
+  cats?: { id: string; name: string }[];
+  /** Prenda existente: agrega tallas o colores que falten, con el mismo nombre y precio */
+  initial?: { name: string; price: number; category: string };
 }) {
   const { t } = useT();
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
+  const adding = !!initial;
+  const [name, setName] = useState(initial?.name ?? '');
+  const [price, setPrice] = useState(initial ? String(initial.price) : '');
+  const [category, setCategory] = useState(initial?.category ?? '');
   const [sizes, setSizes] = useState('');
   const [colors, setColors] = useState('');
   const [qty, setQty] = useState<Record<string, string>>({});
@@ -38,7 +44,12 @@ export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCanc
     setBusy(true); setErr('');
     try {
       const n = await rpc<number>('save_product_model', { p_company: companyId, p_model: name.trim(), p_price: p, p_sizes: sz, p_colors: cl, p_unit: 'unid', p_stock: Object.fromEntries(Object.entries(qty).filter(([, v]) => parseInt(String(v), 10) > 0).map(([k, v]) => [k, parseInt(String(v), 10)])) });
+      // Categoría de la prenda (todas sus tallas y colores)
       let extra = '';
+      if (!adding && category) {
+        try { await rpc('update_product_model', { p_company: companyId, p_model: name.trim(), p_name: name.trim(), p_price: p, p_category: category }); }
+        catch (ce) { extra = ` · ${friendlyError((ce as Error).message, t)}`; }
+      }
       if (photo) {
         try { await rpc('set_model_photo', { p_company: companyId, p_model: name.trim(), p_path: await uploadNewPhoto(orgId, companyId, name.trim().replace(/[^a-z0-9]+/gi, '-').slice(0, 30) || 'm', photo) }); }
         catch (pe) { extra = ` · ${t(photoErrorKey((pe as Error).message))}`; }
@@ -52,17 +63,26 @@ export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCanc
     <Card>
       <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <h2 className="font-bold">🏷️ {t('mod.new')}</h2>
+          <h2 className="font-bold">🏷️ {adding ? t('mod.addVariants', { name: initial!.name }) : t('mod.new')}</h2>
           <p className={`text-xs ${ui.muted}`}>{t('mod.hint')}</p>
         </div>
         <div>
           <label className={ui.label}>{t('mod.name')}</label>
-          <input required autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Polo, Jean Slim, Zapatilla Runner…" className={ui.input} />
+          <input required autoFocus={!adding} readOnly={adding} value={name} onChange={(e) => setName(e.target.value)} placeholder="Polo, Jean Slim, Zapatilla Runner…" className={`${ui.input} ${adding ? 'opacity-70' : ''}`} />
         </div>
         <div>
           <label className={ui.label}>{t('mod.price')} ({currency})</label>
-          <input required inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} className={ui.input} />
+          <input required inputMode="decimal" readOnly={adding} value={price} onChange={(e) => setPrice(e.target.value)} className={`${ui.input} ${adding ? 'opacity-70' : ''}`} />
         </div>
+        {!adding && cats.length > 0 && (
+          <div className="sm:col-span-2">
+            <label className={ui.label}>{t('pcat.category')}</label>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className={ui.input}>
+              <option value="">{t('pcat.none')}</option>
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </div>
+        )}
         <div>
           <label className={ui.label}>{t('mod.sizes')}</label>
           <input value={sizes} onChange={(e) => setSizes(e.target.value)} placeholder="S, M, L, XL" className={ui.input} />
@@ -77,7 +97,7 @@ export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCanc
           <p className={`mt-1 text-xs ${ui.muted}`}>{t('mod.colorsHint')}</p>
         </div>
 
-        {canPhoto && <NewPhotoField onFile={setPhoto} />}
+        {canPhoto && !adding && <NewPhotoField onFile={setPhoto} />}
         <div className="sm:col-span-2">
           <p className={ui.label}>{t('mod.stockByVariant')}</p>
           <div className="overflow-x-auto">
@@ -110,7 +130,7 @@ export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCanc
         <div className="flex items-center justify-end gap-2 sm:col-span-2">
           <span className={`me-auto text-xs ${ui.muted}`}>{t('mod.variants', { n: count })}</span>
           <button type="button" onClick={onCancel} className={ui.btnGhost}>{t('card.cancel')}</button>
-          <button type="submit" disabled={busy} className={ui.btnPrimary}>{busy ? t('common.wait') : t('mod.create')}</button>
+          <button type="submit" disabled={busy} className={ui.btnPrimary}>{busy ? t('common.wait') : adding ? t('mod.addSave') : t('mod.create')}</button>
         </div>
       </form>
     </Card>

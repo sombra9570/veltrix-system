@@ -3006,6 +3006,12 @@ const ar: Record<DictKey, string> = {
   "pos.paidLast": "تم تحصيل {amount}",
   "pos.chargeHere": "تحصيل هنا",
   "sa.viewStore": "عرض طلبات المتجر الإلكتروني",
+  "mod.addVariants": "إضافة مقاسات أو ألوان · {name}",
+  "mod.addSave": "إضافة",
+  "mod.editHint": "يُطبّق على كل المقاسات والألوان. المخزون حسب المقاس واللون في المخزون.",
+  "mod.sizesColors": "مقاسات أو ألوان",
+  "mod.units": "قطعة",
+  "mod.exists": "يوجد منتج بهذا الاسم بالفعل",
 };
 
 export default ar;

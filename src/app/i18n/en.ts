@@ -3006,6 +3006,12 @@ const en: Record<DictKey, string> = {
   "pos.paidLast": "Paid {amount}",
   "pos.chargeHere": "Charge here",
   "sa.viewStore": "View online store orders",
+  "mod.addVariants": "Add sizes or colors · {name}",
+  "mod.addSave": "Add",
+  "mod.editHint": "Applies to all its sizes and colors. Stock by size and color is in Inventory.",
+  "mod.sizesColors": "Sizes or colors",
+  "mod.units": "units",
+  "mod.exists": "A product with that name already exists",
 };
 
 export default en;

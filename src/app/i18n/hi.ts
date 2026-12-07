@@ -3006,6 +3006,12 @@ const hi: Record<DictKey, string> = {
   "pos.paidLast": "{amount} भुगतान मिला",
   "pos.chargeHere": "यहीं भुगतान लें",
   "sa.viewStore": "ऑनलाइन स्टोर के ऑर्डर देखें",
+  "mod.addVariants": "साइज़ या रंग जोड़ें · {name}",
+  "mod.addSave": "जोड़ें",
+  "mod.editHint": "सभी साइज़ और रंगों पर लागू। साइज़ और रंग के अनुसार स्टॉक इन्वेंटरी में है।",
+  "mod.sizesColors": "साइज़ या रंग",
+  "mod.units": "पीस",
+  "mod.exists": "इस नाम का उत्पाद पहले से मौजूद है",
 };
 
 export default hi;

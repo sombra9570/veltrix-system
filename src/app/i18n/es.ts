@@ -3015,6 +3015,12 @@ const es = {
   "pos.paidLast": "Cobrado {amount}",
   "pos.chargeHere": "Cobrar aquí",
   "sa.viewStore": "Ver pedidos de la tienda online",
+  "mod.addVariants": "Agregar tallas o colores · {name}",
+  "mod.addSave": "Agregar",
+  "mod.editHint": "Se aplica a todas sus tallas y colores. El stock por talla y color está en Inventario.",
+  "mod.sizesColors": "Tallas o colores",
+  "mod.units": "unid",
+  "mod.exists": "Ya existe un producto con ese nombre",
 };
 
 export default es;

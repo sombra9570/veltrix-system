@@ -3006,6 +3006,12 @@ const zh: Record<DictKey, string> = {
   "pos.paidLast": "已收款 {amount}",
   "pos.chargeHere": "在此收款",
   "sa.viewStore": "查看网店订单",
+  "mod.addVariants": "添加尺码或颜色 · {name}",
+  "mod.addSave": "添加",
+  "mod.editHint": "适用于所有尺码和颜色。按尺码和颜色的库存在“库存”中。",
+  "mod.sizesColors": "尺码或颜色",
+  "mod.units": "件",
+  "mod.exists": "已存在同名商品",
 };
 
 export default zh;

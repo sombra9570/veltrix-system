@@ -3006,6 +3006,12 @@ const ja: Record<DictKey, string> = {
   "pos.paidLast": "{amount} 受領",
   "pos.chargeHere": "ここで会計",
   "sa.viewStore": "オンラインストアの注文を見る",
+  "mod.addVariants": "サイズ・色を追加 · {name}",
+  "mod.addSave": "追加",
+  "mod.editHint": "すべてのサイズと色に適用されます。サイズ・色別の在庫は「在庫」にあります。",
+  "mod.sizesColors": "サイズ・色",
+  "mod.units": "点",
+  "mod.exists": "同じ名前の商品がすでにあります",
 };
 
 export default ja;

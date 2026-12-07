@@ -26,6 +26,7 @@ type Product = {
   cost?: number | null; recipe_n?: number; recipe_cost?: number | null; category?: string | null; photo?: string | null;
 };
 type Admin = { branches: { id: string; name: string }[]; products: Product[] };
+type Row = { kind: 'p'; p: Product } | { kind: 'm'; model: string; items: Product[] };
 type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string };
 
 const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '' };
@@ -50,6 +51,9 @@ export default function ProductsPage() {
   const [recipeOf, setRecipeOf] = useState<Product | null>(null);
   const apparel = categories.includes('clothing');
   const [modelOpen, setModelOpen] = useState(false);
+  const [modelAdd, setModelAdd] = useState<{ name: string; price: number; category: string } | null>(null);
+  const [modelEdit, setModelEdit] = useState<{ model: string; name: string; price: string; category: string; photo: string | null } | null>(null);
+  const [modelPhoto, setModelPhoto] = useState<File | null>(null);
   const [inMenu, setInMenu] = useState(true);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
@@ -94,12 +98,23 @@ export default function ProductsPage() {
 
   const company = companies.find((c) => c.id === companyId);
 
+  // Catálogo: cada producto, y cada prenda con tallas y colores como UNA fila (su stock por talla y color está en Inventario)
+  const rows = useMemo<Row[]>(() => {
+    const out: Row[] = []; const models = new Map<string, Product[]>();
+    for (const x of data?.products ?? []) {
+      if (suppliesApart && x.type === 'ingredient') continue;
+      if (x.model) { const k = x.model.toLowerCase(); if (!models.has(k)) { models.set(k, []); out.push({ kind: 'm', model: x.model, items: models.get(k)! }); } models.get(k)!.push(x); }
+      else out.push({ kind: 'p', p: x });
+    }
+    return out;
+  }, [data, suppliesApart]);
+  const rowCat = (r: Row) => (r.kind === 'p' ? r.p.category : r.items[0]?.category) ?? null;
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = (data?.products ?? []).filter((x) => !x.model && !(suppliesApart && x.type === 'ingredient')) // las prendas con talla y color se ven agrupadas en Inventario
-      .filter((x) => !catSel || (catSel === 'none' ? !x.category : x.category === catSel));
-    return q ? all.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) : all;
-  }, [data, query, suppliesApart, catSel]);
+    return rows.filter((r) => !catSel || (catSel === 'none' ? !rowCat(r) : rowCat(r) === catSel))
+      .filter((r) => !q || (r.kind === 'p' ? r.p.name.toLowerCase().includes(q) || r.p.sku.toLowerCase().includes(q)
+        : r.model.toLowerCase().includes(q) || r.items.some((x) => x.sku.toLowerCase().includes(q))));
+  }, [rows, query, catSel]);
   const paged = usePaged(list, 40, list);
 
   // Guardar; con "Guardar y crear otro" queda el formulario limpio con el mismo tipo y categoría para cargar el siguiente
@@ -201,9 +216,64 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {modelOpen && company && (
-        <ModelForm companyId={company.id} orgId={company.org_id} canPhoto={canPhoto} currency={company.base_currency} onCancel={() => setModelOpen(false)}
-          onDone={async (text) => { setModelOpen(false); flash(true, text); await load(); }} />
+      {(modelOpen || modelAdd) && company && (
+        <ModelForm key={modelAdd?.name ?? 'new'} companyId={company.id} orgId={company.org_id} canPhoto={canPhoto} currency={company.base_currency}
+          cats={cats} initial={modelAdd ?? undefined} onCancel={() => { setModelOpen(false); setModelAdd(null); }}
+          onDone={async (text) => { setModelOpen(false); setModelAdd(null); flash(true, text); await load(); await loadCats(); }} />
+      )}
+
+      {/* Editar una prenda: nombre, precio, categoría y foto para todas sus tallas y colores */}
+      {modelEdit && company && (
+        <Card className="!p-4">
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            const price = parseAmount(modelEdit.price);
+            if (!modelEdit.name.trim() || Number.isNaN(price) || price < 0) return flash(false, t('cash.invalidAmount'));
+            setBusy(true);
+            try {
+              await rpc('update_product_model', { p_company: company.id, p_model: modelEdit.model, p_name: modelEdit.name.trim(), p_price: price, p_category: modelEdit.category || null });
+              let extra = '';
+              if (modelPhoto) {
+                try { await rpc('set_model_photo', { p_company: company.id, p_model: modelEdit.name.trim(), p_path: await uploadNewPhoto(company.org_id, company.id, modelEdit.name.trim().replace(/[^a-z0-9]+/gi, '-').slice(0, 30) || 'm', modelPhoto) }); }
+                catch (pe) { extra = ` · ${t(photoErrorKey((pe as Error).message))}`; }
+              }
+              setModelEdit(null); setModelPhoto(null);
+              flash(!extra, t('prod.saved') + extra);
+              await load(); await loadCats();
+            } catch (e2) {
+              const m = (e2 as Error).message;
+              flash(false, /MODEL_EXISTS/.test(m) ? t('mod.exists') : friendlyError(m, t));
+            } finally { setBusy(false); }
+          }} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold">✏️ {t('prod.edit')}</h2>
+              <button type="button" onClick={() => { setModelEdit(null); setModelPhoto(null); }} aria-label={t('prod.cancel')}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700">✕</button>
+            </div>
+            <div className="flex gap-3">
+              {canPhoto && <PhotoSlot key={modelEdit.model} current={storeThumbUrl(modelEdit.photo) ?? null} onFile={setModelPhoto} size="h-[4.75rem] w-[4.75rem]" />}
+              <div className="min-w-0 flex-1 space-y-2">
+                <input required autoFocus value={modelEdit.name} onChange={(e) => setModelEdit({ ...modelEdit, name: e.target.value })} placeholder={t('mod.name')} aria-label={t('mod.name')} className={ui.input} />
+                <div className={`grid gap-2 ${cats.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className="relative">
+                    <input required inputMode="decimal" value={modelEdit.price} onChange={(e) => setModelEdit({ ...modelEdit, price: e.target.value })} placeholder={t('prod.price')} aria-label={t('prod.price')} className={`${ui.input} !pe-14`} />
+                    <span className={`pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-xs font-bold ${ui.muted}`}>{company.base_currency}</span>
+                  </div>
+                  {cats.length > 0 && (
+                    <select value={modelEdit.category} onChange={(e) => setModelEdit({ ...modelEdit, category: e.target.value })} aria-label={t('pcat.category')} className={ui.input}>
+                      <option value="">{t('pcat.none')}</option>
+                      {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
+                </div>
+              </div>
+            </div>
+            <p className={`text-xs ${ui.muted}`}>{t('mod.editHint')}</p>
+            <div className="flex justify-end">
+              <button type="submit" disabled={busy} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('prod.save')}</button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {form && (
@@ -297,8 +367,8 @@ export default function ProductsPage() {
 
       {company && (
         <CategoryBar companyId={company.id} cats={cats} selected={catSel} onSelect={setCatSel}
-          total={(data?.products ?? []).filter((x) => !x.model && x.type !== 'ingredient').length}
-          without={(data?.products ?? []).filter((x) => !x.model && x.type !== 'ingredient' && !x.category).length}
+          total={rows.filter((r) => r.kind === 'm' || r.p.type !== 'ingredient').length}
+          without={rows.filter((r) => (r.kind === 'm' || r.p.type !== 'ingredient') && !rowCat(r)).length}
           onChanged={async () => { await loadCats(); await load(); }} flash={flash} />
       )}
 
@@ -311,7 +381,35 @@ export default function ProductsPage() {
           <p className={`p-5 text-sm ${ui.muted}`}>{t('prod.empty')}</p>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-            {paged.visible.map((p) => {
+            {paged.visible.map((r) => {
+              if (r.kind === 'm') {
+                const it = r.items;
+                const sizes = [...new Set(it.map((x) => x.size).filter(Boolean))];
+                const colors = [...new Set(it.map((x) => x.color).filter(Boolean))];
+                const prices = it.map((x) => Number(x.price));
+                const lo = Math.min(...prices); const hi = Math.max(...prices);
+                const units = it.reduce((a, x) => a + Number(x.stock?.[branchId] ?? 0), 0);
+                const photo = it.find((x) => x.photo)?.photo ?? null;
+                return (
+                  <li key={`m-${r.model}`} className="flex flex-wrap items-center gap-3 p-4">
+                    {photo ? <img src={storeThumbUrl(photo) ?? ''} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-slate-100 text-lg dark:bg-slate-800">👕</span>}
+                    <div className="min-w-0 flex-1 basis-48">
+                      <p className="truncate font-semibold">{r.model}</p>
+                      <p className={`truncate text-xs ${ui.muted}`}>
+                        {[sizes.join(' · '), colors.join(', ')].filter(Boolean).join(' — ')} · {money(lo, it[0].currency, lang)}{hi > lo ? ` – ${money(hi, it[0].currency, lang)}` : ''}
+                      </p>
+                    </div>
+                    <button type="button" onClick={() => { setModelEdit({ model: r.model, name: r.model, price: String(lo), category: it[0].category ?? '', photo }); setModelPhoto(null); setForm(null); setModelOpen(false); setModelAdd(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold cursor-pointer dark:border-slate-700">✏️ {t('prod.edit')}</button>
+                    <button type="button" onClick={() => { setModelAdd({ name: r.model, price: lo, category: it[0].category ?? '' }); setModelEdit(null); setForm(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold cursor-pointer dark:border-slate-700">➕ {t('mod.sizesColors')}</button>
+                    <span className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${units <= 0 ? 'border-red-300 text-red-600 dark:border-red-500/40 dark:text-red-400' : 'border-slate-300 dark:border-slate-700'}`}>
+                      {units} {t('mod.units')}
+                    </span>
+                  </li>
+                );
+              }
+              const p = r.p;
               const qty = p.stock?.[branchId] ?? 0;
               return (
                 <li key={p.id} className={`flex flex-wrap items-center gap-3 p-4 ${p.active ? '' : 'opacity-60'}`}>

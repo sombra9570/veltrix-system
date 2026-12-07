@@ -3006,6 +3006,12 @@ const ru: Record<DictKey, string> = {
   "pos.paidLast": "Оплачено {amount}",
   "pos.chargeHere": "Принять оплату здесь",
   "sa.viewStore": "Заказы интернет-магазина",
+  "mod.addVariants": "Добавить размеры или цвета · {name}",
+  "mod.addSave": "Добавить",
+  "mod.editHint": "Применяется ко всем размерам и цветам. Остатки по размеру и цвету — в Складе.",
+  "mod.sizesColors": "Размеры или цвета",
+  "mod.units": "шт",
+  "mod.exists": "Товар с таким названием уже существует",
 };
 
 export default ru;
