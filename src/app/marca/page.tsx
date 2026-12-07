@@ -1,7 +1,7 @@
 'use client';
 import { ui } from '../site-header';
-import { Card } from '../dashboard/shell';
-import { PageTitle, Pill, Loading, Empty } from '../dashboard/kit';
+import { Card } from '../dashboard/_nucleo/interfaz/shell';
+import { PageTitle, Pill, Loading, Empty } from '../dashboard/_nucleo/interfaz/kit';
 
 const SWATCHES: [string, string, string][] = [
   ['Marca', 'bg-blue-600', 'Botones principales, enlaces, selección'],

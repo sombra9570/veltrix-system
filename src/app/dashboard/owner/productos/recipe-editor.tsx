@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { Sheet } from '../../sheet';
-import { parseAmount } from '../../format';
+import { Sheet } from '../../_nucleo/interfaz/sheet';
+import { parseAmount } from '../../_nucleo/datos/format';
 
 type Ing = { id: string; name: string; unit: string; cost: number };
 type Row = { ingredient_id: string; qty: string };

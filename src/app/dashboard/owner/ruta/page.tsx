@@ -2,26 +2,26 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
-import { Card, useHeaderSlot } from '../../shell';
-import { useScrollMemory } from '../../scroll-memory';
+import { Card, useHeaderSlot } from '../../_nucleo/interfaz/shell';
+import { useScrollMemory } from '../../_nucleo/datos/scroll-memory';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { moneyWhole } from '../../format';
+import { moneyWhole } from '../../_nucleo/datos/format';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
-import { ReportsHub, type FeedItem } from '../../reports-view';
-import { ExpenseList } from '../../expense-list';
+import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
+import { ExpenseList } from '../../_rubros/cobranza/expense-list';
 import { freqOf, type Credit, type Method } from '../../collector/credit-card';
 import { Credits } from '../../collector/credits';
 import { SupDeleteActions } from '../../supervisor/sup-forms';
 import { CutForm, type Period } from '../../collector/cut-form';
-import { DeliveryMap, type MapPoint } from '../../delivery-map';
-import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type FreqFilter, type ProfTab } from '../../customer-profile';
-import { useBackButton } from '../../use-back';
+import { DeliveryMap, type MapPoint } from '../../_rubros/delivery/delivery-map';
+import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type FreqFilter, type ProfTab } from '../../_nucleo/clientes/customer-profile';
+import { useBackButton } from '../../_nucleo/datos/use-back';
 import { IconClose } from '../../../icons';
-import { Loading } from '../../fit';
-import { useNotice } from '../../notice';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';

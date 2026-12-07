@@ -2,11 +2,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
-import { Loading } from '../../fit';
+import { Loading } from '../../_nucleo/interfaz/fit';
 
 type Rating = { id: string; period: string; collector: string | null; rated_by: string | null; route: string | null; overall: number; punctuality: number; temperament: number; efficiency: number; responsibility: number; communication: number; condition: number; vehicle_care: number; notes: string | null };
 const RATING_COLS = [['punctuality', 'rate.punctuality'], ['temperament', 'rate.temperament'], ['efficiency', 'rate.efficiency'], ['responsibility', 'rate.responsibility'], ['communication', 'rate.communication'], ['condition', 'rate.condition'], ['vehicle_care', 'rate.vehicle']] as const;

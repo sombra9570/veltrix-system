@@ -3,18 +3,18 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { useOwner } from './owner-context';
-import { Card, UsageBar, useHeaderSlot } from '../shell';
+import { Card, UsageBar, useHeaderSlot } from '../_nucleo/interfaz/shell';
 import { MenuTile, TileGrid } from '../collector/tiles';
-import { useBackButton } from '../use-back';
-import { useScrollMemory } from '../scroll-memory';
+import { useBackButton } from '../_nucleo/datos/use-back';
+import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import type { DictKey } from '../../i18n/es';
-import { ApprovalsTray } from '../approvals';
-import { StoreOrdersBanner } from '../store-orders-alert';
+import { ApprovalsTray } from '../_nucleo/organizacion/approvals';
+import { StoreOrdersBanner } from '../_rubros/tienda-virtual/store-orders-alert';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { GrowthCurves } from './growth';
-import { FitText, Skel, Loading } from '../fit';
-import { BrandingCard } from '../branding';
+import { FitText, Skel, Loading } from '../_nucleo/interfaz/fit';
+import { BrandingCard } from '../_nucleo/organizacion/branding';
 
 function money(amount: number, currency: string, lang: string) {
   try {

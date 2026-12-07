@@ -5,11 +5,11 @@ import Link from 'next/link';
 import { useVeltrixAuth } from '../../../auth-system';
 import { rpc, supabase } from '../../../../lib/supabase';
 import { Spinner } from '../../../spinner';
-import { useLiveTopic } from '../../live';
+import { useLiveTopic } from '../../_nucleo/datos/live';
 import { PlatformBell } from '../platform-bell';
 import { LeadsPanel } from '../leads-panel';
 import { StreetRequests } from '../street-requests';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {

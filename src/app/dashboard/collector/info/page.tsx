@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { moneyWhole } from '../../format';
-import { useStaff } from '../../staff-context';
-import { PageTitle, Pill, Empty } from '../../kit';
-import { Loading } from '../../fit';
-import { useManyBranches } from '../../many-branches';
+import { moneyWhole } from '../../_nucleo/datos/format';
+import { useStaff } from '../../_nucleo/organizacion/staff-context';
+import { PageTitle, Pill, Empty } from '../../_nucleo/interfaz/kit';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useManyBranches } from '../../_nucleo/organizacion/many-branches';
 
 /* Información de la ruta: cifras del período abierto (desde el último cierre o liquidación hasta el próximo).
    Lee lo guardado en el teléfono (sirve sin internet) y se actualiza si hay señal. */

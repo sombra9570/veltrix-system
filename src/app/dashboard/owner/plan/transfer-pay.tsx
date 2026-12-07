@@ -1,16 +1,16 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useLanguage } from '../../../language-selector';
 import type { DictKey } from '../../../i18n/es';
-import { compressImage } from '../../image';
-import { PhotoPicker } from '../../photo-picker';
-import { parseAmount } from '../../format';
+import { compressImage } from '../../_nucleo/datos/image';
+import { PhotoPicker } from '../../_nucleo/interfaz/photo-picker';
+import { parseAmount } from '../../_nucleo/datos/format';
 import { grossUp } from '../../../../lib/tax';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; method?: string };

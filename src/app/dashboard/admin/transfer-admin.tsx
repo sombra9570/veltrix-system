@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../lib/supabase';
-import { compressImage } from '../image';
+import { compressImage } from '../_nucleo/datos/image';
 import { grossUp } from '../../../lib/tax';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };

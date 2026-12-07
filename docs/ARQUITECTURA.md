@@ -55,7 +55,9 @@ delivery…) están en `org_service` / `src/app/dashboard/org-services.ts`.
 |---|---|
 | `src/app/` | Páginas públicas: portada, registro, ingreso, legales, `tienda/[slug]`, `mesa/`, `pantalla/[token]`, `pagar/` |
 | `src/app/api/` | Rutas del servidor: IA, cobros (Paddle), notificaciones push, correo, borrado de cuentas, alta de trabajadores |
-| `src/app/dashboard/` | Panel después de iniciar sesión. Una carpeta por rol (`owner/`, `cashier/`, `waiter/`, `kitchen/`, `collector/`…) y componentes compartidos sueltos (`pos.tsx`, `tables.tsx`, `shell.tsx`…) |
+| `src/app/dashboard/<rol>/` | Pantallas de cada rol (`owner/`, `cashier/`, `waiter/`, `kitchen/`, `collector/`…). Cada carpeta es una ruta de la app. |
+| `src/app/dashboard/_nucleo/` | Piezas comunes a todos los rubros: `interfaz/` (marco, menú, carga, hojas), `datos/` (formato, imágenes, tiempo real, sin conexión), `organizacion/` (sesión del trabajador, servicios, marca), `ventas/` (punto de venta, recibos), `inventario/`, `clientes/`, `comunicacion/`, `reportes/`, `ia/` |
+| `src/app/dashboard/_rubros/` | Piezas de un solo rubro: `restaurante/`, `delivery/`, `taller/`, `cobranza/`, `tienda-virtual/` |
 | `src/app/dashboard/owner/` | Panel del administrador, una carpeta por sección (`productos/`, `inventario/`, `permisos/`, `tienda/`…) |
 | `src/lib/` | Cliente de Supabase y utilidades del servidor |
 | `supabase/schema/` | Versión actual de la base, por tema (se genera sola) |
@@ -65,15 +67,18 @@ delivery…) están en `org_service` / `src/app/dashboard/org-services.ts`.
 
 Otros documentos: `SEGURIDAD.md` (qué ve cada quien), `BRAND_KIT.md` (diseño de pantallas), `PENDIENTES.md`, `AGENTS.md` (reglas de imágenes y pantallas).
 
+Las carpetas que empiezan con `_` no son rutas: Next.js las ignora al armar las direcciones de la app.
+
 ## Reglas que se cumplen en todo el código
 
 - Toda imagen se comprime antes de subirla (`src/app/dashboard/image.ts`).
 - Ningún texto de pantalla se escribe directo: se usa una clave de i18n.
 - Las pantallas siguen `BRAND_KIT.md` y se revisan con `scripts/auditoria-fluidez.js`.
 - Los cambios en la base siguen `docs/CAMBIOS-BASE-DE-DATOS.md`.
+- Antes de publicar: `npx tsc --noEmit` y la compilación completa (`npm run build`). Sin acceso a Google Fonts se compila con
+  `NEXT_FONT_GOOGLE_MOCKED_RESPONSES=scripts/fuentes-simuladas.js npx next build --webpack`.
 
 ## Orden pendiente
 
 Esta es la primera etapa del ordenamiento. Falta:
-1. Agrupar las pantallas por rubro (`dashboard/rubros/restaurante`, `moda`, `taller`, `cobranza`) y lo común en `dashboard/nucleo`.
-2. Partir las pantallas más largas (`tables.tsx`, `pos.tsx`, `cashier/page.tsx`, `collector/page.tsx`) en piezas de un solo propósito.
+1. Partir las pantallas más largas (`tables.tsx`, `pos.tsx`, `cashier/page.tsx`, `collector/page.tsx`) en piezas de un solo propósito.

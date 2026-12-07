@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
-import { money } from '../../dashboard/format';
-import { storeImageUrl } from '../../dashboard/image';
+import { money } from '../../dashboard/_nucleo/datos/format';
+import { storeImageUrl } from '../../dashboard/_nucleo/datos/image';
 
 type Product = { name: string; price: number; photo: string };
 type Data = { name: string; currency?: string; brand?: boolean; ready: (number | string)[]; products?: Product[] };

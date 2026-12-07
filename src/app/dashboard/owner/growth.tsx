@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
-import { Card } from '../shell';
-import { FitText, Skel } from '../fit';
+import { Card } from '../_nucleo/interfaz/shell';
+import { FitText, Skel } from '../_nucleo/interfaz/fit';
 import { ui } from '../../site-header';
 import { useT, type TFunction } from '../../i18n';
 

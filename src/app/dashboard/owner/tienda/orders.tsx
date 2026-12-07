@@ -2,14 +2,14 @@
 import { pushNotify } from '../../../push-client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { money, shortTime } from '../../format';
+import { money, shortTime } from '../../_nucleo/datos/format';
 import { friendlyError } from '../owner-context';
-import { useLive } from '../../live';
-import { useSync } from '../../sync';
-import { SkuTag } from '../../sku-tag';
+import { useLive } from '../../_nucleo/datos/live';
+import { useSync } from '../../_nucleo/datos/sync';
+import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 
 type Order = {
   id: string; at: string; status: 'pending' | 'accepted' | 'rejected'; kind: 'pickup' | 'delivery'; customer: string; phone: string; address: string;

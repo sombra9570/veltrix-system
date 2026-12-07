@@ -1,11 +1,11 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { Sheet } from '../../sheet';
+import { Sheet } from '../../_nucleo/interfaz/sheet';
 
 // Platos disponibles (restaurante): por día o por horario de atención (desayuno, almuerzo, cena).
 // Todas las ventas descuentan del mismo cupo; al llegar a 0 el plato sale agotado.

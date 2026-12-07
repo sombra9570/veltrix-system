@@ -1,6 +1,6 @@
 'use client';
-import { StaffProvider } from '../staff-context';
-import { ROLE_NAV } from '../role-nav';
+import { StaffProvider } from '../_nucleo/organizacion/staff-context';
+import { ROLE_NAV } from '../_nucleo/organizacion/role-nav';
 
 
 export function WaiterLayout({ children }: { children: React.ReactNode }) {

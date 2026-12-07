@@ -12,7 +12,7 @@ import {
 } from '../business-catalog';
 import { SiteHeader, SiteFooter, ui, useCountryChange, PasswordInput } from '../site-header';
 import type { DictKey } from '../i18n/es';
-import { Sheet } from '../dashboard/sheet';
+import { Sheet } from '../dashboard/_nucleo/interfaz/sheet';
 import { LegalDoc } from '../legal/legal-page';
 import { useQ, type QKey } from './quiz-text';
 import {

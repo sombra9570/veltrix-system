@@ -1,9 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Card } from '../shell';
+import { Card } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
-import { DeliveryMap, type MapPoint } from '../delivery-map';
+import { DeliveryMap, type MapPoint } from '../_rubros/delivery/delivery-map';
 
 export const NEAR_METERS = 100;
 

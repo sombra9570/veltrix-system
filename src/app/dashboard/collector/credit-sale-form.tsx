@@ -4,8 +4,8 @@ import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
-import { SkuTag } from '../sku-tag';
-import { isNetworkError } from '../offline-sales';
+import { SkuTag } from '../_nucleo/interfaz/sku-tag';
+import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { readProducts, cacheProducts, type SaleOp } from './credit-ops';
 
 /* ------------------------------------------------------------------

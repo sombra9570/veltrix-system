@@ -1,6 +1,6 @@
 'use client';
-import { TablesScreen } from '../../tables';
-import { PosTabs } from '../../pos-tabs';
+import { TablesScreen } from '../../_rubros/restaurante/tables';
+import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
 
 export default function Page() {
   return (

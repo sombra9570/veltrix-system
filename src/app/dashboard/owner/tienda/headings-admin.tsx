@@ -1,14 +1,14 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { sectionBg, type StoreHeading } from '../../../tienda/headings';
 import { supabase } from '../../../../lib/supabase';
-import { compressImage, extFor, storeImageUrl } from '../../image';
+import { compressImage, extFor, storeImageUrl } from '../../_nucleo/datos/image';
 import { COLOR_GRID } from '../../../store-theme';
-import { Sheet } from '../../sheet';
+import { Sheet } from '../../_nucleo/interfaz/sheet';
 
 type Lv = 0 | 1 | 2;
 

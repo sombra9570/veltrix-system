@@ -4,8 +4,8 @@ import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
-import { parseAmount } from '../format';
-import { isNetworkError } from '../offline-sales';
+import { parseAmount } from '../_nucleo/datos/format';
+import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import type { LoanOp } from './credit-ops';
 
 /* ------------------------------------------------------------------

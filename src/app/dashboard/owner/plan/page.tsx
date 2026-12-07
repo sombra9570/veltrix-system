@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
-import { Skel } from '../../fit';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -11,7 +11,7 @@ import { TransferPay } from './transfer-pay';
 import { StreetPlan } from './street-plan';
 import { usePlanMoney } from '../../../plan-money';
 import { ExportData } from './export-data';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };

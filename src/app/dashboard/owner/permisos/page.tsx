@@ -1,17 +1,17 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, useOwner } from '../owner-context';
-import { useOrgCredit, publishCredit } from '../../org-credit';
+import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-credit';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
-import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../org-services';
+import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
-import { Loading } from '../../fit';
+import { Loading } from '../../_nucleo/interfaz/fit';
 
 type Data = {
   keys: string[];

@@ -2,18 +2,18 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { RouteTrail } from '../../route-trail';
-import { money } from '../../format';
+import { RouteTrail } from '../../_rubros/cobranza/route-trail';
+import { money } from '../../_nucleo/datos/format';
 import { useOwner, friendlyError } from '../owner-context';
 import { RATING_DOT } from '../../collector/loan-form';
 import { DaysTable, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
 import { IconClose } from '../../../icons';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 // Préstamos en calle: reglas que fija el administrador, aprobaciones pendientes y préstamos de las rutas.
 type Policy = Record<string, number>;

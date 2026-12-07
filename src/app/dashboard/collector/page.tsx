@@ -2,15 +2,15 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
-import { Card, useHeaderSlot } from '../shell';
+import { Card, useHeaderSlot } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
-import { moneyWhole, parseAmount } from '../format';
-import { useStaff } from '../staff-context';
-import { useSync } from '../sync';
-import { isNetworkError } from '../offline-sales';
-import { ShowMore } from '../paged';
+import { moneyWhole, parseAmount } from '../_nucleo/datos/format';
+import { useStaff } from '../_nucleo/organizacion/staff-context';
+import { useSync } from '../_nucleo/datos/sync';
+import { isNetworkError } from '../_nucleo/datos/offline-sales';
+import { ShowMore } from '../_nucleo/interfaz/paged';
 import { applyPayment, freqOf, type Credit, type Freq, type Method } from './credit-card';
 import { CreditSaleForm } from './credit-sale-form';
 import { LoanForm, type LoanPolicy } from './loan-form';
@@ -21,17 +21,17 @@ import { MenuTile, TileGrid } from './tiles';
 import { NearbyScreen, NEAR_METERS, distanceM } from './nearby';
 import { NewClient, GpsButton, type CustomerOp } from './new-client';
 import { getFile, delFile } from './offline-files';
-import { extFor } from '../image';
-import { ExpenseList } from '../expense-list';
+import { extFor } from '../_nucleo/datos/image';
+import { ExpenseList } from '../_rubros/cobranza/expense-list';
 import { Credits } from './credits';
-import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../customer-profile';
+import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../_nucleo/clientes/customer-profile';
 import { SettingsScreen, payQrUrl } from './settings';
-import { useBackButton } from '../use-back';
-import { useScrollMemory } from '../scroll-memory';
+import { useBackButton } from '../_nucleo/datos/use-back';
+import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './credit-ops';
 import { IconBack, IconMenu } from '../../icons';
-import { useManyBranches } from '../many-branches';
-import { useNotice } from '../notice';
+import { useManyBranches } from '../_nucleo/organizacion/many-branches';
+import { useNotice } from '../_nucleo/datos/notice';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.

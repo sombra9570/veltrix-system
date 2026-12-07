@@ -1,18 +1,18 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
-import { usePaged, ShowMore } from '../../paged';
+import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
-import { money, shortTime } from '../../format';
-import { useOrgCredit } from '../../org-credit';
-import { Sheet, BranchOpt, isoDay } from '../../sheet';
+import { money, shortTime } from '../../_nucleo/datos/format';
+import { useOrgCredit } from '../../_nucleo/organizacion/org-credit';
+import { Sheet, BranchOpt, isoDay } from '../../_nucleo/interfaz/sheet';
 import { friendlyError } from '../owner-context';
-import { SkuTag } from '../../sku-tag';
-import { Loading } from '../../fit';
-import { useNotice } from '../../notice';
-import { PosTabs } from '../../pos-tabs';
+import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useNotice } from '../../_nucleo/datos/notice';
+import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';

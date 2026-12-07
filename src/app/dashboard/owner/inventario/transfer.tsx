@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { parseAmount } from '../../format';
+import { parseAmount } from '../../_nucleo/datos/format';
 import { friendlyError } from '../owner-context';
 import { IconClose } from '../../../icons';
-import { Loading } from '../../fit';
+import { Loading } from '../../_nucleo/interfaz/fit';
 
 type Target = { id: string; name: string; company: string };
 type StockItem = { id: string; name: string; unit: string; qty: number };

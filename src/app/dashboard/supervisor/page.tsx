@@ -1,23 +1,23 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useStaff } from '../staff-context';
-import { ROLE_NAV } from '../role-nav';
+import { useStaff } from '../_nucleo/organizacion/staff-context';
+import { ROLE_NAV } from '../_nucleo/organizacion/role-nav';
 import { rpc } from '../../../lib/supabase';
-import { Card, navHas } from '../shell';
+import { Card, navHas } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
-import { money, parseAmount } from '../format';
+import { money, parseAmount } from '../_nucleo/datos/format';
 import { DaysTable } from '../collector/days-table';
 import { CutForm } from '../collector/cut-form';
-import { RouteTrail } from '../route-trail';
-import { ApprovalsTray } from '../approvals';
-import { StoreOrdersBanner } from '../store-orders-alert';
+import { RouteTrail } from '../_rubros/cobranza/route-trail';
+import { ApprovalsTray } from '../_nucleo/organizacion/approvals';
+import { StoreOrdersBanner } from '../_rubros/tienda-virtual/store-orders-alert';
 import SupPanel from './panel';
 import { useBoard, type SRoute, type SBranch } from './board';
 import { IconClose } from '../../icons';
-import { Loading } from '../fit';
-import { useNotice } from '../notice';
+import { Loading } from '../_nucleo/interfaz/fit';
+import { useNotice } from '../_nucleo/datos/notice';
 
 // Panel del supervisor: cajas de ruta de sus sucursales, cobrado y prestado por día,
 // cierre de caja e inversión según los permisos que le dio el administrador.

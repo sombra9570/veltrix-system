@@ -1,16 +1,16 @@
 'use client';
 import { useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { money } from '../../format';
+import { money } from '../../_nucleo/datos/format';
 import { RATING_DOT } from '../../collector/loan-form';
 import { useBoard, type SLoan } from '../board';
-import { Loading } from '../../fit';
-import { useManyBranches } from '../../many-branches';
-import { useNotice } from '../../notice';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useManyBranches } from '../../_nucleo/organizacion/many-branches';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 

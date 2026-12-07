@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
-import { Skel } from '../../fit';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { useT, countryName } from '../../../i18n';
 import { COUNTRIES } from '../../../language-selector';

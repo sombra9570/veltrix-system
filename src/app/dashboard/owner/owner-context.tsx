@@ -1,15 +1,15 @@
 'use client';
-import { useOrgServices } from '../org-services';
+import { useOrgServices } from '../_nucleo/organizacion/org-services';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from '../../auth-system';
 import { supabase, rpc } from '../../../lib/supabase';
-import { AppShell, NavItem, navHas } from '../shell';
+import { AppShell, NavItem, navHas } from '../_nucleo/interfaz/shell';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Spinner } from '../../spinner';
-import { useOrgCredit } from '../org-credit';
+import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
 
 export type Overview = {

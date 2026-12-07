@@ -1,5 +1,5 @@
 'use client';
-import { KitchenScreen } from '../../tables';
+import { KitchenScreen } from '../../_rubros/restaurante/tables';
 
 export default function Page() {
   return <KitchenScreen />;

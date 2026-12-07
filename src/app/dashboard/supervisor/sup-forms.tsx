@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
-import { parseAmount } from '../format';
+import { parseAmount } from '../_nucleo/datos/format';
 
 /* Gasto de ruta e inversión del supervisor: mismas pantallas que el cobrador, con funciones propias del supervisor */
 export function SupExpenseForm({ onDone }: { onDone: (amount: number, description: string) => void }) {

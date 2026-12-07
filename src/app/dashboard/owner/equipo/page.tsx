@@ -1,16 +1,16 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useOwner, friendlyError } from '../owner-context';
-import { Card } from '../../shell';
-import { Skel } from '../../fit';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui, PasswordInput } from '../../../site-header';
 import { rpc, supabase } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
-import { Sheet } from '../../sheet';
+import { Sheet } from '../../_nucleo/interfaz/sheet';
 import type { DictKey } from '../../../i18n/es';
 import { suggestedRoles } from '../../../business-catalog';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery'] as const;
 // Roles que solo tienen sentido si el módulo de su rubro está activo

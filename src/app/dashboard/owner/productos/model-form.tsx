@@ -1,13 +1,13 @@
 'use client';
 import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { parseAmount } from '../../format';
+import { parseAmount } from '../../_nucleo/datos/format';
 import { friendlyError } from '../owner-context';
 import { NewPhotoField, uploadNewPhoto } from './new-photo';
-import { photoErrorKey } from '../../photo-picker';
+import { photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
 
 const PRESETS = ['XS, S, M, L, XL, XXL', '28, 30, 32, 34, 36, 38', '35, 36, 37, 38, 39, 40, 41, 42, 43, 44', 'Única'];
 const split = (v: string) => v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);

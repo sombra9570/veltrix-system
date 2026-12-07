@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../lib/supabase';
-import { useLiveTopic } from '../live';
-import { BellPanel } from '../bell-panel';
+import { useLiveTopic } from '../_nucleo/datos/live';
+import { BellPanel } from '../_nucleo/interfaz/bell-panel';
 
 type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
 type Inbox = { unread: number; items: Ev[] };

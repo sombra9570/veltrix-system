@@ -1,5 +1,5 @@
 'use client';
-import { Reports } from '../../informes';
+import { Reports } from '../../_nucleo/reportes/informes';
 import { useOwner } from '../owner-context';
 
 export default function Page() {

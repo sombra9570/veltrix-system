@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
 import { ui } from '../../site-header';
-import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
+import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
-import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/mods';
+import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/_rubros/restaurante/mods';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../../tienda/headings';
 import { pushNotify } from '../../push-client';
 

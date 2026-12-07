@@ -3,10 +3,10 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
-import { useStaff } from '../../staff-context';
+import { useStaff } from '../../_nucleo/organizacion/staff-context';
 import OwnerReports from '../../owner/reportes/page';
-import { ReportsHub, type FeedItem } from '../../reports-view';
-import { Loading } from '../../fit';
+import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
+import { Loading } from '../../_nucleo/interfaz/fit';
 
 function SupReports() {
   const { t } = useT();

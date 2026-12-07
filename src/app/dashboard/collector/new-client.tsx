@@ -1,12 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { supabase, rpc } from '../../../lib/supabase';
-import { Card } from '../shell';
+import { Card } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
-import { compressImage, extFor } from '../image';
-import { PhotoPicker, photoErrorKey } from '../photo-picker';
-import { isNetworkError } from '../offline-sales';
+import { compressImage, extFor } from '../_nucleo/datos/image';
+import { PhotoPicker, photoErrorKey } from '../_nucleo/interfaz/photo-picker';
+import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { putFile } from './offline-files';
 
 export type CustomerOp = {

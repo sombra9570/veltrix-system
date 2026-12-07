@@ -1,1 +1,1 @@
-export { default } from '../../ia-screen';
+export { default } from '../../_nucleo/ia/ia-screen';

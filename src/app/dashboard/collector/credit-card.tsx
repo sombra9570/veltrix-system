@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
-import { parseAmount } from '../format';
+import { parseAmount } from '../_nucleo/datos/format';
 import { rpc } from '../../../lib/supabase';
 
 /* ------------------------------------------------------------------

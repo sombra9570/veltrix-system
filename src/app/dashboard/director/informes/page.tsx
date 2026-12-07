@@ -1,6 +1,6 @@
 'use client';
-import { Reports } from '../../informes';
-import { useStaffOrg } from '../../informes';
+import { Reports } from '../../_nucleo/reportes/informes';
+import { useStaffOrg } from '../../_nucleo/reportes/informes';
 
 export default function Page() {
   const orgId = useStaffOrg();

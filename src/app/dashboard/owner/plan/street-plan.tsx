@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
-import { Skel } from '../../fit';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { usePlanMoney } from '../../../plan-money';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number; pending_extra: number | null };
 

@@ -2,16 +2,16 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
-import { Card, useHeaderSlot } from '../../shell';
-import { useScrollMemory } from '../../scroll-memory';
+import { Card, useHeaderSlot } from '../../_nucleo/interfaz/shell';
+import { useScrollMemory } from '../../_nucleo/datos/scroll-memory';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner, friendlyError } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
-import { ReportsHub } from '../../reports-view';
-import { Loading } from '../../fit';
-import { useNotice } from '../../notice';
+import { ReportsHub } from '../../_nucleo/reportes/reports-view';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';

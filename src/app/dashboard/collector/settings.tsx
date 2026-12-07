@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../lib/supabase';
-import { Card } from '../shell';
+import { Card } from '../_nucleo/interfaz/shell';
 import { ui, RegionSelectors } from '../../site-header';
-import { compressImage, extFor } from '../image';
+import { compressImage, extFor } from '../_nucleo/datos/image';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
-import { Loading } from '../fit';
-import { useNotice } from '../notice';
+import { Loading } from '../_nucleo/interfaz/fit';
+import { useNotice } from '../_nucleo/datos/notice';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;

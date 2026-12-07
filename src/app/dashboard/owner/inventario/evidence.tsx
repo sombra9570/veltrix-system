@@ -1,13 +1,13 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { compressImage } from '../../image';
-import { parseAmount } from '../../format';
-import { PhotoPicker, photoErrorKey } from '../../photo-picker';
+import { compressImage } from '../../_nucleo/datos/image';
+import { parseAmount } from '../../_nucleo/datos/format';
+import { PhotoPicker, photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
 
 export type Evidence = { condition: string; note: string; photo: File | null };
 export const emptyEvidence = (): Evidence => ({ condition: 'ok', note: '', photo: null });

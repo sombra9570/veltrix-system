@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
-import { Sheet } from '../../sheet';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';

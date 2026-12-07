@@ -1,13 +1,13 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { useOwner, friendlyError } from '../owner-context';
-import { Card } from '../../shell';
-import { Skel } from '../../fit';
+import { Card } from '../../_nucleo/interfaz/shell';
+import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { COUNTRIES, CountryCode, LANGUAGES } from '../../../language-selector';
 import { useT, countryName } from '../../../i18n';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 
 type Company = { id: string; legal_name: string; country_code: string; base_currency: string; tax_id: string | null };
 type Branch = { id: string; company_id: string; code: string; name: string; timezone: string; address: string | null; is_active: boolean; lang: string | null };

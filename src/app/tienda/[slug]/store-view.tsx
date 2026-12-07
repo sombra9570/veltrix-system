@@ -9,7 +9,7 @@ import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
 import { ThemeToggle } from '../../theme';
 import { ui } from '../../site-header';
-import { storeImageUrl, storeThumbUrl } from '../../dashboard/image';
+import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/image';
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';

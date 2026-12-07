@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { PhotoSlot } from '../../photo-picker';
-import { compressImage, extFor, makeThumb, thumbPath } from '../../image';
+import { PhotoSlot } from '../../_nucleo/interfaz/photo-picker';
+import { compressImage, extFor, makeThumb, thumbPath } from '../../_nucleo/datos/image';
 import { useT } from '../../../i18n';
 
 /** ¿Este usuario puede poner foto a los productos? (si no, el campo ni se muestra) */

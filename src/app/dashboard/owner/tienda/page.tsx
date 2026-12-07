@@ -2,14 +2,14 @@
 import { copyText, publicUrl } from '../../../copy';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
-import { Card } from '../../shell';
+import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { money } from '../../format';
+import { money } from '../../_nucleo/datos/format';
 import { StoreOrders } from './orders';
-import { PhotoSlot } from '../../photo-picker';
-import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath, prepareLogo, LOGO_ACCEPT } from '../../image';
+import { PhotoSlot } from '../../_nucleo/interfaz/photo-picker';
+import { compressImage, extFor, storeImageUrl, storeThumbUrl, makeThumb, thumbPath, prepareLogo, LOGO_ACCEPT } from '../../_nucleo/datos/image';
 
 type Company = { id: string; legal_name: string };
 type Product = { id: string; name: string; price: number; type: string; in_store: boolean; description: string | null; photo: string | null; active: boolean; variants?: number; sku?: string | null; codes?: string | null };
@@ -18,13 +18,13 @@ type Admin = {
   perms?: { photo: boolean; publish: boolean; edit: boolean; orders?: boolean }; store: Store & { org_id?: string }; currency: string; max_products: number | null; branches: { id: string; name: string }[]; products: Product[] };
 
 import { COLOR_GRID, resolveAdminBg } from '../../../store-theme';
-import { SkuTag } from '../../sku-tag';
-import { Loading } from '../../fit';
-import { useRestaurant } from '../../supplies';
+import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
+import { Loading } from '../../_nucleo/interfaz/fit';
+import { useRestaurant } from '../../_rubros/restaurante/supplies';
 import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './portions';
 import { BgEditor, CategoryProducts, HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
 import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
-import { useNotice } from '../../notice';
+import { useNotice } from '../../_nucleo/datos/notice';
 const BUCKET = 'store-images';
 const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';

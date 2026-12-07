@@ -9,7 +9,7 @@ import { rpc, supabase } from '../../../lib/supabase';
 import { Spinner } from '../../spinner';
 import { TransferAdmin } from './transfer-admin';
 import { StreetRequests } from './street-requests';
-import { NetBanner } from '../sync';
+import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
 import { PurgeOrg, SweepFiles, AutoPurgePanel } from './purge-org';
 import { BUSINESS_CATEGORIES } from '../../business-catalog';
