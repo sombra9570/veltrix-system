@@ -624,15 +624,14 @@ CREATE FUNCTION public.owner_overview(p_org uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v jsonb; l record; sc int; per int; uc int; us int;
+declare v jsonb; l record; sc int; uc int; us int;
 begin
   if not (is_org_owner(p_org)) then raise exception 'Sin permiso'; end if;
   select * into l from org_limits(p_org);
   select street_collectors into sc from organizations where id = p_org;
   if sc is not null then
-    select collectors_per_supervisor into per from street_plan where id;
-    select count(*) filter (where role = 'collector'), count(*) filter (where role = 'supervisor') into uc, us
-      from memberships where org_id = p_org and is_active and deleted_at is null;
+    uc := street_routes_used(p_org);
+    select count(*) into us from memberships where org_id = p_org and role = 'supervisor' and is_active and deleted_at is null;
   end if;
 
   select jsonb_build_object(

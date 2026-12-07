@@ -158,8 +158,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `collector_set_customer_location(uuid, uuid, numeric, numeric)`
 - function `collector_set_qr(uuid, text, text)`
 - function `collector_visit(uuid, uuid, public.visit_result, date, numeric, text, numeric, numeric, uuid, timestamp with time zone)`
-- function `create_street_loan(uuid, uuid, numeric, numeric, integer, integer, date, text)`
-- function `create_street_loan_v2(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid)`
+- function `create_street_loan(uuid, uuid, numeric, numeric, integer, integer, date, text, date)`
+- function `create_street_loan_v2(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid, date)`
 - function `decide_street_loan(uuid, boolean, text)`
 - function `enforce_street_limits()`
 - function `get_pending_settlements()`
