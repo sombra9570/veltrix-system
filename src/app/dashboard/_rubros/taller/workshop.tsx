@@ -11,6 +11,7 @@ import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Branch = { id: string; name: string; currency: string };
 type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
@@ -31,8 +32,6 @@ type Product = { id: string; name: string; price: number; stock: number | null; 
 
 const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress', 'done', 'delivered', 'cancelled'];
 const KINDS = ['vehicle', 'motorcycle', 'equipment', 'device', 'other'] as const;
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 const pill: Record<Status, string> = {
   received: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
   diagnosing: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300',
@@ -60,14 +59,13 @@ export function WorkshopScreen() {
   const [filter, setFilter] = useState<'open' | Status>('open');
   const [detail, setDetail] = useState<Detail | null>(null);
   const [creating, setCreating] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
   const branch = branches?.find((b) => b.id === branchId);
   const fmt = (n: number, cur?: string) => money(Number(n), cur ?? branch?.currency ?? 'USD', lang);
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
   const load = useCallback(async () => {
     if (!branchId) return;
@@ -105,7 +103,7 @@ export function WorkshopScreen() {
         </div>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {creating && board && (
         <NewOrder branchId={branchId} technicians={board.technicians} onCancel={() => setCreating(false)}

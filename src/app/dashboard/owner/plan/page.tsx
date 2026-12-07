@@ -12,6 +12,7 @@ import { StreetPlan } from './street-plan';
 import { usePlanMoney } from '../../../plan-money';
 import { ExportData } from './export-data';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -140,11 +141,7 @@ export default function PlanPage() {
         <p className={`text-sm ${ui.muted}`}>{t('bill.subtitle')}</p>
       </div>
 
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300'}`}>{msg.text}</p>
-      )}
+      <NoticeBox msg={msg} warn />
 
       {!isStreet && (<>
       <Card className="space-y-4">

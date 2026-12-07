@@ -5,6 +5,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { IconClose } from '../../icons';
+import { parseAmount } from '../_nucleo/datos/format';
 
 /* ---------- Corte de caja: se cuenta el efectivo, se registran las salidas por rubro y la caja queda cuadrada ---------- */
 const CATS: Record<'op_expense' | 'payment_out', string[]> = {
@@ -29,12 +30,11 @@ export function CutForm({ routeId, routeName, period, m, onCancel, onDone, onErr
   const [allow, setAllow] = useState<{ expenses: boolean; pay_out: boolean }>({ expenses: false, pay_out: false });
   useEffect(() => { rpc<{ expenses: boolean; pay_out: boolean }>('route_cut_perms', { p_route: routeId }).then((r) => r && setAllow(r)).catch(() => undefined); }, [routeId]);
   const kinds = (Object.keys(CATS) as Line['kind'][]).filter((k) => (k === 'op_expense' ? allow.expenses : allow.pay_out));
-  const num = (x: string) => { const n = Number(x.replace(',', '.')); return Number.isFinite(n) ? n : NaN; };
-  const c = num(counted);
+  const c = parseAmount(counted);
   const diff = Number.isNaN(c) ? 0 : Math.round((c - Number(p.expected)) * 100) / 100;
-  const out = lines.reduce((a, l) => a + (Number.isNaN(num(l.amount)) ? 0 : num(l.amount)), 0);
+  const out = lines.reduce((a, l) => a + (Number.isNaN(parseAmount(l.amount)) ? 0 : parseAmount(l.amount)), 0);
   const closing = Number.isNaN(c) ? 0 : Math.round((c - out) * 100) / 100;
-  const bad = Number.isNaN(c) || c < 0 || out > c + 0.004 || lines.some((l) => !(num(l.amount) > 0));
+  const bad = Number.isNaN(c) || c < 0 || out > c + 0.004 || lines.some((l) => !(parseAmount(l.amount) > 0));
   const set = (i: number, patch: Partial<Line>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...patch } : l)));
 
   const save = async () => {
@@ -42,7 +42,7 @@ export function CutForm({ routeId, routeName, period, m, onCancel, onDone, onErr
     try {
       const r = await rpc<{ closing: number; difference: number }>('liquidate_route', {
         p_route: routeId, p_counted: c, p_notes: notes || null,
-        p_lines: lines.map((l) => ({ kind: l.kind, category: l.category, amount: num(l.amount), note: l.note || null })),
+        p_lines: lines.map((l) => ({ kind: l.kind, category: l.category, amount: parseAmount(l.amount), note: l.note || null })),
       });
       onDone(t('liq.done', { amount: m(r.closing) }));
     } catch (e) {

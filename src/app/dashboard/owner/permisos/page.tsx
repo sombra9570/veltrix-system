@@ -12,6 +12,7 @@ import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '..
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { parsePercent } from '../../_nucleo/datos/format';
 
 type Data = {
   keys: string[];
@@ -141,7 +142,7 @@ export default function PermissionsPage() {
     finally { setBusy(false); }
   };
   const saveLimit = async (role: string, v: string) => {
-    const n = Math.min(99, Math.max(0, parseFloat(v.replace(',', '.')) || 0));
+    const n = parsePercent(v);
     setBusy(true); setErr('');
     try { await rpc('set_role_limit', { p_org: orgId, p_role: role, p_key: 'discount_pct', p_value: n }); setLimits({ ...limits, [role]: { ...(limits[role] ?? {}), discount_pct: n } }); }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
@@ -224,7 +225,7 @@ export default function PermissionsPage() {
 
           {/* Por rol */}
           <div className="grid gap-4 desk:grid-cols-3">
-            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => mgrRole(role) && roleAvailable(role, modules) && (role !== 'delivery' || deliveryOn) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role, allKeys]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
+            {Object.entries(d?.offered ?? ROLE_KEYS).filter(([role]) => mgrRole(role) && roleAvailable(role, modules) && (role !== 'delivery' || deliveryOn) && (teamRoles.length === 0 || teamRoles.includes(role) || role === 'manager' || (d?.users ?? []).some((u) => u.role === role)) && (!cobranza || role === 'supervisor' || role === 'collector' || (role === 'manager' && (d?.users ?? []).some((u) => u.role === 'manager')))).map(([role]) => { const keys = roleKeys(role, modules, d?.offered).filter((x) => keyOk(x) && !(cobranza && (role === 'supervisor' || role === 'manager') && !(role === 'manager' ? COBRANZA_MANAGER : COBRANZA_SUPERVISOR_ALL).includes(x))); return (
               <Card key={role}>
                 <h2 className="font-bold">{k(`role.${role}`)}</h2>
                 <p className={`mb-3 text-xs ${ui.muted}`}>{t('perm.roleHint')}</p>

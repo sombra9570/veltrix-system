@@ -14,9 +14,10 @@ import { Loading } from '../../../_nucleo/interfaz/fit';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { useDesk, useScrollMemory } from '../../../_nucleo/datos/scroll-memory';
 import { useNotice } from '../../../_nucleo/datos/notice';
-import { Branch, Order, Table, errBox, okBox, restError } from './comun';
+import { Branch, Order, Table, restError } from './comun';
 import { OrderPanel } from './pedido';
 import { SetupPanel } from './configurar';
+import { NoticeBox } from '../../../_nucleo/interfaz/aviso';
 
 /** Mesas del restaurante: lo usan el mesero, el cajero y el dueño (que además configura). */
 export function TablesScreen({ manage = false }: { manage?: boolean }) {
@@ -26,7 +27,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   const [tables, setTables] = useState<Table[]>([]);
   const [order, setOrder] = useState<Order | null>(null);
   const [setup, setSetup] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   // Mesa libre que se está por abrir: se elige cuántas personas (sin la ventanita del navegador)
   const [opening, setOpening] = useState<Table | null>(null);
   const [guestsOther, setGuestsOther] = useState('');
@@ -42,7 +43,6 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   }, [branchId]);
   const branch = branches?.find((b) => b.id === branchId);
   const fmt = (n: number) => money(Number(n), branch?.currency ?? 'USD', lang);
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
   const loadBoard = useCallback(async () => {
     if (!branchId) return;
@@ -118,7 +118,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
         </div>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {resOpen && svc?.reservations && <ReservationsPanel branchId={branchId} tables={tables} onSeat={seatReservation} flash={flash} />}
 

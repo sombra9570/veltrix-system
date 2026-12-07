@@ -23,6 +23,7 @@ import { DeliveryMap, type MapPoint } from '../_rubros/delivery/delivery-map';
 import { useBackButton } from '../_nucleo/datos/use-back';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
+import { NoticeBox } from '../_nucleo/interfaz/aviso';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
@@ -115,7 +116,7 @@ function RateCollector({ route, collector }: { route: string; collector: string 
             <label className={ui.label}>{t('rate.notes')}</label>
             <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={ui.input} />
           </div>
-          {msg && !msg.ok && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{msg.text}</p>}
+          {msg && !msg.ok && <NoticeBox msg={msg} variant="text" />}
           <button type="button" disabled={busy} onClick={save} className={`${ui.btnPrimary} w-full`}>💾 {t('rate.save')}</button>
         </>
       )}
@@ -222,17 +223,14 @@ export default function SupPanel() {
     catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('excede') ? m : t('err.generic') }); }
   };
 
-  const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-    : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
-  useEffect(() => { if (!msg?.ok) return; const id = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(id); }, [msg]);
-  const flash = msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${box(msg.ok)}`}>{msg.text}</p>;
+  const notice = <NoticeBox msg={msg} />;
 
   // ---- Lista de rutas asignadas ----
   if (!rid) {
     return (
       <div className="space-y-4">
         <h1 className="text-xl font-extrabold sm:text-2xl">🛵 {t('sp.title')}</h1>
-        {flash}
+        {notice}
         {routes === null ? <Loading list /> : routes.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('sp.none')}</p></Card> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {routes.map((r) => (
@@ -281,7 +279,7 @@ export default function SupPanel() {
 
   return (
     <div className="space-y-4">
-      {flash}
+      {notice}
       {d.locked && screen === 'home' && <p className="w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {d.collector ?? '—'} · {t('sp.locked')}</p>}
 
       {screen === 'home' && (
@@ -320,7 +318,7 @@ export default function SupPanel() {
                 </div>
               </Card>
             ) : <button type="button" disabled={busy} onClick={() => { setMsg(null); setAskFinish(true); }} className={`${ui.btnPrimary} w-full max-w-xl py-3`}>✅ {t('sp.finish')}</button>}
-          {screen === 'home' && flash}
+          {screen === 'home' && notice}
         </>
       )}
 

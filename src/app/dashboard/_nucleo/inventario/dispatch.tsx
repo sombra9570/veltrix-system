@@ -9,6 +9,7 @@ import { useLive } from '../datos/live';
 import { SkuTag } from '../interfaz/sku-tag';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type MBranch = { id: string; name: string; company: string };
 type DOrder = {
@@ -18,8 +19,6 @@ type DOrder = {
 };
 type Queue = { enabled: boolean; manager: boolean; orders: DOrder[] };
 
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 /** Despacho: ventas cobradas que el almacenero tiene que entregar. Lo usan el almacenero y el administrador. */
 export function DispatchScreen() {
@@ -29,8 +28,7 @@ export function DispatchScreen() {
   const [done, setDone] = useState(false);
   const [q, setQ] = useState<Queue | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useNotice();
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
+  const [msg, , flash] = useNotice();
 
   useEffect(() => {
     rpc<MBranch[]>('manager_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
@@ -69,7 +67,7 @@ export function DispatchScreen() {
         <p className={`text-sm ${ui.muted}`}>{t('dsp.subtitle')}</p>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {branches.length > 1 && (
         <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={ui.input} aria-label={t('pos.branch')}>

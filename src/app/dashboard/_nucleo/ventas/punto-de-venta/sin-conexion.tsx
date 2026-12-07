@@ -8,7 +8,8 @@ import { money, shortTime } from '../../datos/format';
 import {
   cacheCatalog, isNetworkError, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
 } from '../../datos/offline-sales';
-import { errBox, posError, type Product } from './tipos';
+import { posError, type Product } from './tipos';
+import { TONE } from '../../interfaz/aviso';
 
 /**
  * Ventas sin internet: lo vendido sin señal se guarda en el equipo, aparece al instante
@@ -118,7 +119,7 @@ export function OfflineSalesPanels({ online, pending, rejected, onFlush, onRetry
       )}
 
       {rejected.length > 0 && (
-        <Card className={`space-y-3 ${errBox}`}>
+        <Card className={`space-y-3 ${TONE.error}`}>
           <div>
             <h2 className="font-bold">⚠️ {t('pos.rejectedTitle', { n: rejected.length })}</h2>
             <p className="text-xs">{t('pos.rejectedHint')}</p>

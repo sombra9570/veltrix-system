@@ -10,6 +10,7 @@ import { PlatformBell } from '../platform-bell';
 import { LeadsPanel } from '../leads-panel';
 import { StreetRequests } from '../street-requests';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -245,7 +246,7 @@ function Team() {
         <p className="text-sm text-slate-400">El equipo de atención gestiona las consultas de los clientes. Ningún integrante accede a la información financiera ni operativa de las empresas.</p>
         <button type="button" className={btn} onClick={() => setShow(!show)}>+ Nueva cuenta</button>
       </div>
-      {msg && <p className={`rounded-lg border p-2 text-xs font-semibold ${msg.ok ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-red-500/30 bg-red-500/10 text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} className="!rounded-lg !p-2 !text-xs" />
       {show && (
         <div className={`${card} space-y-3`}>
           <div className="grid gap-3 sm:grid-cols-2">

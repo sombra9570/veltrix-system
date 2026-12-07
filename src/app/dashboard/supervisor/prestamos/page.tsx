@@ -11,6 +11,7 @@ import { useBoard, type SLoan } from '../board';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useManyBranches } from '../../_nucleo/organizacion/many-branches';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
@@ -77,7 +78,7 @@ export default function SupervisorLoans() {
   return (
     <div className="space-y-5">
       <h1 className="text-xl font-extrabold sm:text-2xl">💸 {t('nav.loans')}</h1>
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {pending.length > 0 && (
         <Card className="space-y-3">
           <h2 className="font-bold">⏳ {t('loan.toApprove', { n: pending.length })}</h2>

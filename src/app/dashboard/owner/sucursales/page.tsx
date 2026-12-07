@@ -8,6 +8,7 @@ import { supabase, rpc } from '../../../../lib/supabase';
 import { COUNTRIES, CountryCode, LANGUAGES } from '../../../language-selector';
 import { useT, countryName } from '../../../i18n';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Company = { id: string; legal_name: string; country_code: string; base_currency: string; tax_id: string | null };
 type Branch = { id: string; company_id: string; code: string; name: string; timezone: string; address: string | null; is_active: boolean; lang: string | null };
@@ -120,13 +121,7 @@ export default function BranchesPage() {
         )}
       </div>
 
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>
-          {msg.ok ? '✅' : '⚠️'} {msg.text}
-        </p>
-      )}
+      <NoticeBox msg={msg} icon />
 
       {loading ? <Skel className="h-64 rounded-2xl" /> : companies.map((c) => {
         const country = countryOf(c.country_code);

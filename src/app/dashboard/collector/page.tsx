@@ -19,7 +19,7 @@ import { CutForm } from './cut-form';
 import { SignalButton } from './signal';
 import { MenuTile, TileGrid } from './tiles';
 import { NearbyScreen, NEAR_METERS, distanceM } from './nearby';
-import { NewClient, GpsButton, type CustomerOp } from './new-client';
+import { NewClient, type CustomerOp } from './new-client';
 import { getFile, delFile } from './offline-files';
 import { extFor } from '../_nucleo/datos/image';
 import { ExpenseList } from '../_rubros/cobranza/expense-list';
@@ -32,6 +32,7 @@ import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './cr
 import { IconBack, IconMenu } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
+import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -72,8 +73,6 @@ type Op =
   | CustomerOp
   | CreditOp;
 
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 const VISITS: VisitResult[] = ['no_one_home', 'promise', 'refused', 'other'];
 
 /** Clientes de la ruta guardados en el teléfono, con la forma que usan los formularios de crédito */
@@ -162,7 +161,7 @@ export default function CollectorPage() {
   const [nearCount, setNearCount] = useState<number | null>(null);
   const [q, setQ] = useState('');
   const [screen, setScreen] = useState<Screen>('home');
-  const [hist, setHist] = useState<Screen[]>([]);
+  const [, setHist] = useState<Screen[]>([]); // pila de pantallas para «Volver»
   const [geoOn, setGeoOn] = useState(true);
   useEffect(() => { setGeoOn(load<boolean>('vx_col_geo', true)); }, []);
   const go = (sc: Screen) => { setHist((h) => [...h, screen]); setScreen(sc); setSel(null); setPanel(null); };
@@ -171,7 +170,7 @@ export default function CollectorPage() {
   useBackButton((sel ? 1 : 0) + (panel ? 1 : 0) + (sel && !panel && sheetAcct ? 1 : 0) + (screen !== 'home' ? 1 : 0), () => {
     if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else if (sel || panel) { setSel(null); setPanel(null); } else back();
   });
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   // Último cobro, para ofrecer el comprobante por WhatsApp
   const [receipt, setReceipt] = useState<{ phone: string; text: string } | null>(null);
   const flushing = useRef(false);
@@ -179,7 +178,6 @@ export default function CollectorPage() {
   const sinceSync = useRef(0);
   const RECONCILE_EVERY = 100;
 
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   // Borrar cuota (revertir un cobro): solo con señal y si el administrador lo permitió en la ruta
   const reverseInst = async (customerId: string, order: string, ns: number[]) => {
     if (!navigator.onLine) { flash(false, t('loan.e.offline')); return; }
@@ -243,7 +241,6 @@ export default function CollectorPage() {
 
   // Envía la cola, de a uno y en orden
   const flush = useCallback(async (force = false) => {
-    let sent = 0;
     let lockedHit = false;
     let creditSent = false;
     const touched = new Map<string, Set<string>>(); // ruta -> clientes tocados
@@ -305,7 +302,6 @@ export default function CollectorPage() {
           } else {
             await rpc('collector_expense', { p_route: op.route, p_amount: op.amount, p_description: op.description, p_offline_uuid: op.id });
           }
-          sent++;
           { const set = touched.get(op.route) ?? new Set<string>(); if (op.kind === 'customer') set.add(op.id); else if (op.kind !== 'expense') set.add(op.customer); touched.set(op.route, set); }
           await new Promise((r) => setTimeout(r, 150)); // de a uno, sin saturar la señal
         } catch (err) {
@@ -578,9 +574,9 @@ export default function CollectorPage() {
         </select>
       )}
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {rejected.length > 0 && (
-        <div className={`space-y-2 rounded-xl border p-3 text-sm ${errBox}`}>
+        <div className={`space-y-2 rounded-xl border p-3 text-sm ${TONE.error}`}>
           <h2 className="font-bold">⚠️ {t('col.rejectedTitle', { n: rejected.length })}</h2>
           <p className="text-xs">{t('pos.rejectedHint')}</p>
           <ul className="space-y-2">
@@ -602,7 +598,7 @@ export default function CollectorPage() {
         </div>
       )}
       {receipt && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm ${okBox}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm ${TONE.ok}`}>
           <span className="font-semibold">{t('rcpt.offer')}</span>
           <span className="flex gap-2">
             <a href={`https://wa.me/${receipt.phone}?text=${encodeURIComponent(receipt.text)}`} target="_blank" rel="noopener noreferrer"
@@ -649,7 +645,7 @@ export default function CollectorPage() {
 
       {screen === 'settings' && (
         <SettingsScreen routeId={route.id} orgId={route.org_id ?? ''} branchId={route.branch_id ?? ''} ownQr={!!route.own_qr}
-          canLoan={canNew} saleLabel={merch} onLoan={() => setPanel('loan')} onQrChanged={refresh} payQr={route.pay_qr ?? null} payQrNote={route.pay_qr_note ?? null}
+          onQrChanged={refresh} payQr={route.pay_qr ?? null} payQrNote={route.pay_qr_note ?? null}
           geoOn={geoOn} onGeo={(v) => { setGeoOn(v); save('vx_col_geo', v); }} fmt={fmt} online={online}
           onNoticesRead={() => { setDay((d) => { if (!d) return d; const nd = { ...d, routes: d.routes.map((r) => (r.id === route.id ? { ...r, notices_unread: 0 } : r)) }; save(DAY_KEY, nd); return nd; }); }}
           perms={[

@@ -9,6 +9,7 @@ import type { DictKey } from '../../../i18n/es';
 import { Sheet, isoDay } from '../interfaz/sheet';
 import { friendlyError } from '../../owner/owner-context';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Summary = {
   by_status: { status: string; n: number; amount: number }[];
@@ -150,11 +151,7 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
           {t('rep.pendingN', { n: pending })}
         </p>
       )}
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>
-      )}
+      <NoticeBox msg={msg} />
 
       {loading ? <p className={ui.muted}>…</p> : list.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('rep.empty')}</p></Card> : (
         <ul className="space-y-3">

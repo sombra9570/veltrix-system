@@ -4,7 +4,7 @@ import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { money, parseAmount } from '../../_nucleo/datos/format';
+import { money, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { friendlyError } from '../owner-context';
 import { EvidenceFields, EvidenceLog, OutForm, addEvidence, emptyEvidence, uploadEvidencePhoto, type Evidence } from './evidence';
@@ -18,6 +18,7 @@ import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { SupplyForm, useFoodOnly } from '../../_rubros/restaurante/supplies';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox, TONE } from '../../_nucleo/interfaz/aviso';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -32,14 +33,7 @@ type Purchase = { id: string; at: string; supplier: string; total: number; doc: 
 type Tab = 'stock' | 'entry' | 'out' | 'transfer' | 'log' | 'moves' | 'suppliers';
 type Line = { product_id: string; qty: string; cost: string };
 
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 /** Número escrito por el usuario, o null si está vacío o no es válido */
-const num = (v: string): number | null => {
-  if (!v || !v.trim()) return null;
-  const n = parseAmount(v);
-  return Number.isNaN(n) ? null : n;
-};
 const emptyLine = (): Line => ({ product_id: '', qty: '', cost: '' });
 
 export default function InventoryPage() {
@@ -62,7 +56,7 @@ export default function InventoryPage() {
   const [supEdit, setSupEdit] = useState<{ id: string | null; name: string; phone: string; email: string; tax_id: string; terms: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState<Purchase | null>(null);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
   const foodOnly = useFoodOnly();
   // Restaurante: Insumos muestra solo los insumos (lo que se compra). Los platos y productos de venta no tienen stock propio:
@@ -94,7 +88,6 @@ export default function InventoryPage() {
   const { accounts, reload: reloadAccounts } = useAccounts(tab === 'suppliers' ? branch?.company_id : undefined);
   const fmt = (n: number) => money(Number(n), data?.currency ?? branch?.currency ?? 'USD', lang);
   const qtyFmt = (n: number) => Number(n).toLocaleString(lang, { maximumFractionDigits: 3 });
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 6000); };
 
   useEffect(() => {
     rpc<MBranch[]>(readOnly ? 'reader_branches' : 'manager_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => {});
@@ -128,7 +121,7 @@ export default function InventoryPage() {
 
   const saveCount = async () => {
     if (!sel) return;
-    const qty = num(count.qty);
+    const qty = parseOptionalAmount(count.qty);
     if (qty === null || qty < 0) return;
     setBusy(true);
     try {
@@ -136,7 +129,7 @@ export default function InventoryPage() {
         if (!count.note.trim()) { flash(false, t('inv.noteRequired')); setBusy(false); return; }
         await rpc('inv_adjust', { p_branch: branchId, p_product: sel.id, p_counted: qty, p_note: count.note.trim() });
       }
-      const min = num(count.min);
+      const min = parseOptionalAmount(count.min);
       if (min !== null && min >= 0 && min !== Number(sel.min)) await rpc('inv_set_min', { p_product: sel.id, p_min: min });
       setSel(null); setMoves(null);
       flash(true, t('inv.saved'));
@@ -145,8 +138,8 @@ export default function InventoryPage() {
     finally { setBusy(false); }
   };
 
-  const entryTotal = lines.reduce((s, l) => s + (num(l.qty) ?? 0) * (num(l.cost) ?? 0), 0);
-  const validLines = lines.filter((l) => l.product_id && (num(l.qty) ?? 0) > 0);
+  const entryTotal = lines.reduce((s, l) => s + (parseOptionalAmount(l.qty) ?? 0) * (parseOptionalAmount(l.cost) ?? 0), 0);
+  const validLines = lines.filter((l) => l.product_id && (parseOptionalAmount(l.qty) ?? 0) > 0);
 
   const saveEntry = async () => {
     if (validLines.length === 0) return;
@@ -156,12 +149,12 @@ export default function InventoryPage() {
       await rpc('inv_receive', {
         p_branch: branchId,
         p_supplier: entry.supplier || null,
-        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: num(l.qty), cost: num(l.cost) ?? 0 })),
+        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: parseOptionalAmount(l.qty), cost: parseOptionalAmount(l.cost) ?? 0 })),
         p_doc_ref: entry.doc.trim() || null,
         p_due_days: entry.supplier && entry.due ? parseInt(entry.due, 10) : null,
       });
       // Constancia de lo recibido (estado + foto opcional); si falla, la entrada igual quedó registrada
-      const names = validLines.map((l) => `${num(l.qty)} × ${allProducts.find((x) => x.id === l.product_id)?.name ?? ''}`).join(', ');
+      const names = validLines.map((l) => `${parseOptionalAmount(l.qty)} × ${allProducts.find((x) => x.id === l.product_id)?.name ?? ''}`).join(', ');
       await addEvidence(branchId, 'in', entryEv, photoPath, `${entry.doc.trim() ? entry.doc.trim() + ' · ' : ''}${names}`.slice(0, 300)).catch(() => undefined);
       setEntryEv(emptyEvidence());
       setLines([emptyLine()]); setEntry({ supplier: '', doc: '', due: '' }); setMoves(null); setPurchases(null);
@@ -209,7 +202,7 @@ export default function InventoryPage() {
       {addSupply && <SupplyForm branchId={branchId} showCost={!!s && s.value != null} onClose={() => setAddSupply(false)}
         onSaved={async () => { flash(true, t('supl.added')); await load(); }} />}
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {branches.length > 1 && (
         <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={ui.input} aria-label={t('pos.branch')}>
@@ -399,7 +392,7 @@ export default function InventoryPage() {
       {/* PROVEEDORES */}
       {tab === 'suppliers' && (
         <div className="space-y-4">
-          {!data?.purchasing && <p className={`rounded-xl border p-3 text-sm ${errBox}`}>{t('inv.needPurchasing')}</p>}
+          {!data?.purchasing && <p className={`rounded-xl border p-3 text-sm ${TONE.error}`}>{t('inv.needPurchasing')}</p>}
           {data?.purchasing && (
             <>
               <div className="flex justify-end">
@@ -490,11 +483,11 @@ export default function InventoryPage() {
               <label className={ui.label}>{t('inv.counted')}</label>
               <input inputMode="decimal" autoFocus value={count.qty} onChange={(e) => setCount({ ...count, qty: e.target.value })} className={ui.input} />
             </div>
-            {num(count.qty) !== null && num(count.qty) !== Number(sel.qty) && (
+            {parseOptionalAmount(count.qty) !== null && parseOptionalAmount(count.qty) !== Number(sel.qty) && (
               <div>
                 <label className={ui.label}>{t('inv.adjustReason')}</label>
                 <input value={count.note} maxLength={200} onChange={(e) => setCount({ ...count, note: e.target.value })} placeholder={t('inv.adjustReasonPh')} className={ui.input} />
-                <p className={`mt-1 text-xs ${ui.muted}`}>{t('inv.adjustDiff', { n: qtyFmt((num(count.qty) ?? 0) - Number(sel.qty)) })}</p>
+                <p className={`mt-1 text-xs ${ui.muted}`}>{t('inv.adjustDiff', { n: qtyFmt((parseOptionalAmount(count.qty) ?? 0) - Number(sel.qty)) })}</p>
               </div>
             )}
             <div>

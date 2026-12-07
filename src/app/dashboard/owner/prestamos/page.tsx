@@ -14,6 +14,7 @@ import { DaysTable, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
 import { IconClose } from '../../../icons';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 // Préstamos en calle: reglas que fija el administrador, aprobaciones pendientes y préstamos de las rutas.
 type Policy = Record<string, number>;
@@ -151,7 +152,7 @@ export default function LoansPage() {
         <h1 className="text-xl font-extrabold sm:text-2xl">💸 {t('nav.loans')}</h1>
         <p className={`text-sm ${ui.muted}`}>{t('loan.subtitle')}</p>
       </div>
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {pending.length > 0 && (
         <Card className="space-y-3">

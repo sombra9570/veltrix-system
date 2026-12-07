@@ -6,7 +6,7 @@ import { Card } from '../../../_nucleo/interfaz/shell';
 import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import type { DictKey } from '../../../../i18n/es';
-import { parseAmount } from '../../../_nucleo/datos/format';
+import { parseAmount, parsePercent } from '../../../_nucleo/datos/format';
 import { ModsPicker, pickedKey, type Picked } from '../mods';
 import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { IconClose } from '../../../../icons';
@@ -66,7 +66,7 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
 
   const total = order.items.reduce((s, i) => s + Number(i.total), 0);
   const tipN = parseAmount(tip || '0');
-  const pct = can('tables.discount') ? Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0)) : 0;
+  const pct = can('tables.discount') ? parsePercent(disc) : 0;
   const net = pct > 0 ? order.items.reduce((s, i) => s + Number(i.qty) * Math.round(Number(i.price) * (1 - pct / 100) * 100) / 100, 0) : total;
 
   // Plato con opciones (término, extras…): primero se eligen

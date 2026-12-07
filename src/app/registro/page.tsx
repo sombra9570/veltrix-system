@@ -16,7 +16,7 @@ import { Sheet } from '../dashboard/_nucleo/interfaz/sheet';
 import { LegalDoc } from '../legal/legal-page';
 import { useQ, type QKey } from './quiz-text';
 import {
-  GROUPS, ACTIVITIES, categoriesFor, primaryGroup, groupsOf, canJoin, modulesFor, hasRestaurant, hasSales, kindFor, UNSURE_LIMIT,
+  GROUPS, ACTIVITIES, categoriesFor, groupsOf, canJoin, modulesFor, hasRestaurant, hasSales, kindFor, UNSURE_LIMIT,
   type Sells, type Tri, type Group, type Specifics,
   STREET, isStreet,
 } from './quiz-logic';

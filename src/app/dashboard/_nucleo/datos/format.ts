@@ -31,6 +31,18 @@ export function parseAmount(v: string): number {
   return Number.isFinite(n) ? n : NaN;
 }
 
+/** Como parseAmount, pero un campo vacío o inválido da null (campo opcional) */
+export function parseOptionalAmount(v: string): number | null {
+  if (!v || !v.trim()) return null;
+  const n = parseAmount(v);
+  return Number.isNaN(n) ? null : n;
+}
+
+/** Porcentaje de descuento escrito por el usuario: entre 0 y 99; vacío o inválido es 0 */
+export function parsePercent(v: string): number {
+  return Math.min(99, Math.max(0, parseAmount(v) || 0));
+}
+
 /** Enlace de WhatsApp para un teléfono. Sin código de país: los celulares de 8 dígitos (6x/7x) se toman como Bolivia (+591). */
 export function whatsappLink(phone: string): string {
   const raw = phone.trim();

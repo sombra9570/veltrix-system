@@ -8,6 +8,7 @@ import { compressImage } from '../datos/image';
 import { PhotoPicker, photoErrorKey } from '../interfaz/photo-picker';
 import { Card } from '../interfaz/shell';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 // Carpeta privada "sale-files": <org>/<sucursal>/<tipo>/<archivo>  (migración 057)
 const BUCKET = 'sale-files';
@@ -85,7 +86,7 @@ export function PayQrSetup({ branchId }: { branchId: string }) {
         <label className={ui.label}>{t('qr.note')}</label>
         <input value={note} maxLength={160} onChange={(e) => setNote(e.target.value)} placeholder={t('qr.notePh')} className={ui.input} />
       </div>
-      {msg && <p className={`text-sm font-semibold ${msg.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} variant="text" />
       <div className="flex gap-2">
         {info.path && <button type="button" disabled={busy} onClick={() => save(true)} className={`${ui.btnGhost} flex-1`}>{t('qr.remove')}</button>}
         <button type="button" disabled={busy || (!photo && !info.path)} onClick={() => save(false)} className={`${ui.btnPrimary} flex-1`}>{busy ? t('common.wait') : t('prod.save')}</button>

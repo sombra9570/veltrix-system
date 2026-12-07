@@ -6,7 +6,7 @@ import { ui } from '../../../../site-header';
 import { useSync } from '../../datos/sync';
 import { useLive } from '../../datos/live';
 import { useT } from '../../../../i18n';
-import { money } from '../../datos/format';
+import { money, parseAmount, parsePercent } from '../../datos/format';
 import { useOrgCredit } from '../../organizacion/org-credit';
 import { ModsPicker, pickedKey, type Picked } from '../../../_rubros/restaurante/mods';
 import { useVeltrixAuth } from '../../../../auth-system';
@@ -20,10 +20,11 @@ import { useOrgServices } from '../../organizacion/org-services';
 import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
-import { addDays, errBox, lkey, lprice, okBox, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product } from './tipos';
+import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
 import { CartLines, CreditForm, OpenShiftHere, PayHere, ServeKind } from './pedido';
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
+import { NoticeBox } from '../../interfaz/aviso';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -48,7 +49,7 @@ export function PosScreen() {
   const [cart, setCart] = useState<Line[]>([]);
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   const [sheet, setSheet] = useState(false);   // pedido abierto en celular
   const { session } = useVeltrixAuth();
   const userId = session?.userId ?? '';
@@ -118,10 +119,6 @@ export function PosScreen() {
       .catch(() => {});
   }, [branchId]);
 
-  const flash = (ok: boolean, text: string) => {
-    setMsg({ ok, text });
-    setTimeout(() => setMsg(null), 6000);
-  };
 
   // Caja propia: si tiene un turno abierto cobra aquí mismo; si no, puede abrirlo aquí sin ir a "Mi caja"
   const [registers, setRegisters] = useState<{ id: string; name: string; busy: boolean }[]>([]);
@@ -136,7 +133,7 @@ export function PosScreen() {
   const freeRegisters = registers.filter((x) => !x.busy);
   const openShiftHere = async () => {
     const reg = openReg || freeRegisters[0]?.id;
-    const amount = parseFloat((openCash || '0').replace(',', '.'));
+    const amount = parseAmount(openCash || '0');
     if (!reg || Number.isNaN(amount) || amount < 0) return flash(false, t('cash.invalidAmount'));
     setBusy(true);
     try { await rpc('open_shift', { p_register: reg, p_opening_cash: amount }); setOpenCash(''); loadShift(); flash(true, t('pos.shiftOpened')); }
@@ -232,7 +229,7 @@ export function PosScreen() {
   };
 
   const gross = cart.reduce((s, l) => s + l.qty * lprice(l), 0);
-  const pct = mode === 'cash' ? Math.min(99, Math.max(0, parseFloat(disc.replace(',', '.')) || 0)) : 0;
+  const pct = mode === 'cash' ? parsePercent(disc) : 0;
   const total = pct > 0 ? cart.reduce((s, l) => s + l.qty * Math.round(lprice(l) * (1 - pct / 100) * 100) / 100, 0) : gross;
   const units = cart.reduce((s, l) => s + l.qty, 0);
   const nInst = Math.max(1, Math.min(120, parseInt(count, 10) || 1));
@@ -409,7 +406,7 @@ export function PosScreen() {
         )}
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {ready.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <span className="text-sm font-bold text-emerald-800 dark:text-emerald-300">🔔 {t('pos.readyTitle')}</span>

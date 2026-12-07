@@ -19,6 +19,7 @@ import { ActividadPanel } from './actividad-panel';
 import { ConocimientoPanel } from './conocimiento-panel';
 import { IconClose } from '../../icons';
 import { ThemeToggle } from '../../theme';
+import { parseAmount } from '../_nucleo/datos/format';
 
 // Lo que devuelve la función platform_metrics() de la base de datos
 type Stage = 'trial' | 'paying' | 'grace' | 'suspended';
@@ -133,7 +134,7 @@ export default function GlobalCoreAdminPage() {
         await rpc('admin_set_pilot', { p_org: pForm.org, p_days: parseInt(pForm.a, 10), p_discount_pct: parseInt(pForm.b || '0', 10), p_founder_months: parseInt(pForm.c || '0', 10) });
         setPMsg('✅ Piloto activado.');
       } else {
-        const until = await rpc<string>('admin_record_payment', { p_org: pForm.org, p_amount: parseFloat(pForm.a.replace(',', '.')), p_months: parseInt(pForm.b || '1', 10), p_ref: pForm.c || null });
+        const until = await rpc<string>('admin_record_payment', { p_org: pForm.org, p_amount: parseAmount(pForm.a), p_months: parseInt(pForm.b || '1', 10), p_ref: pForm.c || null });
         setPMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`);
       }
       setPForm(null);

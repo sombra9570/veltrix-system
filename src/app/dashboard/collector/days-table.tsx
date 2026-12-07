@@ -1,5 +1,4 @@
 'use client';
-import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 
 export type DayRow = { day: string; cash: number; digital: number; payments: number; lent: number; expenses: number; cut_at: string | null };

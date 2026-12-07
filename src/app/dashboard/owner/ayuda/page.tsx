@@ -8,6 +8,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; updated_at: string; last: string | null };
 type Thread = { ticket: { id: string; subject: string; status: Ticket['status'] }; messages: { id: string; kind: 'customer' | 'staff'; body: string; at: string; by: string | null }[] };
@@ -54,11 +55,7 @@ export default function HelpPage() {
         </div>
         <button type="button" className={ui.btnPrimary} onClick={() => { setMsg(null); setForm({ subject: '', body: '' }); }}>+ {t('help.new')}</button>
       </div>
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>
-      )}
+      <NoticeBox msg={msg} />
       {list.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('help.empty')}</p></Card> : (
         <ul className="space-y-3">
           {list.map((tk) => (

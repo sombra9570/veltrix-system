@@ -11,6 +11,7 @@ import { PhotoPicker } from '../../_nucleo/interfaz/photo-picker';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { grossUp } from '../../../../lib/tax';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; method?: string };
@@ -112,7 +113,7 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { o
           <PhotoPicker value={file} onChange={setFile} />
         </div>
       </div>
-      {msg && <p className={`text-sm font-semibold ${msg.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} variant="text" />
       <button type="button" disabled={busy} onClick={send} className={ui.btnPrimary}>{busy ? '…' : `📤 ${t('tp.send')}`}</button>
 
       {proofs.length > 0 && (

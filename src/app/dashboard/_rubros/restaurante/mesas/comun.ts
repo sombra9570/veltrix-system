@@ -16,8 +16,6 @@ export type Order = { id: string; status: string; guests: number | null; currenc
 export type Product = { id: string; name: string; price: number; type: string; stock: number | null; sku: string; sold_out?: boolean; left?: number | null; mods?: Mod[] };
 export type Line = { product: Product; qty: number; notes: string; opts?: Picked | null };
 
-export const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-export const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 export const statusPill: Record<string, string> = {
   pending: 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300',
   preparing: 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300',

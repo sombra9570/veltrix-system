@@ -8,6 +8,7 @@ import { useT } from '../../../i18n';
 import { moneyWhole } from '../../_nucleo/datos/format';
 import { friendlyError, useOwner } from '../owner-context';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Route = { id: string; name: string; collector_id: string | null; collector: string | null; active: boolean; customers: number };
@@ -17,8 +18,6 @@ type Admin = {
   customers: { id: string; name: string; address: string | null; route_id: string | null; balance: number }[];
 };
 
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 export default function RoutesPage() {
   const { t, lang } = useT();
@@ -30,7 +29,7 @@ export default function RoutesPage() {
   const [form, setForm] = useState<{ id: string | null; name: string; collector: string } | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<'all' | 'none' | string>('all');
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => {});
@@ -42,7 +41,6 @@ export default function RoutesPage() {
   }, [branchId]);
   useEffect(() => { load(); }, [load]);
 
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   const currency = branches.find((b) => b.id === branchId)?.currency ?? 'USD';
 
   const saveRoute = async (e: React.FormEvent) => {
@@ -89,7 +87,7 @@ export default function RoutesPage() {
         </div>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       <Link href="/dashboard/owner/prestamos" className="block rounded-xl border border-slate-200 p-3 text-sm font-bold text-blue-600 hover:bg-slate-50 dark:border-slate-800 dark:text-blue-400 dark:hover:bg-slate-800/50">💸 {t('rt.rules')} →</Link>
 

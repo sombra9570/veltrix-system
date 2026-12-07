@@ -11,6 +11,7 @@ import { Sheet } from '../../_nucleo/interfaz/sheet';
 import type { DictKey } from '../../../i18n/es';
 import { suggestedRoles } from '../../../business-catalog';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery'] as const;
 // Roles que solo tienen sentido si el módulo de su rubro está activo
@@ -39,7 +40,6 @@ export default function TeamPage() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [devs, setDevs] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState(true);
   // Primera carga completa: hasta entonces se muestran huecos del mismo tamaño (al recargar después de guardar, la lista se queda)
   const [ready, setReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -74,7 +74,6 @@ export default function TeamPage() {
 
   const load = useCallback(async () => {
     if (!orgId) return;
-    setLoading(true);
     const [b, m] = await Promise.all([
       supabase.from('branches').select('id, name, company_id').eq('org_id', orgId).is('deleted_at', null).order('created_at'),
       supabase.from('memberships').select('id, user_id, role, branch_id, is_active, custom_role_id').eq('org_id', orgId).is('deleted_at', null).neq('role', 'owner'),
@@ -114,7 +113,7 @@ export default function TeamPage() {
     setBranches(bs);
     setRows([...byUser.values()].sort((a, b2) => Number(b2.active) - Number(a.active) || a.name.localeCompare(b2.name)));
     setForm((f) => ({ ...f, branchId: f.branchId || bs[0]?.id || '' }));
-    setLoading(false); setReady(true);
+    setReady(true);
   }, [orgId]);
 
   useEffect(() => { load(); }, [load]);
@@ -321,13 +320,7 @@ export default function TeamPage() {
 
       {roleLimit && <RoleLimitNotice role={roleLimit.role} max={roleLimit.max} active={roleLimit.used ?? teamRoles} plan={overview?.org.plan_name ?? ''} onClose={() => setRoleLimit(null)} />}
 
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>
-          {msg.ok ? '✅' : '⚠️'} {msg.text}
-        </p>
-      )}
+      <NoticeBox msg={msg} icon />
 
       {showForm && (
         <Card>

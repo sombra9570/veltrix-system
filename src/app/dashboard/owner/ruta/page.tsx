@@ -22,6 +22,7 @@ import { useBackButton } from '../../_nucleo/datos/use-back';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
@@ -150,8 +151,6 @@ function RouteScreen() {
   if (route === undefined) return <Loading />;
   if (route === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('rt.notFound')}</p></Card>;
 
-  const box = (ok: boolean) => ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-    : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
   const today = new Date().toISOString().slice(0, 10);
   // Días de retraso de la cuota impaga más antigua del cliente
   const lateDays = (c: Cust) => Math.max(0, ...c.credits.flatMap((k) => (k.i ?? []).filter(([, , amount, paid]) => Number(amount) - Number(paid) > 0.004)
@@ -197,7 +196,7 @@ function RouteScreen() {
 
   return (
     <div className="space-y-4">
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${box(msg.ok)}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {screen === 'home' && (
         <TileGrid>

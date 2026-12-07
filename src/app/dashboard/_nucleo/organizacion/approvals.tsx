@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import { money } from '../datos/format';
 import { useLive } from '../datos/live';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Req = { id: string; kind: string; amount: number | null; reason: string; at: string; by: string | null; branch: string; currency: string | null; notes: string | null };
 
@@ -40,7 +41,7 @@ export function ApprovalsTray() {
   return (
     <Card className="space-y-3 border-amber-300 dark:border-amber-500/40">
       <h2 className="font-bold">✅ {t('appr.title')} {rows.length > 0 && <span className="ms-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{rows.length}</span>}</h2>
-      {msg && <p className={`text-sm font-semibold ${msg.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} variant="text" />
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {rows.map((r) => (
           <li key={r.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">

@@ -7,6 +7,7 @@ import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 /** Grupo de opciones de un producto (Término, Tamaño, Extras…) */
 export type ModOption = { id: string; name: string; price: number };
@@ -150,7 +151,7 @@ export function ModsManager({ companyId, products, currency, onClose }: {
     <Sheet onClose={onClose} label={t('pos.close')}>
       <h2 className="text-lg font-extrabold">🧩 {t('mods.title')}</h2>
       <p className={`text-sm ${ui.muted}`}>{t('mods.hint')}</p>
-      {msg && <p className={`mt-3 rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} className="mt-3" />
 
       {!draft ? (
         <div className="mt-4 space-y-2">

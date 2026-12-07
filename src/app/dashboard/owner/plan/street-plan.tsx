@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { usePlanMoney } from '../../../plan-money';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number; pending_extra: number | null };
 
@@ -59,7 +60,7 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
           <button type="button" disabled={busy} onClick={send} className={ui.btnPrimary}>{busy ? '…' : t('street.mine.send')}</button>
         </div>
       )}
-      {msg && <p className={`text-sm font-semibold ${msg.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} variant="text" />
     </Card>
   );
 }

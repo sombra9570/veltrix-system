@@ -18,6 +18,7 @@ import { useLive } from '../../_nucleo/datos/live';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Flash = (ok: boolean, text: string) => void;
 type Req = {
@@ -338,11 +339,10 @@ export function DeliveryScreen() {
   const { t } = useT();
   const [branches, setBranches] = useState<Br[] | null>(null);
   const [branchId, setBranchId] = useState('');
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   useEffect(() => {
     rpc<Br[]>('delivery_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
-  const flash: Flash = (ok, text) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   const br = branches?.find((b) => b.id === branchId);
   if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
@@ -354,7 +354,7 @@ export function DeliveryScreen() {
           {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
         </select>
       )}
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-red-300 bg-red-50 text-red-700'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       <DeliveryBoard branchId={branchId} currency={br?.currency ?? 'USD'} flash={flash} showEmpty driver />
       <CourierBoard branchId={branchId} orgId={br?.org_id ?? ''} currency={br?.currency ?? 'USD'} flash={flash} />
       <DriverReport branchId={branchId} currency={br?.currency ?? 'USD'} />
@@ -409,12 +409,11 @@ export function CashReceive({ branchId, currency, flash, onChanged }: { branchId
 export function RestaurantInbox() {
   const { t } = useT();
   const [branches, setBranches] = useState<Br[]>([]);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   useEffect(() => { rpc<Br[]>('delivery_branches').then((b) => setBranches(b ?? [])).catch(() => setBranches([])); }, []);
-  const flash: Flash = (ok, text) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   return (
     <div className="space-y-3">
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-red-300 bg-red-50 text-red-700'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {branches.map((b) => (
         <div key={b.id} className="space-y-3" aria-label={`${t('dl.board')} ${b.name}`}>
           <QrRequests branchId={b.id} currency={b.currency} onChanged={() => {}} flash={flash} />
@@ -585,11 +584,10 @@ export function DeliveryPanel() {
   const { t } = useT();
   const [branches, setBranches] = useState<PBr[] | null>(null);
   const [branchId, setBranchId] = useState('');
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   useEffect(() => {
     rpc<PBr[]>('my_delivery_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
-  const flash: Flash = (ok, text) => { setMsg({ ok, text }); if (!ok) setTimeout(() => setMsg(null), 6000); };
   const br = branches?.find((b) => b.id === branchId);
   if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('dl.panelNone')}</p></Card>;
@@ -605,7 +603,7 @@ export function DeliveryPanel() {
           {branches.map((b) => <option key={b.id} value={b.id}>{b.company} · {b.name}</option>)}
         </select>
       )}
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {br && (
         <div key={br.id} className="space-y-4">
           {br.can.accept && <DeliveryRequests branchId={br.id} currency={cur} flash={flash} />}

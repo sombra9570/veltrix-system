@@ -4,6 +4,7 @@ import { useT } from '../../../../i18n';
 import type { DictKey } from '../../../../i18n/es';
 import { QrPayBox, type useShiftQr } from '../sale-files';
 import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod } from './tipos';
+import { parseAmount } from '../../datos/format';
 
 /** Piezas del pedido del punto de venta. Solo muestran y avisan: las decisiones las toma PosScreen. */
 
@@ -139,7 +140,7 @@ export function PayHere({ methods, method, onMethod, qr, proof, onProof, receive
       {method === 'cash' && (
         <div className="grid grid-cols-2 items-center gap-2">
           <input inputMode="decimal" value={received} onChange={(e) => onReceived(e.target.value)} placeholder={t('cash.received')} aria-label={t('cash.received')} className={`${ui.input} !py-2`} />
-          <p className="text-end text-sm">{t('cash.change')}: <b className="text-base text-emerald-600 dark:text-emerald-400">{fmt(Math.max(0, (parseFloat(received.replace(',', '.')) || 0) - total))}</b></p>
+          <p className="text-end text-sm">{t('cash.change')}: <b className="text-base text-emerald-600 dark:text-emerald-400">{fmt(Math.max(0, (parseAmount(received) || 0) - total))}</b></p>
         </div>
       )}
       <button type="button" disabled={disabled} onClick={onCharge} className={`${ui.btnPrimary} w-full !bg-emerald-600 py-3 text-base`}>

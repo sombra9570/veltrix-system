@@ -18,6 +18,7 @@ import { RecipeEditor } from './recipe-editor';
 import { useOrgServices } from '../../_nucleo/organizacion/org-services';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { BUSINESS_CATEGORIES } from '../../../business-catalog';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -31,8 +32,6 @@ type Row = { kind: 'p'; p: Product } | { kind: 'm'; model: string; items: Produc
 type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string };
 
 const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '' };
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 export default function ProductsPage() {
   const { t, lang } = useT();
@@ -64,7 +63,7 @@ export default function ProductsPage() {
   const [photoKey, setPhotoKey] = useState('n0'); // vacía la foto al crear otro
   const nameRef = useRef<HTMLInputElement>(null);
   const canPhoto = useCanPhoto(companyId);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   // Categorías: se crean aquí y ordenan los productos en el Punto de venta
   const [cats, setCats] = useState<Cat[]>([]);
   const [catSel, setCatSel] = useState<string>(''); // '' = todas · 'none' = sin categoría
@@ -94,10 +93,6 @@ export default function ProductsPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const flash = (ok: boolean, text: string) => {
-    setMsg({ ok, text });
-    setTimeout(() => setMsg(null), 5000);
-  };
 
   const company = companies.find((c) => c.id === companyId);
 
@@ -204,7 +199,7 @@ export default function ProductsPage() {
         </div>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {recipeOf && company && (
         <RecipeEditor product={{ id: recipeOf.id, name: recipeOf.name, price: Number(recipeOf.price) }}

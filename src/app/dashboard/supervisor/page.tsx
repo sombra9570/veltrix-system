@@ -18,6 +18,7 @@ import { useBoard, type SRoute, type SBranch } from './board';
 import { IconClose } from '../../icons';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
+import { NoticeBox } from '../_nucleo/interfaz/aviso';
 
 // Panel del supervisor: cajas de ruta de sus sucursales, cobrado y prestado por día,
 // cierre de caja e inversión según los permisos que le dio el administrador.
@@ -32,8 +33,7 @@ function BranchBoard() {
     const first = ROLE_NAV.supervisor.find((n) => n.href !== '/dashboard/supervisor' && navHas(modules, n.module));
     if (first) router.replace(first.href);
   }, [noRoutes, modules, router]);
-  const [msg, setMsg] = useNotice();
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 6000); };
+  const [msg, , flash] = useNotice();
 
   if (noRoutes) return <Loading />;
   if (!board) return error ? <Card><p className={`text-sm ${ui.muted}`}>{error}</p></Card> : <Loading />;
@@ -47,7 +47,7 @@ function BranchBoard() {
       </div>
       <StoreOrdersBanner />
       <ApprovalsTray />
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       {pending > 0 && (
         <a href="/dashboard/supervisor/prestamos" className="block rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           ⏳ {t('loan.toApprove', { n: pending })} →

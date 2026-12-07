@@ -8,6 +8,7 @@ import { compressImage, extFor } from '../datos/image';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
 import { BrandingCard } from './branding';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Me = { name: string | null; phone: string | null; email: string | null; pay_qr: string | null; pay_qr_note: string | null; org_id: string | null; branch_id: string | null };
 
@@ -63,7 +64,7 @@ export function StaffSettings() {
     <div className="mx-auto max-w-xl space-y-4">
       <h1 className="text-xl font-extrabold">⚙️ {t('nav.settings')}</h1>
       {canBrand && me.org_id && <BrandingCard orgId={me.org_id} />}
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       <Card className="space-y-3">
         <p className="font-bold">👤 {t('ss.title')}</p>
         <label className="block text-xs font-semibold">{t('ss.name')}<input value={name} onChange={(e) => setName(e.target.value)} className={`${ui.input} mt-1`} /></label>

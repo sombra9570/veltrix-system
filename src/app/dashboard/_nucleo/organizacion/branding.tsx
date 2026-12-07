@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { rpc, supabase } from '../../../../lib/supabase';
 import { prepareLogo, LOGO_ACCEPT } from '../datos/image';
 import { useT } from '../../../i18n';
-import { ui } from '../../../site-header';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Branding = { name: string; logo: string | null; logo_dark: string | null };
 const EVT = 'vx-branding';
@@ -140,7 +140,7 @@ export function BrandingCard({ orgId }: { orgId: string }) {
       </label>
       <button type="button" disabled={busy || !name.trim() || name.trim() === b?.name} onClick={saveName}
         className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer">{t('brand.save')}</button>
-      {msg && <p className={`mt-2 text-xs ${msg.ok ? 'text-emerald-600' : 'text-red-600'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} variant="text" className="mt-2 !text-xs !font-normal" />
     </div>
   );
 }

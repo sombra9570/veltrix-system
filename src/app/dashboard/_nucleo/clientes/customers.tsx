@@ -15,6 +15,7 @@ import { useVeltrixAuth } from '../../../auth-system';
 import { IconClose } from '../../../icons';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Row = {
@@ -46,8 +47,6 @@ type Form = {
 
 const blank: Form = { id: null, name: '', tax_id: '', phone: '', address: '', limit: '0', notes: '', doc: null, photo: null, consent: false };
 const BUCKET = 'customer-files';
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 const pill = 'rounded-full px-2.5 py-0.5 text-[11px] font-bold';
 
 function custError(msg: string, t: (k: DictKey) => string) {
@@ -74,7 +73,7 @@ export function CustomersScreen() {
   const [approvals, setApprovals] = useState<Approvals | null>(null);
   const [docUrl, setDocUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
 
   useEffect(() => {
     rpc<Branch[]>(readOnly ? 'reader_branches' : 'seller_branches')
@@ -102,10 +101,6 @@ export function CustomersScreen() {
     return () => clearTimeout(id);
   }, [load]);
 
-  const flash = (ok: boolean, text: string) => {
-    setMsg({ ok, text });
-    setTimeout(() => setMsg(null), 6000);
-  };
 
   const open = async (id: string) => {
     setDocUrl(null);
@@ -201,7 +196,7 @@ export function CustomersScreen() {
         </div>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {/* Aprobaciones pendientes (solo dueño / supervisor las recibe) */}
       {pendingCount > 0 && (

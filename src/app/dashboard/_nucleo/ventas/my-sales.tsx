@@ -10,6 +10,7 @@ import { ReceiptButtons } from './receipt-buttons';
 import { Loading } from '../interfaz/fit';
 import { PosTabs } from './pos-tabs';
 import { useNotice } from '../datos/notice';
+import { NoticeBox } from '../interfaz/aviso';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Sale = { id: string; at: string; status: string; total: number; currency: string; items: number; condition: string; customer: string | null; paid: boolean };
@@ -69,7 +70,7 @@ export function MySalesScreen() {
   return (
     <div className="space-y-5">
       <PosTabs />
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
       <div>
         <h1 className="text-xl font-extrabold sm:text-2xl">🧾 {t('ms.title')}</h1>
         <p className={`text-sm ${ui.muted}`}>{t('ms.subtitle')}</p>

@@ -27,8 +27,8 @@ export async function payQrUrl(path: string, seconds = 3 * 86400): Promise<strin
  *  - reportes de todas las liquidaciones,
  *  - preferencias del teléfono.
  */
-export function SettingsScreen({ routeId, orgId, branchId, ownQr, canLoan, saleLabel = false, onLoan, onQrChanged, perms, payQr, payQrNote, geoOn, onGeo, fmt, online, onNoticesRead }: {
-  routeId: string; orgId: string; branchId: string; ownQr: boolean; canLoan: boolean; saleLabel?: boolean; onLoan: () => void; onQrChanged: () => void | Promise<void>; perms: [DictKey, boolean][]; payQr: string | null; payQrNote: string | null;
+export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, perms, payQr, payQrNote, geoOn, onGeo, fmt, online, onNoticesRead }: {
+  routeId: string; orgId: string; branchId: string; ownQr: boolean; onQrChanged: () => void | Promise<void>; perms: [DictKey, boolean][]; payQr: string | null; payQrNote: string | null;
   geoOn: boolean; onGeo: (v: boolean) => void; fmt: (n: number) => string; online: boolean; onNoticesRead: () => void;
 }) {
   const { t, lang } = useT();

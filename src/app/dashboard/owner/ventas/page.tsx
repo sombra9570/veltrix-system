@@ -13,6 +13,7 @@ import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type Row = {
   id: string; at: string; status: 'confirmed' | 'cancelled'; condition: 'cash' | 'credit';
@@ -35,8 +36,6 @@ type Detail = {
 };
 type Period = 'today' | 'week' | 'month' | 'custom';
 
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 
 function range(p: Period): [string, string] {
   const now = new Date();
@@ -133,7 +132,7 @@ export default function SalesPage() {
         <p className={`text-sm ${ui.muted}`}>{t(branches.length > 1 ? 'sales.subtitle' : 'sales.subtitleOne')}</p>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`} onClick={() => setMsg(null)}>{msg.text}</p>}
+      <NoticeBox msg={msg} onClick={() => setMsg(null)} />
 
       <div className="space-y-3">
         {branches.length > 1 && (

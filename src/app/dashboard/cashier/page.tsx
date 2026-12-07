@@ -19,6 +19,7 @@ import { useOrgServices } from '../_nucleo/organizacion/org-services';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { useRestaurant } from '../_rubros/restaurante/supplies';
 import { useNotice } from '../_nucleo/datos/notice';
+import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
 type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
@@ -53,8 +54,6 @@ const TABS: { id: Tab; icon: string; label: DictKey }[] = [
 const METHODS: Method[] = ['cash', 'qr_transfer', 'card'];
 const MOV_TYPES: MovType[] = ['expense', 'withdrawal', 'deposit', 'change_fund'];
 
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 /** Mensajes de la base → texto claro en el idioma del usuario */
 /** Formas de cobro: en restaurante, Tarjeta solo si el negocio la habilitó (Servicios del restaurante) */
@@ -79,7 +78,7 @@ export default function CashierPage() {
   const [queue, setQueue] = useState<QueueRow[]>([]);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [tab, setTab] = useState<Tab>('queue');
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -117,10 +116,6 @@ export default function CashierPage() {
   const [revReason, setRevReason] = useState('');
   const [sent, setSent] = useState<string[]>([]);
 
-  const flash = (ok: boolean, text: string) => {
-    setMsg({ ok, text });
-    setTimeout(() => setMsg(null), 5000);
-  };
 
   if (!home) return <Loading />;
 
@@ -154,9 +149,7 @@ export default function CashierPage() {
   return (
     <div className="space-y-5">
       <PosTabs />
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>
-      )}
+      <NoticeBox msg={msg} />
 
       <RestaurantInbox />
 
@@ -303,7 +296,7 @@ function OpenShift({ home, busy, setBusy, onDone, flash }: Common & { home: Home
   return (
     <div className="mx-auto w-full max-w-lg space-y-4">
       {lc && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${lc.status === 'closed_ok' ? okBox : errBox}`}>
+        <p className={`rounded-xl border p-3 text-sm font-semibold ${lc.status === 'closed_ok' ? TONE.ok : TONE.error}`}>
           {lc.status === 'closed_ok'
             ? t('cash.lastClosedOk')
             : t('cash.lastClosedDiff', { amount: money(Number(lc.difference), lc.currency, lang) })}

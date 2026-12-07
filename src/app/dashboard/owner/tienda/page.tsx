@@ -25,9 +25,8 @@ import { MealWindowsCard, PortionsSheet, portionsLabel, usePortions } from './po
 import { BgEditor, CategoryProducts, HeadingsCard, HeadingPicker, useStoreHeadings } from './headings-admin';
 import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 const BUCKET = 'store-images';
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
 
 function storeError(msg: string, t: (k: DictKey) => string) {
   if (msg.includes('PHOTO_HEIC')) return t('photo.heic');
@@ -52,7 +51,7 @@ export default function StoreAdminPage() {
   const [data, setData] = useState<Admin | null>(null);
   const [form, setForm] = useState<Store | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, , flash] = useNotice();
   const [origin, setOrigin] = useState('');
   const [editing, setEditing] = useState(false);
   // La tienda se maneja en dos partes: Ajustes (datos, colores, secciones de la carta, horarios) y Productos
@@ -86,7 +85,6 @@ export default function StoreAdminPage() {
   }, [companyId]);
   useEffect(() => { load(); }, [load]);
 
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
   const fmt = (n: number) => money(Number(n), data?.currency ?? 'USD', lang);
   const link = form ? `${origin}/tienda/${form.slug}` : '';
 
@@ -252,7 +250,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
         )}
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {pm.orders && <div id="pedidos-tienda" className="scroll-mt-24"><StoreOrders companyId={companyId} currency={data.currency} flash={flash} /></div>}
 

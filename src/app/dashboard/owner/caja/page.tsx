@@ -12,6 +12,7 @@ import { friendlyError, useOwnerOptional } from '../owner-context';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 type OpenShift = { id: string; cashier: string | null; opened_at: string; opening: number; expected: number; cash_in: number; digital_in: number; count: number };
 type Register = { id: string; name: string; active: boolean; shift: OpenShift | null };
@@ -26,8 +27,6 @@ type Shift = {
   settlements: { at: string; collector: string | null; expected: number; declared: number; difference: number }[];
 };
 
-const errBox = 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400';
-const okBox = 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
 
 export default function CashPage() {
   const { t, lang } = useT();
@@ -39,7 +38,7 @@ export default function CashPage() {
   const [shift, setShift] = useState<Shift | null>(null);
   const [edit, setEdit] = useState<{ id: string | null; name: string; active: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useNotice();
+  const [msg, setMsg, flash] = useNotice();
 
   useEffect(() => {
     rpc<BranchOpt[]>('seller_branches').then((b) => {
@@ -59,7 +58,6 @@ export default function CashPage() {
 
   const fmt = (n: number) => money(Number(n), data?.currency ?? 'USD', lang);
   const when = (iso: string) => `${new Date(iso).toLocaleDateString(lang, { day: '2-digit', month: 'short' })} ${shortTime(iso, lang)}`;
-  const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 5000); };
 
   const openShift = async (id: string) => {
     try { setShift(await rpc<Shift>('shift_detail', { p_shift: id })); }
@@ -108,7 +106,7 @@ export default function CashPage() {
         <button type="button" onClick={() => setEdit({ id: null, name: '', active: true })} className={`${ui.btnPrimary} max-sm:w-full`}>+ {t('register.add')}</button>
       </div>
 
-      {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
+      <NoticeBox msg={msg} />
 
       {branches.length > 1 && (
         <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={ui.input} aria-label={t('pos.branch')}>

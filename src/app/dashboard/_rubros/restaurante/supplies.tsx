@@ -5,11 +5,12 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { money, parseAmount } from '../../_nucleo/datos/format';
+import { money, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { friendlyError } from '../../owner/owner-context';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 
 // Insumos del restaurante: lo que se usa para preparar los platos.
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
@@ -19,11 +20,6 @@ type SData = { currency: string; can: { create: boolean; receive: boolean; waste
 
 export const SUPPLY_UNITS = ['kg', 'g', 'L', 'ml', 'unid'];
 
-const num = (v: string): number | null => {
-  if (!v || !v.trim()) return null;
-  const n = parseAmount(v);
-  return Number.isNaN(n) ? null : n;
-};
 
 function supplyError(m: string, t: (k: DictKey) => string) {
   if (m.includes('SUPPLY_EXISTS')) return t('supl.exists');
@@ -64,7 +60,7 @@ export function SupplyForm({ branchId, showCost, onClose, onSaved }: {
   const [err, setErr] = useState('');
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cost = num(f.cost); const min = num(f.min);
+    const cost = parseOptionalAmount(f.cost); const min = parseOptionalAmount(f.min);
     if ((f.cost && cost === null) || (f.min && min === null) || (cost ?? 0) < 0 || (min ?? 0) < 0) return setErr(t('cash.invalidAmount'));
     setBusy(true); setErr('');
     try {
@@ -145,7 +141,7 @@ export function SuppliesScreen() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!act) return;
-    const qty = num(form.qty); const cost = num(form.cost);
+    const qty = parseOptionalAmount(form.qty); const cost = parseOptionalAmount(form.cost);
     if (qty === null || qty <= 0 || (form.cost && (cost === null || cost < 0))) return setMsg({ ok: false, text: t('cash.invalidAmount') });
     setBusy(true); setMsg(null);
     try {
@@ -175,11 +171,7 @@ export function SuppliesScreen() {
           {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
       )}
-      {msg && (
-        <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-          : 'border-red-300 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400'}`}>{msg.ok ? '✅' : '⚠️'} {msg.text}</p>
-      )}
+      <NoticeBox msg={msg} icon />
       <Card>
         {!data ? <Loading list /> : data.items.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('supl.empty')}</p> : (
           <div className="space-y-3">
