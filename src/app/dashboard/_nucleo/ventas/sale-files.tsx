@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLoadOnOpen } from '../datos/sync';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
@@ -54,7 +55,7 @@ export function PayQrSetup({ branchId }: { branchId: string }) {
     try { const i = await rpc<QrInfo>('pay_qr_info', { p_branch: branchId, p_shift: null }); setInfo(i); setNote(i.note ?? ''); }
     catch { setInfo(null); }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const save = async (remove = false) => {
     if (!info) return;
@@ -179,7 +180,7 @@ export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolea
   const load = useCallback(async () => {
     try { setData(await rpc<WoFiles>('wo_files', { p_wo: woId })); } catch { setData(null); }
   }, [woId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   const urls = useSignedUrls((data?.files ?? []).map((f) => f.path));
   const photos = (data?.files ?? []).filter((f) => f.kind === 'photo');
   const sig = (data?.files ?? []).find((f) => f.kind === 'signature');

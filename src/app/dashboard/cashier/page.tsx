@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { Card } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
-import { useSync } from '../_nucleo/datos/sync';
+import { useSync, useLoadOnOpen } from '../_nucleo/datos/sync';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { money, shortTime, parseAmount } from '../_nucleo/datos/format';
@@ -96,7 +96,7 @@ export default function CashierPage() {
     } catch { /* sin conexión: se reintenta en el próximo ciclo */ }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load);
 
   // Pestañas que no aplican al negocio se ocultan (cuotas y rendiciones son de crédito y cobradores)

@@ -41,7 +41,7 @@ if (typeof window !== 'undefined') {
 /** Registra un cargador. No lo ejecuta al montar (eso lo hace la pantalla); sí ~5 veces al día y al sincronizar. */
 export function useSync(load: Loader, every: number = 0) {
   const ref = useRef<Loader>(load);
-  ref.current = load;
+  useEffect(() => { ref.current = load; });
   useEffect(() => {
     const id = ++seq;
     loaders.set(id, ref);
@@ -58,6 +58,12 @@ export function useSync(load: Loader, every: number = 0) {
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(iv); document.removeEventListener('visibilitychange', tick); };
   }, [every]);
+}
+
+/** Carga los datos de la pantalla al abrirla (y de nuevo si cambia lo que el cargador usa, p. ej. la sucursal).
+ *  Es la única forma de "cargar al abrir"; ↻ y el reloj los maneja `useSync`. */
+export function useLoadOnOpen(load: Loader) {
+  useEffect(() => { load(); }, [load]);
 }
 
 /** Botón ↻ con estado de conexión y hora de la última sincronización */

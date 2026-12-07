@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
-import { useSync } from '../../_nucleo/datos/sync';
+import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useT } from '../../../i18n';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { Sheet, BranchOpt } from '../../_nucleo/interfaz/sheet';
@@ -51,10 +51,10 @@ export default function CashPage() {
   const load = useCallback(async () => {
     if (!branchId) return;
     try { setData(await rpc<Overview>('cash_overview', { p_branch: branchId })); }
-    catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [branchId, t]);
+    catch (e) { flash(false, friendlyError((e as Error).message, t)); }
+  }, [branchId, t, flash]);
 
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load);
 
   const fmt = (n: number) => money(Number(n), data?.currency ?? 'USD', lang);
