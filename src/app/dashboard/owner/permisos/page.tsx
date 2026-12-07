@@ -30,7 +30,7 @@ const ROLE_KEYS: Record<string, string[]> = {
   storekeeper: ['products.see_code', 'products.create', 'products.edit', 'products.price', 'products.delete', 'inv.receive', 'inv.purchase', 'inv.adjust', 'inv.out_waste', 'inv.out_damaged', 'inv.out_expired', 'inv.out_internal', 'inv.out_supplier_return', 'inv.out_other', 'inv.transfer', 'inv.see_cost', 'inv.photo', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign'],
   accountant: ['reports.export', 'inv.see_cost'],
   waiter: ['products.see_code', 'sales.cancel_request', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'tables.fire', 'tables.customer', 'tables.qr_alert', 'tables.charge', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.merge', 'tables.history'],
-  kitchen: ['products.see_code', 'kitchen.sold_out', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste', 'kitchen.alert_new', 'kitchen.alert_late', 'kitchen.alert_void'],
+  kitchen: ['products.see_code', 'kitchen.sold_out', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste', 'supplies.delete', 'kitchen.alert_new', 'kitchen.alert_late', 'kitchen.alert_void'],
   delivery: ['products.see_code'],
   technician: ['customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs'],
 };

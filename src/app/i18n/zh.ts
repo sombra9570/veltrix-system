@@ -3012,6 +3012,10 @@ const zh: Record<DictKey, string> = {
   "mod.sizesColors": "尺码或颜色",
   "mod.units": "件",
   "mod.exists": "已存在同名商品",
+  "prod.deleted": "已删除“{name}”",
+  "prod.hasStock": "仍有库存：须先为 0",
+  "perm.supplies.delete": "删除无库存的原料",
+  "perm.supplies.delete.d": "从列表中移除库存为 0 的原料。",
 };
 
 export default zh;

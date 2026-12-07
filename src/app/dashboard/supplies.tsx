@@ -15,7 +15,7 @@ import { useNotice } from './notice';
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
 
 type SItem = { id: string; name: string; unit: string; min: number; qty: number; cost: number | null };
-type SData = { currency: string; can: { create: boolean; receive: boolean; waste: boolean; cost: boolean }; items: SItem[] };
+type SData = { currency: string; can: { create: boolean; receive: boolean; waste: boolean; delete?: boolean; cost: boolean }; items: SItem[] };
 
 export const SUPPLY_UNITS = ['kg', 'g', 'L', 'ml', 'unid'];
 
@@ -27,6 +27,7 @@ const num = (v: string): number | null => {
 
 function supplyError(m: string, t: (k: DictKey) => string) {
   if (m.includes('SUPPLY_EXISTS')) return t('supl.exists');
+  if (m.includes('HAS_STOCK')) return t('prod.hasStock');
   if (m.includes('No hay suficiente stock')) return t('supl.notEnough');
   return friendlyError(m, t);
 }
@@ -198,10 +199,19 @@ export function SuppliesScreen() {
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-bold ${Number(i.qty) <= 0 ? 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' : low ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>
                       {fmtQ(i.qty)} {i.unit}
                     </span>
-                    {(data.can.receive || data.can.waste) && (
+                    {(data.can.receive || data.can.waste || (data.can.delete && Number(i.qty) <= 0)) && (
                       <div className="flex shrink-0 gap-2">
                         {data.can.receive && <button type="button" onClick={() => { setAct({ item: i, kind: 'in' }); setForm({ qty: '', cost: '', reason: '' }); }} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs`}>➕ {t('supl.in')}</button>}
                         {data.can.waste && <button type="button" disabled={Number(i.qty) <= 0} onClick={() => { setAct({ item: i, kind: 'out' }); setForm({ qty: '', cost: '', reason: '' }); }} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs`}>➖ {t('supl.out')}</button>}
+                        {data.can.delete && Number(i.qty) <= 0 && (
+                          <button type="button" disabled={busy} aria-label={t('prod.delete')} title={t('prod.delete')} onClick={async () => {
+                            if (!window.confirm(t('inv.deleteZeroConfirm', { name: i.name }))) return;
+                            setBusy(true); setMsg(null);
+                            try { await rpc('supplies_delete', { p_branch: branchId, p_product: i.id }); setMsg({ ok: true, text: t('prod.deleted', { name: i.name }) }); await load(); }
+                            catch (e) { setMsg({ ok: false, text: supplyError((e as Error).message, t) }); }
+                            finally { setBusy(false); }
+                          }} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs hover:!border-red-400 hover:!text-red-600`}>🗑️</button>
+                        )}
                       </div>
                     )}
                   </li>

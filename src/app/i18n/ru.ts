@@ -3012,6 +3012,10 @@ const ru: Record<DictKey, string> = {
   "mod.sizesColors": "Размеры или цвета",
   "mod.units": "шт",
   "mod.exists": "Товар с таким названием уже существует",
+  "prod.deleted": "«{name}» удалён",
+  "prod.hasStock": "Есть остаток: сначала он должен быть 0",
+  "perm.supplies.delete": "Удалять ингредиенты без остатка",
+  "perm.supplies.delete.d": "Убрать из списка ингредиент с остатком 0.",
 };
 
 export default ru;

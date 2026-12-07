@@ -3012,6 +3012,10 @@ const pt: Record<DictKey, string> = {
   "mod.sizesColors": "Tamanhos ou cores",
   "mod.units": "unid",
   "mod.exists": "Já existe um produto com esse nome",
+  "prod.deleted": "«{name}» excluído",
+  "prod.hasStock": "Tem estoque: primeiro deve ficar em 0",
+  "perm.supplies.delete": "Excluir insumos sem estoque",
+  "perm.supplies.delete.d": "Remover da lista um insumo com estoque 0.",
 };
 
 export default pt;

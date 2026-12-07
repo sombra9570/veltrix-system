@@ -3012,6 +3012,10 @@ const de: Record<DictKey, string> = {
   "mod.sizesColors": "Größen oder Farben",
   "mod.units": "Stk",
   "mod.exists": "Ein Produkt mit diesem Namen existiert bereits",
+  "prod.deleted": "„{name}“ gelöscht",
+  "prod.hasStock": "Es ist Bestand vorhanden: zuerst muss er 0 sein",
+  "perm.supplies.delete": "Zutaten ohne Bestand löschen",
+  "perm.supplies.delete.d": "Eine Zutat mit Bestand 0 aus der Liste entfernen.",
 };
 
 export default de;

@@ -13,18 +13,20 @@ const PRESETS = ['XS, S, M, L, XL, XXL', '28, 30, 32, 34, 36, 38', '35, 36, 37, 
 const split = (v: string) => v.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 
 /** Modelo con tallas y colores: cada combinación queda como un producto con su propio stock. La foto es opcional y vale para todo el modelo. */
-export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCancel, cats = [], initial }: {
+export function ModelForm({ companyId, orgId, canPhoto, currency, onDone, onCancel, cats = [], initial, defaultCategory = '' }: {
   companyId: string; orgId: string; canPhoto?: boolean; currency: string; onDone: (text: string) => void; onCancel: () => void;
   /** Categorías de Productos (la prenda queda en la que se elija) */
   cats?: { id: string; name: string }[];
   /** Prenda existente: agrega tallas o colores que falten, con el mismo nombre y precio */
   initial?: { name: string; price: number; category: string };
+  /** Categoría que se está viendo en Productos: la prenda nueva queda en ella */
+  defaultCategory?: string;
 }) {
   const { t } = useT();
   const adding = !!initial;
   const [name, setName] = useState(initial?.name ?? '');
   const [price, setPrice] = useState(initial ? String(initial.price) : '');
-  const [category, setCategory] = useState(initial?.category ?? '');
+  const [category, setCategory] = useState(initial?.category ?? defaultCategory);
   const [sizes, setSizes] = useState('');
   const [colors, setColors] = useState('');
   const [qty, setQty] = useState<Record<string, string>>({});

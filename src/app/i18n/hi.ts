@@ -3012,6 +3012,10 @@ const hi: Record<DictKey, string> = {
   "mod.sizesColors": "साइज़ या रंग",
   "mod.units": "पीस",
   "mod.exists": "इस नाम का उत्पाद पहले से मौजूद है",
+  "prod.deleted": "«{name}» हटाया गया",
+  "prod.hasStock": "स्टॉक मौजूद है: पहले 0 होना चाहिए",
+  "perm.supplies.delete": "बिना स्टॉक वाली सामग्री हटाएँ",
+  "perm.supplies.delete.d": "0 स्टॉक वाली सामग्री को सूची से हटाएँ।",
 };
 
 export default hi;

@@ -3012,6 +3012,10 @@ const ja: Record<DictKey, string> = {
   "mod.sizesColors": "サイズ・色",
   "mod.units": "点",
   "mod.exists": "同じ名前の商品がすでにあります",
+  "prod.deleted": "「{name}」を削除しました",
+  "prod.hasStock": "在庫があります：先に 0 にしてください",
+  "perm.supplies.delete": "在庫のない材料を削除",
+  "perm.supplies.delete.d": "在庫 0 の材料を一覧から削除します。",
 };
 
 export default ja;

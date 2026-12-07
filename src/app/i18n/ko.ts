@@ -3012,6 +3012,10 @@ const ko: Record<DictKey, string> = {
   "mod.sizesColors": "사이즈 또는 색상",
   "mod.units": "개",
   "mod.exists": "같은 이름의 상품이 이미 있습니다",
+  "prod.deleted": "“{name}” 삭제됨",
+  "prod.hasStock": "재고가 있습니다: 먼저 0이어야 합니다",
+  "perm.supplies.delete": "재고 없는 재료 삭제",
+  "perm.supplies.delete.d": "재고가 0인 재료를 목록에서 제거합니다.",
 };
 
 export default ko;

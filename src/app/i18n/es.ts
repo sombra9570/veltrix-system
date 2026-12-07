@@ -3021,6 +3021,10 @@ const es = {
   "mod.sizesColors": "Tallas o colores",
   "mod.units": "unid",
   "mod.exists": "Ya existe un producto con ese nombre",
+  "prod.deleted": "«{name}» eliminado",
+  "prod.hasStock": "Tiene existencia: primero debe quedar en 0",
+  "perm.supplies.delete": "Eliminar insumos sin existencia",
+  "perm.supplies.delete.d": "Quitar de la lista un insumo que tiene 0 en stock.",
 };
 
 export default es;

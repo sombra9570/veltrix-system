@@ -3012,6 +3012,10 @@ const ar: Record<DictKey, string> = {
   "mod.sizesColors": "مقاسات أو ألوان",
   "mod.units": "قطعة",
   "mod.exists": "يوجد منتج بهذا الاسم بالفعل",
+  "prod.deleted": "تم حذف «{name}»",
+  "prod.hasStock": "يوجد مخزون: يجب أن يكون 0 أولاً",
+  "perm.supplies.delete": "حذف المستلزمات بلا مخزون",
+  "perm.supplies.delete.d": "إزالة مستلزم مخزونه 0 من القائمة.",
 };
 
 export default ar;

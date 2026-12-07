@@ -108,6 +108,27 @@ export default function ProductsPage() {
     }
     return out;
   }, [data, suppliesApart]);
+  // Sin existencia: 0 en todas las sucursales (solo así se puede eliminar)
+  const noStock = (x: Product) => Object.values(x.stock ?? {}).every((q) => Number(q) <= 0);
+  const removeRow = async (r: Row) => {
+    if (!company) return;
+    const label = r.kind === 'p' ? r.p.name : r.model;
+    if (!window.confirm(t('inv.deleteZeroConfirm', { name: label }))) return;
+    setBusy(true);
+    try {
+      if (r.kind === 'p') await rpc('delete_product', { p_product: r.p.id });
+      else await rpc('delete_product_model', { p_company: company.id, p_model: r.model });
+      flash(true, t('prod.deleted', { name: label }));
+      await load(); await loadCats();
+    } catch (e) {
+      const m = (e as Error).message;
+      flash(false, /HAS_STOCK/.test(m) ? t('prod.hasStock') : friendlyError(m, t));
+    } finally { setBusy(false); }
+  };
+  const delBtn = (r: Row) => (
+    <button type="button" disabled={busy} onClick={() => void removeRow(r)} aria-label={t('prod.delete')} title={t('prod.delete')}
+      className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer hover:border-red-400 hover:text-red-600 disabled:opacity-50 dark:border-slate-700">🗑️</button>
+  );
   const rowCat = (r: Row) => (r.kind === 'p' ? r.p.category : r.items[0]?.category) ?? null;
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -176,7 +197,7 @@ export default function ProductsPage() {
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           {apparel && <button type="button" onClick={() => { setModelOpen(true); setForm(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>🏷️ {t('mod.new')}</button>}
           {food && company && svc?.mods && <button type="button" onClick={() => setModsOpen(true)} className={`${ui.btnGhost} max-sm:w-full`}>🧩 {t('mods.btn')}</button>}
-          <button type="button" onClick={() => { setForm({ ...empty }); setPhoto(null); setPhotoKey((k) => `n${Number(k.slice(1)) + 1}`); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
+          <button type="button" onClick={() => { setForm({ ...empty, category: catSel && catSel !== 'none' ? catSel : '' }); setPhoto(null); setPhotoKey((k) => `n${Number(k.slice(1)) + 1}`); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
         </div>
       </div>
 
@@ -218,7 +239,7 @@ export default function ProductsPage() {
 
       {(modelOpen || modelAdd) && company && (
         <ModelForm key={modelAdd?.name ?? 'new'} companyId={company.id} orgId={company.org_id} canPhoto={canPhoto} currency={company.base_currency}
-          cats={cats} initial={modelAdd ?? undefined} onCancel={() => { setModelOpen(false); setModelAdd(null); }}
+          cats={cats} initial={modelAdd ?? undefined} defaultCategory={catSel && catSel !== 'none' ? catSel : ''} onCancel={() => { setModelOpen(false); setModelAdd(null); }}
           onDone={async (text) => { setModelOpen(false); setModelAdd(null); flash(true, text); await load(); await loadCats(); }} />
       )}
 
@@ -406,6 +427,7 @@ export default function ProductsPage() {
                     <span className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${units <= 0 ? 'border-red-300 text-red-600 dark:border-red-500/40 dark:text-red-400' : 'border-slate-300 dark:border-slate-700'}`}>
                       {units} {t('mod.units')}
                     </span>
+                    {it.every(noStock) && delBtn(r)}
                   </li>
                 );
               }
@@ -441,6 +463,7 @@ export default function ProductsPage() {
                   ) : (
                     <span className={`text-xs ${ui.muted}`}>{p.type === 'service' ? t('prod.service') : t('prod.noStockCtl')}</span>
                   )}
+                  {noStock(p) && delBtn(r)}
                 </li>
               );
             })}
