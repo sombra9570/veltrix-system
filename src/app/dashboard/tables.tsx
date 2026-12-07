@@ -924,12 +924,12 @@ export function KitchenScreen() {
   const groups = useMemo(() => {
     const m = new Map<string, KItem[]>();
     items.filter((i) => station === 'all' || !hasBar || i.station === station)
-      .filter((i) => kind === 'all' || (kind === 'table') === (i.order_type === 'dine_in'))
+      .filter((i) => kind === 'all' || (kind === 'table') === !packs(i))
       .forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i]));
     return Array.from(m.values()).map(kitchenSort);
   }, [items, station, hasBar, kind]);
-  const nTable = new Set(items.filter((i) => i.order_type === 'dine_in').map((i) => i.order_id)).size;
-  const nTogo = new Set(items.filter((i) => i.order_type !== 'dine_in').map((i) => i.order_id)).size;
+  const nTable = new Set(items.filter((i) => !packs(i)).map((i) => i.order_id)).size;
+  const nTogo = new Set(items.filter((i) => packs(i)).map((i) => i.order_id)).size;
 
   if (branches === null) return <Loading />;
 
@@ -1037,7 +1037,7 @@ export function KitchenScreen() {
                   <p className="text-xl font-black uppercase leading-tight tracking-wide [overflow-wrap:anywhere]">{head.title}</p>
                   <span className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-black uppercase ${packs(g[0]) ? 'bg-white text-slate-950' : 'bg-black/25'}`}>{packs(g[0]) ? `🥡 ${t('cmd.pack')}` : `🍽️ ${t('cmd.serve')}`}</span>
                   <p className="mt-0.5 flex flex-wrap gap-x-2 text-xs font-semibold opacity-90">
-                    <span>{g[0].order_type === 'dine_in' ? '🍽️' : g[0].order_type === 'delivery' ? '🛵' : '🥡'} {head.type}</span>
+                    <span>{g[0].order_type === 'delivery' ? '🛵' : packs(g[0]) ? '🥡' : '🍽️'} {head.type}</span>
                     {g[0].guests ? <span>· 👥 {g[0].guests}</span> : null}
                     {g[0].waiter ? <span className="truncate">· 👤 {g[0].waiter}</span> : null}
                     <span>· {new Date(g[0].order_at ?? first.created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}</span>
