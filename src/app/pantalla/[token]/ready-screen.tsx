@@ -6,7 +6,7 @@ import { money } from '../../dashboard/format';
 import { storeImageUrl } from '../../dashboard/image';
 
 type Product = { name: string; price: number; photo: string };
-type Data = { name: string; currency?: string; brand?: boolean; ready: number[]; products?: Product[] };
+type Data = { name: string; currency?: string; brand?: boolean; ready: (number | string)[]; products?: Product[] };
 
 /**
  * Pantalla para la TV del local. Arriba pasan en horizontal los productos que hoy se pueden pedir (foto, nombre y precio);
@@ -16,8 +16,8 @@ type Data = { name: string; currency?: string; brand?: boolean; ready: number[];
 export function ReadyScreen({ token }: { token: string }) {
   const { t, lang } = useT();
   const [d, setD] = useState<Data | null | undefined>(undefined);
-  const prevReady = useRef<number[]>([]);
-  const [fresh, setFresh] = useState<number[]>([]);
+  const prevReady = useRef<(number | string)[]>([]);
+  const [fresh, setFresh] = useState<(number | string)[]>([]);
   const [clock, setClock] = useState('');
   // Pantalla completa (sin la barra del navegador): el navegador solo lo permite al tocar un botón
   const [full, setFull] = useState(false);
