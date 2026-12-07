@@ -31,8 +31,8 @@ export function useOrgId(): string | null {
   return org;
 }
 
-/** Escucha un tema y llama a `onPing` (junta avisos seguidos en uno solo). */
-export function useLiveTopic(topic: string | null, onPing: () => void, enabled = true) {
+/** Escucha un tema y llama a `onPing` (junta avisos seguidos en uno solo; con `fast` casi al instante, para cocina). */
+export function useLiveTopic(topic: string | null, onPing: () => void, enabled = true, fast = false) {
   const ref = useRef(onPing);
   ref.current = onPing;
   useEffect(() => {
@@ -43,7 +43,7 @@ export function useLiveTopic(topic: string | null, onPing: () => void, enabled =
       if (document.visibilityState !== 'visible') { dirty = true; return; }
       dirty = false;
       clearTimeout(timer);
-      timer = setTimeout(() => ref.current(), 700 + Math.random() * 500);
+      timer = setTimeout(() => ref.current(), fast ? 100 : 700 + Math.random() * 500);
     };
     // Si hubo avisos con la pantalla oculta, al volver se pide una sola vez
     const vis = () => { if (document.visibilityState === 'visible' && dirty) fire(); };
@@ -54,11 +54,11 @@ export function useLiveTopic(topic: string | null, onPing: () => void, enabled =
       document.removeEventListener('visibilitychange', vis);
       void supabase.removeChannel(ch);
     };
-  }, [topic, enabled]);
+  }, [topic, enabled, fast]);
 }
 
 /** Avisos de la empresa: mesas/cocina ('tables'), 'delivery', 'dispatch', 'approvals', 'chat'. */
-export function useLive(kind: 'tables' | 'delivery' | 'dispatch' | 'approvals' | 'chat', onPing: () => void, enabled = true) {
+export function useLive(kind: 'tables' | 'delivery' | 'dispatch' | 'approvals' | 'chat', onPing: () => void, enabled = true, fast = false) {
   const org = useOrgId();
-  useLiveTopic(org ? `org:${org}:${kind}` : null, onPing, enabled);
+  useLiveTopic(org ? `org:${org}:${kind}` : null, onPing, enabled, fast);
 }
