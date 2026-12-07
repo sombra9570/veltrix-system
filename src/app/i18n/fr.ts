@@ -2993,6 +2993,7 @@ const fr: Record<DictKey, string> = {
   "prod.saveAndNew": "Enregistrer et en créer un autre",
   "sh.fromCats": "Les sections de la boutique sont les catégories de Produits, dans le même ordre. Choisissez ici le fond de chacune.",
   "sh.fromCatsOrder": "Les sections de la boutique sont les catégories de Produits. Classez-les ici par priorité (↑ ↓) et choisissez le fond de chacune.",
+  "sh.sectionsTitle": "Sections de la carte",
 };
 
 export default fr;

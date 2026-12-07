@@ -2993,6 +2993,7 @@ const de: Record<DictKey, string> = {
   "prod.saveAndNew": "Speichern und weiteres anlegen",
   "sh.fromCats": "Die Shop-Bereiche sind die Kategorien aus Produkte, in derselben Reihenfolge. Hier wählen Sie den Hintergrund jedes Bereichs.",
   "sh.fromCatsOrder": "Die Shop-Bereiche sind die Kategorien aus Produkte. Hier nach Priorität sortieren (↑ ↓) und den Hintergrund wählen.",
+  "sh.sectionsTitle": "Bereiche der Karte",
 };
 
 export default de;

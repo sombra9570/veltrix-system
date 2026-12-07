@@ -2993,6 +2993,7 @@ const ja: Record<DictKey, string> = {
   "prod.saveAndNew": "保存して続けて作成",
   "sh.fromCats": "ストアのセクションは「商品」のカテゴリーと同じ順番です。ここで各セクションの背景を選びます。",
   "sh.fromCatsOrder": "ストアのセクションは「商品」のカテゴリーです。ここで優先順に並べ替え（↑ ↓）、背景を選びます。",
+  "sh.sectionsTitle": "メニューのセクション",
 };
 
 export default ja;

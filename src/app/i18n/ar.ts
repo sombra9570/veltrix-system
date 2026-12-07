@@ -2993,6 +2993,7 @@ const ar: Record<DictKey, string> = {
   "prod.saveAndNew": "حفظ وإنشاء آخر",
   "sh.fromCats": "أقسام المتجر هي فئات المنتجات بنفس الترتيب. اختر خلفية كل قسم هنا.",
   "sh.fromCatsOrder": "أقسام المتجر هي فئات المنتجات. رتّبها هنا حسب الأولوية (↑ ↓) واختر خلفية كل قسم.",
+  "sh.sectionsTitle": "أقسام القائمة",
 };
 
 export default ar;

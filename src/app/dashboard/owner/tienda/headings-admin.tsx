@@ -55,7 +55,7 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="font-bold">📑 {t('sh.cardTitle')}</h2>
+        <h2 className="font-bold">📑 {data.from_categories ? t('sh.sectionsTitle') : t('sh.cardTitle')}</h2>
         <p className={`text-xs ${ui.muted}`}>{data.from_categories ? t('sh.fromCatsOrder') : t('sh.hint')}</p>
       </div>
       {data.headings.length > 0 && (
