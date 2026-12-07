@@ -1,8 +1,9 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import type { DayRow } from '../collector/days-table';
 import type { Period } from '../collector/cut-form';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 export type SBranch = { id: string; name: string; company: string; currency: string; can_liquidate: boolean; can_invest: boolean; can_approve: boolean };
 export type SRoute = {
@@ -23,6 +24,6 @@ export function useBoard() {
   const load = useCallback(async () => {
     try { setBoard(await rpc<Board>('supervisor_board')); setError(''); } catch (e) { setError((e as Error).message); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   return { board, error, load };
 }

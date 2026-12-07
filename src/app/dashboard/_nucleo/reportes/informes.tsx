@@ -10,6 +10,7 @@ import { Sheet, isoDay } from '../interfaz/sheet';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
 import { friendlyError } from '../datos/errores';
+import { useLoadOnOpen } from '../datos/sync';
 
 type Summary = {
   by_status: { status: string; n: number; amount: number }[];
@@ -90,7 +91,7 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
     try { setList((await rpc<Report[]>('reports_list', { p_org: orgId })) ?? []); } catch (e) { setMsg({ ok: false, text: friendlyError(e instanceof Error ? e.message : '', t) }); }
     setLoading(false);
   }, [orgId, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const today = isoDay(new Date());
   const blank = (): Form => ({ id: null, kind: 'approvals', title: '', body: '', from: isoDay(new Date(Date.now() - 29 * 86_400_000)), to: today, target: 'admin', data: {} });

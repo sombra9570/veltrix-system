@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -9,6 +9,7 @@ import { supabase } from '../../../../lib/supabase';
 import { compressImage, extFor, storeImageUrl } from '../../_nucleo/datos/image';
 import { COLOR_GRID } from '../../../store-theme';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Lv = 0 | 1 | 2;
 
@@ -22,7 +23,7 @@ export function useStoreHeadings(companyId: string) {
     if (!companyId) return;
     try { setData(await rpc<HeadingsData>('store_headings_admin', { p_company: companyId })); } catch { setData(null); }
   }, [companyId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   return { data, reload: load };
 }
 

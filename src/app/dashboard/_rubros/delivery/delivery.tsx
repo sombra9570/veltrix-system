@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
-import { useSync } from '../../_nucleo/datos/sync';
+import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useT } from '../../../i18n';
 import { money, shortTime, parseAmount } from '../../_nucleo/datos/format';
 import { DeliveryMap, directionsUrl, type MapPoint } from './delivery-map';
@@ -48,7 +48,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
     if (!branchId) return;
     try { setList(await rpc<Req[]>('delivery_requests_list', { p_branch: branchId }) ?? []); } catch { /* sin conexión o sin permiso */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('delivery', load);
 
@@ -118,7 +118,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
     try { setList(await rpc<Del[]>('delivery_orders_list', { p_branch: branchId, p_done: tab === 'done' }) ?? []); } catch { /* */ }
     try { setMine(await rpc<{ held: number; limit: number | null }>('delivery_my_cash', { p_branch: branchId })); } catch { setMine(null); }
   }, [branchId, tab]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useEffect(() => {
     if (!branchId || readOnly) return;
     rpc<{ id: string; name: string }[]>('delivery_drivers', { p_branch: branchId }).then((d) => setDrivers(d ?? [])).catch(() => setDrivers(null));
@@ -240,7 +240,7 @@ export function DeliverySetup({ branchId, flash }: { branchId: string; flash: Fl
   const load = useCallback(async () => {
     try { apply(await rpc('delivery_admin', { p_branch: branchId, p_enabled: null, p_zone: null })); } catch { /* */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const toggle = async () => {
     try { apply(await rpc('delivery_admin', { p_branch: branchId, p_enabled: !enabled, p_zone: null })); } catch (e) { flash(false, friendlyError((e as Error).message, t)); }
@@ -374,7 +374,7 @@ export function CashReceive({ branchId, currency, flash, onChanged }: { branchId
     if (!branchId) return;
     try { setList(await rpc<Row[]>('delivery_cash_list', { p_branch: branchId }) ?? []); } catch { /* */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('delivery', load);
   const receive = async (r: Row) => {
@@ -458,7 +458,7 @@ export function CourierBoard({ branchId, orgId, currency, flash, manager = false
     if (!branchId) return;
     try { setList(await rpc<Task[]>('courier_tasks_list', { p_branch: branchId, p_done: tab === 'done' }) ?? []); } catch { /* */ }
   }, [branchId, tab]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('delivery', load);
   const urls = useSignedUrls(list.map((x) => x.receipt).filter((x): x is string => !!x));

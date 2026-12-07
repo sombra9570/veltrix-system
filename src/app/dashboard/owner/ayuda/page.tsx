@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useOwner } from '../owner-context';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -10,6 +10,7 @@ import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; updated_at: string; last: string | null };
 type Thread = { ticket: { id: string; subject: string; status: Ticket['status'] }; messages: { id: string; kind: 'customer' | 'staff'; body: string; at: string; by: string | null }[] };
@@ -30,7 +31,7 @@ export default function HelpPage() {
     try { setList((await rpc<Ticket[]>('support_my_tickets', { p_org: orgId })) ?? []); } catch (e) { fail(e); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const open = async (id: string) => { try { setSel(await rpc<Thread>('support_thread', { p_id: id })); } catch (e) { fail(e); } };
   const create = async () => {

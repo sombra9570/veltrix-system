@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type Row = { at: string; org: string | null; table: string; action: string; actor: string; changed: string[]; what: string | null };
 const TABLE: Record<string, string> = { organizations: 'Organización', companies: 'Empresa', branches: 'Sucursal', memberships: 'Equipo', org_modules: 'Módulo', profiles: 'Perfil' };
@@ -15,7 +16,7 @@ export function ActividadPanel() {
     setBusy(true); setErr('');
     try { setRows((await rpc<Row[]>('admin_activity', { p_limit: 120 })) ?? []); } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); } finally { setBusy(false); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between">

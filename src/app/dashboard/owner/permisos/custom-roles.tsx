@@ -9,6 +9,7 @@ import type { DictKey } from '../../../i18n/es';
 import { useOwner } from '../owner-context';
 import { roleAvailable, keyAvailable } from './availability';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 export type CustomRole = { id: string; name: string; base_role: string; also_roles: string[]; permissions: Record<string, boolean>; members: number };
 
@@ -36,7 +37,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
     try { setList((await rpc<CustomRole[]>('custom_roles_list', { p_org: orgId })) ?? []); }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
   }, [orgId, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const save = async () => {
     if (!edit) return;

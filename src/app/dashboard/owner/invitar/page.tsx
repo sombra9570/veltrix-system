@@ -1,12 +1,13 @@
 'use client';
 import { copyText } from '../../../copy';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Data = {
   code: string; invited: number; paying: number; pending_pct: number; bonus_users: number; next: number;
@@ -25,7 +26,7 @@ export default function InvitePage() {
     if (!orgId) return;
     try { setD(await rpc<Data>('my_referrals', { p_org: orgId })); } catch { setFailed(true); }
   }, [orgId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const link = d ? `https://veltrixsystem.app/registro?ref=${d.code}` : '';
   const message = d ? t('ref.shareText', { link }) : '';

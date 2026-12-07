@@ -12,6 +12,7 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { grossUp } from '../../../../lib/tax';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Proof = { id: string; at: string; months: number; amount: number; currency: string; reference: string | null; status: 'pending' | 'approved' | 'rejected'; note: string | null; method?: string };
@@ -45,7 +46,7 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { o
       setProofs((await rpc<Proof[]>('my_payment_proofs', { p_org: orgId }) ?? []).filter((x) => (x.method ?? 'transfer') === method.id));
     } catch { setInfo(null); }
   }, [orgId, method.info, method.id]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   // Monto del mes en la moneda del pago: cobranza en calle en bolivianos; el resto, el precio en dólares llevado a bolivianos
   const isBob = info?.currency === 'BOB';

@@ -11,6 +11,7 @@ import { LeadsPanel } from '../leads-panel';
 import { StreetRequests } from '../street-requests';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -102,7 +103,7 @@ function Tickets({ myId }: { myId: string }) {
   const load = useCallback(async () => {
     try { setList((await rpc<Ticket[]>('support_inbox', {})) ?? []); } catch (e) { setMsg(err(e)); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useEffect(() => { rpc<Contact[]>('platform_chat_contacts').then((c) => setStaff(c ?? [])).catch(() => undefined); }, []);
 
   const open = async (id: string) => {
@@ -210,7 +211,7 @@ function Team() {
   const load = useCallback(async () => {
     try { setList((await rpc<Staff[]>('staff_list')) ?? []); } catch (e) { setMsg({ ok: false, text: err(e) }); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const create = async () => {
     setBusy(true); setMsg(null);

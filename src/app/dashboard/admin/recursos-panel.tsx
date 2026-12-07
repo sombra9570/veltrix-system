@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type U = { org_id: string; name: string; plan: string; users: number; max_users: number; branches: number; max_branches: number; companies: number; max_companies: number; storage_mb: number; max_storage_mb: number; ai_used: number; ai_quota: number };
 
@@ -50,7 +51,7 @@ export function RecursosPanel() {
   const [rows, setRows] = useState<U[]>([]);
   const [err, setErr] = useState('');
   const load = useCallback(async () => { try { setRows((await rpc<U[]>('admin_org_usage')) ?? []); } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   return (
     <section className="space-y-3">
       <AiOfferCard />

@@ -13,6 +13,7 @@ import { usePlanMoney } from '../../../plan-money';
 import { ExportData } from './export-data';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -82,7 +83,7 @@ export default function PlanPage() {
         : m.includes('IN_USE_STORAGE') ? t('addon.inUseStorage') : t('bill.error') });
     } finally { setAdBusy(false); }
   };
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   // Al volver del pago: el aviso de la pasarela puede tardar unos segundos
   useEffect(() => {

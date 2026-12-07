@@ -10,6 +10,7 @@ import { SkuTag } from '../interfaz/sku-tag';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { useLoadOnOpen } from '../datos/sync';
 
 type MBranch = { id: string; name: string; company: string };
 type DOrder = {
@@ -39,7 +40,7 @@ export function DispatchScreen() {
     try { setQ(await rpc<Queue>('dispatch_queue', { p_branch: branchId, p_done: done })); }
     catch { setQ({ enabled: false, manager: false, orders: [] }); flash(false, t('err.generic')); }
   }, [branchId, done, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   // Las ventas nuevas aparecen por aviso en vivo, sin consultar por reloj
   useLive('dispatch', load, !done);
 
