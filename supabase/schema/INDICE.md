@@ -1,0 +1,853 @@
+# Índice del esquema
+
+Versión actual de la base de datos, separada por tema. Se genera sola; no se edita a mano.
+Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
+
+## Rubro restaurante: mesas, cocina, comanda, reservas, pantalla de pedidos — `rubro_restaurante.sql`
+
+- function `add_table_items(uuid, jsonb, uuid)`
+- function `can_charge_tables(uuid)`
+- function `can_serve_tables(uuid)`
+- function `can_supplies(uuid)`
+- function `close_table(uuid, numeric, numeric)`
+- function `close_table_split(uuid, uuid[], numeric, numeric)`
+- function `delete_modifier_group(uuid)`
+- function `dispatch_mark(uuid, text)`
+- function `dispatch_queue(uuid, boolean)`
+- function `dispatch_set(uuid, boolean)`
+- function `fire_course(uuid, integer)`
+- function `get_kitchen_queue(uuid, text)`
+- function `get_open_tables(uuid)`
+- function `guard_draft_children()`
+- function `item_options_check(uuid, jsonb)`
+- function `kitchen_item_codes(uuid, uuid[])`
+- function `kitchen_menu(uuid)`
+- function `kitchen_products(uuid)`
+- function `log_order_item_event()`
+- function `meal_window_now(uuid, uuid)`
+- function `merge_tables(uuid, uuid)`
+- function `modifier_groups_admin(uuid)`
+- function `my_can_charge_tables()`
+- function `my_service_alerts(timestamp with time zone)`
+- function `my_supplies_access()`
+- function `my_supplies_branches()`
+- function `open_table(uuid, integer)`
+- function `open_table_order(uuid, integer)`
+- function `order_item_history(uuid)`
+- function `order_items_portions()`
+- function `portions_admin(uuid)`
+- function `portions_left(uuid, uuid)`
+- function `pos_tables(uuid)`
+- function `product_mods_json(uuid)`
+- function `product_recipe(uuid)`
+- function `public_ready_screen(text)`
+- function `public_table_menu(text)`
+- function `public_table_order(text, jsonb, text, text, text)`
+- function `public_table_pay_qr(text, uuid)`
+- function `public_table_status(text, uuid)`
+- function `push_claim_ready(uuid)`
+- function `push_claim_table(uuid, text)`
+- function `ready_orders(uuid)`
+- function `ready_screen_info(uuid, boolean)`
+- function `release_table(uuid)`
+- function `remove_table_item(uuid)`
+- function `reopen_table_order(uuid)`
+- function `reservations_list(uuid, date)`
+- function `save_modifier_group(uuid, uuid, text, integer, integer, jsonb, uuid[])`
+- function `save_product_recipe(uuid, jsonb)`
+- function `save_reservation(uuid, uuid, uuid, text, text, integer, timestamp with time zone, text)`
+- function `save_table(uuid, uuid, text, integer, text, boolean)`
+- function `serve_order(uuid)`
+- function `set_item_ready_at()`
+- function `set_kitchen_item_status(uuid, public.kitchen_status)`
+- function `set_kitchen_status()`
+- function `set_meal_windows(uuid, jsonb)`
+- function `set_product_portions(uuid, jsonb)`
+- function `set_product_sold_out(uuid, boolean)`
+- function `set_product_station(uuid, text)`
+- function `set_reservation_status(uuid, text)`
+- function `set_table_customer(uuid, uuid, text, text)`
+- function `supplies_create(uuid, text, text, numeric, numeric)`
+- function `supplies_delete(uuid, uuid)`
+- function `supplies_list(uuid)`
+- function `supplies_receive(uuid, uuid, numeric, numeric)`
+- function `supplies_waste(uuid, uuid, numeric, text)`
+- function `table_check(public.orders, text)`
+- function `table_customer_search(uuid, text)`
+- function `table_order(uuid)`
+- function `table_qr_info(uuid, uuid)`
+- function `table_reopen_info(uuid)`
+- function `table_request_resolve(uuid, boolean, text, text)`
+- function `table_requests_list(uuid)`
+- function `tables_board(uuid)`
+- function `transfer_table(uuid, uuid)`
+- table `dining_areas`
+- table `dining_tables`
+- table `modifier_groups`
+- table `modifier_options`
+- table `order_dispatches`
+- table `order_item_events`
+- table `order_item_modifiers`
+- table `product_modifier_groups`
+- table `recipes`
+- table `table_requests`
+- table `table_reservations`
+- table `table_send_batches`
+- type `kitchen_status`
+
+## Rubro moda (ropa, calzado, accesorios): prendas con tallas y colores — `rubro_moda.sql`
+
+- function `delete_product_model(uuid, text)`
+- function `save_product_model(uuid, text, numeric, text[], text[], text, jsonb)`
+- function `set_model_photo(uuid, text, text)`
+- function `update_product_model(uuid, text, text, numeric, uuid)`
+
+## Rubro taller: órdenes de trabajo — `rubro_taller.sql`
+
+- function `_wo_resolve(uuid)`
+- function `can_work_shop(uuid)`
+- function `create_work_order(uuid, uuid, text, uuid, timestamp with time zone)`
+- function `set_work_order_status(uuid, public.work_order_status, text)`
+- function `wo_add_line(uuid, uuid, text, numeric, numeric)`
+- function `wo_create(uuid, uuid, text, text, public.asset_kind, text, text, text, text, uuid, timestamp with time zone)`
+- function `wo_detail(uuid)`
+- function `wo_file_add(uuid, text, text)`
+- function `wo_files(uuid)`
+- function `wo_invoice(uuid)`
+- function `wo_remove_line(uuid)`
+- function `wo_update(uuid, public.work_order_status, text, uuid)`
+- function `workshop_board(uuid)`
+- table `work_order_files`
+- table `work_orders`
+- type `work_order_status`
+
+## Rubro cobranza en calle y préstamos: rutas, cobradores, supervisores — `rubro_cobranza.sql`
+
+- function `_route_actor(uuid)`
+- function `_sup_active(uuid)`
+- function `_sup_note(uuid, text)`
+- function `_sup_open(uuid)`
+- function `_sup_route(uuid)`
+- function `admin_save_street_plan(numeric, numeric, numeric, numeric, integer, integer, boolean)`
+- function `admin_street_requests()`
+- function `assert_route_open(uuid)`
+- function `audit_settlement(uuid, text)`
+- function `auto_route_day_cuts()`
+- function `cancel_street_loan(uuid, text)`
+- function `close_route(uuid, numeric)`
+- function `collector_credit_sale(uuid, uuid, jsonb, integer, integer, date, text)`
+- function `collector_credit_sale_v2(uuid, uuid, jsonb, integer, integer, date, text, uuid)`
+- function `collector_customer_row(uuid, uuid)`
+- function `collector_day()`
+- function `collector_delete_credit(uuid)`
+- function `collector_delete_customer(uuid)`
+- function `collector_delete_installment(uuid, integer)`
+- function `collector_delete_installments(uuid, integer[])`
+- function `collector_expense(uuid, numeric, text, uuid)`
+- function `collector_info()`
+- function `collector_notices(uuid)`
+- function `collector_notices_read(uuid)`
+- function `collector_products(uuid)`
+- function `collector_products_v2(uuid)`
+- function `collector_route_totals(uuid)`
+- function `collector_sale_mode(uuid)`
+- function `collector_save_customer(uuid, text, text, text, text, text, numeric, numeric, text, text, text, numeric, numeric, uuid, text)`
+- function `collector_sees_customer(uuid)`
+- function `collector_sees_installment(uuid)`
+- function `collector_set_customer_files(uuid, text, text, text, text, boolean)`
+- function `collector_set_customer_location(uuid, uuid, numeric, numeric)`
+- function `collector_set_qr(uuid, text, text)`
+- function `collector_visit(uuid, uuid, public.visit_result, date, numeric, text, numeric, numeric, uuid, timestamp with time zone)`
+- function `create_street_loan(uuid, uuid, numeric, numeric, integer, integer, date, text)`
+- function `create_street_loan_v2(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid)`
+- function `decide_street_loan(uuid, boolean, text)`
+- function `enforce_street_limits()`
+- function `get_pending_settlements()`
+- function `liquidate_route(uuid, numeric, jsonb, text)`
+- function `liquidated(uuid, timestamp with time zone)`
+- function `liquidations_admin(uuid)`
+- function `loan_disburse()`
+- function `loan_policy(uuid)`
+- function `loans_admin(uuid)`
+- function `manager_street_default(text)`
+- function `mark_street_org()`
+- function `my_street_state(uuid)`
+- function `owner_collector_ratings(uuid)`
+- function `owner_routes(uuid)`
+- function `owner_supervisors(uuid)`
+- function `public_street_plan()`
+- function `receive_settlement(uuid, numeric)`
+- function `reschedule_loan(uuid, integer, integer)`
+- function `route_activity_notice(uuid, text)`
+- function `route_customers(uuid)`
+- function `route_customers_admin(uuid)`
+- function `route_cut_perms(uuid)`
+- function `route_day_cut(uuid)`
+- function `route_days(uuid, integer)`
+- function `route_delete_expense(uuid, uuid)`
+- function `route_expenses(uuid)`
+- function `route_freq_split(uuid, uuid)`
+- function `route_fund_balance(uuid)`
+- function `route_fund_move(uuid, text, numeric, text)`
+- function `route_funds_admin(uuid)`
+- function `route_growth(uuid)`
+- function `route_growth_periods(uuid, integer)`
+- function `route_liquidations_list(uuid, integer)`
+- function `route_period(uuid)`
+- function `route_set_permissions(uuid, jsonb)`
+- function `route_trail(uuid, date)`
+- function `routes_admin(uuid)`
+- function `save_route(uuid, uuid, text, uuid, boolean)`
+- function `set_customer_route(uuid, uuid)`
+- function `set_loan_policy(uuid, jsonb)`
+- function `street_decide_request(uuid, boolean, text)`
+- function `street_org(uuid)`
+- function `street_reconcile_supervisors(uuid)`
+- function `street_request_collectors(uuid, integer)`
+- function `street_route_for_collector()`
+- function `street_route_limit()`
+- function `street_routes_used(uuid, uuid)`
+- function `street_supervisors_allowed(uuid)`
+- function `street_workers_in_branch(uuid, uuid)`
+- function `sup_collector_rated(uuid)`
+- function `sup_create_loan(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid)`
+- function `sup_delete_credit(uuid, uuid)`
+- function `sup_delete_customer(uuid, uuid)`
+- function `sup_expense(uuid, numeric, text, uuid)`
+- function `sup_finish(uuid)`
+- function `sup_fund_invest(uuid, numeric, text)`
+- function `sup_log(uuid, text, jsonb)`
+- function `sup_my_routes()`
+- function `sup_rate_collector(uuid, jsonb, text)`
+- function `sup_rate_customer(uuid, uuid, text)`
+- function `sup_rating_label(text)`
+- function `sup_register_payment(uuid, uuid, public.payment_method, numeric, text, uuid, uuid)`
+- function `sup_reports()`
+- function `sup_reports_sent_today()`
+- function `sup_reports_team()`
+- function `sup_route_detail(uuid)`
+- function `sup_route_info(uuid)`
+- function `sup_set_lock(uuid, boolean)`
+- function `sup_update_customer(uuid, uuid, text, numeric, numeric)`
+- function `supervisor_board()`
+- function `supervisor_branch_default(uuid, text)`
+- function `supervisor_report(uuid, text)`
+- function `supervisor_reports_admin(uuid)`
+- function `supervisor_set_permission(uuid, text, boolean)`
+- function `supervisor_set_routes(uuid, uuid[])`
+- function `transfer_worker_post(uuid, uuid, uuid)`
+- function `trg_notice_customer()`
+- function `trg_notice_customer_route()`
+- function `trg_notice_expense()`
+- function `trg_notice_fund_move()`
+- function `trg_notice_liquidation()`
+- function `trg_notice_loan()`
+- function `trg_notice_payment()`
+- function `trg_notice_permissions()`
+- function `trg_notice_route_change()`
+- function `trg_street_reconcile()`
+- function `validate_route_staff()`
+- table `collection_routes`
+- table `collector_ratings`
+- table `commission_rules`
+- table `customer_sup_ratings`
+- table `loans`
+- table `route_assignments`
+- table `route_day_cuts`
+- table `route_fund_moves`
+- table `route_liquidations`
+- table `route_notices`
+- table `route_settlements`
+- table `route_supervision_log`
+- table `route_supervisions`
+- table `street_plan`
+- table `street_requests`
+- table `visits`
+
+## Delivery y mensajería — `delivery.sql`
+
+- function `can_delivery(uuid, text)`
+- function `courier_task_save(uuid, jsonb)`
+- function `courier_task_set(uuid, text, jsonb)`
+- function `courier_tasks_list(uuid, boolean)`
+- function `delivery_admin(uuid, boolean, jsonb, text, numeric)`
+- function `delivery_assign(uuid, uuid)`
+- function `delivery_branches()`
+- function `delivery_cash_list(uuid)`
+- function `delivery_cash_receive(uuid, numeric)`
+- function `delivery_driver_report(uuid, integer)`
+- function `delivery_drivers(uuid)`
+- function `delivery_my_cash(uuid)`
+- function `delivery_orders_list(uuid, boolean)`
+- function `delivery_request_resolve(uuid, boolean, text)`
+- function `delivery_requests_list(uuid)`
+- function `delivery_set_status(uuid, text, numeric)`
+- function `guard_delivery_role()`
+- function `my_delivery_access()`
+- function `my_delivery_branches()`
+- function `org_delivery_on(uuid)`
+- function `public_delivery_status(uuid)`
+- function `push_claim_driver(uuid)`
+- table `courier_tasks`
+- table `delivery_assignments`
+- table `delivery_cash`
+- table `delivery_requests`
+- table `delivery_zones`
+- type `delivery_status`
+
+## Tienda virtual y menú público — `tienda_virtual.sql`
+
+- function `_store_order_staff_ok(uuid)`
+- function `can_write_store_file(text)`
+- function `move_store_heading(uuid, integer)`
+- function `move_store_section(uuid, integer)`
+- function `my_store_access(uuid)`
+- function `my_store_orders_alert()`
+- function `public_order_chat(uuid)`
+- function `public_order_say(uuid, text)`
+- function `public_order_set_contact(uuid, text)`
+- function `public_store(text)`
+- function `public_store_pickup(text, jsonb, text, text, text, text, text, numeric, numeric, text, text, uuid)`
+- function `remove_store_heading(uuid)`
+- function `save_store(uuid, text, text, text, text, uuid, boolean)`
+- function `save_store_heading(uuid, uuid, integer, text)`
+- function `set_product_heading(uuid, uuid)`
+- function `set_product_store(uuid, boolean, text)`
+- function `set_store_carta_mode(uuid, text)`
+- function `set_store_heading_bg(uuid, text)`
+- function `set_store_location(uuid, text, text)`
+- function `set_store_logo(uuid, text)`
+- function `set_store_look(uuid, text, text)`
+- function `set_store_page_bg(uuid, text)`
+- function `set_store_qr(uuid, text)`
+- function `store_admin(uuid)`
+- function `store_category_sections(uuid)`
+- function `store_enabled(uuid)`
+- function `store_headings_admin(uuid)`
+- function `store_order_assign(uuid, uuid)`
+- function `store_order_chat(uuid)`
+- function `store_order_done(uuid)`
+- function `store_order_resolve(uuid, boolean, text)`
+- function `store_order_say(uuid, text)`
+- function `store_orders(uuid)`
+- function `store_perm(text, uuid)`
+- function `store_share(uuid)`
+- function `store_uses_categories(uuid)`
+- table `store_headings`
+- table `store_order_messages`
+- table `stores`
+
+## Núcleo: productos y categorías — `nucleo_productos.sql`
+
+- function `branch_cats(uuid)`
+- function `can_manage_catalog(uuid)`
+- function `can_set_product_photo(uuid)`
+- function `category_modules(text)`
+- function `delete_product(uuid)`
+- function `delete_product_category(uuid)`
+- function `move_product_category(uuid, integer)`
+- function `product_categories_list(uuid)`
+- function `products_admin(uuid)`
+- function `save_product(uuid, uuid, text, numeric, public.product_type, boolean, text, text, boolean)`
+- function `save_product_category(uuid, uuid, text)`
+- function `set_product_category(uuid, uuid)`
+- function `set_product_cost(uuid, numeric)`
+- function `set_product_photo(uuid, text)`
+- table `product_categories`
+- table `products`
+
+## Núcleo: inventario, compras y proveedores — `nucleo_inventario.sql`
+
+- function `_inv_overview_full(uuid)`
+- function `adjust_stock(uuid, uuid, numeric, text)`
+- function `apply_order_stock(uuid, uuid, uuid, text, integer)`
+- function `apply_stock_level()`
+- function `can_access_inventory_file(text)`
+- function `can_stock(uuid)`
+- function `can_view_stock(uuid)`
+- function `default_warehouse(uuid)`
+- function `ensure_default_warehouse(uuid)`
+- function `inv_adjust(uuid, uuid, numeric, text)`
+- function `inv_evidence_add(uuid, text, text, text, text, text)`
+- function `inv_evidence_list(uuid)`
+- function `inv_movements(uuid, uuid)`
+- function `inv_out(uuid, uuid, numeric, text, text)`
+- function `inv_overview(uuid)`
+- function `inv_purchases(uuid)`
+- function `inv_receive(uuid, uuid, jsonb, text, integer)`
+- function `inv_set_min(uuid, numeric)`
+- function `inv_transfer(uuid, uuid, jsonb, text)`
+- function `inv_transfer_targets(uuid)`
+- function `pay_supplier(uuid, uuid, numeric)`
+- function `post_stock(uuid, uuid, uuid, numeric, public.stock_movement_type, numeric, text, uuid, text)`
+- function `receive_purchase(uuid)`
+- function `save_supplier(uuid, uuid, text, text, text, text, integer)`
+- function `transfer_stock(uuid, uuid, uuid, numeric, text)`
+- table `inventory_evidence`
+- table `purchase_items`
+- table `purchases`
+- table `stock_levels`
+- table `stock_movements`
+- table `supplier_payments`
+- table `suppliers`
+- table `warehouses`
+- type `stock_movement_type`
+
+## Núcleo: clientes, crédito y cuotas — `nucleo_clientes_credito.sql`
+
+- function `can_access_customer_file(text)`
+- function `can_handle_customers(uuid)`
+- function `can_read_customers(uuid)`
+- function `can_upload_customer_file(text)`
+- function `create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text)`
+- function `credit_abonos(uuid)`
+- function `credit_approvals()`
+- function `cust_name(uuid)`
+- function `customer_credit_cards(uuid)`
+- function `customer_detail(uuid)`
+- function `customer_open_balance(uuid)`
+- function `customer_overdue(uuid)`
+- function `customer_rating(uuid)`
+- function `customers_list(uuid, text)`
+- function `decide_credit(uuid, boolean, text)`
+- function `decide_customer_credit(uuid, boolean)`
+- function `generate_installments(uuid, integer, integer, date, boolean)`
+- function `guard_customer_credit()`
+- function `installment_paid(uuid)`
+- function `my_org_uses_credit()`
+- function `org_uses_credit(uuid)`
+- function `owner_update_customer(uuid, text, text, text, text)`
+- function `owner_write_off_customer(uuid)`
+- function `save_customer(uuid, uuid, text, text, text, text, numeric, text)`
+- function `set_customer_credit_cap(uuid, numeric)`
+- function `set_customer_files(uuid, text, text, boolean)`
+- function `set_org_credit(uuid, boolean)`
+- function `walk_in_customer(uuid)`
+- table `customers`
+- table `installment_totals`
+- table `installments`
+- type `credit_status`
+
+## Núcleo: ventas, pagos, caja y turnos — `nucleo_ventas_caja.sql`
+
+- function `_order_paid(uuid)`
+- function `_shift_expected_cash(uuid)`
+- function `add_cash_movement(public.cash_movement_type, numeric, text)`
+- function `can_access_sale_file(text, boolean)`
+- function `can_edit_order(uuid)`
+- function `can_sell(uuid)`
+- function `cancel_sale(uuid, text)`
+- function `cash_mov_guard()`
+- function `cash_movement_types()`
+- function `cash_overview(uuid)`
+- function `cashier_find_debtors(text)`
+- function `cashier_home()`
+- function `cashier_order_items(uuid)`
+- function `cashier_order_items_v2(uuid)`
+- function `check_order_module()`
+- function `close_shift(uuid, numeric)`
+- function `create_sale(uuid, jsonb, text, numeric)`
+- function `create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid)`
+- function `decide_reversal(uuid, boolean)`
+- function `fill_org_from_payment()`
+- function `get_cashier_queue()`
+- function `guard_payment_update()`
+- function `my_sales(uuid, date, date, text)`
+- function `my_sales_today(uuid)`
+- function `open_shift(uuid, numeric)`
+- function `order_every_days(uuid)`
+- function `order_lifecycle()`
+- function `order_ticket(uuid)`
+- function `order_type_module(public.order_type)`
+- function `pay_qr_info(uuid, uuid)`
+- function `payment_proof_add(uuid, text)`
+- function `pos_catalog(uuid)`
+- function `pos_categories(uuid)`
+- function `receipt_data(uuid)`
+- function `refund_sale(uuid, text)`
+- function `register_payment(uuid, public.payment_origin, public.payment_method, numeric, uuid, uuid, uuid[], uuid, timestamp with time zone, uuid)`
+- function `request_cancel_sale(uuid, text)`
+- function `request_reversal(uuid, text)`
+- function `sale_detail(uuid)`
+- function `sales_list(uuid, date, date, text)`
+- function `save_register(uuid, uuid, text, boolean)`
+- function `seller_branches()`
+- function `set_pay_qr(uuid, text, text)`
+- function `set_payment_geo(uuid, numeric, numeric)`
+- function `set_ticket_no()`
+- function `shift_detail(uuid)`
+- function `shift_expected_cash(uuid)`
+- function `shift_proofs(uuid)`
+- function `track_allocation()`
+- function `validate_allocation()`
+- table `cash_movements`
+- table `cash_registers`
+- table `offline_ops`
+- table `offline_sales`
+- table `order_items`
+- table `orders`
+- table `payment_allocations`
+- table `payment_attachments`
+- table `payment_geo`
+- table `payment_reversals`
+- table `payments`
+- table `register_shifts`
+- type `cash_movement_type`
+- type `order_status`
+- type `order_type`
+- type `payment_condition`
+- type `payment_method`
+- type `payment_origin`
+- type `shift_status`
+
+## Núcleo: gastos, cuentas, reportes, aprobaciones y asistencia — `nucleo_finanzas_reportes.sql`
+
+- function `approvals_list()`
+- function `approvals_summary(uuid, date, date)`
+- function `branch_today(uuid)`
+- function `business_growth(uuid, text, integer)`
+- function `clock_in(uuid, numeric, numeric)`
+- function `clock_out()`
+- function `decide_approval(uuid, boolean, text)`
+- function `fin_accounts(uuid)`
+- function `fin_save_account(uuid, uuid, text, public.financial_account_type, boolean)`
+- function `fx_board(text[])`
+- function `fx_sync()`
+- function `money_txt(numeric)`
+- function `owner_overview(uuid)`
+- function `report_review(uuid, boolean, text)`
+- function `report_save(uuid, uuid, text, text, text, date, date, text, jsonb, boolean)`
+- function `report_summary(uuid, uuid, date, date)`
+- function `reports_feed(uuid, uuid)`
+- function `reports_list(uuid)`
+- table `approval_requests`
+- table `assets`
+- table `attendance`
+- table `exchange_rates`
+- table `expense_categories`
+- table `expenses`
+- table `financial_accounts`
+- table `fx_rates`
+- table `reports`
+
+## Núcleo: roles, permisos y personal — `nucleo_permisos_roles.sql`
+
+- function `assert_staff(uuid, uuid, public.app_role)`
+- function `custom_role_delete(uuid)`
+- function `custom_role_guard()`
+- function `custom_role_save(uuid, uuid, text, public.app_role, public.app_role[], jsonb)`
+- function `custom_roles_list(uuid)`
+- function `enforce_plan_roles()`
+- function `enforce_worker_slots()`
+- function `has_perm(text, uuid)`
+- function `has_perm_company(text, uuid)`
+- function `manager_access(uuid)`
+- function `my_permissions(uuid)`
+- function `org_add_team_role(uuid, text)`
+- function `org_delegate_can(uuid, text)`
+- function `org_roles_in_use(uuid)`
+- function `org_roles_used(uuid, uuid, public.app_role[], public.app_role[])`
+- function `perm_catalog()`
+- function `perm_default(text, text)`
+- function `perm_default_base(text, text)`
+- function `permissions_admin(uuid)`
+- function `plan_role_rules(uuid)`
+- function `role_allowed_in_company(uuid, text)`
+- function `role_default_keys(text)`
+- function `role_in_org_rubros(uuid, text)`
+- function `role_module_ok(uuid, public.app_role[])`
+- function `role_offered_keys(text)`
+- function `role_offered_keys_base(text)`
+- function `role_plan_ok(uuid, public.app_role[])`
+- function `set_member_role(uuid, text, uuid, uuid)`
+- function `set_owner_roles(uuid, public.app_role[])`
+- function `set_role_limit(uuid, text, text, numeric)`
+- function `set_role_permission(uuid, text, text, boolean)`
+- function `set_user_permission(uuid, text, boolean)`
+- function `staff_can(text)`
+- function `staff_list()`
+- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
+- function `user_slots(uuid, uuid, public.app_role, uuid)`
+- function `validate_shift_staff()`
+- table `custom_roles`
+- table `rubro_roles`
+
+## Núcleo: organizaciones, empresas, sucursales, usuarios y dispositivos — `nucleo_organizacion.sql`
+
+- function `accept_terms(text)`
+- function `audit_row()`
+- function `bootstrap_company(uuid)`
+- function `bootstrap_company(uuid, text[])`
+- function `branch_reader(uuid)`
+- function `can_brand(uuid)`
+- function `can_write_org_logo(text)`
+- function `check_device(text)`
+- function `check_module_allowed()`
+- function `company_allows_withdrawals(uuid)`
+- function `company_modules(uuid)`
+- function `create_branch(uuid, text, text, text)`
+- function `create_company(text, character, character, text, numeric, text)`
+- function `create_organization(text, text, text, text, text, character, character, text)`
+- function `device_limit_for(uuid)`
+- function `fill_org_from_item()`
+- function `fill_org_from_purchase()`
+- function `fill_scope_from_branch()`
+- function `fill_scope_from_order()`
+- function `forbid_change()`
+- function `force_logout_user(uuid)`
+- function `guard_org_update()`
+- function `guard_profile_org()`
+- function `guard_profile_update()`
+- function `has_branch_role(uuid, public.app_role[])`
+- function `has_company_role(uuid, public.app_role[])`
+- function `is_branch_manager(uuid)`
+- function `is_branch_member(uuid)`
+- function `is_company_member(uuid)`
+- function `is_org_manager(uuid)`
+- function `is_org_member(uuid)`
+- function `is_org_owner(uuid)`
+- function `manager_branches()`
+- function `module_enabled(uuid, text)`
+- function `my_can_brand()`
+- function `my_lang()`
+- function `my_limit(text, uuid)`
+- function `my_modules()`
+- function `my_org_branch_count()`
+- function `my_org_role_in(uuid, public.app_role[])`
+- function `my_org_services()`
+- function `my_settings()`
+- function `org_addons_usd(uuid)`
+- function `org_branding(uuid)`
+- function `org_has_module(uuid, text)`
+- function `org_is_latam(uuid)`
+- function `org_limits(uuid)`
+- function `org_price_usd(uuid)`
+- function `org_reader(uuid)`
+- function `org_service(uuid, text)`
+- function `org_storage_mb(uuid)`
+- function `org_writable(uuid)`
+- function `owner_of_branch(uuid)`
+- function `owner_release_devices(uuid, uuid)`
+- function `owner_team_devices(uuid)`
+- function `reader_branches()`
+- function `register_device(text, text)`
+- function `release_device(text)`
+- function `save_onboarding(jsonb)`
+- function `set_branch_lang(uuid, text)`
+- function `set_my_lang(text)`
+- function `set_my_settings(text, text, text, text)`
+- function `set_org_branding(uuid, text, text, boolean, boolean)`
+- function `set_org_service(uuid, text, boolean)`
+- function `set_updated_at()`
+- table `audit_log`
+- table `branches`
+- table `companies`
+- table `memberships`
+- table `niche_modules`
+- table `org_modules`
+- table `organizations`
+- table `profiles`
+- table `user_devices`
+
+## Veltrix IA — `ia.sql`
+
+- function `admin_list_ai_knowledge()`
+- function `admin_list_ai_knowledge_gaps()`
+- function `admin_save_ai_knowledge(uuid, text, text, text, text, text, text, text, text, text, text, text, text)`
+- function `admin_set_ai_user_addon(uuid, uuid, timestamp with time zone)`
+- function `ai_admin_overview()`
+- function `ai_begin()`
+- function `ai_business_snapshot(uuid)`
+- function `ai_can_use(uuid)`
+- function `ai_ctx(date, date)`
+- function `ai_finish(uuid, integer, integer, boolean, integer)`
+- function `ai_log_knowledge_gap(text, text[])`
+- function `ai_offer()`
+- function `ai_quota_status()`
+- function `ai_set_quota(uuid, integer)`
+- function `ai_t_cash(date, date)`
+- function `ai_t_collections(date, date)`
+- function `ai_t_knowledge(text, text)`
+- function `ai_t_liquidation(integer, numeric)`
+- function `ai_t_product_margin(date, date)`
+- function `ai_t_receivables(integer)`
+- function `ai_t_sales(date, date, text)`
+- function `ai_t_scope_info()`
+- function `ai_t_stagnant_stock(integer, integer)`
+- function `ai_t_team(date, date)`
+- function `ai_t_trend(date, date)`
+- function `ai_t_whatif(date, date, numeric, numeric, numeric, text)`
+- function `ai_used_this_month(uuid)`
+- function `ai_user_limits(uuid)`
+- function `knowledge_my_access()`
+- function `request_veltrix_ai()`
+- function `set_ai_offer(numeric, integer)`
+- table `ai_knowledge`
+- table `ai_knowledge_gaps`
+- table `ai_knowledge_log`
+- table `ai_usage`
+- table `ai_user_addon`
+- table `platform_ai_offer`
+
+## Chat, avisos, notificaciones push y señales en vivo — `comunicacion.sql`
+
+- function `announcement_dismiss(uuid)`
+- function `can_access_chat_file(text, boolean)`
+- function `can_post_channel(uuid)`
+- function `can_read_channel(uuid)`
+- function `chat_channels_list()`
+- function `chat_cleanup()`
+- function `chat_history(uuid, timestamp with time zone, integer)`
+- function `chat_mark_read(uuid)`
+- function `chat_open_direct(uuid)`
+- function `chat_org()`
+- function `chat_people()`
+- function `chat_send(uuid, text, text, uuid)`
+- function `chat_unread_total()`
+- function `live_ping()`
+- function `live_ping_msg()`
+- function `live_ping_plat()`
+- function `live_ping_req()`
+- function `my_announcements()`
+- function `push_claim(uuid, text)`
+- function `push_drop(text)`
+- function `push_subscribe(text, text, text, text)`
+- function `push_unsubscribe(text)`
+- table `announcement_reads`
+- table `chat_channels`
+- table `chat_members`
+- table `chat_messages`
+- table `chat_reads`
+- table `notifications`
+- table `platform_announcements`
+- table `push_log`
+- table `push_subscriptions`
+
+## Plataforma Veltrix: planes, cobro de suscripciones, referidos, soporte, borrado de cuentas — `plataforma.sql`
+
+- function `addon_cap(uuid, text, integer)`
+- function `addon_price(uuid, text, boolean)`
+- function `admin_activity(integer)`
+- function `admin_addons()`
+- function `admin_announce(text, text, uuid, integer)`
+- function `admin_announcement_delete(uuid)`
+- function `admin_announcements()`
+- function `admin_clear_pilot(uuid)`
+- function `admin_decide_payment_proof(uuid, boolean, numeric, text)`
+- function `admin_org_overview()`
+- function `admin_org_usage()`
+- function `admin_payment_methods()`
+- function `admin_payment_proofs(text)`
+- function `admin_pilots()`
+- function `admin_plans()`
+- function `admin_purge_org(uuid, text, uuid)`
+- function `admin_record_payment(uuid, numeric, integer, text)`
+- function `admin_route_notice(uuid, text)`
+- function `admin_save_addon(text, numeric, numeric, integer)`
+- function `admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)`
+- function `admin_set_payment_methods(jsonb)`
+- function `admin_set_pilot(uuid, integer, integer, integer)`
+- function `admin_set_transfer_info(jsonb)`
+- function `apply_referral(text)`
+- function `auto_purge_candidates(boolean)`
+- function `auto_purge_org(uuid)`
+- function `auto_purge_settings_get()`
+- function `auto_purge_settings_set(uuid, boolean)`
+- function `billing_apply(text, text, uuid, text, jsonb)`
+- function `billing_payment_methods()`
+- function `billing_transfer_info()`
+- function `can_access_billing_file(text, boolean)`
+- function `clear_referred_by()`
+- function `enforce_plan_limits()`
+- function `ensure_referral_code(uuid)`
+- function `ev_company()`
+- function `ev_lead()`
+- function `ev_support_msg()`
+- function `has_support_grant(uuid)`
+- function `holidays_next(text, integer)`
+- function `holidays_sync(integer)`
+- function `is_platform_admin()`
+- function `is_platform_staff()`
+- function `limits_admin(uuid)`
+- function `my_addons(uuid)`
+- function `my_billing(uuid)`
+- function `my_payment_proofs(uuid)`
+- function `my_plan_usage(uuid)`
+- function `my_referrals(uuid)`
+- function `on_subscription_paid()`
+- function `plan_addon_cap(text, text)`
+- function `plan_addon_price(text, text, boolean)`
+- function `plan_price_for(uuid, uuid)`
+- function `platform_chat_contacts()`
+- function `platform_chat_list(uuid)`
+- function `platform_chat_send(uuid, text)`
+- function `platform_events_list()`
+- function `platform_events_read(uuid)`
+- function `platform_lead_set(uuid, text)`
+- function `platform_leads_list(text)`
+- function `platform_metrics()`
+- function `platform_mrr_usd()`
+- function `process_subscriptions()`
+- function `public_addons()`
+- function `public_plans()`
+- function `public_submit_lead(text, text, text, text, text, jsonb)`
+- function `purge_assert(uuid)`
+- function `purge_attempt(uuid, boolean)`
+- function `purge_consume(uuid, uuid, text)`
+- function `purge_lock_state(uuid)`
+- function `purge_log_add(uuid, uuid, text, text, boolean, text)`
+- function `purge_start(uuid, uuid)`
+- function `referral_valid(text)`
+- function `reward_referrer()`
+- function `set_my_addons(uuid, integer, integer, integer)`
+- function `set_trial_plan(uuid, text)`
+- function `storage_has_room(text)`
+- function `submit_payment_proof(uuid, integer, numeric, text, text, text, text)`
+- function `support_inbox(text)`
+- function `support_my_tickets(uuid)`
+- function `support_open(uuid, text, text, text)`
+- function `support_reply(uuid, text, boolean)`
+- function `support_set(uuid, text, uuid, boolean)`
+- function `support_thread(uuid)`
+- table `addon_plan_prices`
+- table `addons`
+- table `payment_proofs`
+- table `plans`
+- table `platform_admins`
+- table `platform_events`
+- table `platform_messages`
+- table `platform_settings`
+- table `platform_staff`
+- table `public_holidays`
+- table `purge_auto_settings`
+- table `purge_key`
+- table `purge_log`
+- table `purge_requests`
+- table `referral_rewards`
+- table `subscription_events`
+- table `support_access_grants`
+- table `support_leads`
+- table `support_messages`
+- table `support_tickets`
+
+## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
+
+- type `app_role`
+- type `approval_status`
+- type `asset_kind`
+- type `custody_status`
+- type `financial_account_type`
+- type `product_type`
+- type `purchase_status`
+- type `reversal_status`
+- type `settlement_status`
+- type `subscription_status`
+- type `visit_result`
+- view `v_commissions`
+- view `v_customer_balance`
+- view `v_installment_balance`
+- view `v_my_route_today`
+- view `v_order_balance`
+- view `v_profit_and_loss`
+- view `v_purchase_balance`
+- view `v_stock`

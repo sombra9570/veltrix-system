@@ -1,4 +1,3 @@
--- Reglas tributarias de Colombia y Paraguay en borrador, con fuente. Ninguna está verificada: requieren revisión de un contador.
 insert into public.ai_knowledge (kind, area, country_code, topic, title, summary, source_name, source_url, license, lang, status) values
 ('tax_rule','impuestos','CO','iva','IVA en Colombia: tarifa general',
 $k$El Impuesto sobre las Ventas (IVA) en Colombia se causa, por regla general, en la venta e importación de bienes muebles, con una tarifa general de 19 %. Existen bienes y servicios excluidos o exentos y otros con tarifa diferencial, por lo que qué tarifa corresponde a cada producto debe consultarse en el Estatuto Tributario o con un contador. Las personas responsables de IVA presentan su declaración en los plazos que publica la DIAN según el último dígito del NIT. Fuente secundaria: reemplazar por la norma oficial (Estatuto Tributario) al verificar.$k$,

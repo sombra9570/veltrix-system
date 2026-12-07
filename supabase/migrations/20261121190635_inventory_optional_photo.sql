@@ -1,4 +1,3 @@
-
 do $$
 declare d text;
 begin

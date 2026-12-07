@@ -1,5 +1,3 @@
--- Recepción como asesor de servicio en el rubro taller: opera el tablero y las órdenes de trabajo.
--- Facturar la orden es un permiso de una sola acción (workshop.invoice); técnico y recepción lo ofrecen.
 create or replace function public.can_work_shop(p_branch uuid)
  returns boolean language sql stable security definer set search_path to 'public' as $$
   select is_branch_manager(p_branch) or has_branch_role(p_branch, '{technician}')

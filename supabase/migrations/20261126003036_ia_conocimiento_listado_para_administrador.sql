@@ -1,4 +1,3 @@
--- Listado de la biblioteca de conocimiento de Veltrix IA para el administrador de la plataforma (la tabla no es legible directamente)
 create or replace function public.admin_list_ai_knowledge()
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 begin

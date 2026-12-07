@@ -2,7 +2,7 @@
 --  · la política de lectura pasa a ser (lectura anterior OR condición de la escritura anterior);
 --  · la escritura "ALL" se separa en INSERT / UPDATE / DELETE con las mismas condiciones.
 do $$
-declare r record; p_read record; p_write record; v_w_using text; v_w_check text;
+declare r record; p_read record; p_write record; v_read_using text; v_w_using text; v_w_check text;
 begin
   for r in select * from (values
     ('commission_rules','comm_read','comm_write'),('dining_areas','areas_read','areas_write'),('dining_tables','tables_read','tables_write'),
@@ -23,11 +23,13 @@ begin
   end loop;
 end $$;
 
+-- plans: la lectura ya es pública (true); el administrador de plataforma solo necesita escribir
 drop policy plans_admin on public.plans;
 create policy plans_admin_ins on public.plans for insert to authenticated with check (is_platform_admin());
 create policy plans_admin_upd on public.plans for update to authenticated using (is_platform_admin()) with check (is_platform_admin());
 create policy plans_admin_del on public.plans for delete to authenticated using (is_platform_admin());
 
+-- products: una política por acción (dueño o personal de catálogo)
 drop policy products_insert on public.products;
 drop policy products_staff_insert on public.products;
 create policy products_insert on public.products for insert to authenticated

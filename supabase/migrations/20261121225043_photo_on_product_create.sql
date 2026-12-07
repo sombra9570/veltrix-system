@@ -1,4 +1,3 @@
-
 create or replace function public.can_set_product_photo(p_company uuid)
 returns boolean language sql stable security definer set search_path to 'public' as $$
   select store_perm('store.photo', p_company) or has_perm_company('inv.photo', p_company);

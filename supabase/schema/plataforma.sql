@@ -1,0 +1,2563 @@
+-- Plataforma Veltrix: planes, cobro de suscripciones, referidos, soporte, borrado de cuentas
+-- Generado desde la base de datos real por scripts/schema/dividir.py. No editar a mano:
+-- los cambios se hacen con una migración nueva en supabase/migrations/.
+
+-- ======================================================================
+-- Tablas
+-- ======================================================================
+
+-- TABLE: addon_plan_prices
+CREATE TABLE public.addon_plan_prices (
+    plan_code text NOT NULL,
+    addon_code text NOT NULL,
+    price_usd numeric(10,2) NOT NULL,
+    price_global_usd numeric(10,2) NOT NULL,
+    CONSTRAINT addon_plan_prices_price_global_usd_check CHECK ((price_global_usd >= (0)::numeric)),
+    CONSTRAINT addon_plan_prices_price_usd_check CHECK ((price_usd >= (0)::numeric))
+);
+
+-- TABLE: addons
+CREATE TABLE public.addons (
+    code text NOT NULL,
+    price_usd numeric(10,2) NOT NULL,
+    price_global_usd numeric(10,2) NOT NULL,
+    unit_mb integer DEFAULT 0 NOT NULL,
+    max_units integer NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT addons_code_check CHECK ((code = ANY (ARRAY['user'::text, 'branch'::text, 'storage'::text]))),
+    CONSTRAINT addons_max_units_check CHECK (((max_units >= 0) AND (max_units <= 500))),
+    CONSTRAINT addons_price_global_usd_check CHECK ((price_global_usd >= (0)::numeric)),
+    CONSTRAINT addons_price_usd_check CHECK ((price_usd >= (0)::numeric))
+);
+
+-- TABLE: payment_proofs
+CREATE TABLE public.payment_proofs (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    months integer NOT NULL,
+    amount numeric(12,2) NOT NULL,
+    currency character(3) NOT NULL,
+    reference text,
+    file_path text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    note text,
+    created_by uuid DEFAULT auth.uid() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    method text DEFAULT 'transfer'::text NOT NULL,
+    CONSTRAINT payment_proofs_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT payment_proofs_months_check CHECK (((months >= 1) AND (months <= 24))),
+    CONSTRAINT payment_proofs_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
+);
+
+-- TABLE: plans
+CREATE TABLE public.plans (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    code text NOT NULL,
+    name text NOT NULL,
+    price_usd numeric(12,2) NOT NULL,
+    max_companies integer,
+    max_branches integer,
+    max_users integer,
+    features jsonb DEFAULT '{}'::jsonb NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    max_storage_mb integer,
+    max_store_products integer,
+    chat_retention_days integer,
+    price_global_usd numeric(10,2),
+    max_niches integer DEFAULT 99 NOT NULL,
+    max_roles integer DEFAULT 9 NOT NULL,
+    max_custom_roles integer DEFAULT 99 NOT NULL,
+    max_role_combo integer DEFAULT 6 NOT NULL,
+    max_total_roles integer,
+    max_big_roles integer DEFAULT 0 NOT NULL,
+    CONSTRAINT plans_price_usd_check CHECK ((price_usd >= (0)::numeric))
+);
+
+-- TABLE: platform_admins
+CREATE TABLE public.platform_admins (
+    user_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: platform_events
+CREATE TABLE public.platform_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text NOT NULL,
+    ref_id uuid,
+    title text NOT NULL,
+    detail text,
+    read_at timestamp with time zone,
+    read_by uuid,
+    CONSTRAINT platform_events_kind_check CHECK ((kind = ANY (ARRAY['lead'::text, 'company'::text, 'support_msg'::text, 'ai_request'::text])))
+);
+
+-- TABLE: platform_messages
+CREATE TABLE public.platform_messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    from_id uuid DEFAULT auth.uid() NOT NULL,
+    to_id uuid NOT NULL,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT platform_messages_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 2000)))
+);
+
+-- TABLE: platform_settings
+CREATE TABLE public.platform_settings (
+    key text NOT NULL,
+    value jsonb DEFAULT '{}'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: platform_staff
+CREATE TABLE public.platform_staff (
+    user_id uuid NOT NULL,
+    func text DEFAULT 'support'::text NOT NULL,
+    can_reply boolean DEFAULT true NOT NULL,
+    can_assign boolean DEFAULT false NOT NULL,
+    can_see_orgs boolean DEFAULT true NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    can_approve_street boolean DEFAULT false NOT NULL,
+    can_edit_knowledge boolean DEFAULT false NOT NULL,
+    can_verify_knowledge boolean DEFAULT false NOT NULL,
+    CONSTRAINT platform_staff_func_check CHECK ((func = ANY (ARRAY['support'::text, 'technical'::text, 'billing'::text, 'sales'::text, 'accounting'::text])))
+);
+
+-- TABLE: public_holidays
+CREATE TABLE public.public_holidays (
+    country character(2) NOT NULL,
+    day date NOT NULL,
+    local_name text NOT NULL,
+    name text
+);
+
+-- TABLE: purge_auto_settings
+CREATE TABLE public.purge_auto_settings (
+    id boolean DEFAULT true NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    days integer DEFAULT 120 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT purge_auto_settings_days_check CHECK ((days >= 90)),
+    CONSTRAINT purge_auto_settings_id_check CHECK (id)
+);
+
+-- TABLE: purge_key
+CREATE TABLE public.purge_key (
+    id boolean DEFAULT true NOT NULL,
+    hash text,
+    fail_count integer DEFAULT 0 NOT NULL,
+    locked_until timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT purge_key_id_check CHECK (id)
+);
+
+-- TABLE: purge_log
+CREATE TABLE public.purge_log (
+    id bigint NOT NULL,
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    actor uuid,
+    org_id uuid,
+    org_name text,
+    action text NOT NULL,
+    ok boolean NOT NULL,
+    detail text
+);
+
+-- SEQUENCE: purge_log_id_seq
+CREATE SEQUENCE public.purge_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+-- SEQUENCE OWNED BY: purge_log_id_seq
+ALTER SEQUENCE public.purge_log_id_seq OWNED BY public.purge_log.id;
+
+-- TABLE: purge_requests
+CREATE TABLE public.purge_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    org_name text NOT NULL,
+    actor uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone DEFAULT (now() + '00:10:00'::interval) NOT NULL,
+    used boolean DEFAULT false NOT NULL
+);
+
+-- TABLE: referral_rewards
+CREATE TABLE public.referral_rewards (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    referrer_org uuid NOT NULL,
+    referred_org uuid NOT NULL,
+    months integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text DEFAULT 'discount'::text NOT NULL,
+    value integer DEFAULT 0 NOT NULL,
+    CONSTRAINT referral_rewards_kind_check CHECK ((kind = ANY (ARRAY['discount'::text, 'user'::text, 'month'::text, 'none'::text])))
+);
+
+-- TABLE: subscription_events
+CREATE TABLE public.subscription_events (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    gateway text NOT NULL,
+    gateway_ref text,
+    amount_usd numeric(12,2) NOT NULL,
+    status text NOT NULL,
+    period_start date,
+    period_end date,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT subscription_events_amount_usd_check CHECK ((amount_usd >= (0)::numeric)),
+    CONSTRAINT subscription_events_gateway_check CHECK ((gateway = ANY (ARRAY['qr'::text, 'card'::text, 'manual'::text, 'lemonsqueezy'::text, 'paddle'::text]))),
+    CONSTRAINT subscription_events_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text])))
+);
+
+-- TABLE: support_access_grants
+CREATE TABLE public.support_access_grants (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    granted_by uuid NOT NULL,
+    reason text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_access_grants_check CHECK ((expires_at <= (created_at + '72:00:00'::interval)))
+);
+
+-- TABLE: support_leads
+CREATE TABLE public.support_leads (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    full_name text NOT NULL,
+    phone text NOT NULL,
+    email text NOT NULL,
+    place text NOT NULL,
+    note text,
+    answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+    status text DEFAULT 'new'::text NOT NULL,
+    handled_by uuid,
+    handled_at timestamp with time zone,
+    CONSTRAINT support_leads_status_check CHECK ((status = ANY (ARRAY['new'::text, 'contacted'::text, 'closed'::text])))
+);
+
+-- TABLE: support_messages
+CREATE TABLE public.support_messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    ticket_id uuid NOT NULL,
+    sender_id uuid DEFAULT auth.uid() NOT NULL,
+    sender_kind text NOT NULL,
+    body text NOT NULL,
+    internal boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_messages_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 4000))),
+    CONSTRAINT support_messages_sender_kind_check CHECK ((sender_kind = ANY (ARRAY['customer'::text, 'staff'::text])))
+);
+
+-- TABLE: support_tickets
+CREATE TABLE public.support_tickets (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    opened_by uuid DEFAULT auth.uid() NOT NULL,
+    subject text NOT NULL,
+    status text DEFAULT 'open'::text NOT NULL,
+    priority text DEFAULT 'normal'::text NOT NULL,
+    assigned_to uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_at timestamp with time zone,
+    CONSTRAINT support_tickets_priority_check CHECK ((priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text]))),
+    CONSTRAINT support_tickets_status_check CHECK ((status = ANY (ARRAY['open'::text, 'answered'::text, 'closed'::text]))),
+    CONSTRAINT support_tickets_subject_check CHECK (((length(btrim(subject)) >= 1) AND (length(btrim(subject)) <= 160)))
+);
+
+-- DEFAULT: purge_log id
+ALTER TABLE ONLY public.purge_log ALTER COLUMN id SET DEFAULT nextval('public.purge_log_id_seq'::regclass);
+
+-- ======================================================================
+-- Restricciones e índices
+-- ======================================================================
+
+-- CONSTRAINT: addon_plan_prices addon_plan_prices_pkey
+ALTER TABLE ONLY public.addon_plan_prices
+    ADD CONSTRAINT addon_plan_prices_pkey PRIMARY KEY (plan_code, addon_code);
+
+-- CONSTRAINT: addons addons_pkey
+ALTER TABLE ONLY public.addons
+    ADD CONSTRAINT addons_pkey PRIMARY KEY (code);
+
+-- CONSTRAINT: payment_proofs payment_proofs_pkey
+ALTER TABLE ONLY public.payment_proofs
+    ADD CONSTRAINT payment_proofs_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: plans plans_code_key
+ALTER TABLE ONLY public.plans
+    ADD CONSTRAINT plans_code_key UNIQUE (code);
+
+-- CONSTRAINT: plans plans_pkey
+ALTER TABLE ONLY public.plans
+    ADD CONSTRAINT plans_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: platform_admins platform_admins_pkey
+ALTER TABLE ONLY public.platform_admins
+    ADD CONSTRAINT platform_admins_pkey PRIMARY KEY (user_id);
+
+-- CONSTRAINT: platform_events platform_events_pkey
+ALTER TABLE ONLY public.platform_events
+    ADD CONSTRAINT platform_events_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: platform_messages platform_messages_pkey
+ALTER TABLE ONLY public.platform_messages
+    ADD CONSTRAINT platform_messages_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: platform_settings platform_settings_pkey
+ALTER TABLE ONLY public.platform_settings
+    ADD CONSTRAINT platform_settings_pkey PRIMARY KEY (key);
+
+-- CONSTRAINT: platform_staff platform_staff_pkey
+ALTER TABLE ONLY public.platform_staff
+    ADD CONSTRAINT platform_staff_pkey PRIMARY KEY (user_id);
+
+-- CONSTRAINT: public_holidays public_holidays_pkey
+ALTER TABLE ONLY public.public_holidays
+    ADD CONSTRAINT public_holidays_pkey PRIMARY KEY (country, day, local_name);
+
+-- CONSTRAINT: purge_auto_settings purge_auto_settings_pkey
+ALTER TABLE ONLY public.purge_auto_settings
+    ADD CONSTRAINT purge_auto_settings_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: purge_key purge_key_pkey
+ALTER TABLE ONLY public.purge_key
+    ADD CONSTRAINT purge_key_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: purge_log purge_log_pkey
+ALTER TABLE ONLY public.purge_log
+    ADD CONSTRAINT purge_log_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: purge_requests purge_requests_pkey
+ALTER TABLE ONLY public.purge_requests
+    ADD CONSTRAINT purge_requests_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: referral_rewards referral_rewards_pkey
+ALTER TABLE ONLY public.referral_rewards
+    ADD CONSTRAINT referral_rewards_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: referral_rewards referral_rewards_referred_org_key
+ALTER TABLE ONLY public.referral_rewards
+    ADD CONSTRAINT referral_rewards_referred_org_key UNIQUE (referred_org);
+
+-- CONSTRAINT: subscription_events subscription_events_gateway_gateway_ref_key
+ALTER TABLE ONLY public.subscription_events
+    ADD CONSTRAINT subscription_events_gateway_gateway_ref_key UNIQUE (gateway, gateway_ref);
+
+-- CONSTRAINT: subscription_events subscription_events_pkey
+ALTER TABLE ONLY public.subscription_events
+    ADD CONSTRAINT subscription_events_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: support_access_grants support_access_grants_pkey
+ALTER TABLE ONLY public.support_access_grants
+    ADD CONSTRAINT support_access_grants_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: support_leads support_leads_pkey
+ALTER TABLE ONLY public.support_leads
+    ADD CONSTRAINT support_leads_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: support_messages support_messages_pkey
+ALTER TABLE ONLY public.support_messages
+    ADD CONSTRAINT support_messages_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: support_tickets support_tickets_pkey
+ALTER TABLE ONLY public.support_tickets
+    ADD CONSTRAINT support_tickets_pkey PRIMARY KEY (id);
+
+-- INDEX: fk_referral_rewards_referrer_org
+CREATE INDEX fk_referral_rewards_referrer_org ON public.referral_rewards USING btree (referrer_org);
+
+-- INDEX: fk_subscription_events_org_id
+CREATE INDEX fk_subscription_events_org_id ON public.subscription_events USING btree (org_id);
+
+-- INDEX: fk_support_access_grants_granted_by
+CREATE INDEX fk_support_access_grants_granted_by ON public.support_access_grants USING btree (granted_by);
+
+-- INDEX: fk_support_access_grants_org_id
+CREATE INDEX fk_support_access_grants_org_id ON public.support_access_grants USING btree (org_id);
+
+-- INDEX: payment_proofs_org_idx
+CREATE INDEX payment_proofs_org_idx ON public.payment_proofs USING btree (org_id, created_at DESC);
+
+-- INDEX: payment_proofs_pending_idx
+CREATE INDEX payment_proofs_pending_idx ON public.payment_proofs USING btree (created_at) WHERE (status = 'pending'::text);
+
+-- INDEX: platform_events_unread
+CREATE INDEX platform_events_unread ON public.platform_events USING btree (created_at DESC) WHERE (read_at IS NULL);
+
+-- INDEX: platform_messages_idx
+CREATE INDEX platform_messages_idx ON public.platform_messages USING btree (from_id, to_id, created_at DESC);
+
+-- INDEX: support_messages_idx
+CREATE INDEX support_messages_idx ON public.support_messages USING btree (ticket_id, created_at);
+
+-- INDEX: support_tickets_idx
+CREATE INDEX support_tickets_idx ON public.support_tickets USING btree (status, updated_at DESC);
+
+-- INDEX: support_tickets_org_idx
+CREATE INDEX support_tickets_org_idx ON public.support_tickets USING btree (org_id, updated_at DESC);
+
+-- FK CONSTRAINT: payment_proofs payment_proofs_org_id_fkey
+ALTER TABLE ONLY public.payment_proofs
+    ADD CONSTRAINT payment_proofs_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_admins platform_admins_user_id_fkey
+ALTER TABLE ONLY public.platform_admins
+    ADD CONSTRAINT platform_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_staff platform_staff_user_id_fkey
+ALTER TABLE ONLY public.platform_staff
+    ADD CONSTRAINT platform_staff_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: referral_rewards referral_rewards_referred_org_fkey
+ALTER TABLE ONLY public.referral_rewards
+    ADD CONSTRAINT referral_rewards_referred_org_fkey FOREIGN KEY (referred_org) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: referral_rewards referral_rewards_referrer_org_fkey
+ALTER TABLE ONLY public.referral_rewards
+    ADD CONSTRAINT referral_rewards_referrer_org_fkey FOREIGN KEY (referrer_org) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: subscription_events subscription_events_org_id_fkey
+ALTER TABLE ONLY public.subscription_events
+    ADD CONSTRAINT subscription_events_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id);
+
+-- FK CONSTRAINT: support_access_grants support_access_grants_granted_by_fkey
+ALTER TABLE ONLY public.support_access_grants
+    ADD CONSTRAINT support_access_grants_granted_by_fkey FOREIGN KEY (granted_by) REFERENCES auth.users(id);
+
+-- FK CONSTRAINT: support_access_grants support_access_grants_org_id_fkey
+ALTER TABLE ONLY public.support_access_grants
+    ADD CONSTRAINT support_access_grants_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id);
+
+-- FK CONSTRAINT: support_messages support_messages_ticket_id_fkey
+ALTER TABLE ONLY public.support_messages
+    ADD CONSTRAINT support_messages_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES public.support_tickets(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: support_tickets support_tickets_org_id_fkey
+ALTER TABLE ONLY public.support_tickets
+    ADD CONSTRAINT support_tickets_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- ======================================================================
+-- Funciones
+-- ======================================================================
+
+-- FUNCTION: addon_cap(uuid, text, integer)
+CREATE FUNCTION public.addon_cap(p_org uuid, p_code text, p_default integer) RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when p_code = 'storage' then p_default
+              else least(p_default, coalesce(plan_addon_cap(pl.code, p_code), 0)) end
+  from organizations o left join plans pl on pl.id = o.plan_id where o.id = p_org;
+$$;
+
+-- FUNCTION: addon_price(uuid, text, boolean)
+CREATE FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    (select plan_addon_price(pl.code, p_code, p_latam) from organizations o join plans pl on pl.id = o.plan_id where o.id = p_org),
+    (select case when p_latam then a.price_usd else a.price_global_usd end from addons a where a.code = p_code));
+$$;
+
+-- FUNCTION: admin_activity(integer)
+CREATE FUNCTION public.admin_activity(p_limit integer DEFAULT 80) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select jsonb_agg(x order by (x->>'at') desc) from (
+    select jsonb_build_object(
+      'at', l.created_at, 'org', o.name, 'table', l.table_name, 'action', l.action,
+      'actor', coalesce(p.full_name, 'Sistema'),
+      'changed', case when l.action = 'UPDATE' then coalesce((
+          select jsonb_agg(k) from jsonb_object_keys(coalesce(l.new_data,'{}'::jsonb)) k
+           where k not in ('updated_at','updated_by') and (l.old_data -> k) is distinct from (l.new_data -> k)), '[]'::jsonb) else '[]'::jsonb end,
+      'what', coalesce(l.new_data->>'name', l.new_data->>'legal_name', l.new_data->>'module', l.old_data->>'name', l.old_data->>'legal_name')
+    ) x
+      from audit_log l
+      left join organizations o on o.id = l.org_id
+      left join profiles p on p.id = l.actor_id
+     where l.table_name in ('organizations','companies','branches','memberships','org_modules')
+        or l.action in ('set_role','add_team_role')
+     order by l.created_at desc
+     limit greatest(1, least(coalesce(p_limit,80), 300))) s), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: admin_addons()
+CREATE FUNCTION public.admin_addons() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(a) order by array_position(array['user','branch','storage'], a.code)), '[]'::jsonb) from addons a);
+end $$;
+
+-- FUNCTION: admin_announce(text, text, uuid, integer)
+CREATE FUNCTION public.admin_announce(p_title text, p_body text, p_org uuid, p_days integer) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v uuid;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  insert into platform_announcements(title, body, org_id, created_by, expires_at)
+  values (btrim(p_title), btrim(p_body), p_org, auth.uid(), now() + make_interval(days => greatest(1, least(coalesce(p_days,7), 90))))
+  returning id into v;
+  return v;
+end $$;
+
+-- FUNCTION: admin_announcement_delete(uuid)
+CREATE FUNCTION public.admin_announcement_delete(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  delete from platform_announcements where id = p_id;
+end $$;
+
+-- FUNCTION: admin_announcements()
+CREATE FUNCTION public.admin_announcements() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+    'id', a.id, 'title', a.title, 'body', a.body, 'org_id', a.org_id, 'org_name', o.name,
+    'created_at', a.created_at, 'expires_at', a.expires_at, 'active', a.expires_at > now(),
+    'reads', (select count(*) from announcement_reads r where r.announcement_id = a.id)) order by a.created_at desc)
+    from platform_announcements a left join organizations o on o.id = a.org_id), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: admin_clear_pilot(uuid)
+CREATE FUNCTION public.admin_clear_pilot(p_org uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  update organizations set is_pilot = false, founder_discount_pct = 0, founder_until = null
+   where id = p_org and deleted_at is null;
+end $$;
+
+-- FUNCTION: admin_decide_payment_proof(uuid, boolean, numeric, text)
+CREATE FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r payment_proofs%rowtype; v_until date;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select * into r from payment_proofs where id = p_id for update;
+  if not found or r.status <> 'pending' then raise exception 'Comprobante ya resuelto o inexistente'; end if;
+  if p_approve then v_until := admin_record_payment(r.org_id, p_amount_usd, r.months, 'transfer:' || r.id::text); end if;
+  update payment_proofs set status = case when p_approve then 'approved' else 'rejected' end,
+         note = nullif(trim(coalesce(p_note, '')), ''), decided_by = auth.uid(), decided_at = now() where id = p_id;
+  return jsonb_build_object('status', case when p_approve then 'approved' else 'rejected' end, 'until', v_until);
+end $$;
+
+-- FUNCTION: admin_org_overview()
+CREATE FUNCTION public.admin_org_overview() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'org_id', o.id,
+    'signup_country', o.signup_country,
+    'signup_city', o.signup_city,
+    'companies', coalesce((select jsonb_agg(jsonb_build_object(
+        'name', c.legal_name, 'type', c.business_type, 'cats', coalesce(c.business_categories,'{}'),
+        'branches', coalesce((select jsonb_agg(b.name order by b.created_at) from branches b where b.company_id=c.id and b.deleted_at is null),'[]'::jsonb))
+        order by c.created_at) from companies c where c.org_id=o.id and c.deleted_at is null),'[]'::jsonb),
+    'modules', coalesce((select jsonb_agg(m.module order by m.module) from org_modules m where m.org_id=o.id and m.enabled),'[]'::jsonb),
+    'roles', coalesce((select jsonb_object_agg(r.role, r.n) from (select mm.role::text role, count(distinct mm.user_id) n from memberships mm where mm.org_id=o.id and mm.deleted_at is null and coalesce(mm.is_active,true) group by mm.role) r),'{}'::jsonb),
+    'users', (select count(distinct mm.user_id) from memberships mm where mm.org_id=o.id and mm.deleted_at is null and coalesce(mm.is_active,true)),
+    'limits', (select jsonb_build_object('companies',p.max_companies,'branches',p.max_branches,'users',p.max_users) from plans p where p.id=o.plan_id)
+  ) order by o.created_at desc),'[]'::jsonb) into v
+  from organizations o where o.deleted_at is null;
+  return v;
+end $$;
+
+-- FUNCTION: admin_org_usage()
+CREATE FUNCTION public.admin_org_usage() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'org_id', o.id, 'name', o.name, 'plan', p.name,
+      'users', l.used_users, 'max_users', l.max_users,
+      'branches', l.used_branches, 'max_branches', l.max_branches,
+      'companies', l.used_companies, 'max_companies', l.max_companies,
+      'storage_mb', round(coalesce((select sum((so.metadata->>'size')::numeric) from storage.objects so where (storage.foldername(so.name))[1] = o.id::text),0) / 1048576.0, 2),
+      'max_storage_mb', l.max_storage_mb,
+      'ai_used', ai_used_this_month(o.id), 'ai_quota', o.ai_monthly_quota) order by o.name)
+    from organizations o join plans p on p.id = o.plan_id
+    cross join lateral org_limits(o.id) l
+   where o.deleted_at is null), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: admin_payment_methods()
+CREATE FUNCTION public.admin_payment_methods() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select value from platform_settings where key = 'payment_methods'), '{"card": true, "transfer": true, "others": []}'::jsonb);
+end $$;
+
+-- FUNCTION: admin_payment_proofs(text)
+CREATE FUNCTION public.admin_payment_proofs(p_status text DEFAULT 'pending'::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', pp.id, 'at', pp.created_at, 'org_id', o.id, 'org', o.name,
+            'email', o.billing_email, 'plan', pl.name, 'plan_usd', pl.price_usd, 'months', pp.months, 'amount', pp.amount,
+            'currency', pp.currency, 'reference', pp.reference, 'path', pp.file_path, 'status', pp.status, 'note', pp.note, 'method', pp.method) order by pp.created_at)
+     from payment_proofs pp join organizations o on o.id = pp.org_id left join plans pl on pl.id = o.plan_id
+    where pp.status = coalesce(p_status, 'pending')), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: admin_pilots()
+CREATE FUNCTION public.admin_pilots() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'org_id', o.id, 'name', o.name, 'plan', p.name, 'price_usd', p.price_usd,
+             'price_now', org_price_usd(o.id), 'is_pilot', o.is_pilot,
+             'pilot_ends', o.trial_ends_at, 'founder_discount_pct', o.founder_discount_pct,
+             'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct, 'next_billing_date', o.next_billing_date,
+             'status', o.subscription_status,
+             'last_payment', (select max(created_at) from subscription_events e
+                               where e.org_id = o.id and e.status = 'paid'))
+           order by o.is_pilot desc, o.created_at desc)
+      from organizations o join plans p on p.id = o.plan_id where o.deleted_at is null), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: admin_plans()
+CREATE FUNCTION public.admin_plans() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object(
+            'code', p.code, 'name', p.name, 'price_usd', p.price_usd, 'price_global_usd', p.price_global_usd,
+            'max_companies', p.max_companies, 'max_branches', p.max_branches, 'max_users', p.max_users,
+            'max_storage_mb', p.max_storage_mb, 'max_store_products', p.max_store_products,
+            'chat_retention_days', p.chat_retention_days,
+            'orgs', (select count(*) from organizations o where o.plan_id = p.id and o.deleted_at is null))
+            order by p.price_usd), '[]'::jsonb) from plans p where p.is_active);
+end $$;
+
+-- FUNCTION: admin_purge_org(uuid, text, uuid)
+CREATE FUNCTION public.admin_purge_org(p_org uuid, p_confirm text, p_actor uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_name text; v_users uuid[]; t record; v_left int; v_pass int := 0; v_progress boolean;
+        v_n int; v_total int := 0; v_stuck text; v_files int := 0;
+begin
+  perform purge_assert(p_actor);
+  select name into v_name from organizations where id = p_org;
+  if v_name is null then raise exception 'Organización inexistente'; end if;
+  if trim(coalesce(p_confirm, '')) <> v_name then raise exception 'PURGE_NAME_MISMATCH'; end if;
+  if exists (select 1 from profiles where id = p_actor and org_id = p_org) then
+    raise exception 'No puedes borrar tu propia organización';
+  end if;
+
+  select array_agg(id) into v_users from profiles
+   where org_id = p_org and id not in (select user_id from platform_admins);
+
+  perform set_config('veltrix.purge', 'on', true);
+
+  delete from chat_reads where channel_id in (select id from chat_channels where org_id = p_org);
+  delete from chat_members where channel_id in (select id from chat_channels where org_id = p_org);
+
+  loop
+    v_pass := v_pass + 1; v_progress := false; v_left := 0;
+    for t in
+      select c.table_name
+        from information_schema.columns c
+        join information_schema.tables tt on tt.table_schema = c.table_schema and tt.table_name = c.table_name
+       where c.table_schema = 'public' and c.column_name = 'org_id' and tt.table_type = 'BASE TABLE'
+         and c.table_name not in ('organizations', 'profiles')
+    loop
+      begin
+        execute format('delete from %I where org_id = $1', t.table_name) using p_org;
+        get diagnostics v_n = row_count;
+        if v_n > 0 then v_progress := true; v_total := v_total + v_n; end if;
+      exception when foreign_key_violation then
+        v_left := v_left + 1; v_stuck := t.table_name;
+      end;
+    end loop;
+    exit when v_left = 0;
+    if not v_progress or v_pass > 20 then raise exception 'PURGE_STUCK %', v_stuck; end if;
+  end loop;
+
+  delete from profiles where org_id = p_org;
+  delete from organizations where id = p_org;
+
+  begin
+    delete from auth.users where id = any(coalesce(v_users, '{}'));
+  exception when others then null;
+  end;
+  begin
+    delete from storage.objects where name like p_org::text || '/%';
+  exception when others then
+    select count(*) into v_files from storage.objects where name like p_org::text || '/%';
+  end;
+
+  return jsonb_build_object('name', v_name, 'rows', v_total, 'users', coalesce(array_length(v_users, 1), 0),
+                            'files_left', v_files);
+end $_$;
+
+-- FUNCTION: admin_record_payment(uuid, numeric, integer, text)
+CREATE FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer DEFAULT 1, p_ref text DEFAULT NULL::text) RETURNS date
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; v_start date; v_end date;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if p_amount is null or p_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  if p_months is null or p_months < 1 or p_months > 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
+  select * into o from organizations where id = p_org and deleted_at is null for update;
+  if not found then raise exception 'Organización inexistente'; end if;
+  v_start := greatest(coalesce(o.next_billing_date, current_date), current_date);
+  v_end := (v_start + make_interval(months => p_months))::date;
+  insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end)
+  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text),
+          round(p_amount, 2), 'paid', v_start, v_end);
+  update organizations set is_pilot = false where id = p_org;
+  return v_end;
+end $$;
+
+-- FUNCTION: admin_route_notice(uuid, text)
+CREATE FUNCTION public.admin_route_notice(p_route uuid, p_body text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r collection_routes%rowtype;
+begin
+  select * into r from collection_routes where id = p_route and deleted_at is null;
+  if not found or not (is_org_owner(r.org_id) or is_branch_manager(r.branch_id)) then raise exception 'PERM_DENIED'; end if;
+  if coalesce(trim(p_body), '') = '' then raise exception 'NOTICE_INVALID'; end if;
+  insert into route_notices (org_id, route_id, kind, body, created_by) values (r.org_id, r.id, 'message', left(trim(p_body), 500), auth.uid());
+end $$;
+
+-- FUNCTION: admin_save_addon(text, numeric, numeric, integer)
+CREATE FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if p_price_usd < 0 or p_price_global_usd < 0 or p_max_units not between 0 and 500 then raise exception 'ADDON_INVALID'; end if;
+  update addons set price_usd = round(p_price_usd, 2), price_global_usd = round(p_price_global_usd, 2),
+         max_units = p_max_units, updated_at = now()
+   where code = p_code;
+  if not found then raise exception 'Extra inexistente'; end if;
+end $$;
+
+-- FUNCTION: admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)
+CREATE FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
+  if p_price_usd is null or p_price_usd < 0 or p_price_global_usd is null or p_price_global_usd < 0 then
+    raise exception 'PLAN_PRICE_INVALID';
+  end if;
+  if least(p_max_companies, p_max_branches, p_max_users, p_max_storage_mb, p_max_store_products, p_chat_retention_days) < 1 then
+    raise exception 'PLAN_LIMIT_INVALID';
+  end if;
+  update plans set name = trim(p_name), price_usd = round(p_price_usd, 2), price_global_usd = round(p_price_global_usd, 2),
+         max_companies = p_max_companies, max_branches = p_max_branches, max_users = p_max_users,
+         max_storage_mb = p_max_storage_mb, max_store_products = p_max_store_products,
+         chat_retention_days = p_chat_retention_days, updated_at = now()
+   where code = p_code;
+  if not found then raise exception 'Plan inexistente'; end if;
+end $$;
+
+-- FUNCTION: admin_set_payment_methods(jsonb)
+CREATE FUNCTION public.admin_set_payment_methods(p_value jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if jsonb_typeof(coalesce(p_value, '{}')) <> 'object' or jsonb_typeof(coalesce(p_value->'others', '[]')) <> 'array'
+     or jsonb_array_length(coalesce(p_value->'others', '[]')) > 12 then raise exception 'Datos inválidos'; end if;
+  insert into platform_settings (key, value, updated_at) values ('payment_methods', p_value, now())
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+end $$;
+
+-- FUNCTION: admin_set_pilot(uuid, integer, integer, integer)
+CREATE FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer DEFAULT 50, p_founder_months integer DEFAULT 12) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_end date;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if p_days is null or p_days < 1 or p_days > 180 then raise exception 'PILOT_DAYS_INVALID'; end if;
+  if coalesce(p_discount_pct, 0) not between 0 and 90 then raise exception 'PILOT_DISCOUNT_INVALID'; end if;
+  if coalesce(p_founder_months, 0) not between 0 and 24 then raise exception 'PILOT_MONTHS_INVALID'; end if;
+  v_end := current_date + p_days;
+  update organizations
+     set is_pilot = true,
+         trial_ends_at = v_end::timestamp at time zone 'UTC',
+         next_billing_date = v_end,
+         subscription_status = 'active',
+         grace_ends_at = null,
+         founder_discount_pct = coalesce(p_discount_pct, 0),
+         founder_until = case when coalesce(p_discount_pct, 0) > 0 and coalesce(p_founder_months, 0) > 0
+                              then (v_end + make_interval(months => p_founder_months))::date end
+   where id = p_org and deleted_at is null;
+  if not found then raise exception 'Organización inexistente'; end if;
+  return jsonb_build_object('pilot_ends', v_end,
+    'founder_until', (select founder_until from organizations where id = p_org),
+    'price_after', org_price_usd(p_org));
+end $$;
+
+-- FUNCTION: admin_set_transfer_info(jsonb)
+CREATE FUNCTION public.admin_set_transfer_info(p_value jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  insert into platform_settings (key, value, updated_at) values ('transfer', coalesce(p_value, '{}'::jsonb), now())
+  on conflict (key) do update set value = excluded.value, updated_at = now();
+end $$;
+
+-- FUNCTION: apply_referral(text)
+CREATE FUNCTION public.apply_referral(p_code text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_org uuid; v_ref uuid; o organizations%rowtype;
+begin
+  select org_id into v_org from profiles where id = auth.uid();
+  if v_org is null or not is_org_owner(v_org) then return false; end if;
+  select * into o from organizations where id = v_org;
+  if o.referred_by is not null or o.created_at < now() - interval '2 days'
+     or exists (select 1 from subscription_events where org_id = v_org and status = 'paid') then
+    return false;
+  end if;
+  select id into v_ref from organizations
+   where referral_code = upper(trim(coalesce(p_code, ''))) and deleted_at is null;
+  if v_ref is null or v_ref = v_org then return false; end if;
+
+  perform set_config('veltrix.billing', 'on', true);
+  update organizations
+     set referred_by = v_ref,
+         trial_ends_at = greatest(coalesce(trial_ends_at, now()), created_at + interval '7 days'),
+         next_billing_date = greatest(coalesce(next_billing_date, current_date), (created_at + interval '7 days')::date)
+   where id = v_org;
+  perform set_config('veltrix.billing', 'off', true);
+  return true;
+end $$;
+
+-- FUNCTION: auto_purge_candidates(boolean)
+CREATE FUNCTION public.auto_purge_candidates(p_all boolean DEFAULT false) RETURNS TABLE(org_id uuid, name text, suspended_since timestamp with time zone, delete_on timestamp with time zone)
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare d int;
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Solo el servidor'; end if;
+  select days into d from purge_auto_settings;
+  return query
+    select o.id, o.name, coalesce(o.grace_ends_at, o.updated_at) as s, coalesce(o.grace_ends_at, o.updated_at) + make_interval(days => d)
+      from organizations o
+     where o.subscription_status = 'suspended' and o.deleted_at is null and not o.is_pilot
+       and not exists (select 1 from profiles p join platform_admins a on a.user_id = p.id where p.org_id = o.id)
+       and (p_all or coalesce(o.grace_ends_at, o.updated_at) + make_interval(days => d) <= now())
+     order by 3;
+end $$;
+
+-- FUNCTION: auto_purge_org(uuid)
+CREATE FUNCTION public.auto_purge_org(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_name text; v_actor uuid; r jsonb;
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Solo el servidor'; end if;
+  if not (select enabled from purge_auto_settings) then raise exception 'AUTO_OFF'; end if;
+  select c.name into v_name from auto_purge_candidates(false) c where c.org_id = p_org;
+  if v_name is null then raise exception 'AUTO_NOT_DUE'; end if;
+  select user_id into v_actor from platform_admins order by user_id limit 1;
+  r := admin_purge_org(p_org, v_name, v_actor);
+  insert into purge_log (actor, org_id, org_name, action, ok, detail) values (null, p_org, v_name, 'auto', true, 'registros ' || (r->>'rows'));
+  return r;
+end $$;
+
+-- FUNCTION: auto_purge_settings_get()
+CREATE FUNCTION public.auto_purge_settings_get() RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare s purge_auto_settings%rowtype;
+begin
+  if auth.role() is distinct from 'service_role' then raise exception 'Solo el servidor'; end if;
+  select * into s from purge_auto_settings;
+  return jsonb_build_object('enabled', s.enabled, 'days', s.days);
+end $$;
+
+-- FUNCTION: auto_purge_settings_set(uuid, boolean)
+CREATE FUNCTION public.auto_purge_settings_set(p_actor uuid, p_enabled boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform purge_assert(p_actor);
+  update purge_auto_settings set enabled = p_enabled, updated_at = now();
+  insert into purge_log (actor, action, ok, detail) values (p_actor, 'auto_' || case when p_enabled then 'on' else 'off' end, true, null);
+end $$;
+
+-- FUNCTION: billing_apply(text, text, uuid, text, jsonb)
+CREATE FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_org uuid := p_org; v_status text := p_data->>'status'; v_plan uuid;
+        v_renews date := nullif(p_data->>'renews_at', '')::timestamptz::date;
+        v_ends timestamptz := nullif(p_data->>'ends_at', '')::timestamptz;
+        v_sub text := nullif(p_data->>'subscription_id', '');
+begin
+  if v_org is null and v_sub is not null then
+    select id into v_org from organizations where billing_subscription_id = v_sub;
+  end if;
+  if v_org is null or not exists (select 1 from organizations where id = v_org) then
+    raise exception 'BILLING_ORG_NOT_FOUND';
+  end if;
+  if p_plan_code is not null then select id into v_plan from plans where code = p_plan_code; end if;
+
+  if p_event like 'subscription\_%' and p_event not like 'subscription\_payment\_%' then
+    update organizations
+       set billing_provider = p_provider,
+           billing_subscription_id = coalesce(v_sub, billing_subscription_id),
+           billing_customer_id = coalesce(nullif(p_data->>'customer_id', ''), billing_customer_id),
+           billing_portal_url = coalesce(nullif(p_data->>'portal_url', ''), billing_portal_url),
+           plan_id = coalesce(v_plan, plan_id),
+           is_pilot = false,
+           billing_cancel_at = case when v_status = 'cancelled' then v_ends else null end
+     where id = v_org;
+
+    if v_status in ('active', 'on_trial') then
+      update organizations set subscription_status = 'active', grace_ends_at = null,
+             next_billing_date = coalesce(v_renews, next_billing_date)
+       where id = v_org;
+    elsif v_status = 'past_due' then
+      update organizations set subscription_status = 'past_due_grace',
+             grace_ends_at = coalesce(grace_ends_at, now() + interval '7 days')
+       where id = v_org and subscription_status <> 'suspended';
+    elsif v_status = 'cancelled' then
+      update organizations set next_billing_date = coalesce(v_ends::date, next_billing_date) where id = v_org;
+    elsif v_status in ('expired', 'unpaid', 'paused') then
+      update organizations set subscription_status = 'suspended' where id = v_org;
+    end if;
+
+  elsif p_event in ('subscription_payment_success', 'subscription_payment_recovered') then
+    -- vincula suscripción
+    update organizations set billing_provider = p_provider,
+           billing_subscription_id = coalesce(billing_subscription_id, v_sub), is_pilot = false
+     where id = v_org;
+    insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end)
+    values (v_org, p_provider, p_data->>'invoice_id', coalesce((p_data->>'amount_usd')::numeric, 0), 'paid',
+            current_date,
+            coalesce(v_renews, (select case when next_billing_date > current_date then next_billing_date
+                                            else (current_date + interval '1 month')::date end
+                                  from organizations where id = v_org)))
+    on conflict (gateway, gateway_ref) do nothing;
+
+  elsif p_event = 'subscription_payment_failed' then
+    insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status)
+    values (v_org, p_provider, p_data->>'invoice_id', coalesce((p_data->>'amount_usd')::numeric, 0), 'failed')
+    on conflict (gateway, gateway_ref) do nothing;
+    update organizations set subscription_status = 'past_due_grace',
+           grace_ends_at = coalesce(grace_ends_at, now() + interval '7 days')
+     where id = v_org and subscription_status = 'active';
+
+  elsif p_event = 'subscription_payment_refunded' then
+    insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status)
+    values (v_org, p_provider, coalesce(p_data->>'invoice_id', '') || ':refund',
+            coalesce((p_data->>'amount_usd')::numeric, 0), 'refunded')
+    on conflict (gateway, gateway_ref) do nothing;
+  end if;
+  return v_org;
+end $$;
+
+-- FUNCTION: billing_payment_methods()
+CREATE FUNCTION public.billing_payment_methods() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with m as (select coalesce((select value from platform_settings where key = 'payment_methods'), '{"card": true, "transfer": true, "others": []}'::jsonb) v),
+       tr as (select coalesce((select value from platform_settings where key = 'transfer'), '{}'::jsonb) v)
+  select jsonb_build_object(
+    'card', coalesce((m.v->>'card')::boolean, true),
+    'transfer', case when coalesce((m.v->>'transfer')::boolean, true) and (coalesce(tr.v->>'account', '') <> '' or coalesce(tr.v->>'qr_path', '') <> '') then tr.v end,
+    'others', coalesce((select jsonb_agg(o) from jsonb_array_elements(coalesce(m.v->'others', '[]')) o where coalesce((o->>'enabled')::boolean, false)), '[]'::jsonb))
+  from m, tr;
+$$;
+
+-- FUNCTION: billing_transfer_info()
+CREATE FUNCTION public.billing_transfer_info() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select value from platform_settings where key = 'transfer'), '{}'::jsonb); $$;
+
+-- FUNCTION: can_access_billing_file(text, boolean)
+CREATE FUNCTION public.can_access_billing_file(p_name text, p_write boolean) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+  select case
+    when split_part(p_name, '/', 1) = 'platform' then (not p_write and auth.uid() is not null) or is_platform_admin()
+    when split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$' then is_org_owner(split_part(p_name, '/', 1)::uuid) or (not p_write and is_platform_admin())
+    else false end;
+$_$;
+
+-- FUNCTION: clear_referred_by()
+CREATE FUNCTION public.clear_referred_by() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform set_config('veltrix.billing', 'on', true);
+  update organizations set referred_by = null where referred_by = old.id;
+  perform set_config('veltrix.billing', 'off', true);
+  return old;
+end $$;
+
+-- FUNCTION: enforce_plan_limits()
+CREATE FUNCTION public.enforce_plan_limits() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare l record;
+begin
+  if tg_op = 'UPDATE' then
+    if tg_table_name = 'companies' then
+      if not (old.deleted_at is not null and new.deleted_at is null) then return new; end if;
+    else
+      if not ((not old.is_active or old.deleted_at is not null) and new.is_active and new.deleted_at is null) then
+        return new;
+      end if;
+    end if;
+  end if;
+
+  select * into l from org_limits(new.org_id);
+  if not found then return new; end if;
+
+  if tg_table_name = 'companies' and l.max_companies is not null and l.used_companies >= l.max_companies and not street_org(new.org_id) then
+    raise exception 'PLAN_LIMIT_COMPANIES: tu plan permite % empresa(s). Mejora tu plan para agregar más.', l.max_companies
+      using errcode = 'P0001';
+  end if;
+
+  if tg_table_name = 'branches' and l.max_branches is not null and l.used_branches >= l.max_branches and not street_org(new.org_id) then
+    raise exception 'PLAN_LIMIT_BRANCHES: tu plan permite % sucursal(es). Compra una sucursal extra o mejora tu plan.', l.max_branches
+      using errcode = 'P0001';
+  end if;
+
+  if tg_table_name = 'memberships' then
+    if l.max_users is not null and l.used_users >= l.max_users and not street_org(new.org_id)
+       and not exists (select 1 from memberships m
+                        where m.org_id = new.org_id and m.user_id = new.user_id
+                          and m.is_active and m.deleted_at is null and m.id <> new.id) then
+      raise exception 'PLAN_LIMIT_USERS: tu plan permite % usuario(s). Compra usuarios extra o mejora tu plan.', l.max_users
+        using errcode = 'P0001';
+    end if;
+  end if;
+
+  return new;
+end $$;
+
+-- FUNCTION: ensure_referral_code(uuid)
+CREATE FUNCTION public.ensure_referral_code(p_org uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v text; v_try int := 0; chars text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+begin
+  select referral_code into v from organizations where id = p_org;
+  if v is not null then return v; end if;
+  loop
+    v_try := v_try + 1;
+    v := '';
+    for i in 1..6 loop v := v || substr(chars, 1 + floor(random() * length(chars))::int, 1); end loop;
+    begin
+      perform set_config('veltrix.billing', 'on', true);
+      update organizations set referral_code = v where id = p_org and referral_code is null;
+      perform set_config('veltrix.billing', 'off', true);
+      return (select referral_code from organizations where id = p_org);
+    exception when unique_violation then
+      if v_try > 10 then raise; end if;
+    end;
+  end loop;
+end $$;
+
+-- FUNCTION: ev_company()
+CREATE FUNCTION public.ev_company() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  insert into platform_events(kind, ref_id, title, detail) values ('company', new.id, new.name, null);
+  perform realtime.send('{}'::jsonb, 'ping', 'plat:inbox', false);
+  return null;
+end $$;
+
+-- FUNCTION: ev_lead()
+CREATE FUNCTION public.ev_lead() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  insert into platform_events(kind, ref_id, title, detail) values ('lead', new.id, new.full_name, new.place || ' · ' || new.phone);
+  perform realtime.send('{}'::jsonb, 'ping', 'plat:inbox', false);
+  return null;
+end $$;
+
+-- FUNCTION: ev_support_msg()
+CREATE FUNCTION public.ev_support_msg() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare s text;
+begin
+  if new.sender_kind <> 'customer' or new.internal then return null; end if;
+  select subject into s from support_tickets where id = new.ticket_id;
+  insert into platform_events(kind, ref_id, title, detail) values ('support_msg', new.ticket_id, coalesce(s, 'Mensaje de un cliente'), left(new.body, 140));
+  perform realtime.send('{}'::jsonb, 'ping', 'plat:inbox', false);
+  return null;
+end $$;
+
+-- FUNCTION: has_support_grant(uuid)
+CREATE FUNCTION public.has_support_grant(p_org uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$ select false $$;
+
+-- FUNCTION: holidays_next(text, integer)
+CREATE FUNCTION public.holidays_next(p_country text, p_limit integer DEFAULT 4) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'local_name', local_name, 'name', name) order by day), '[]'::jsonb)
+    from (select day, local_name, name from public_holidays
+           where country = upper(p_country) and day >= (now() at time zone 'utc')::date - 1
+           order by day limit least(greatest(p_limit, 1), 10)) h;
+$$;
+
+-- FUNCTION: holidays_sync(integer)
+CREATE FUNCTION public.holidays_sync(p_year integer DEFAULT (EXTRACT(year FROM now()))::integer) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'extensions'
+    AS $$
+declare c text; r record; n int := 0; k int;
+begin
+  foreach c in array array['BO','US','MX','BR','CL','AR','CO','PE','ES','IT','FR','DE','RU','CN','JP','AE','EC','PY','UY','VE',
+                           'GT','HN','SV','NI','CR','PA','DO','PR','CU','CA','GB','PT','IN','KR','SA'] loop
+    begin
+      select status, content into r from extensions.http_get(format('https://date.nager.at/api/v3/PublicHolidays/%s/%s', p_year, c));
+      if r.status = 200 and left(ltrim(r.content), 1) = '[' then
+        delete from public_holidays where country = c and extract(year from day) = p_year;
+        insert into public_holidays (country, day, local_name, name)
+        select distinct c, (h->>'date')::date, h->>'localName', h->>'name'
+          from jsonb_array_elements(r.content::jsonb) h
+         where coalesce((h->>'global')::boolean, true)
+        on conflict do nothing;
+        get diagnostics k = row_count; n := n + k;
+      end if;
+    exception when others then null;
+    end;
+  end loop;
+  return n;
+end $$;
+
+-- FUNCTION: is_platform_admin()
+CREATE FUNCTION public.is_platform_admin() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from platform_admins where user_id = auth.uid());
+$$;
+
+-- FUNCTION: is_platform_staff()
+CREATE FUNCTION public.is_platform_staff() RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select is_platform_admin() or exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active);
+$$;
+
+-- FUNCTION: limits_admin(uuid)
+CREATE FUNCTION public.limits_admin(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not (is_org_owner(p_org) or is_platform_admin()) then raise exception 'Sin permiso'; end if;
+  return jsonb_build_object(
+    'roles', (select role_limits from organizations where id = p_org),
+    'users', (select coalesce(jsonb_object_agg(m.id, m.limits), '{}'::jsonb) from memberships m
+               where m.org_id = p_org and m.is_active and m.deleted_at is null and m.limits <> '{}'::jsonb));
+end $$;
+
+-- FUNCTION: my_addons(uuid)
+CREATE FUNCTION public.my_addons(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; v_latam boolean; l record;
+begin
+  if not (is_org_owner(p_org) or is_platform_admin()) then raise exception 'Sin permiso'; end if;
+  select * into o from organizations where id = p_org;
+  select * into l from org_limits(p_org);
+  v_latam := org_is_latam(p_org);
+  return jsonb_build_object(
+    'items', (select coalesce(jsonb_agg(jsonb_build_object(
+                'code', a.code, 'price', addon_price(p_org, a.code, v_latam),
+                'unit_mb', a.unit_mb, 'max', coalesce(addon_cap(p_org, a.code, a.max_units), 0),
+                'qty', case a.code when 'user' then o.addon_users when 'branch' then o.addon_branches else o.addon_storage_units end)
+                order by array_position(array['user','branch','storage'], a.code)), '[]'::jsonb)
+                from addons a where a.is_active),
+    'monthly', org_addons_usd(p_org),
+    'used', jsonb_build_object('users', l.used_users, 'branches', l.used_branches, 'storage_mb', org_storage_mb(p_org)),
+    'limits', jsonb_build_object('users', l.max_users, 'branches', l.max_branches, 'storage_mb', l.max_storage_mb)
+  );
+end $$;
+
+-- FUNCTION: my_billing(uuid)
+CREATE FUNCTION public.my_billing(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; v_latam boolean;
+begin
+  if not (is_org_owner(p_org) or is_platform_admin()) then raise exception 'Sin permiso'; end if;
+  select * into o from organizations where id = p_org;
+  v_latam := org_is_latam(p_org);
+  return jsonb_build_object(
+    'plan_code', (select code from plans where id = o.plan_id),
+    'status', o.subscription_status,
+    'region', case when v_latam then 'latam' else 'global' end,
+    'price_now', org_price_usd(p_org), 'addons_usd', org_addons_usd(p_org),
+    'trial_ends_at', o.trial_ends_at,
+    'next_billing_date', o.next_billing_date,
+    'grace_ends_at', o.grace_ends_at,
+    'is_pilot', o.is_pilot,
+    'founder_discount_pct', o.founder_discount_pct,
+    'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct,
+    'founder_active', o.founder_until is not null and current_date < o.founder_until,
+    'subscribed', o.billing_subscription_id is not null,
+    'portal_url', o.billing_portal_url,
+    'cancel_at', o.billing_cancel_at,
+    'billing_email', o.billing_email,
+    'plans', (select coalesce(jsonb_agg(jsonb_build_object(
+                'code', p.code, 'name', p.name,
+                'price', case when v_latam then p.price_usd else coalesce(p.price_global_usd, p.price_usd) end,
+                'max_branches', p.max_branches, 'max_users', p.max_users, 'max_companies', p.max_companies,
+                'max_storage_mb', p.max_storage_mb, 'max_store_products', p.max_store_products)
+                order by p.price_usd), '[]'::jsonb) from plans p where p.is_active),
+    'history', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'at', e.created_at, 'amount', e.amount_usd, 'status', e.status, 'gateway', e.gateway,
+                  'period_end', e.period_end) order by e.created_at desc), '[]'::jsonb)
+                  from (select * from subscription_events where org_id = p_org order by created_at desc limit 24) e)
+  );
+end $$;
+
+-- FUNCTION: my_payment_proofs(uuid)
+CREATE FUNCTION public.my_payment_proofs(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'at', created_at, 'months', months, 'amount', amount,
+            'currency', currency, 'reference', reference, 'status', status, 'note', note, 'method', method) order by created_at desc)
+            from (select * from payment_proofs where org_id = p_org order by created_at desc limit 20) x), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: my_plan_usage(uuid)
+CREATE FUNCTION public.my_plan_usage(p_org uuid) RETURNS TABLE(max_companies integer, max_branches integer, max_users integer, max_storage_mb integer, used_companies integer, used_branches integer, used_users integer)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not (is_org_owner(p_org) or is_platform_admin()) then
+    raise exception 'Sin permiso';
+  end if;
+  return query select * from org_limits(p_org);
+end $$;
+
+-- FUNCTION: my_referrals(uuid)
+CREATE FUNCTION public.my_referrals(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_n int;
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  select count(*) into v_n from referral_rewards where referrer_org = p_org and kind <> 'none';
+  return jsonb_build_object(
+    'code', ensure_referral_code(p_org),
+    'invited', (select count(*) from organizations where referred_by = p_org),
+    'paying', v_n,
+    'pending_pct', (select referral_credit_pct from organizations where id = p_org),
+    'bonus_users', (select referral_bonus_users from organizations where id = p_org),
+    'next', case when v_n = 0 then 20 else 0 end,
+    'list', (select coalesce(jsonb_agg(jsonb_build_object(
+               'joined', o.created_at, 'paying', o.referral_rewarded_at is not null,
+               'kind', r.kind, 'value', r.value)
+               order by o.created_at desc), '[]'::jsonb)
+               from organizations o left join referral_rewards r on r.referred_org = o.id
+              where o.referred_by = p_org)
+  );
+end $$;
+
+-- FUNCTION: on_subscription_paid()
+CREATE FUNCTION public.on_subscription_paid() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.status = 'paid' then
+    update organizations
+       set subscription_status = 'active', grace_ends_at = null,
+           next_billing_date = coalesce(new.period_end, (coalesce(next_billing_date, current_date) + interval '1 month')::date)
+     where id = new.org_id;
+  end if;
+  return new;
+end $$;
+
+-- FUNCTION: plan_addon_cap(text, text)
+CREATE FUNCTION public.plan_addon_cap(p_plan text, p_code text) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case p_code
+    when 'user'   then case p_plan when 'starter' then 1 when 'pro' then 3 when 'enterprise' then 5 when 'enterprise_plus' then 25 else 0 end
+    when 'branch' then case p_plan when 'enterprise' then 1 when 'enterprise_plus' then 2 else 0 end
+    else null end;
+$$;
+
+-- FUNCTION: plan_addon_price(text, text, boolean)
+CREATE FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_code = 'user' and pl.max_users > 0
+      then ceil(((case when p_latam then pl.price_usd else coalesce(pl.price_global_usd, pl.price_usd) end) / pl.max_users + 2) * 100) / 100
+    when p_code = 'branch' and pl.max_branches > 0
+      then ceil(((case when p_latam then pl.price_usd else coalesce(pl.price_global_usd, pl.price_usd) end) / pl.max_branches + 2) * 100) / 100
+    else null end
+  from plans pl where pl.code = p_plan;
+$$;
+
+-- FUNCTION: plan_price_for(uuid, uuid)
+CREATE FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when org_is_latam(p_org) then p.price_usd else coalesce(p.price_global_usd, p.price_usd) end
+    from plans p where p.id = p_plan;
+$$;
+
+-- FUNCTION: platform_chat_contacts()
+CREATE FUNCTION public.platform_chat_contacts() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if is_platform_admin() then
+    return coalesce((select jsonb_agg(jsonb_build_object('id', s.user_id, 'name', p.full_name, 'func', s.func,
+        'unread', (select count(*) from platform_messages m where m.from_id = s.user_id and m.to_id = auth.uid() and m.created_at > coalesce((select max(created_at) from platform_messages x where x.from_id = auth.uid() and x.to_id = s.user_id), 'epoch')))
+        order by p.full_name) from platform_staff s join profiles p on p.id = s.user_id where s.is_active), '[]'::jsonb);
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', a.user_id, 'name', coalesce(p.full_name, 'Veltrix'), 'func', 'admin', 'unread', 0)) from platform_admins a left join profiles p on p.id = a.user_id), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: platform_chat_list(uuid)
+CREATE FUNCTION public.platform_chat_list(p_with uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if not ((is_platform_admin() and exists (select 1 from platform_staff where user_id = p_with))
+       or (not is_platform_admin() and exists (select 1 from platform_admins where user_id = p_with))) then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(x order by x->>'at') from (
+    select jsonb_build_object('id', m.id, 'mine', m.from_id = auth.uid(), 'body', m.body, 'at', m.created_at) x
+      from platform_messages m
+     where (m.from_id = auth.uid() and m.to_id = p_with) or (m.from_id = p_with and m.to_id = auth.uid())
+     order by m.created_at desc limit 100) q), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: platform_chat_send(uuid, text)
+CREATE FUNCTION public.platform_chat_send(p_to uuid, p_body text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if not ((is_platform_admin() and exists (select 1 from platform_staff where user_id = p_to))
+       or (not is_platform_admin() and exists (select 1 from platform_admins where user_id = p_to))) then raise exception 'PERM_DENIED'; end if;
+  insert into platform_messages(to_id, body) values (p_to, btrim(p_body));
+end $$;
+
+-- FUNCTION: platform_events_list()
+CREATE FUNCTION public.platform_events_list() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  return jsonb_build_object(
+    'unread', (select count(*) from platform_events where read_at is null),
+    'items', coalesce((select jsonb_agg(to_jsonb(e) order by e.created_at desc) from (
+      select id, created_at, kind, ref_id, title, detail, read_at from platform_events order by created_at desc limit 40) e), '[]'::jsonb));
+end $$;
+
+-- FUNCTION: platform_events_read(uuid)
+CREATE FUNCTION public.platform_events_read(p_id uuid DEFAULT NULL::uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  update platform_events set read_at = now(), read_by = auth.uid() where read_at is null and (p_id is null or id = p_id);
+end $$;
+
+-- FUNCTION: platform_lead_set(uuid, text)
+CREATE FUNCTION public.platform_lead_set(p_id uuid, p_status text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if p_status not in ('new','contacted','closed') then raise exception 'BAD_STATUS'; end if;
+  update support_leads set status = p_status, handled_by = auth.uid(), handled_at = now() where id = p_id;
+  if p_status <> 'new' then
+    update platform_events set read_at = coalesce(read_at, now()), read_by = coalesce(read_by, auth.uid()) where kind = 'lead' and ref_id = p_id;
+  end if;
+end $$;
+
+-- FUNCTION: platform_leads_list(text)
+CREATE FUNCTION public.platform_leads_list(p_status text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(l) order by l.created_at desc) from (
+    select id, created_at, full_name, phone, email, place, note, answers, status, handled_at
+      from support_leads where p_status is null or status = p_status order by created_at desc limit 200) l), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: platform_metrics()
+CREATE FUNCTION public.platform_metrics() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v jsonb;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+
+  with o as (
+    select o.*, p.price_usd, p.name as plan_name,
+           exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid') as ever_paid,
+           case
+             when o.subscription_status = 'suspended'      then 'suspended'
+             when o.subscription_status = 'past_due_grace' then 'grace'
+             when o.trial_ends_at > now()
+                  and not exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid')
+                                                           then 'trial'
+             else 'paying'
+           end as stage
+      from organizations o join plans p on p.id = o.plan_id
+     where o.deleted_at is null
+  ),
+  months as (
+    select generate_series(date_trunc('month', now()) - interval '11 months',
+                           date_trunc('month', now()), interval '1 month') as m
+  )
+  select jsonb_build_object(
+    'generated_at', now(),
+    'funnel', jsonb_build_object(
+      'total',     (select count(*) from o),
+      'trial',     (select count(*) from o where stage = 'trial'),
+      'paying',    (select count(*) from o where stage = 'paying'),
+      'grace',     (select count(*) from o where stage = 'grace'),
+      'suspended', (select count(*) from o where stage = 'suspended')
+    ),
+    'mrr_usd', platform_mrr_usd(),
+    'conversion', jsonb_build_object(
+      'trials_finished', (select count(*) from o where trial_ends_at <= now()),
+      'converted',       (select count(*) from o where trial_ends_at <= now() and ever_paid)
+    ),
+    'churn_30d', (select count(*) from o where stage = 'suspended' and updated_at > now() - interval '30 days'),
+    'trials_expiring', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'org_id', id, 'name', name, 'email', billing_email, 'plan', plan_name,
+               'trial_ends_at', trial_ends_at,
+               'days_left', greatest(0, ceil(extract(epoch from (trial_ends_at - now())) / 86400))::int)
+             order by trial_ends_at)
+        from o where stage = 'trial'), '[]'::jsonb),
+    'organizations', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'org_id', id, 'name', name, 'email', billing_email, 'plan', plan_name,
+               'price_usd', price_usd, 'stage', stage, 'created_at', created_at,
+               'trial_ends_at', trial_ends_at, 'next_billing_date', next_billing_date)
+             order by created_at desc)
+        from o), '[]'::jsonb),
+    'growth', (
+      select jsonb_agg(jsonb_build_object(
+               'month', to_char(m, 'YYYY-MM'),
+               'new_orgs', (select count(*) from organizations x
+                             where x.deleted_at is null and date_trunc('month', x.created_at) = m),
+               'revenue_usd', (select coalesce(sum(e.amount_usd), 0) from subscription_events e
+                                where e.status = 'paid' and date_trunc('month', e.created_at) = m))
+             order by m)
+        from months)
+  ) into v;
+  return v;
+end $$;
+
+-- FUNCTION: platform_mrr_usd()
+CREATE FUNCTION public.platform_mrr_usd() RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(sum(org_price_usd(o.id)), 0) from organizations o
+   where o.deleted_at is null and o.subscription_status <> 'suspended'
+     and exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid');
+$$;
+
+-- FUNCTION: process_subscriptions()
+CREATE FUNCTION public.process_subscriptions() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  update organizations set subscription_status = 'past_due_grace', grace_ends_at = now() + interval '7 days'
+   where subscription_status = 'active' and next_billing_date < current_date and deleted_at is null;
+  update organizations set subscription_status = 'suspended'
+   where subscription_status = 'past_due_grace' and grace_ends_at < now();
+end $$;
+
+-- FUNCTION: public_addons()
+CREATE FUNCTION public.public_addons() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('code', code, 'price_usd', price_usd, 'price_global_usd', price_global_usd,
+                                               'unit_mb', unit_mb)), '[]'::jsonb)
+    from addons where is_active;
+$$;
+
+-- FUNCTION: public_plans()
+CREATE FUNCTION public.public_plans() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'code', code, 'name', name, 'price_usd', price_usd, 'price_global_usd', coalesce(price_global_usd, price_usd),
+           'max_companies', max_companies, 'max_branches', max_branches, 'max_users', max_users,
+           'max_storage_mb', max_storage_mb,
+           'extra_user', jsonb_build_object('max', plan_addon_cap(code, 'user'),
+                           'price_usd', plan_addon_price(code, 'user', true), 'price_global_usd', plan_addon_price(code, 'user', false)),
+           'extra_branch', jsonb_build_object('max', plan_addon_cap(code, 'branch'),
+                           'price_usd', plan_addon_price(code, 'branch', true), 'price_global_usd', plan_addon_price(code, 'branch', false)))
+         order by price_usd), '[]'::jsonb)
+    from plans where is_active;
+$$;
+
+-- FUNCTION: public_submit_lead(text, text, text, text, text, jsonb)
+CREATE FUNCTION public.public_submit_lead(p_name text, p_phone text, p_email text, p_place text, p_note text, p_answers jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare n text := btrim(coalesce(p_name,'')); ph text := btrim(coalesce(p_phone,'')); em text := lower(btrim(coalesce(p_email,''))); pl text := btrim(coalesce(p_place,''));
+begin
+  if length(n) < 3 or length(n) > 120 then raise exception 'LEAD_NAME'; end if;
+  if ph !~ '^[0-9+() .-]{6,25}$' then raise exception 'LEAD_PHONE'; end if;
+  if em !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or length(em) > 160 then raise exception 'LEAD_EMAIL'; end if;
+  if length(pl) < 2 or length(pl) > 160 then raise exception 'LEAD_PLACE'; end if;
+  -- Freno contra abuso: máximo 3 solicitudes por hora con el mismo correo o celular
+  if (select count(*) from support_leads where created_at > now() - interval '1 hour' and (email = em or phone = ph)) >= 3 then raise exception 'LEAD_LIMIT'; end if;
+  insert into support_leads(full_name, phone, email, place, note, answers)
+  values (n, ph, em, pl, nullif(left(btrim(coalesce(p_note,'')), 1000), ''), coalesce(p_answers, '{}'::jsonb));
+end $_$;
+
+-- FUNCTION: purge_assert(uuid)
+CREATE FUNCTION public.purge_assert(p_actor uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if auth.role() is distinct from 'service_role' or not exists (select 1 from platform_admins where user_id = p_actor) then
+    raise exception 'Solo el superadmin';
+  end if;
+end $$;
+
+-- FUNCTION: purge_attempt(uuid, boolean)
+CREATE FUNCTION public.purge_attempt(p_actor uuid, p_ok boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k purge_key%rowtype;
+begin
+  perform purge_assert(p_actor);
+  select * into k from purge_key for update;
+  if p_ok then
+    update purge_key set fail_count = 0, locked_until = null;
+    return jsonb_build_object('left', 5);
+  end if;
+  update purge_key set
+    locked_until = case when fail_count + 1 >= 5 then now() + interval '30 minutes' else locked_until end,
+    fail_count = case when fail_count + 1 >= 5 then 0 else fail_count + 1 end;
+  return jsonb_build_object('left', greatest(5 - (k.fail_count + 1), 0));
+end $$;
+
+-- FUNCTION: purge_consume(uuid, uuid, text)
+CREATE FUNCTION public.purge_consume(p_actor uuid, p_request uuid, p_name text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r purge_requests%rowtype;
+begin
+  perform purge_assert(p_actor);
+  select * into r from purge_requests where id = p_request and actor = p_actor for update;
+  if not found or r.used or r.expires_at < now() then raise exception 'PURGE_REQUEST_INVALID'; end if;
+  if r.created_at > now() - interval '5 seconds' then raise exception 'PURGE_TOO_FAST'; end if;
+  if trim(coalesce(p_name, '')) <> r.org_name then raise exception 'PURGE_NAME_MISMATCH'; end if;
+  update purge_requests set used = true where id = r.id;
+  return jsonb_build_object('org', r.org_id, 'name', r.org_name);
+end $$;
+
+-- FUNCTION: purge_lock_state(uuid)
+CREATE FUNCTION public.purge_lock_state(p_actor uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k purge_key%rowtype;
+begin
+  perform purge_assert(p_actor);
+  select * into k from purge_key;
+  return jsonb_build_object('locked', coalesce(k.locked_until > now(), false), 'locked_until', k.locked_until, 'left', greatest(5 - coalesce(k.fail_count, 0), 0));
+end $$;
+
+-- FUNCTION: purge_log_add(uuid, uuid, text, text, boolean, text)
+CREATE FUNCTION public.purge_log_add(p_actor uuid, p_org uuid, p_name text, p_action text, p_ok boolean, p_detail text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform purge_assert(p_actor);
+  insert into purge_log (actor, org_id, org_name, action, ok, detail) values (p_actor, p_org, p_name, p_action, p_ok, left(p_detail, 500));
+end $$;
+
+-- FUNCTION: purge_start(uuid, uuid)
+CREATE FUNCTION public.purge_start(p_actor uuid, p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_name text; v_id uuid;
+begin
+  perform purge_assert(p_actor);
+  select name into v_name from organizations where id = p_org;
+  if v_name is null then raise exception 'Organización inexistente'; end if;
+  if exists (select 1 from profiles where id = p_actor and org_id = p_org) then raise exception 'No puedes borrar tu propia organización'; end if;
+  insert into purge_requests (org_id, org_name, actor) values (p_org, v_name, p_actor) returning id into v_id;
+  return jsonb_build_object('request', v_id, 'name', v_name,
+    'users', (select count(*) from profiles where org_id = p_org),
+    'branches', (select count(*) from branches where org_id = p_org and deleted_at is null),
+    'customers', (select count(*) from customers where org_id = p_org),
+    'orders', (select count(*) from orders where org_id = p_org));
+end $$;
+
+-- FUNCTION: referral_valid(text)
+CREATE FUNCTION public.referral_valid(p_code text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from organizations where referral_code = upper(trim(coalesce(p_code, ''))) and deleted_at is null);
+$$;
+
+-- FUNCTION: reward_referrer()
+CREATE FUNCTION public.reward_referrer() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_ref uuid; v_n int; v_pct int; v_ref_price numeric; v_new_price numeric;
+begin
+  if new.status <> 'paid' then return new; end if;
+  perform set_config('veltrix.billing', 'on', true);
+
+  if new.gateway in ('manual', 'qr', 'card') then
+    update organizations set referral_credit_pct = 0 where id = new.org_id and referral_credit_pct > 0;
+  end if;
+
+  select referred_by into v_ref from organizations where id = new.org_id and referral_rewarded_at is null;
+  if v_ref is not null then
+    update organizations set referral_rewarded_at = now() where id = new.org_id;
+    select p.price_usd into v_ref_price from organizations o join plans p on p.id = o.plan_id where o.id = v_ref;
+    select p.price_usd into v_new_price from organizations o join plans p on p.id = o.plan_id where o.id = new.org_id;
+
+    if exists (select 1 from organizations where id = v_ref and street_collectors is not null) then
+      if exists (select 1 from referral_rewards where referrer_org = v_ref and kind <> 'none') then
+        insert into referral_rewards (referrer_org, referred_org, kind, value) values (v_ref, new.org_id, 'none', 0)
+        on conflict (referred_org) do nothing;
+      else
+        update organizations set referral_credit_pct = greatest(referral_credit_pct, 20) where id = v_ref;
+        insert into referral_rewards (referrer_org, referred_org, kind, value) values (v_ref, new.org_id, 'discount', 20)
+        on conflict (referred_org) do nothing;
+      end if;
+    elsif coalesce(v_new_price, 0) < coalesce(v_ref_price, 0) then
+      insert into referral_rewards (referrer_org, referred_org, kind, value) values (v_ref, new.org_id, 'none', 0)
+      on conflict (referred_org) do nothing;
+    else
+      -- Premio único: 20 % una sola vez; los siguientes invitados ya no dan beneficio.
+      if exists (select 1 from referral_rewards where referrer_org = v_ref and kind <> 'none') then
+        insert into referral_rewards (referrer_org, referred_org, kind, value) values (v_ref, new.org_id, 'none', 0)
+        on conflict (referred_org) do nothing;
+      else
+        update organizations set referral_credit_pct = greatest(referral_credit_pct, 20) where id = v_ref;
+        insert into referral_rewards (referrer_org, referred_org, kind, value) values (v_ref, new.org_id, 'discount', 20)
+        on conflict (referred_org) do nothing;
+      end if;
+    end if;
+  end if;
+
+  perform set_config('veltrix.billing', 'off', true);
+  return new;
+end $$;
+
+-- FUNCTION: set_my_addons(uuid, integer, integer, integer)
+CREATE FUNCTION public.set_my_addons(p_org uuid, p_users integer, p_branches integer, p_storage_units integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; l record; v_max record;
+begin
+  if not is_org_owner(p_org) then raise exception 'Solo el administrador compra extras'; end if;
+  if not org_writable(p_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  select * into o from organizations where id = p_org for update;
+  select max(max_units) filter (where code = 'user') as u, max(max_units) filter (where code = 'branch') as b,
+         max(max_units) filter (where code = 'storage') as s,
+         max(unit_mb) filter (where code = 'storage') as mb
+    into v_max from addons where is_active;
+  if p_users not between 0 and coalesce(v_max.u, 0) or p_branches not between 0 and coalesce(v_max.b, 0)
+     or p_storage_units not between 0 and coalesce(v_max.s, 0) then
+    raise exception 'ADDON_LIMIT';
+  end if; if p_users > coalesce(addon_cap(p_org, 'user', v_max.u), 0) or p_branches > coalesce(addon_cap(p_org, 'branch', v_max.b), 0) then raise exception 'ADDON_UPGRADE'; end if;
+
+  perform set_config('veltrix.billing', 'on', true);
+  update organizations
+     set extra_users = greatest(extra_users - addon_users + p_users, 0),
+         extra_branches = greatest(extra_branches - addon_branches + p_branches, 0),
+         extra_storage_mb = greatest(extra_storage_mb + (p_storage_units - addon_storage_units) * coalesce(v_max.mb, 5120), 0),
+         addon_users = p_users, addon_branches = p_branches, addon_storage_units = p_storage_units
+   where id = p_org;
+  perform set_config('veltrix.billing', 'off', true);
+
+  select * into l from org_limits(p_org);
+  if l.used_users > l.max_users then raise exception 'ADDON_IN_USE_USERS'; end if;
+  if l.used_branches > l.max_branches then raise exception 'ADDON_IN_USE_BRANCHES'; end if;
+  if org_storage_mb(p_org) > l.max_storage_mb then raise exception 'ADDON_IN_USE_STORAGE'; end if;
+
+  insert into audit_log (org_id, table_name, row_id, action, actor_id, new_data)
+  values (p_org, 'organizations', p_org, 'addons_changed', auth.uid(),
+          jsonb_build_object('users', p_users, 'branches', p_branches, 'storage_units', p_storage_units));
+  return my_addons(p_org);
+end $$;
+
+-- FUNCTION: set_trial_plan(uuid, text)
+CREATE FUNCTION public.set_trial_plan(p_org uuid, p_plan text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; p plans%rowtype; l record;
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  select * into o from organizations where id = p_org for update;
+  if o.billing_subscription_id is not null or o.trial_ends_at is null or o.trial_ends_at < now() or o.subscription_status <> 'active' then
+    raise exception 'TRIAL_ONLY';
+  end if;
+  select * into p from plans where code = p_plan and is_active;
+  if not found then raise exception 'Plan inexistente'; end if;
+  perform set_config('veltrix.billing', 'on', true);
+  update organizations set plan_id = p.id, updated_at = now() where id = p_org;
+  perform set_config('veltrix.billing', '', true);
+  select * into l from org_limits(p_org);
+  if l.max_users is not null and l.used_users > l.max_users then raise exception 'PLAN_TOO_SMALL:users:%:%', l.used_users, l.max_users; end if;
+  if l.max_branches is not null and l.used_branches > l.max_branches then raise exception 'PLAN_TOO_SMALL:branches:%:%', l.used_branches, l.max_branches; end if;
+  if l.max_companies is not null and l.used_companies > l.max_companies then raise exception 'PLAN_TOO_SMALL:companies:%:%', l.used_companies, l.max_companies; end if;
+  insert into audit_log (org_id, table_name, row_id, action, actor_id, new_data)
+  values (p_org, 'organizations', p_org, 'trial_plan_change', auth.uid(), jsonb_build_object('plan', p.code));
+end $$;
+
+-- FUNCTION: storage_has_room(text)
+CREATE FUNCTION public.storage_has_room(p_name text) RETURNS boolean
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_org uuid; v_max int;
+begin
+  begin v_org := split_part(p_name, '/', 1)::uuid; exception when others then return false; end;
+  select max_storage_mb into v_max from org_limits(v_org);
+  return v_max is null or org_storage_mb(v_org) < v_max;
+end $$;
+
+-- FUNCTION: submit_payment_proof(uuid, integer, numeric, text, text, text, text)
+CREATE FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text DEFAULT 'transfer'::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid; v_m text := coalesce(nullif(trim(p_method), ''), 'transfer');
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  if p_months is null or p_months not between 1 and 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
+  if p_amount is null or p_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  if p_path is null or split_part(p_path, '/', 1) <> p_org::text then raise exception 'Comprobante inválido'; end if;
+  if v_m <> 'transfer' and not exists (select 1 from jsonb_array_elements(billing_payment_methods()->'others') o where o->>'id' = v_m) then
+    raise exception 'PAYMENT_METHOD_OFF';
+  end if;
+  if (select count(*) from payment_proofs where org_id = p_org and status = 'pending') >= 3 then raise exception 'PROOF_TOO_MANY'; end if;
+  insert into payment_proofs (org_id, months, amount, currency, reference, file_path, method)
+  values (p_org, p_months, round(p_amount, 2), upper(coalesce(nullif(trim(p_currency), ''), 'USD')), nullif(trim(coalesce(p_reference, '')), ''), p_path, v_m)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: support_inbox(text)
+CREATE FUNCTION public.support_inbox(p_status text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare see boolean := staff_can('orgs');
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'subject', t.subject, 'status', t.status, 'priority', t.priority,
+      'updated_at', t.updated_at, 'assigned_to', t.assigned_to, 'assigned_name', (select full_name from profiles where id = t.assigned_to),
+      'org', case when see then o.name end, 'plan', case when see then p.name end, 'mine', t.assigned_to = auth.uid()) order by (t.status = 'closed'), t.updated_at desc)
+    from support_tickets t join organizations o on o.id = t.org_id join plans p on p.id = o.plan_id
+   where p_status is null or t.status = p_status), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: support_my_tickets(uuid)
+CREATE FUNCTION public.support_my_tickets(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'subject', t.subject, 'status', t.status, 'updated_at', t.updated_at,
+      'last', (select left(m.body, 120) from support_messages m where m.ticket_id = t.id and not m.internal order by m.created_at desc limit 1)) order by t.updated_at desc)
+    from support_tickets t where t.org_id = p_org), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: support_open(uuid, text, text, text)
+CREATE FUNCTION public.support_open(p_org uuid, p_subject text, p_body text, p_priority text DEFAULT 'normal'::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v uuid;
+begin
+  if not is_org_owner(p_org) then raise exception 'PERM_DENIED'; end if;
+  if (select count(*) from support_tickets where org_id = p_org and status <> 'closed') >= 10 then raise exception 'TICKETS_LIMIT'; end if;
+  insert into support_tickets(org_id, subject, priority) values (p_org, btrim(p_subject), coalesce(nullif(p_priority,''),'normal')) returning id into v;
+  insert into support_messages(ticket_id, sender_kind, body) values (v, 'customer', btrim(p_body));
+  return v;
+end $$;
+
+-- FUNCTION: support_reply(uuid, text, boolean)
+CREATE FUNCTION public.support_reply(p_id uuid, p_body text, p_internal boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare t support_tickets%rowtype;
+begin
+  select * into t from support_tickets where id = p_id;
+  if not found then raise exception 'Ticket no encontrado'; end if;
+  if is_platform_staff() then
+    if not staff_can('reply') then raise exception 'PERM_DENIED'; end if;
+    insert into support_messages(ticket_id, sender_kind, body, internal) values (p_id, 'staff', btrim(p_body), coalesce(p_internal,false));
+    if not coalesce(p_internal,false) then update support_tickets set status = 'answered', updated_at = now(), closed_at = null where id = p_id; end if;
+  elsif is_org_owner(t.org_id) then
+    insert into support_messages(ticket_id, sender_kind, body, internal) values (p_id, 'customer', btrim(p_body), false);
+    update support_tickets set status = 'open', updated_at = now(), closed_at = null where id = p_id;
+  else raise exception 'PERM_DENIED'; end if;
+end $$;
+
+-- FUNCTION: support_set(uuid, text, uuid, boolean)
+CREATE FUNCTION public.support_set(p_id uuid, p_status text DEFAULT NULL::text, p_assign uuid DEFAULT NULL::uuid, p_unassign boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if p_status is not null then
+    if not staff_can('reply') then raise exception 'PERM_DENIED'; end if;
+    if p_status not in ('open','answered','closed') then raise exception 'Estado inválido'; end if;
+    update support_tickets set status = p_status, updated_at = now(), closed_at = case when p_status = 'closed' then now() end where id = p_id;
+  end if;
+  if p_assign is not null or p_unassign then
+    if not staff_can('assign') then raise exception 'PERM_DENIED'; end if;
+    update support_tickets set assigned_to = case when p_unassign then null else p_assign end, updated_at = now() where id = p_id;
+  end if;
+end $$;
+
+-- FUNCTION: support_thread(uuid)
+CREATE FUNCTION public.support_thread(p_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare t support_tickets%rowtype; staff boolean := is_platform_staff(); see boolean := staff_can('orgs');
+begin
+  select * into t from support_tickets where id = p_id;
+  if not found then raise exception 'Ticket no encontrado'; end if;
+  if not (staff or is_org_owner(t.org_id)) then raise exception 'PERM_DENIED'; end if;
+  return jsonb_build_object(
+    'ticket', jsonb_build_object('id', t.id, 'subject', t.subject, 'status', t.status, 'priority', t.priority, 'created_at', t.created_at,
+        'assigned_to', t.assigned_to, 'assigned_name', (select full_name from profiles where id = t.assigned_to),
+        'org', case when staff and see then (select o.name from organizations o where o.id = t.org_id) end,
+        'plan', case when staff and see then (select p.name from organizations o join plans p on p.id = o.plan_id where o.id = t.org_id) end,
+        'opener', (select full_name from profiles where id = t.opened_by)),
+    'messages', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'kind', m.sender_kind, 'body', m.body, 'internal', m.internal,
+        'at', m.created_at, 'by', (select full_name from profiles where id = m.sender_id)) order by m.created_at)
+        from support_messages m where m.ticket_id = t.id and (staff or not m.internal)), '[]'::jsonb));
+end $$;
+
+-- ======================================================================
+-- Triggers
+-- ======================================================================
+
+-- TRIGGER: support_leads ev_lead
+CREATE TRIGGER ev_lead AFTER INSERT ON public.support_leads FOR EACH ROW EXECUTE FUNCTION public.ev_lead();
+
+-- TRIGGER: support_messages ev_support_msg
+CREATE TRIGGER ev_support_msg AFTER INSERT ON public.support_messages FOR EACH ROW EXECUTE FUNCTION public.ev_support_msg();
+
+-- TRIGGER: platform_messages live_plat
+CREATE TRIGGER live_plat AFTER INSERT ON public.platform_messages FOR EACH ROW EXECUTE FUNCTION public.live_ping_plat();
+
+-- TRIGGER: plans plans_updated_at
+CREATE TRIGGER plans_updated_at BEFORE UPDATE ON public.plans FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- TRIGGER: subscription_events subs_events_immutable
+CREATE TRIGGER subs_events_immutable BEFORE DELETE OR UPDATE ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
+-- TRIGGER: subscription_events subscription_events_audit
+CREATE TRIGGER subscription_events_audit AFTER INSERT OR DELETE OR UPDATE ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: subscription_events subscription_events_referral
+CREATE TRIGGER subscription_events_referral AFTER INSERT ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.reward_referrer();
+
+-- TRIGGER: subscription_events subscription_paid
+CREATE TRIGGER subscription_paid AFTER INSERT ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.on_subscription_paid();
+
+-- TRIGGER: support_access_grants support_access_grants_audit
+CREATE TRIGGER support_access_grants_audit AFTER INSERT OR DELETE OR UPDATE ON public.support_access_grants FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- ======================================================================
+-- Seguridad por fila (RLS)
+-- ======================================================================
+
+-- ROW SECURITY: addon_plan_prices
+ALTER TABLE public.addon_plan_prices ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: addons
+ALTER TABLE public.addons ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: support_access_grants grants_insert
+CREATE POLICY grants_insert ON public.support_access_grants FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND (granted_by = ( SELECT auth.uid() AS uid))));
+
+-- POLICY: support_access_grants grants_read
+CREATE POLICY grants_read ON public.support_access_grants FOR SELECT TO authenticated USING ((public.is_org_owner(org_id) OR public.is_platform_admin()));
+
+-- POLICY: support_access_grants grants_update
+CREATE POLICY grants_update ON public.support_access_grants FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK (public.is_org_owner(org_id));
+
+-- POLICY: platform_admins pa_read
+CREATE POLICY pa_read ON public.platform_admins FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR public.is_platform_admin()));
+
+-- ROW SECURITY: payment_proofs
+ALTER TABLE public.payment_proofs ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: plans
+ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: plans plans_admin_del
+CREATE POLICY plans_admin_del ON public.plans FOR DELETE TO authenticated USING (public.is_platform_admin());
+
+-- POLICY: plans plans_admin_ins
+CREATE POLICY plans_admin_ins ON public.plans FOR INSERT TO authenticated WITH CHECK (public.is_platform_admin());
+
+-- POLICY: plans plans_admin_upd
+CREATE POLICY plans_admin_upd ON public.plans FOR UPDATE TO authenticated USING (public.is_platform_admin()) WITH CHECK (public.is_platform_admin());
+
+-- POLICY: plans plans_read
+CREATE POLICY plans_read ON public.plans FOR SELECT TO authenticated, anon USING (true);
+
+-- ROW SECURITY: platform_admins
+ALTER TABLE public.platform_admins ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_events
+ALTER TABLE public.platform_events ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_messages
+ALTER TABLE public.platform_messages ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_settings
+ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_staff
+ALTER TABLE public.platform_staff ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: public_holidays
+ALTER TABLE public.public_holidays ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: purge_auto_settings
+ALTER TABLE public.purge_auto_settings ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: purge_key
+ALTER TABLE public.purge_key ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: purge_log
+ALTER TABLE public.purge_log ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: purge_requests
+ALTER TABLE public.purge_requests ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: referral_rewards
+ALTER TABLE public.referral_rewards ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: subscription_events subs_read
+CREATE POLICY subs_read ON public.subscription_events FOR SELECT TO authenticated USING ((public.is_org_owner(org_id) OR public.is_platform_admin()));
+
+-- ROW SECURITY: subscription_events
+ALTER TABLE public.subscription_events ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: support_access_grants
+ALTER TABLE public.support_access_grants ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: support_leads
+ALTER TABLE public.support_leads ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: support_messages
+ALTER TABLE public.support_messages ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: support_tickets
+ALTER TABLE public.support_tickets ENABLE ROW LEVEL SECURITY;
+
+-- ======================================================================
+-- Permisos (GRANT/REVOKE)
+-- ======================================================================
+
+-- ACL: FUNCTION addon_cap(p_org uuid, p_code text, p_default integer)
+REVOKE ALL ON FUNCTION public.addon_cap(p_org uuid, p_code text, p_default integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.addon_cap(p_org uuid, p_code text, p_default integer) TO service_role;
+
+-- ACL: FUNCTION addon_price(p_org uuid, p_code text, p_latam boolean)
+REVOKE ALL ON FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) TO service_role;
+
+-- ACL: FUNCTION admin_activity(p_limit integer)
+REVOKE ALL ON FUNCTION public.admin_activity(p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_activity(p_limit integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_activity(p_limit integer) TO service_role;
+
+-- ACL: FUNCTION admin_addons()
+REVOKE ALL ON FUNCTION public.admin_addons() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_addons() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_addons() TO service_role;
+
+-- ACL: FUNCTION admin_announce(p_title text, p_body text, p_org uuid, p_days integer)
+REVOKE ALL ON FUNCTION public.admin_announce(p_title text, p_body text, p_org uuid, p_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_announce(p_title text, p_body text, p_org uuid, p_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_announce(p_title text, p_body text, p_org uuid, p_days integer) TO service_role;
+
+-- ACL: FUNCTION admin_announcement_delete(p_id uuid)
+REVOKE ALL ON FUNCTION public.admin_announcement_delete(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_announcement_delete(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_announcement_delete(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION admin_announcements()
+REVOKE ALL ON FUNCTION public.admin_announcements() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_announcements() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_announcements() TO service_role;
+
+-- ACL: FUNCTION admin_clear_pilot(p_org uuid)
+REVOKE ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text)
+REVOKE ALL ON FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) TO service_role;
+
+-- ACL: FUNCTION admin_org_overview()
+REVOKE ALL ON FUNCTION public.admin_org_overview() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_org_overview() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_org_overview() TO service_role;
+
+-- ACL: FUNCTION admin_org_usage()
+REVOKE ALL ON FUNCTION public.admin_org_usage() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_org_usage() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_org_usage() TO service_role;
+
+-- ACL: FUNCTION admin_payment_methods()
+GRANT ALL ON FUNCTION public.admin_payment_methods() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_payment_methods() TO service_role;
+
+-- ACL: FUNCTION admin_payment_proofs(p_status text)
+REVOKE ALL ON FUNCTION public.admin_payment_proofs(p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_payment_proofs(p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_payment_proofs(p_status text) TO service_role;
+
+-- ACL: FUNCTION admin_pilots()
+REVOKE ALL ON FUNCTION public.admin_pilots() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_pilots() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_pilots() TO service_role;
+
+-- ACL: FUNCTION admin_plans()
+REVOKE ALL ON FUNCTION public.admin_plans() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_plans() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_plans() TO service_role;
+
+-- ACL: FUNCTION admin_purge_org(p_org uuid, p_confirm text, p_actor uuid)
+REVOKE ALL ON FUNCTION public.admin_purge_org(p_org uuid, p_confirm text, p_actor uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_purge_org(p_org uuid, p_confirm text, p_actor uuid) TO service_role;
+
+-- ACL: FUNCTION admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text)
+REVOKE ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO service_role;
+
+-- ACL: FUNCTION admin_route_notice(p_route uuid, p_body text)
+REVOKE ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) TO service_role;
+
+-- ACL: FUNCTION admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer)
+REVOKE ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) TO service_role;
+
+-- ACL: FUNCTION admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer)
+REVOKE ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) TO service_role;
+
+-- ACL: FUNCTION admin_set_payment_methods(p_value jsonb)
+REVOKE ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) TO service_role;
+
+-- ACL: FUNCTION admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer)
+REVOKE ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) TO service_role;
+
+-- ACL: FUNCTION admin_set_transfer_info(p_value jsonb)
+REVOKE ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) TO service_role;
+
+-- ACL: FUNCTION apply_referral(p_code text)
+REVOKE ALL ON FUNCTION public.apply_referral(p_code text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.apply_referral(p_code text) TO authenticated;
+GRANT ALL ON FUNCTION public.apply_referral(p_code text) TO service_role;
+
+-- ACL: FUNCTION auto_purge_candidates(p_all boolean)
+REVOKE ALL ON FUNCTION public.auto_purge_candidates(p_all boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.auto_purge_candidates(p_all boolean) TO service_role;
+
+-- ACL: FUNCTION auto_purge_org(p_org uuid)
+REVOKE ALL ON FUNCTION public.auto_purge_org(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.auto_purge_org(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION auto_purge_settings_get()
+REVOKE ALL ON FUNCTION public.auto_purge_settings_get() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.auto_purge_settings_get() TO service_role;
+
+-- ACL: FUNCTION auto_purge_settings_set(p_actor uuid, p_enabled boolean)
+REVOKE ALL ON FUNCTION public.auto_purge_settings_set(p_actor uuid, p_enabled boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.auto_purge_settings_set(p_actor uuid, p_enabled boolean) TO service_role;
+
+-- ACL: FUNCTION billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb)
+REVOKE ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) TO service_role;
+
+-- ACL: FUNCTION billing_payment_methods()
+GRANT ALL ON FUNCTION public.billing_payment_methods() TO authenticated;
+GRANT ALL ON FUNCTION public.billing_payment_methods() TO service_role;
+
+-- ACL: FUNCTION billing_transfer_info()
+REVOKE ALL ON FUNCTION public.billing_transfer_info() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.billing_transfer_info() TO authenticated;
+GRANT ALL ON FUNCTION public.billing_transfer_info() TO service_role;
+
+-- ACL: FUNCTION can_access_billing_file(p_name text, p_write boolean)
+REVOKE ALL ON FUNCTION public.can_access_billing_file(p_name text, p_write boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_access_billing_file(p_name text, p_write boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.can_access_billing_file(p_name text, p_write boolean) TO service_role;
+
+-- ACL: FUNCTION clear_referred_by()
+REVOKE ALL ON FUNCTION public.clear_referred_by() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.clear_referred_by() TO service_role;
+
+-- ACL: FUNCTION enforce_plan_limits()
+REVOKE ALL ON FUNCTION public.enforce_plan_limits() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.enforce_plan_limits() TO service_role;
+
+-- ACL: FUNCTION ensure_referral_code(p_org uuid)
+REVOKE ALL ON FUNCTION public.ensure_referral_code(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ensure_referral_code(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION ev_company()
+REVOKE ALL ON FUNCTION public.ev_company() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ev_company() TO authenticated;
+GRANT ALL ON FUNCTION public.ev_company() TO service_role;
+
+-- ACL: FUNCTION ev_lead()
+REVOKE ALL ON FUNCTION public.ev_lead() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ev_lead() TO authenticated;
+GRANT ALL ON FUNCTION public.ev_lead() TO service_role;
+
+-- ACL: FUNCTION ev_support_msg()
+REVOKE ALL ON FUNCTION public.ev_support_msg() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ev_support_msg() TO authenticated;
+GRANT ALL ON FUNCTION public.ev_support_msg() TO service_role;
+
+-- ACL: FUNCTION has_support_grant(p_org uuid)
+REVOKE ALL ON FUNCTION public.has_support_grant(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.has_support_grant(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.has_support_grant(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION holidays_next(p_country text, p_limit integer)
+REVOKE ALL ON FUNCTION public.holidays_next(p_country text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.holidays_next(p_country text, p_limit integer) TO authenticated;
+GRANT ALL ON FUNCTION public.holidays_next(p_country text, p_limit integer) TO service_role;
+
+-- ACL: FUNCTION holidays_sync(p_year integer)
+REVOKE ALL ON FUNCTION public.holidays_sync(p_year integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.holidays_sync(p_year integer) TO service_role;
+
+-- ACL: FUNCTION is_platform_admin()
+REVOKE ALL ON FUNCTION public.is_platform_admin() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.is_platform_admin() TO authenticated;
+GRANT ALL ON FUNCTION public.is_platform_admin() TO service_role;
+
+-- ACL: FUNCTION is_platform_staff()
+REVOKE ALL ON FUNCTION public.is_platform_staff() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.is_platform_staff() TO authenticated;
+GRANT ALL ON FUNCTION public.is_platform_staff() TO service_role;
+
+-- ACL: FUNCTION limits_admin(p_org uuid)
+REVOKE ALL ON FUNCTION public.limits_admin(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.limits_admin(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.limits_admin(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION my_addons(p_org uuid)
+REVOKE ALL ON FUNCTION public.my_addons(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_addons(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.my_addons(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION my_billing(p_org uuid)
+REVOKE ALL ON FUNCTION public.my_billing(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_billing(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.my_billing(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION my_payment_proofs(p_org uuid)
+REVOKE ALL ON FUNCTION public.my_payment_proofs(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_payment_proofs(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.my_payment_proofs(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION my_plan_usage(p_org uuid)
+REVOKE ALL ON FUNCTION public.my_plan_usage(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_plan_usage(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.my_plan_usage(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION my_referrals(p_org uuid)
+REVOKE ALL ON FUNCTION public.my_referrals(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_referrals(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.my_referrals(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION on_subscription_paid()
+REVOKE ALL ON FUNCTION public.on_subscription_paid() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.on_subscription_paid() TO service_role;
+
+-- ACL: FUNCTION plan_addon_cap(p_plan text, p_code text)
+REVOKE ALL ON FUNCTION public.plan_addon_cap(p_plan text, p_code text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.plan_addon_cap(p_plan text, p_code text) TO authenticated;
+GRANT ALL ON FUNCTION public.plan_addon_cap(p_plan text, p_code text) TO service_role;
+
+-- ACL: FUNCTION plan_addon_price(p_plan text, p_code text, p_latam boolean)
+REVOKE ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) TO service_role;
+
+-- ACL: FUNCTION plan_price_for(p_plan uuid, p_org uuid)
+REVOKE ALL ON FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) TO service_role;
+
+-- ACL: FUNCTION platform_chat_contacts()
+REVOKE ALL ON FUNCTION public.platform_chat_contacts() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_chat_contacts() TO authenticated;
+GRANT ALL ON FUNCTION public.platform_chat_contacts() TO service_role;
+
+-- ACL: FUNCTION platform_chat_list(p_with uuid)
+REVOKE ALL ON FUNCTION public.platform_chat_list(p_with uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_chat_list(p_with uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_chat_list(p_with uuid) TO service_role;
+
+-- ACL: FUNCTION platform_chat_send(p_to uuid, p_body text)
+REVOKE ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO service_role;
+
+-- ACL: FUNCTION platform_events_list()
+REVOKE ALL ON FUNCTION public.platform_events_list() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_events_list() TO authenticated;
+GRANT ALL ON FUNCTION public.platform_events_list() TO service_role;
+
+-- ACL: FUNCTION platform_events_read(p_id uuid)
+REVOKE ALL ON FUNCTION public.platform_events_read(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_events_read(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_events_read(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION platform_lead_set(p_id uuid, p_status text)
+REVOKE ALL ON FUNCTION public.platform_lead_set(p_id uuid, p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_lead_set(p_id uuid, p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_lead_set(p_id uuid, p_status text) TO service_role;
+
+-- ACL: FUNCTION platform_leads_list(p_status text)
+REVOKE ALL ON FUNCTION public.platform_leads_list(p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_leads_list(p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_leads_list(p_status text) TO service_role;
+
+-- ACL: FUNCTION platform_metrics()
+REVOKE ALL ON FUNCTION public.platform_metrics() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_metrics() TO authenticated;
+GRANT ALL ON FUNCTION public.platform_metrics() TO service_role;
+
+-- ACL: FUNCTION platform_mrr_usd()
+REVOKE ALL ON FUNCTION public.platform_mrr_usd() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_mrr_usd() TO service_role;
+
+-- ACL: FUNCTION process_subscriptions()
+REVOKE ALL ON FUNCTION public.process_subscriptions() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.process_subscriptions() TO service_role;
+
+-- ACL: FUNCTION public_addons()
+GRANT ALL ON FUNCTION public.public_addons() TO authenticated;
+GRANT ALL ON FUNCTION public.public_addons() TO service_role;
+GRANT ALL ON FUNCTION public.public_addons() TO anon;
+
+-- ACL: FUNCTION public_plans()
+GRANT ALL ON FUNCTION public.public_plans() TO authenticated;
+GRANT ALL ON FUNCTION public.public_plans() TO service_role;
+GRANT ALL ON FUNCTION public.public_plans() TO anon;
+
+-- ACL: FUNCTION public_submit_lead(p_name text, p_phone text, p_email text, p_place text, p_note text, p_answers jsonb)
+GRANT ALL ON FUNCTION public.public_submit_lead(p_name text, p_phone text, p_email text, p_place text, p_note text, p_answers jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.public_submit_lead(p_name text, p_phone text, p_email text, p_place text, p_note text, p_answers jsonb) TO service_role;
+GRANT ALL ON FUNCTION public.public_submit_lead(p_name text, p_phone text, p_email text, p_place text, p_note text, p_answers jsonb) TO anon;
+
+-- ACL: FUNCTION purge_assert(p_actor uuid)
+REVOKE ALL ON FUNCTION public.purge_assert(p_actor uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_assert(p_actor uuid) TO service_role;
+
+-- ACL: FUNCTION purge_attempt(p_actor uuid, p_ok boolean)
+REVOKE ALL ON FUNCTION public.purge_attempt(p_actor uuid, p_ok boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_attempt(p_actor uuid, p_ok boolean) TO service_role;
+
+-- ACL: FUNCTION purge_consume(p_actor uuid, p_request uuid, p_name text)
+REVOKE ALL ON FUNCTION public.purge_consume(p_actor uuid, p_request uuid, p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_consume(p_actor uuid, p_request uuid, p_name text) TO service_role;
+
+-- ACL: FUNCTION purge_lock_state(p_actor uuid)
+REVOKE ALL ON FUNCTION public.purge_lock_state(p_actor uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_lock_state(p_actor uuid) TO service_role;
+
+-- ACL: FUNCTION purge_log_add(p_actor uuid, p_org uuid, p_name text, p_action text, p_ok boolean, p_detail text)
+REVOKE ALL ON FUNCTION public.purge_log_add(p_actor uuid, p_org uuid, p_name text, p_action text, p_ok boolean, p_detail text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_log_add(p_actor uuid, p_org uuid, p_name text, p_action text, p_ok boolean, p_detail text) TO service_role;
+
+-- ACL: FUNCTION purge_start(p_actor uuid, p_org uuid)
+REVOKE ALL ON FUNCTION public.purge_start(p_actor uuid, p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.purge_start(p_actor uuid, p_org uuid) TO service_role;
+
+-- ACL: FUNCTION referral_valid(p_code text)
+GRANT ALL ON FUNCTION public.referral_valid(p_code text) TO authenticated;
+GRANT ALL ON FUNCTION public.referral_valid(p_code text) TO service_role;
+GRANT ALL ON FUNCTION public.referral_valid(p_code text) TO anon;
+
+-- ACL: FUNCTION reward_referrer()
+REVOKE ALL ON FUNCTION public.reward_referrer() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.reward_referrer() TO service_role;
+
+-- ACL: FUNCTION set_my_addons(p_org uuid, p_users integer, p_branches integer, p_storage_units integer)
+REVOKE ALL ON FUNCTION public.set_my_addons(p_org uuid, p_users integer, p_branches integer, p_storage_units integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_my_addons(p_org uuid, p_users integer, p_branches integer, p_storage_units integer) TO authenticated;
+GRANT ALL ON FUNCTION public.set_my_addons(p_org uuid, p_users integer, p_branches integer, p_storage_units integer) TO service_role;
+
+-- ACL: FUNCTION set_trial_plan(p_org uuid, p_plan text)
+REVOKE ALL ON FUNCTION public.set_trial_plan(p_org uuid, p_plan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_trial_plan(p_org uuid, p_plan text) TO authenticated;
+GRANT ALL ON FUNCTION public.set_trial_plan(p_org uuid, p_plan text) TO service_role;
+
+-- ACL: FUNCTION storage_has_room(p_name text)
+REVOKE ALL ON FUNCTION public.storage_has_room(p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.storage_has_room(p_name text) TO authenticated;
+GRANT ALL ON FUNCTION public.storage_has_room(p_name text) TO service_role;
+
+-- ACL: FUNCTION submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text)
+GRANT ALL ON FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text) TO authenticated;
+GRANT ALL ON FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text) TO service_role;
+
+-- ACL: FUNCTION support_inbox(p_status text)
+REVOKE ALL ON FUNCTION public.support_inbox(p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_inbox(p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.support_inbox(p_status text) TO service_role;
+
+-- ACL: FUNCTION support_my_tickets(p_org uuid)
+REVOKE ALL ON FUNCTION public.support_my_tickets(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_my_tickets(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.support_my_tickets(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION support_open(p_org uuid, p_subject text, p_body text, p_priority text)
+REVOKE ALL ON FUNCTION public.support_open(p_org uuid, p_subject text, p_body text, p_priority text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_open(p_org uuid, p_subject text, p_body text, p_priority text) TO authenticated;
+GRANT ALL ON FUNCTION public.support_open(p_org uuid, p_subject text, p_body text, p_priority text) TO service_role;
+
+-- ACL: FUNCTION support_reply(p_id uuid, p_body text, p_internal boolean)
+REVOKE ALL ON FUNCTION public.support_reply(p_id uuid, p_body text, p_internal boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_reply(p_id uuid, p_body text, p_internal boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.support_reply(p_id uuid, p_body text, p_internal boolean) TO service_role;
+
+-- ACL: FUNCTION support_set(p_id uuid, p_status text, p_assign uuid, p_unassign boolean)
+REVOKE ALL ON FUNCTION public.support_set(p_id uuid, p_status text, p_assign uuid, p_unassign boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_set(p_id uuid, p_status text, p_assign uuid, p_unassign boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.support_set(p_id uuid, p_status text, p_assign uuid, p_unassign boolean) TO service_role;
+
+-- ACL: FUNCTION support_thread(p_id uuid)
+REVOKE ALL ON FUNCTION public.support_thread(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.support_thread(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.support_thread(p_id uuid) TO service_role;
+
+-- ACL: TABLE addon_plan_prices
+GRANT ALL ON TABLE public.addon_plan_prices TO service_role;
+
+-- ACL: TABLE addons
+GRANT ALL ON TABLE public.addons TO authenticated;
+GRANT ALL ON TABLE public.addons TO service_role;
+
+-- ACL: TABLE payment_proofs
+GRANT ALL ON TABLE public.payment_proofs TO service_role;
+
+-- ACL: TABLE plans
+GRANT ALL ON TABLE public.plans TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.plans TO authenticated;
+
+-- ACL: TABLE platform_admins
+GRANT ALL ON TABLE public.platform_admins TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.platform_admins TO authenticated;
+
+-- ACL: TABLE platform_events
+GRANT ALL ON TABLE public.platform_events TO authenticated;
+GRANT ALL ON TABLE public.platform_events TO service_role;
+
+-- ACL: TABLE platform_messages
+GRANT ALL ON TABLE public.platform_messages TO service_role;
+
+-- ACL: TABLE platform_settings
+GRANT ALL ON TABLE public.platform_settings TO service_role;
+
+-- ACL: TABLE platform_staff
+GRANT ALL ON TABLE public.platform_staff TO service_role;
+
+-- ACL: TABLE public_holidays
+GRANT ALL ON TABLE public.public_holidays TO authenticated;
+GRANT ALL ON TABLE public.public_holidays TO service_role;
+
+-- ACL: TABLE purge_auto_settings
+GRANT ALL ON TABLE public.purge_auto_settings TO service_role;
+
+-- ACL: TABLE purge_key
+GRANT ALL ON TABLE public.purge_key TO service_role;
+
+-- ACL: TABLE purge_log
+GRANT ALL ON TABLE public.purge_log TO service_role;
+
+-- ACL: SEQUENCE purge_log_id_seq
+GRANT ALL ON SEQUENCE public.purge_log_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.purge_log_id_seq TO service_role;
+
+-- ACL: TABLE purge_requests
+GRANT ALL ON TABLE public.purge_requests TO service_role;
+
+-- ACL: TABLE referral_rewards
+GRANT ALL ON TABLE public.referral_rewards TO authenticated;
+GRANT ALL ON TABLE public.referral_rewards TO service_role;
+
+-- ACL: TABLE subscription_events
+GRANT ALL ON TABLE public.subscription_events TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.subscription_events TO authenticated;
+
+-- ACL: TABLE support_access_grants
+GRANT ALL ON TABLE public.support_access_grants TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.support_access_grants TO authenticated;
+
+-- ACL: TABLE support_leads
+GRANT ALL ON TABLE public.support_leads TO authenticated;
+GRANT ALL ON TABLE public.support_leads TO service_role;
+
+-- ACL: TABLE support_messages
+GRANT ALL ON TABLE public.support_messages TO service_role;
+
+-- ACL: TABLE support_tickets
+GRANT ALL ON TABLE public.support_tickets TO service_role;

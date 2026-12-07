@@ -1,4 +1,3 @@
-
 -- Roles propios: un nombre + el rol base que da la pantalla principal + otros roles cuyas funciones también cubre + permisos finos.
 create table if not exists public.custom_roles (
   id uuid primary key default gen_random_uuid(),

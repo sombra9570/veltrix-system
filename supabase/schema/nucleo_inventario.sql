@@ -1,0 +1,1137 @@
+-- Núcleo: inventario, compras y proveedores
+-- Generado desde la base de datos real por scripts/schema/dividir.py. No editar a mano:
+-- los cambios se hacen con una migración nueva en supabase/migrations/.
+
+-- ======================================================================
+-- Tipos
+-- ======================================================================
+
+-- TYPE: stock_movement_type
+CREATE TYPE public.stock_movement_type AS ENUM (
+    'initial',
+    'purchase',
+    'sale',
+    'sale_return',
+    'recipe_consumption',
+    'work_order',
+    'adjustment',
+    'transfer_out',
+    'transfer_in',
+    'production'
+);
+
+-- ======================================================================
+-- Tablas
+-- ======================================================================
+
+-- TABLE: inventory_evidence
+CREATE TABLE public.inventory_evidence (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    kind text NOT NULL,
+    condition text DEFAULT 'ok'::text NOT NULL,
+    summary text,
+    note text,
+    photo_path text,
+    created_by uuid DEFAULT auth.uid() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT inventory_evidence_condition_check CHECK ((condition = ANY (ARRAY['ok'::text, 'damaged'::text, 'incomplete'::text, 'expired'::text, 'returned'::text]))),
+    CONSTRAINT inventory_evidence_kind_check CHECK ((kind = ANY (ARRAY['in'::text, 'out'::text, 'adjust'::text, 'transfer'::text])))
+);
+
+-- TABLE: purchase_items
+CREATE TABLE public.purchase_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    purchase_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    qty numeric(14,3) NOT NULL,
+    unit_cost numeric(14,4) NOT NULL,
+    line_total numeric(14,2) GENERATED ALWAYS AS (round((qty * unit_cost), 2)) STORED,
+    CONSTRAINT purchase_items_qty_check CHECK ((qty > (0)::numeric)),
+    CONSTRAINT purchase_items_unit_cost_check CHECK ((unit_cost >= (0)::numeric))
+);
+
+-- TABLE: purchases
+CREATE TABLE public.purchases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    supplier_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    status public.purchase_status DEFAULT 'draft'::public.purchase_status NOT NULL,
+    currency character(3) NOT NULL,
+    total_amount numeric(14,2) DEFAULT 0 NOT NULL,
+    supplier_doc_ref text,
+    due_date date,
+    received_at timestamp with time zone,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: stock_levels
+CREATE TABLE public.stock_levels (
+    org_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    qty numeric(14,3) DEFAULT 0 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: stock_movements
+CREATE TABLE public.stock_movements (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    movement_type public.stock_movement_type NOT NULL,
+    qty numeric(14,3) NOT NULL,
+    unit_cost numeric(14,4) DEFAULT 0 NOT NULL,
+    ref_table text,
+    ref_id uuid,
+    note text,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT stock_movements_qty_check CHECK ((qty <> (0)::numeric))
+);
+
+-- TABLE: supplier_payments
+CREATE TABLE public.supplier_payments (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    purchase_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    currency character(3) NOT NULL,
+    paid_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT supplier_payments_amount_check CHECK ((amount > (0)::numeric))
+);
+
+-- TABLE: suppliers
+CREATE TABLE public.suppliers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    name text NOT NULL,
+    tax_id text,
+    phone text,
+    email text,
+    payment_terms_days integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT suppliers_payment_terms_days_check CHECK ((payment_terms_days >= 0))
+);
+
+-- TABLE: warehouses
+CREATE TABLE public.warehouses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    name text NOT NULL,
+    is_default boolean DEFAULT false NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
+-- ======================================================================
+-- Restricciones e índices
+-- ======================================================================
+
+-- CONSTRAINT: inventory_evidence inventory_evidence_pkey
+ALTER TABLE ONLY public.inventory_evidence
+    ADD CONSTRAINT inventory_evidence_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: purchase_items purchase_items_pkey
+ALTER TABLE ONLY public.purchase_items
+    ADD CONSTRAINT purchase_items_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: purchases purchases_pkey
+ALTER TABLE ONLY public.purchases
+    ADD CONSTRAINT purchases_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: stock_levels stock_levels_pkey
+ALTER TABLE ONLY public.stock_levels
+    ADD CONSTRAINT stock_levels_pkey PRIMARY KEY (warehouse_id, product_id);
+
+-- CONSTRAINT: stock_movements stock_movements_pkey
+ALTER TABLE ONLY public.stock_movements
+    ADD CONSTRAINT stock_movements_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: supplier_payments supplier_payments_pkey
+ALTER TABLE ONLY public.supplier_payments
+    ADD CONSTRAINT supplier_payments_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: suppliers suppliers_pkey
+ALTER TABLE ONLY public.suppliers
+    ADD CONSTRAINT suppliers_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: warehouses warehouses_org_id_branch_id_id_key
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT warehouses_org_id_branch_id_id_key UNIQUE (org_id, branch_id, id);
+
+-- CONSTRAINT: warehouses warehouses_pkey
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT warehouses_pkey PRIMARY KEY (id);
+
+-- INDEX: fk_purchases_created_by
+CREATE INDEX fk_purchases_created_by ON public.purchases USING btree (created_by);
+
+-- INDEX: fk_purchases_org_id_branch_id_warehouse_id
+CREATE INDEX fk_purchases_org_id_branch_id_warehouse_id ON public.purchases USING btree (org_id, branch_id, warehouse_id);
+
+-- INDEX: fk_purchases_org_id_company_id_branch_id
+CREATE INDEX fk_purchases_org_id_company_id_branch_id ON public.purchases USING btree (org_id, company_id, branch_id);
+
+-- INDEX: fk_purchases_supplier_id
+CREATE INDEX fk_purchases_supplier_id ON public.purchases USING btree (supplier_id);
+
+-- INDEX: fk_supplier_payments_account_id
+CREATE INDEX fk_supplier_payments_account_id ON public.supplier_payments USING btree (account_id);
+
+-- INDEX: fk_supplier_payments_created_by
+CREATE INDEX fk_supplier_payments_created_by ON public.supplier_payments USING btree (created_by);
+
+-- INDEX: fk_supplier_payments_org_id_company_id_branch_id
+CREATE INDEX fk_supplier_payments_org_id_company_id_branch_id ON public.supplier_payments USING btree (org_id, company_id, branch_id);
+
+-- INDEX: fk_supplier_payments_purchase_id
+CREATE INDEX fk_supplier_payments_purchase_id ON public.supplier_payments USING btree (purchase_id);
+
+-- INDEX: fk_suppliers_org_id_company_id
+CREATE INDEX fk_suppliers_org_id_company_id ON public.suppliers USING btree (org_id, company_id);
+
+-- INDEX: fk_warehouses_org_id_company_id_branch_id
+CREATE INDEX fk_warehouses_org_id_company_id_branch_id ON public.warehouses USING btree (org_id, company_id, branch_id);
+
+-- INDEX: inventory_evidence_branch_idx
+CREATE INDEX inventory_evidence_branch_idx ON public.inventory_evidence USING btree (branch_id, created_at DESC);
+
+-- INDEX: one_default_warehouse
+CREATE UNIQUE INDEX one_default_warehouse ON public.warehouses USING btree (branch_id) WHERE (is_default AND (deleted_at IS NULL));
+
+-- INDEX: purchase_items_product_idx
+CREATE INDEX purchase_items_product_idx ON public.purchase_items USING btree (product_id);
+
+-- INDEX: purchase_items_purchase_idx
+CREATE INDEX purchase_items_purchase_idx ON public.purchase_items USING btree (purchase_id);
+
+-- INDEX: stock_levels_product_idx
+CREATE INDEX stock_levels_product_idx ON public.stock_levels USING btree (product_id);
+
+-- INDEX: stock_mov_wh_idx
+CREATE INDEX stock_mov_wh_idx ON public.stock_movements USING btree (org_id, branch_id, warehouse_id);
+
+-- INDEX: stock_movements_product
+CREATE INDEX stock_movements_product ON public.stock_movements USING btree (product_id, created_at);
+
+-- INDEX: stock_movements_ref
+CREATE INDEX stock_movements_ref ON public.stock_movements USING btree (ref_table, ref_id);
+
+-- FK CONSTRAINT: inventory_evidence inventory_evidence_branch_id_fkey
+ALTER TABLE ONLY public.inventory_evidence
+    ADD CONSTRAINT inventory_evidence_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: purchase_items purchase_items_product_id_fkey
+ALTER TABLE ONLY public.purchase_items
+    ADD CONSTRAINT purchase_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: purchase_items purchase_items_purchase_id_fkey
+ALTER TABLE ONLY public.purchase_items
+    ADD CONSTRAINT purchase_items_purchase_id_fkey FOREIGN KEY (purchase_id) REFERENCES public.purchases(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: purchases purchases_created_by_fkey
+ALTER TABLE ONLY public.purchases
+    ADD CONSTRAINT purchases_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: purchases purchases_org_id_branch_id_warehouse_id_fkey
+ALTER TABLE ONLY public.purchases
+    ADD CONSTRAINT purchases_org_id_branch_id_warehouse_id_fkey FOREIGN KEY (org_id, branch_id, warehouse_id) REFERENCES public.warehouses(org_id, branch_id, id);
+
+-- FK CONSTRAINT: purchases purchases_org_id_company_id_branch_id_fkey
+ALTER TABLE ONLY public.purchases
+    ADD CONSTRAINT purchases_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: purchases purchases_supplier_id_fkey
+ALTER TABLE ONLY public.purchases
+    ADD CONSTRAINT purchases_supplier_id_fkey FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id);
+
+-- FK CONSTRAINT: stock_levels stock_levels_product_id_fkey
+ALTER TABLE ONLY public.stock_levels
+    ADD CONSTRAINT stock_levels_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: stock_levels stock_levels_warehouse_id_fkey
+ALTER TABLE ONLY public.stock_levels
+    ADD CONSTRAINT stock_levels_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id);
+
+-- FK CONSTRAINT: stock_movements stock_movements_org_id_branch_id_warehouse_id_fkey
+ALTER TABLE ONLY public.stock_movements
+    ADD CONSTRAINT stock_movements_org_id_branch_id_warehouse_id_fkey FOREIGN KEY (org_id, branch_id, warehouse_id) REFERENCES public.warehouses(org_id, branch_id, id);
+
+-- FK CONSTRAINT: stock_movements stock_movements_product_id_fkey
+ALTER TABLE ONLY public.stock_movements
+    ADD CONSTRAINT stock_movements_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: supplier_payments supplier_payments_account_id_fkey
+ALTER TABLE ONLY public.supplier_payments
+    ADD CONSTRAINT supplier_payments_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.financial_accounts(id);
+
+-- FK CONSTRAINT: supplier_payments supplier_payments_created_by_fkey
+ALTER TABLE ONLY public.supplier_payments
+    ADD CONSTRAINT supplier_payments_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: supplier_payments supplier_payments_org_id_company_id_branch_id_fkey
+ALTER TABLE ONLY public.supplier_payments
+    ADD CONSTRAINT supplier_payments_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: supplier_payments supplier_payments_purchase_id_fkey
+ALTER TABLE ONLY public.supplier_payments
+    ADD CONSTRAINT supplier_payments_purchase_id_fkey FOREIGN KEY (purchase_id) REFERENCES public.purchases(id);
+
+-- FK CONSTRAINT: suppliers suppliers_org_id_company_id_fkey
+ALTER TABLE ONLY public.suppliers
+    ADD CONSTRAINT suppliers_org_id_company_id_fkey FOREIGN KEY (org_id, company_id) REFERENCES public.companies(org_id, id);
+
+-- FK CONSTRAINT: warehouses warehouses_org_id_company_id_branch_id_fkey
+ALTER TABLE ONLY public.warehouses
+    ADD CONSTRAINT warehouses_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- ======================================================================
+-- Funciones
+-- ======================================================================
+
+-- FUNCTION: _inv_overview_full(uuid)
+CREATE FUNCTION public._inv_overview_full(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_wh uuid; v_cur char(3);
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_view_stock(b.id) then raise exception 'Sin permiso'; end if;
+  select base_currency into v_cur from companies where id = b.company_id;
+  v_wh := default_warehouse(b.id);
+
+  return (
+    with items as (
+      select p.id, p.name, p.sku, p.unit, p.product_type, p.cost, p.unit_price, p.min_stock,
+             coalesce((select s.qty from stock_levels s where s.warehouse_id = v_wh and s.product_id = p.id), 0) as qty
+        from products p
+       where p.company_id = b.company_id and p.deleted_at is null and p.is_active and p.track_stock
+         and p.product_type in ('good', 'ingredient')
+    )
+    select jsonb_build_object(
+      'currency', v_cur,
+      'purchasing', org_has_module(b.org_id, 'purchasing'),
+      'summary', jsonb_build_object(
+        'products', (select count(*) from items),
+        'value', (select coalesce(round(sum(greatest(qty, 0) * cost), 2), 0) from items),
+        'retail_value', (select coalesce(round(sum(greatest(qty, 0) * unit_price), 2), 0) from items),
+        'low', (select count(*) from items where qty > 0 and qty <= min_stock),
+        'out', (select count(*) from items where qty <= 0)),
+      'items', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'id', id, 'name', name, 'sku', sku, 'unit', unit, 'type', product_type, 'qty', qty,
+                  'min', min_stock, 'cost', cost, 'price', unit_price,
+                  'value', round(greatest(qty, 0) * cost, 2))
+                  order by (qty <= min_stock) desc, name), '[]'::jsonb) from items),
+      'untracked', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name), '[]'::jsonb)
+                      from products p
+                     where p.company_id = b.company_id and p.deleted_at is null and p.is_active
+                       and not p.track_stock and p.product_type in ('good', 'ingredient')),
+      'suppliers', (select coalesce(jsonb_agg(jsonb_build_object(
+                      'id', s.id, 'name', s.name, 'phone', s.phone, 'email', s.email, 'tax_id', s.tax_id,
+                      'terms', s.payment_terms_days) order by s.name), '[]'::jsonb)
+                      from suppliers s where s.company_id = b.company_id and s.deleted_at is null)
+    )
+  );
+end $$;
+
+-- FUNCTION: adjust_stock(uuid, uuid, numeric, text)
+CREATE FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w warehouses%rowtype; v_cur numeric; v_cost numeric;
+begin
+  select * into w from warehouses where id = p_warehouse;
+  if not (is_branch_manager(w.branch_id) or has_branch_role(w.branch_id, '{storekeeper}')) then
+    raise exception 'Sin permiso para ajustar inventario';
+  end if; if not has_perm('inv.adjust', w.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if coalesce(trim(p_note), '') = '' then raise exception 'Indique el motivo del ajuste'; end if;
+  select coalesce((select qty from stock_levels where warehouse_id = p_warehouse and product_id = p_product), 0) into v_cur;
+  select cost into v_cost from products where id = p_product;
+  perform post_stock(w.branch_id, p_warehouse, p_product, p_counted - v_cur, 'adjustment', v_cost, null, null, p_note);
+  return p_counted - v_cur;
+end $$;
+
+-- FUNCTION: apply_order_stock(uuid, uuid, uuid, text, integer)
+CREATE FUNCTION public.apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_wh uuid := coalesce(p_warehouse, default_warehouse(p_branch)); it record; rc record;
+        v_type stock_movement_type;
+begin
+  v_type := case when p_sign < 0 then 'sale_return'
+                 when p_type = 'work_order' then 'work_order' else 'sale' end;
+  for it in
+    select oi.product_id, oi.qty, p.track_stock, p.cost
+      from order_items oi join products p on p.id = oi.product_id
+     where oi.order_id = p_order and oi.kitchen_status is distinct from 'cancelled'
+  loop
+    if it.track_stock then
+      if v_wh is null then raise exception 'La sucursal no tiene almacén por defecto'; end if;
+      perform post_stock(p_branch, v_wh, it.product_id, -it.qty * p_sign, v_type, it.cost, 'orders', p_order);
+    end if;
+    for rc in
+      select r.ingredient_id, r.qty, p2.track_stock, p2.cost
+        from recipes r join products p2 on p2.id = r.ingredient_id
+       where r.product_id = it.product_id
+    loop
+      if rc.track_stock then
+        if v_wh is null then raise exception 'La sucursal no tiene almacén por defecto'; end if;
+        perform post_stock(p_branch, v_wh, rc.ingredient_id, -it.qty * rc.qty * p_sign,
+                           case when p_sign < 0 then 'sale_return' else 'recipe_consumption' end::stock_movement_type,
+                           rc.cost, 'orders', p_order);
+      end if;
+    end loop;
+  end loop;
+end $$;
+
+-- FUNCTION: apply_stock_level()
+CREATE FUNCTION public.apply_stock_level() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_qty numeric; v_allow boolean; v_name text;
+begin
+  insert into stock_levels (org_id, branch_id, warehouse_id, product_id, qty)
+  values (new.org_id, new.branch_id, new.warehouse_id, new.product_id, new.qty)
+  on conflict (warehouse_id, product_id)
+  do update set qty = stock_levels.qty + excluded.qty, updated_at = now()
+  returning qty into v_qty;
+
+  select allow_negative_stock into v_allow from branches where id = new.branch_id;
+  if v_qty < 0 and not v_allow then
+    select name into v_name from products where id = new.product_id;
+    raise exception 'Stock insuficiente de "%" (quedaría en %)', v_name, v_qty;
+  end if;
+  return new;
+end $$;
+
+-- FUNCTION: can_access_inventory_file(text)
+CREATE FUNCTION public.can_access_inventory_file(p_name text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from branches b where b.id::text = split_part(p_name, '/', 2) and b.org_id::text = split_part(p_name, '/', 1)
+                  and b.deleted_at is null and (can_stock(b.id) or branch_reader(b.id)));
+$$;
+
+-- FUNCTION: can_stock(uuid)
+CREATE FUNCTION public.can_stock(p_branch uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select is_branch_manager(p_branch) or has_branch_role(p_branch, '{storekeeper}');
+$$;
+
+-- FUNCTION: can_view_stock(uuid)
+CREATE FUNCTION public.can_view_stock(p_branch uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select can_stock(p_branch) or has_branch_role(p_branch, '{accountant}');
+$$;
+
+-- FUNCTION: default_warehouse(uuid)
+CREATE FUNCTION public.default_warehouse(p_branch uuid) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select id from warehouses where branch_id = p_branch and is_default and is_active and deleted_at is null;
+$$;
+
+-- FUNCTION: ensure_default_warehouse(uuid)
+CREATE FUNCTION public.ensure_default_warehouse(p_branch uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid; b branches%rowtype;
+begin
+  v_id := default_warehouse(p_branch);
+  if v_id is not null then return v_id; end if;
+  select * into b from branches where id = p_branch;
+  if not found then raise exception 'Sucursal inexistente'; end if;
+  insert into warehouses (org_id, company_id, branch_id, name, is_default)
+  values (b.org_id, b.company_id, b.id, 'Almacén principal', true)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: inv_adjust(uuid, uuid, numeric, text)
+CREATE FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm('inv.adjust', b.id) then raise exception 'PERM_DENIED'; end if;
+  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if p_counted is null or p_counted < 0 then raise exception 'Cantidad inválida'; end if;
+  if not exists (select 1 from products where id = p_product and company_id = b.company_id and track_stock) then
+    raise exception 'Este producto no controla stock';
+  end if;
+  return adjust_stock(ensure_default_warehouse(b.id), p_product, p_counted, left(trim(coalesce(p_note, '')), 200));
+end $$;
+
+-- FUNCTION: inv_evidence_add(uuid, text, text, text, text, text)
+CREATE FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_id uuid;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if;
+  if p_photo is not null and split_part(p_photo, '/', 2) <> b.id::text then raise exception 'Ruta inválida'; end if;
+  insert into inventory_evidence (org_id, company_id, branch_id, kind, condition, summary, note, photo_path)
+  values (b.org_id, b.company_id, b.id, p_kind, coalesce(nullif(p_condition, ''), 'ok'),
+          nullif(left(trim(coalesce(p_summary, '')), 300), ''), nullif(left(trim(coalesce(p_note, '')), 500), ''), p_photo)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: inv_evidence_list(uuid)
+CREATE FUNCTION public.inv_evidence_list(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not (can_stock(p_branch) or branch_reader(p_branch)) then raise exception 'Sin permiso'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'at', e.created_at, 'kind', e.kind, 'condition', e.condition,
+           'summary', e.summary, 'note', e.note, 'photo', e.photo_path, 'by', p.full_name) order by e.created_at desc)
+    from (select * from inventory_evidence where branch_id = p_branch order by created_at desc limit 100) e
+    left join profiles p on p.id = e.created_by), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: inv_movements(uuid, uuid)
+CREATE FUNCTION public.inv_movements(p_branch uuid, p_product uuid DEFAULT NULL::uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not can_view_stock(p_branch) then raise exception 'Sin permiso'; end if;
+  return (select coalesce(jsonb_agg(x order by x->>'at' desc), '[]'::jsonb) from (
+    select jsonb_build_object('at', m.created_at, 'product', p.name, 'unit', p.unit, 'type', m.movement_type,
+             'qty', m.qty, 'cost', m.unit_cost, 'by', pr.full_name, 'note', m.note) as x
+      from stock_movements m
+      join products p on p.id = m.product_id
+      left join profiles pr on pr.id = m.created_by
+     where m.branch_id = p_branch and (p_product is null or m.product_id = p_product)
+     order by m.created_at desc limit 200) t);
+end $$;
+
+-- FUNCTION: inv_out(uuid, uuid, numeric, text, text)
+CREATE FUNCTION public.inv_out(p_branch uuid, p_product uuid, p_qty numeric, p_reason text, p_kind text DEFAULT 'other'::text) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_wh uuid; v_have numeric; v_cost numeric;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm('inv.out_' || case when p_kind in ('waste','damaged','expired','internal','supplier_return') then p_kind else 'other' end, b.id) then raise exception 'PERM_DENIED'; end if;
+  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if p_qty is null or p_qty <= 0 then raise exception 'Cantidad inválida'; end if;
+  if coalesce(trim(p_reason), '') = '' then raise exception 'Indique el motivo de la salida'; end if;
+  v_wh := ensure_default_warehouse(b.id);
+  select coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p_product), 0) into v_have;
+  if p_qty > v_have then raise exception 'No hay suficiente stock'; end if;
+  select cost into v_cost from products where id = p_product and company_id = b.company_id and deleted_at is null;
+  if not found then raise exception 'Producto inválido'; end if;
+  perform post_stock(b.id, v_wh, p_product, -p_qty, 'adjustment', v_cost, 'stock_out', null, left(trim(p_reason), 200));
+  return v_have - p_qty;
+end $$;
+
+-- FUNCTION: inv_overview(uuid)
+CREATE FUNCTION public.inv_overview(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r jsonb;
+begin
+  r := _inv_overview_full(p_branch);
+  if not has_perm('inv.see_cost', p_branch) then
+    r := jsonb_set(r, '{summary}', (r->'summary') - 'value');
+    r := jsonb_set(r, '{items}', coalesce((select jsonb_agg(e - array['cost', 'value'] order by i)
+            from jsonb_array_elements(r->'items') with ordinality t(e, i)), '[]'::jsonb));
+    r := r || jsonb_build_object('hide_cost', true);
+  end if;
+  r := jsonb_set(r, '{items}', coalesce((select jsonb_agg(e || jsonb_build_object('model', p.model, 'size', p.size, 'color', p.color, 'photo_path', p.photo_path, 'org_id', p.org_id, 'company_id', p.company_id) order by i)
+            from jsonb_array_elements(r->'items') with ordinality t(e, i) left join products p on p.id = (e->>'id')::uuid), '[]'::jsonb));
+  r := r || jsonb_build_object('can_photo', has_perm('inv.photo', p_branch));
+  return r;
+end $$;
+
+-- FUNCTION: inv_purchases(uuid)
+CREATE FUNCTION public.inv_purchases(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not can_view_stock(p_branch) then raise exception 'Sin permiso'; end if;
+  return (select coalesce(jsonb_agg(x order by x->>'at' desc), '[]'::jsonb) from (
+    select jsonb_build_object('id', pu.id, 'at', coalesce(pu.received_at, pu.created_at), 'supplier', s.name,
+             'total', pu.total_amount, 'doc', pu.supplier_doc_ref, 'due', pu.due_date, 'status', pu.status,
+             'items', (select count(*) from purchase_items i where i.purchase_id = pu.id),
+             'paid', coalesce((select sum(amount) from supplier_payments sp where sp.purchase_id = pu.id), 0)) as x
+      from purchases pu join suppliers s on s.id = pu.supplier_id
+     where pu.branch_id = p_branch
+     order by pu.created_at desc limit 50) t);
+end $$;
+
+-- FUNCTION: inv_receive(uuid, uuid, jsonb, text, integer)
+CREATE FUNCTION public.inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text DEFAULT NULL::text, p_due_days integer DEFAULT NULL::integer) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_wh uuid; v_cur char(3); it jsonb; v_pid uuid; v_qty numeric; v_cost numeric;
+        v_total numeric := 0; v_purchase uuid; v_onhand numeric; v_old numeric; v_ref uuid := gen_random_uuid();
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm(case when p_supplier is null then 'inv.receive' else 'inv.purchase' end, b.id) then raise exception 'PERM_DENIED'; end if;
+  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Agregue productos';
+  end if;
+  if jsonb_array_length(p_items) > 200 then raise exception 'Demasiados ítems'; end if;
+  select base_currency into v_cur from companies where id = b.company_id;
+  v_wh := ensure_default_warehouse(b.id);
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_pid := (it->>'product_id')::uuid; v_qty := (it->>'qty')::numeric; v_cost := coalesce((it->>'cost')::numeric, 0);
+    if v_qty is null or v_qty <= 0 or v_cost < 0 then raise exception 'Cantidad o costo inválido'; end if;
+    if not exists (select 1 from products where id = v_pid and company_id = b.company_id and deleted_at is null
+                     and product_type in ('good', 'ingredient')) then
+      raise exception 'Producto inválido';
+    end if;
+  end loop;
+
+  if p_supplier is not null then
+    if not org_has_module(b.org_id, 'purchasing') then raise exception 'MODULE_PURCHASING'; end if;
+    if not exists (select 1 from suppliers where id = p_supplier and company_id = b.company_id and deleted_at is null) then
+      raise exception 'Proveedor inválido';
+    end if;
+    insert into purchases (org_id, company_id, branch_id, supplier_id, warehouse_id, currency, supplier_doc_ref,
+                           due_date, created_by)
+    values (b.org_id, b.company_id, b.id, p_supplier, v_wh, v_cur, nullif(trim(coalesce(p_doc_ref, '')), ''),
+            case when p_due_days is not null then current_date + greatest(p_due_days, 0) end, auth.uid())
+    returning id into v_purchase;
+    insert into purchase_items (org_id, purchase_id, product_id, qty, unit_cost)
+    select b.org_id, v_purchase, (x->>'product_id')::uuid, (x->>'qty')::numeric, coalesce((x->>'cost')::numeric, 0)
+      from jsonb_array_elements(p_items) x;
+    perform receive_purchase(v_purchase);
+    select total_amount into v_total from purchases where id = v_purchase;
+    return v_total;
+  end if;
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_pid := (it->>'product_id')::uuid; v_qty := (it->>'qty')::numeric; v_cost := coalesce((it->>'cost')::numeric, 0);
+    select coalesce(sum(sl.qty), 0) into v_onhand
+      from stock_levels sl join warehouses w on w.id = sl.warehouse_id
+     where sl.product_id = v_pid and w.company_id = b.company_id and sl.qty > 0;
+    select cost into v_old from products where id = v_pid;
+    update products
+       set cost = case when v_cost > 0 then round((v_onhand * v_old + v_qty * v_cost) / (v_onhand + v_qty), 4) else cost end,
+           track_stock = true, updated_at = now()
+     where id = v_pid;
+    perform post_stock(b.id, v_wh, v_pid, v_qty, 'purchase', v_cost, 'manual_entry', v_ref,
+                       nullif(left(trim(coalesce(p_doc_ref, '')), 120), ''));
+    v_total := v_total + round(v_qty * v_cost, 2);
+  end loop;
+  return v_total;
+end $$;
+
+-- FUNCTION: inv_set_min(uuid, numeric)
+CREATE FUNCTION public.inv_set_min(p_product uuid, p_min numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_company uuid;
+begin
+  select company_id into v_company from products where id = p_product and deleted_at is null;
+  if v_company is null or not can_manage_catalog(v_company) then raise exception 'Sin permiso'; end if;
+  if p_min is null or p_min < 0 then raise exception 'Cantidad inválida'; end if;
+  update products set min_stock = p_min, updated_at = now() where id = p_product;
+end $$;
+
+-- FUNCTION: inv_transfer(uuid, uuid, jsonb, text)
+CREATE FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text DEFAULT NULL::text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare wa uuid; wb uuid; it jsonb; n int := 0; v_qty numeric;
+begin
+  if not can_stock(p_from_branch) or not has_perm('inv.transfer', p_from_branch) then raise exception 'Sin permiso'; end if;
+  if not exists (select 1 from jsonb_array_elements(inv_transfer_targets(p_from_branch)) e where (e->>'id')::uuid = p_to_branch) then
+    raise exception 'TRANSFER_TARGET';
+  end if;
+  select id into wa from warehouses where branch_id = p_from_branch and is_active and deleted_at is null order by is_default desc, created_at limit 1;
+  select id into wb from warehouses where branch_id = p_to_branch and is_active and deleted_at is null order by is_default desc, created_at limit 1;
+  if wa is null or wb is null then raise exception 'TRANSFER_TARGET'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Transferencia inválida'; end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_qty := (it->>'qty')::numeric;
+    if v_qty is null or v_qty <= 0 then raise exception 'Transferencia inválida'; end if;
+    perform transfer_stock(wa, wb, (it->>'product_id')::uuid, v_qty, nullif(left(trim(coalesce(p_note, '')), 200), ''));
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- FUNCTION: inv_transfer_targets(uuid)
+CREATE FUNCTION public.inv_transfer_targets(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare src record;
+begin
+  if not can_stock(p_branch) then raise exception 'Sin permiso'; end if;
+  select b.org_id, b.company_id, c.base_currency into src
+    from branches b join companies c on c.id = b.company_id where b.id = p_branch;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'company', c.legal_name)
+                                    order by c.legal_name, b.code), '[]'::jsonb)
+            from branches b join companies c on c.id = b.company_id
+           where b.org_id = src.org_id and b.id <> p_branch
+             and b.deleted_at is null and b.is_active and c.deleted_at is null
+             and c.base_currency = src.base_currency
+             and (is_org_owner(src.org_id) or b.company_id = src.company_id)
+             and exists (select 1 from warehouses w where w.branch_id = b.id and w.is_active and w.deleted_at is null));
+end $$;
+
+-- FUNCTION: pay_supplier(uuid, uuid, numeric)
+CREATE FUNCTION public.pay_supplier(p_purchase uuid, p_account uuid, p_amount numeric) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pu purchases%rowtype; v_paid numeric; v_id uuid; a financial_accounts%rowtype;
+begin
+  select * into pu from purchases where id = p_purchase for update;
+  if not found or pu.status <> 'received' then raise exception 'Solo se pagan compras recibidas'; end if;
+  if not (is_branch_manager(pu.branch_id) or has_branch_role(pu.branch_id, '{accountant}')) then
+    raise exception 'Sin permiso para pagar proveedores';
+  end if;
+  select * into a from financial_accounts where id = p_account and company_id = pu.company_id and is_active;
+  if not found then raise exception 'Cuenta de pago inválida'; end if;
+  if a.currency <> pu.currency then raise exception 'La cuenta está en otra moneda'; end if;
+  select coalesce(sum(amount), 0) into v_paid from supplier_payments where purchase_id = pu.id;
+  if p_amount is null or p_amount <= 0 or v_paid + p_amount > pu.total_amount then
+    raise exception 'El pago excede el saldo (% pendiente)', pu.total_amount - v_paid;
+  end if;
+  insert into supplier_payments (branch_id, purchase_id, account_id, amount, currency, created_by)
+  values (pu.branch_id, pu.id, p_account, p_amount, pu.currency, auth.uid()) returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: post_stock(uuid, uuid, uuid, numeric, public.stock_movement_type, numeric, text, uuid, text)
+CREATE FUNCTION public.post_stock(p_branch uuid, p_warehouse uuid, p_product uuid, p_qty numeric, p_type public.stock_movement_type, p_cost numeric, p_ref_table text DEFAULT NULL::text, p_ref_id uuid DEFAULT NULL::uuid, p_note text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_qty = 0 then return; end if;
+  insert into stock_movements (branch_id, warehouse_id, product_id, movement_type, qty, unit_cost,
+                               ref_table, ref_id, note, created_by)
+  values (p_branch, p_warehouse, p_product, p_type, p_qty, coalesce(p_cost, 0),
+          p_ref_table, p_ref_id, p_note, auth.uid());
+end $$;
+
+-- FUNCTION: receive_purchase(uuid)
+CREATE FUNCTION public.receive_purchase(p_purchase uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pu purchases%rowtype; it record; v_total numeric; v_onhand numeric; v_cost numeric; v_terms int;
+begin
+  select * into pu from purchases where id = p_purchase for update;
+  if not found or pu.status <> 'draft' then raise exception 'Compra inexistente o ya recibida'; end if;
+  if not (is_branch_manager(pu.branch_id) or has_branch_role(pu.branch_id, '{storekeeper}')) then
+    raise exception 'Sin permiso para recibir mercadería';
+  end if;
+  select coalesce(sum(line_total), 0) into v_total from purchase_items where purchase_id = pu.id;
+  if v_total <= 0 then raise exception 'La compra no tiene ítems'; end if;
+
+  for it in select product_id, qty, unit_cost from purchase_items where purchase_id = pu.id loop
+    -- Costo promedio ponderado de la empresa
+    select coalesce(sum(sl.qty), 0) into v_onhand
+      from stock_levels sl join warehouses w on w.id = sl.warehouse_id
+     where sl.product_id = it.product_id and w.company_id = pu.company_id and sl.qty > 0;
+    select cost into v_cost from products where id = it.product_id;
+    update products set cost = round((v_onhand * v_cost + it.qty * it.unit_cost) / (v_onhand + it.qty), 4),
+                        track_stock = true
+     where id = it.product_id;
+    perform post_stock(pu.branch_id, pu.warehouse_id, it.product_id, it.qty, 'purchase', it.unit_cost, 'purchases', pu.id);
+  end loop;
+
+  select payment_terms_days into v_terms from suppliers where id = pu.supplier_id;
+  update purchases set status = 'received', received_at = now(), total_amount = v_total,
+         due_date = coalesce(due_date, current_date + v_terms), updated_at = now()
+   where id = pu.id;
+end $$;
+
+-- FUNCTION: save_supplier(uuid, uuid, text, text, text, text, integer)
+CREATE FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text DEFAULT NULL::text, p_email text DEFAULT NULL::text, p_tax_id text DEFAULT NULL::text, p_terms integer DEFAULT 0) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare c companies%rowtype; v_id uuid; v_name text := trim(coalesce(p_name, ''));
+begin
+  select * into c from companies where id = p_company and deleted_at is null;
+  if not found or not can_manage_catalog(c.id) then raise exception 'Sin permiso'; end if;
+  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if v_name = '' or length(v_name) > 120 then raise exception 'Indique el nombre'; end if;
+  if coalesce(p_terms, 0) not between 0 and 365 then raise exception 'Plazo inválido'; end if;
+  if p_id is null then
+    insert into suppliers (org_id, company_id, name, phone, email, tax_id, payment_terms_days)
+    values (c.org_id, c.id, v_name, nullif(trim(coalesce(p_phone, '')), ''), nullif(trim(coalesce(p_email, '')), ''),
+            nullif(trim(coalesce(p_tax_id, '')), ''), coalesce(p_terms, 0))
+    returning id into v_id;
+  else
+    update suppliers set name = v_name, phone = nullif(trim(coalesce(p_phone, '')), ''),
+           email = nullif(trim(coalesce(p_email, '')), ''), tax_id = nullif(trim(coalesce(p_tax_id, '')), ''),
+           payment_terms_days = coalesce(p_terms, 0), updated_at = now()
+     where id = p_id and company_id = c.id and deleted_at is null returning id into v_id;
+    if v_id is null then raise exception 'Proveedor inexistente'; end if;
+  end if;
+  return v_id;
+end $$;
+
+-- FUNCTION: transfer_stock(uuid, uuid, uuid, numeric, text)
+CREATE FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare a warehouses%rowtype; b warehouses%rowtype; v_cost numeric; v_ref uuid := gen_random_uuid();
+begin
+  select * into a from warehouses where id = p_from;
+  select * into b from warehouses where id = p_to;
+  if a.org_id <> b.org_id or p_from = p_to or p_qty <= 0 then raise exception 'Transferencia inválida'; end if; if not has_perm('inv.transfer', a.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if not (is_branch_manager(a.branch_id) or has_branch_role(a.branch_id, '{storekeeper}')) then
+    raise exception 'Sin permiso en el almacén de origen';
+  end if;
+  select cost into v_cost from products where id = p_product;
+  perform post_stock(a.branch_id, p_from, p_product, -p_qty, 'transfer_out', v_cost, 'transfer', v_ref, p_note);
+  perform post_stock(b.branch_id, p_to,   p_product,  p_qty, 'transfer_in',  v_cost, 'transfer', v_ref, p_note);
+end $$;
+
+-- ======================================================================
+-- Triggers
+-- ======================================================================
+
+-- TRIGGER: purchase_items purchase_items_audit
+CREATE TRIGGER purchase_items_audit AFTER INSERT OR DELETE OR UPDATE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: purchase_items purchase_items_scope
+CREATE TRIGGER purchase_items_scope BEFORE INSERT OR UPDATE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.fill_org_from_purchase();
+
+-- TRIGGER: purchases purchases_audit
+CREATE TRIGGER purchases_audit AFTER INSERT OR DELETE OR UPDATE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: purchases purchases_scope
+CREATE TRIGGER purchases_scope BEFORE INSERT OR UPDATE OF branch_id ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: purchases purchases_updated_at
+CREATE TRIGGER purchases_updated_at BEFORE UPDATE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- TRIGGER: stock_movements stock_movements_audit
+CREATE TRIGGER stock_movements_audit AFTER INSERT OR DELETE OR UPDATE ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: stock_movements stock_movements_immut
+CREATE TRIGGER stock_movements_immut BEFORE DELETE OR UPDATE ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
+-- TRIGGER: stock_movements stock_movements_level
+CREATE TRIGGER stock_movements_level AFTER INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.apply_stock_level();
+
+-- TRIGGER: stock_movements stock_movements_scope
+CREATE TRIGGER stock_movements_scope BEFORE INSERT OR UPDATE OF branch_id ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: supplier_payments supplier_payments_audit
+CREATE TRIGGER supplier_payments_audit AFTER INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: supplier_payments supplier_payments_immut
+CREATE TRIGGER supplier_payments_immut BEFORE DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
+-- TRIGGER: supplier_payments supplier_payments_scope
+CREATE TRIGGER supplier_payments_scope BEFORE INSERT OR UPDATE OF branch_id ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: suppliers suppliers_audit
+CREATE TRIGGER suppliers_audit AFTER INSERT OR DELETE OR UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: suppliers suppliers_updated_at
+CREATE TRIGGER suppliers_updated_at BEFORE UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- TRIGGER: warehouses warehouses_audit
+CREATE TRIGGER warehouses_audit AFTER INSERT OR DELETE OR UPDATE ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: warehouses warehouses_scope
+CREATE TRIGGER warehouses_scope BEFORE INSERT OR UPDATE OF branch_id ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: warehouses warehouses_updated_at
+CREATE TRIGGER warehouses_updated_at BEFORE UPDATE ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- ======================================================================
+-- Seguridad por fila (RLS)
+-- ======================================================================
+
+-- ROW SECURITY: inventory_evidence
+ALTER TABLE public.inventory_evidence ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: stock_movements kardex_read
+CREATE POLICY kardex_read ON public.stock_movements FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])));
+
+-- POLICY: purchase_items pitems_read
+CREATE POLICY pitems_read ON public.purchase_items FOR SELECT TO authenticated USING (((EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE (p.id = purchase_items.purchase_id))) OR (EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE ((p.id = purchase_items.purchase_id) AND (p.status = 'draft'::public.purchase_status) AND (public.is_branch_manager(p.branch_id) OR public.has_branch_role(p.branch_id, '{storekeeper}'::public.app_role[])))))));
+
+-- POLICY: purchase_items pitems_write_del
+CREATE POLICY pitems_write_del ON public.purchase_items FOR DELETE TO authenticated USING ((EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE ((p.id = purchase_items.purchase_id) AND (p.status = 'draft'::public.purchase_status) AND (public.is_branch_manager(p.branch_id) OR public.has_branch_role(p.branch_id, '{storekeeper}'::public.app_role[]))))));
+
+-- POLICY: purchase_items pitems_write_ins
+CREATE POLICY pitems_write_ins ON public.purchase_items FOR INSERT TO authenticated WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE ((p.id = purchase_items.purchase_id) AND (p.status = 'draft'::public.purchase_status) AND (public.is_branch_manager(p.branch_id) OR public.has_branch_role(p.branch_id, '{storekeeper}'::public.app_role[]))))));
+
+-- POLICY: purchase_items pitems_write_upd
+CREATE POLICY pitems_write_upd ON public.purchase_items FOR UPDATE TO authenticated USING ((EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE ((p.id = purchase_items.purchase_id) AND (p.status = 'draft'::public.purchase_status) AND (public.is_branch_manager(p.branch_id) OR public.has_branch_role(p.branch_id, '{storekeeper}'::public.app_role[])))))) WITH CHECK ((EXISTS ( SELECT 1
+   FROM public.purchases p
+  WHERE ((p.id = purchase_items.purchase_id) AND (p.status = 'draft'::public.purchase_status) AND (public.is_branch_manager(p.branch_id) OR public.has_branch_role(p.branch_id, '{storekeeper}'::public.app_role[]))))));
+
+-- ROW SECURITY: purchase_items
+ALTER TABLE public.purchase_items ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: purchases
+ALTER TABLE public.purchases ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: purchases purchases_insert
+CREATE POLICY purchases_insert ON public.purchases FOR INSERT TO authenticated WITH CHECK (((public.is_branch_manager(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])) AND (status = 'draft'::public.purchase_status) AND public.module_enabled(org_id, 'purchasing'::text) AND public.org_writable(org_id)));
+
+-- POLICY: purchases purchases_read
+CREATE POLICY purchases_read ON public.purchases FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])));
+
+-- POLICY: purchases purchases_update
+CREATE POLICY purchases_update ON public.purchases FOR UPDATE TO authenticated USING (((status = 'draft'::public.purchase_status) AND (public.is_branch_manager(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])))) WITH CHECK ((status = ANY (ARRAY['draft'::public.purchase_status, 'cancelled'::public.purchase_status])));
+
+-- POLICY: supplier_payments spay_read
+CREATE POLICY spay_read ON public.supplier_payments FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id)));
+
+-- ROW SECURITY: stock_levels
+ALTER TABLE public.stock_levels ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: stock_movements
+ALTER TABLE public.stock_movements ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: stock_levels stock_read
+CREATE POLICY stock_read ON public.stock_levels FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_member(branch_id)));
+
+-- ROW SECURITY: supplier_payments
+ALTER TABLE public.supplier_payments ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: suppliers
+ALTER TABLE public.suppliers ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: suppliers suppliers_insert
+CREATE POLICY suppliers_insert ON public.suppliers FOR INSERT TO authenticated WITH CHECK ((public.has_company_role(company_id, '{supervisor,storekeeper,accountant}'::public.app_role[]) AND public.module_enabled(org_id, 'purchasing'::text)));
+
+-- POLICY: suppliers suppliers_read
+CREATE POLICY suppliers_read ON public.suppliers FOR SELECT TO authenticated USING ((public.has_company_role(company_id, '{supervisor,storekeeper,accountant}'::public.app_role[]) OR public.has_support_grant(org_id)));
+
+-- POLICY: suppliers suppliers_update
+CREATE POLICY suppliers_update ON public.suppliers FOR UPDATE TO authenticated USING (public.has_company_role(company_id, '{supervisor,storekeeper,accountant}'::public.app_role[])) WITH CHECK (public.has_company_role(company_id, '{supervisor,storekeeper,accountant}'::public.app_role[]));
+
+-- ROW SECURITY: warehouses
+ALTER TABLE public.warehouses ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: warehouses warehouses_insert
+CREATE POLICY warehouses_insert ON public.warehouses FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.module_enabled(org_id, 'inventory'::text)));
+
+-- POLICY: warehouses warehouses_read
+CREATE POLICY warehouses_read ON public.warehouses FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_member(branch_id)));
+
+-- POLICY: warehouses warehouses_update
+CREATE POLICY warehouses_update ON public.warehouses FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK (public.is_org_owner(org_id));
+
+-- ======================================================================
+-- Permisos (GRANT/REVOKE)
+-- ======================================================================
+
+-- ACL: FUNCTION _inv_overview_full(p_branch uuid)
+REVOKE ALL ON FUNCTION public._inv_overview_full(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._inv_overview_full(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text)
+REVOKE ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
+
+-- ACL: FUNCTION apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer)
+REVOKE ALL ON FUNCTION public.apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer) TO service_role;
+
+-- ACL: FUNCTION apply_stock_level()
+REVOKE ALL ON FUNCTION public.apply_stock_level() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.apply_stock_level() TO service_role;
+
+-- ACL: FUNCTION can_access_inventory_file(p_name text)
+REVOKE ALL ON FUNCTION public.can_access_inventory_file(p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_access_inventory_file(p_name text) TO authenticated;
+GRANT ALL ON FUNCTION public.can_access_inventory_file(p_name text) TO service_role;
+
+-- ACL: FUNCTION can_stock(p_branch uuid)
+REVOKE ALL ON FUNCTION public.can_stock(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_stock(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_stock(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION can_view_stock(p_branch uuid)
+REVOKE ALL ON FUNCTION public.can_view_stock(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_view_stock(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_view_stock(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION default_warehouse(p_branch uuid)
+REVOKE ALL ON FUNCTION public.default_warehouse(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.default_warehouse(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION ensure_default_warehouse(p_branch uuid)
+REVOKE ALL ON FUNCTION public.ensure_default_warehouse(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ensure_default_warehouse(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text)
+REVOKE ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
+
+-- ACL: FUNCTION inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text)
+REVOKE ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) TO service_role;
+
+-- ACL: FUNCTION inv_evidence_list(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_movements(p_branch uuid, p_product uuid)
+REVOKE ALL ON FUNCTION public.inv_movements(p_branch uuid, p_product uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_movements(p_branch uuid, p_product uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_movements(p_branch uuid, p_product uuid) TO service_role;
+
+-- ACL: FUNCTION inv_out(p_branch uuid, p_product uuid, p_qty numeric, p_reason text, p_kind text)
+REVOKE ALL ON FUNCTION public.inv_out(p_branch uuid, p_product uuid, p_qty numeric, p_reason text, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_out(p_branch uuid, p_product uuid, p_qty numeric, p_reason text, p_kind text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_out(p_branch uuid, p_product uuid, p_qty numeric, p_reason text, p_kind text) TO service_role;
+
+-- ACL: FUNCTION inv_overview(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_overview(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_overview(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_overview(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_purchases(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_purchases(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_purchases(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_purchases(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer)
+REVOKE ALL ON FUNCTION public.inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
+
+-- ACL: FUNCTION inv_set_min(p_product uuid, p_min numeric)
+REVOKE ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO service_role;
+
+-- ACL: FUNCTION inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text)
+REVOKE ALL ON FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text) TO service_role;
+
+-- ACL: FUNCTION inv_transfer_targets(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_transfer_targets(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_transfer_targets(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_transfer_targets(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION pay_supplier(p_purchase uuid, p_account uuid, p_amount numeric)
+REVOKE ALL ON FUNCTION public.pay_supplier(p_purchase uuid, p_account uuid, p_amount numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.pay_supplier(p_purchase uuid, p_account uuid, p_amount numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.pay_supplier(p_purchase uuid, p_account uuid, p_amount numeric) TO service_role;
+
+-- ACL: FUNCTION post_stock(p_branch uuid, p_warehouse uuid, p_product uuid, p_qty numeric, p_type public.stock_movement_type, p_cost numeric, p_ref_table text, p_ref_id uuid, p_note text)
+REVOKE ALL ON FUNCTION public.post_stock(p_branch uuid, p_warehouse uuid, p_product uuid, p_qty numeric, p_type public.stock_movement_type, p_cost numeric, p_ref_table text, p_ref_id uuid, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.post_stock(p_branch uuid, p_warehouse uuid, p_product uuid, p_qty numeric, p_type public.stock_movement_type, p_cost numeric, p_ref_table text, p_ref_id uuid, p_note text) TO service_role;
+
+-- ACL: FUNCTION receive_purchase(p_purchase uuid)
+REVOKE ALL ON FUNCTION public.receive_purchase(p_purchase uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.receive_purchase(p_purchase uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.receive_purchase(p_purchase uuid) TO service_role;
+
+-- ACL: FUNCTION save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer)
+REVOKE ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) TO authenticated;
+GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) TO service_role;
+
+-- ACL: FUNCTION transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text)
+REVOKE ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) TO service_role;
+
+-- ACL: TABLE inventory_evidence
+GRANT ALL ON TABLE public.inventory_evidence TO service_role;
+
+-- ACL: TABLE purchase_items
+GRANT ALL ON TABLE public.purchase_items TO authenticated;
+GRANT ALL ON TABLE public.purchase_items TO service_role;
+
+-- ACL: TABLE purchases
+GRANT ALL ON TABLE public.purchases TO authenticated;
+GRANT ALL ON TABLE public.purchases TO service_role;
+
+-- ACL: TABLE stock_levels
+GRANT ALL ON TABLE public.stock_levels TO authenticated;
+GRANT ALL ON TABLE public.stock_levels TO service_role;
+
+-- ACL: TABLE stock_movements
+GRANT ALL ON TABLE public.stock_movements TO authenticated;
+GRANT ALL ON TABLE public.stock_movements TO service_role;
+
+-- ACL: TABLE supplier_payments
+GRANT ALL ON TABLE public.supplier_payments TO authenticated;
+GRANT ALL ON TABLE public.supplier_payments TO service_role;
+
+-- ACL: TABLE suppliers
+GRANT ALL ON TABLE public.suppliers TO authenticated;
+GRANT ALL ON TABLE public.suppliers TO service_role;
+
+-- ACL: TABLE warehouses
+GRANT ALL ON TABLE public.warehouses TO authenticated;
+GRANT ALL ON TABLE public.warehouses TO service_role;

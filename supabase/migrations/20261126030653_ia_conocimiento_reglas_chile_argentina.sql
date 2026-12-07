@@ -1,4 +1,3 @@
--- Reglas tributarias de Chile y Argentina en borrador, con fuente. Ninguna está verificada: requieren revisión de un contador.
 insert into public.ai_knowledge (kind, area, country_code, topic, title, summary, source_name, source_url, license, lang, status) values
 ('tax_rule','impuestos','CL','iva','IVA en Chile: tasa general',
 $k$En Chile el Impuesto al Valor Agregado (IVA) consiste en un recargo de 19 % sobre el precio final que determina el vendedor de un bien o servicio, según la explicación educativa del Servicio de Impuestos Internos (SII). La norma base es el Decreto Ley 825 sobre Impuesto a las Ventas y Servicios. Qué operaciones están afectas, exentas o no afectas, y los plazos de declaración mensual, deben confirmarse en el SII o con un contador.$k$,

@@ -1,4 +1,3 @@
-
 -- Lo que el cliente nos contó al registrarse (diagnóstico): se guarda para armar y recomendar a su medida
 alter table public.organizations add column if not exists onboarding jsonb not null default '{}'::jsonb;
 

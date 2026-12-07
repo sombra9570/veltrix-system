@@ -1,8 +1,10 @@
 -- Etapa 2 · Permisos por rol
--- Retiros eliminados (todo egreso es un gasto); cada rol parte solo con lo que su función necesita;
--- todo permiso activado se ve en el panel; nuevos: tables.remove_item y workshop.remove_line.
--- Supervisor, cobrador y vendedor conservan sus valores anteriores (perm_default_base).
+-- 1) Se elimina el retiro de caja (todo egreso es un gasto).
+-- 2) Cada rol parte solo con lo que su función necesita y todo lo que tiene activado se ve en el panel del administrador.
+-- 3) Dos permisos nuevos de una sola acción: quitar ítems de una cuenta de mesa y quitar líneas de una orden de taller.
+-- Supervisor, cobrador y vendedor conservan exactamente sus valores anteriores.
 
+-- Reglas anteriores, conservadas para supervisor, cobrador, vendedor y para claves fuera del catálogo
 create or replace function public.perm_default_base(p_role text, p_key text)
  returns boolean language sql immutable set search_path to 'public' as $$
   select case when p_key = 'cash.see_expected' then p_role = 'supervisor'
@@ -23,6 +25,7 @@ create or replace function public.perm_default_base(p_role text, p_key text)
               else true end;
 $$;
 
+-- Permisos que el panel del administrador ofrece por rol (una sola fuente para el panel y para el servidor)
 create or replace function public.role_offered_keys(p_role text)
  returns text[] language sql immutable set search_path to 'public' as $$
   select case p_role
@@ -42,6 +45,7 @@ create or replace function public.role_offered_keys(p_role text)
     else '{}'::text[] end;
 $$;
 
+-- Permisos activados de fábrica (subconjunto de lo que se ofrece) para los roles que se corrigen
 create or replace function public.role_default_keys(p_role text)
  returns text[] language sql immutable set search_path to 'public' as $$
   select case p_role
@@ -58,6 +62,7 @@ create or replace function public.role_default_keys(p_role text)
     else '{}'::text[] end;
 $$;
 
+-- Catálogo: sin retiros; dos permisos nuevos
 create or replace function public.perm_catalog()
  returns text[] language sql immutable set search_path to 'public' as $$
   select array['cash.see_expected', 'cash.expense', 'cash.deposit', 'cash.change_fund',
@@ -75,6 +80,7 @@ $$;
 create or replace function public.perm_default(p_role text, p_key text)
  returns boolean language sql immutable set search_path to 'public' as $$
   select case
+    -- permisos nuevos: hoy los puede usar quien ya tenía la función; el administrador los puede apagar
     when p_key in ('tables.remove_item', 'workshop.remove_line') then true
     when p_role in ('cashier','storekeeper','accountant','director','secretary','waiter','kitchen','technician','delivery','reception')
          and p_key = any(perm_catalog()) then p_key = any(role_default_keys(p_role))
@@ -88,6 +94,7 @@ grant execute on function public.perm_default_base(text, text) to authenticated,
 grant execute on function public.role_offered_keys(text) to authenticated, service_role;
 grant execute on function public.role_default_keys(text) to authenticated, service_role;
 
+-- Panel del administrador: todos los roles y lo que se ofrece de cada uno
 create or replace function public.permissions_admin(p_org uuid)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare v_roles text[] := array['supervisor','cashier','vendor','collector','waiter','kitchen','technician','storekeeper','accountant','director','secretary','reception','delivery'];
@@ -110,6 +117,7 @@ begin
   );
 end $$;
 
+-- Retiros: ya no existen (todo egreso se registra como gasto)
 create or replace function public.add_cash_movement(p_type cash_movement_type, p_amount numeric, p_description text)
  returns uuid language plpgsql security definer set search_path to 'public' as $$
 declare s register_shifts%rowtype; v_id uuid; v_cur char(3);
@@ -138,6 +146,7 @@ begin
   return array(select t from (values ('expense','cash.expense'),('deposit','cash.deposit'),('change_fund','cash.change_fund')) v(t,k) where has_perm(k, b));
 end $$;
 
+-- Mesa: quitar ítems de una cuenta
 create or replace function public.remove_table_item(p_item uuid)
  returns void language plpgsql security definer set search_path to 'public' as $$
 declare i order_items%rowtype; o orders%rowtype;
@@ -175,6 +184,7 @@ begin
   update order_items set kitchen_status = p_status where id = p_item;
 end $$;
 
+-- Taller: quitar líneas de una orden
 create or replace function public.wo_remove_line(p_item uuid)
  returns void language plpgsql security definer set search_path to 'public' as $$
 declare i order_items%rowtype; w work_orders%rowtype;

@@ -1,6 +1,3 @@
--- Veltrix IA, fase 2: permiso "Usar Veltrix IA", acceso individual de pago y cupos por usuario.
-
--- 1) Acceso individual (lo activa el superadmin mientras no esté el cobro automático)
 create table if not exists public.ai_user_addon (
   user_id uuid not null references auth.users(id) on delete cascade,
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -17,7 +14,6 @@ grant select on public.ai_user_addon to authenticated;
 alter table public.ai_usage add column if not exists tool_calls int not null default 0;
 create index if not exists ai_usage_user_created_idx on public.ai_usage (user_id, created_at desc);
 
--- 2) Permiso de una sola acción
 create or replace function public.perm_catalog() returns text[] language sql immutable set search_path to 'public' as $$
   select array['cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund',
     'sales.credit', 'customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs', 'collector.expenses', 'collector.pay_out',
@@ -50,7 +46,6 @@ create or replace function public.perm_default(p_role text, p_key text) returns 
     else perm_default_base(p_role, p_key) end;
 $$;
 
--- 3) Quién puede usarla: dueño; administradores con el permiso; otros roles con el permiso + acceso individual vigente
 create or replace function public.ai_can_use(p_org uuid) returns boolean language sql stable security definer set search_path to 'public' as $$
   select is_org_owner(p_org) or exists (
     select 1 from memberships m
@@ -60,7 +55,6 @@ create or replace function public.ai_can_use(p_org uuid) returns boolean languag
             or exists (select 1 from ai_user_addon a where a.user_id = auth.uid() and a.org_id = p_org and a.active_until > now())));
 $$;
 
--- 4) Cupos por usuario (conservadores): administradores 20/día y 400/mes; resto 12/día y 200/mes. También tope de tokens.
 create or replace function public.ai_user_limits(p_org uuid) returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare v_adm boolean; v_tz text;
 begin
@@ -124,7 +118,6 @@ begin
     'resets', ((l->>'month_start')::timestamptz at time zone (l->>'tz') + interval '1 month')::date);
 end $$;
 
--- 5) Activación del acceso individual (solo superadmin, mientras no esté el cobro automático)
 create or replace function public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamptz) returns void
 language plpgsql security definer set search_path to 'public' as $$
 begin

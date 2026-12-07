@@ -1,7 +1,3 @@
--- Veltrix IA, fase 1: consultas de solo lectura filtradas por el usuario que pregunta.
--- Reglas: el alcance sale siempre de auth.uid(); ningún parámetro puede indicar otra empresa, sucursal o usuario.
--- Las consultas heredan la puerta de ai_can_use() (la IA solo responde a quien tenga acceso).
-
 create or replace function public.ai_ctx(p_from date default null, p_to date default null)
  returns table(uid uuid, org uuid, level text, wide uuid[], own uuid[], d1 date, d2 date)
  language plpgsql stable security definer set search_path to 'public' as $$
@@ -88,7 +84,6 @@ begin
   return jsonb_build_object('desde', c.d1, 'hasta', c.d2, 'agrupado_por', v_by, 'totales', v_tot, 'filas', v_rows);
 end $$;
 
--- Margen por producto: solo en sucursales donde el usuario tiene permiso de ver costos (inv.see_cost).
 create or replace function public.ai_t_product_margin(p_from date default null, p_to date default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_cost uuid[]; v_best jsonb; v_worst jsonb; v_loss int; v_nocost int;
@@ -122,7 +117,6 @@ begin
     'mayor_ganancia', v_best, 'menor_ganancia_o_perdida', v_worst);
 end $$;
 
--- Stock estancado: productos con existencias y sin ventas en los últimos N días.
 create or replace function public.ai_t_stagnant_stock(p_days int default 60, p_limit int default 30)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_days int := least(greatest(coalesce(p_days, 60), 7), 365); v_lim int := least(greatest(coalesce(p_limit, 30), 1), 50);
@@ -156,7 +150,6 @@ begin
     'nota_costos', case when cardinality(v_cost) = 0 then 'Sin permiso para ver costos: no se muestra el capital inmovilizado.' end);
 end $$;
 
--- Cartera y mora: clientes con cuotas vencidas dentro del alcance del usuario (cobrador: solo sus rutas).
 create or replace function public.ai_t_receivables(p_limit int default 15)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_lim int := least(greatest(coalesce(p_limit, 15), 1), 30); v_rows jsonb; v_tot jsonb;
@@ -182,7 +175,6 @@ begin
   return jsonb_build_object('resumen', v_tot, 'clientes_con_mayor_mora', v_rows);
 end $$;
 
--- Caja y gastos del período, dentro del alcance.
 create or replace function public.ai_t_cash(p_from date default null, p_to date default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_sh jsonb; v_mov jsonb; v_exp jsonb; v_big jsonb;
@@ -215,7 +207,6 @@ begin
   return jsonb_build_object('desde', c.d1, 'hasta', c.d2, 'turnos_de_caja', v_sh, 'movimientos_de_caja', v_mov, 'gastos', v_exp, 'gastos_mayores', v_big);
 end $$;
 
--- Cobros y colocación de préstamos del período (cobrador: solo lo propio).
 create or replace function public.ai_t_collections(p_from date default null, p_to date default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_pay jsonb; v_by jsonb; v_loans jsonb;
@@ -241,7 +232,6 @@ begin
   return jsonb_build_object('desde', c.d1, 'hasta', c.d2, 'cobros_por_metodo', v_pay, 'cobros_por_cobrador', v_by, 'prestamos_entregados', v_loans);
 end $$;
 
--- Tendencia: período actual contra el período anterior de igual duración.
 create or replace function public.ai_t_trend(p_from date default null, p_to date default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_len int; v_pf date; v_pt date; v_rows jsonb;
@@ -280,7 +270,6 @@ begin
   return jsonb_build_object('periodo_actual', jsonb_build_array(c.d1, c.d2), 'periodo_anterior', jsonb_build_array(v_pf, v_pt), 'medidas', v_rows);
 end $$;
 
--- Rendimiento del equipo: solo para quien administra la sucursal u organización; cifras objetivas de ventas y cobros.
 create or replace function public.ai_t_team(p_from date default null, p_to date default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare c record; v_rows jsonb;
@@ -304,7 +293,6 @@ begin
   return jsonb_build_object('desde', c.d1, 'hasta', c.d2, 'personas', v_rows);
 end $$;
 
--- Solo usuarios autenticados; las funciones internas no se exponen.
 revoke execute on function public.ai_ctx(date, date) from public, anon, authenticated;
 revoke execute on function public.ai_t_scope_info() from public, anon;
 revoke execute on function public.ai_t_sales(date, date, text) from public, anon;

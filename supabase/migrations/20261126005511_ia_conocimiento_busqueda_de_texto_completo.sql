@@ -1,5 +1,3 @@
--- Búsqueda de texto completo (español) con ranking en la biblioteca de conocimiento de Veltrix IA.
--- Solo entradas verificadas, del país de las empresas del usuario (o generales); el alcance no cambia.
 alter table public.ai_knowledge
   add column if not exists search tsvector generated always as (to_tsvector('spanish', coalesce(topic, '') || ' ' || coalesce(title, '') || ' ' || coalesce(summary, ''))) stored;
 create index if not exists ai_knowledge_search_idx on public.ai_knowledge using gin (search);

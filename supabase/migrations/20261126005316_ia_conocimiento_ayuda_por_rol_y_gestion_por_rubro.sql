@@ -1,4 +1,3 @@
--- Ayuda de Veltrix por rol y rubro, y gestión por rubro: borradores sin verificar (la IA todavía no los usa).
 insert into public.ai_knowledge (kind, country_code, topic, title, summary, source_name, source_url, license)
 select v.* from (values
   ($k$veltrix_help$k$, null, $k$mesas$k$, $k$¿Cómo atiende un mesero una mesa y cierra la cuenta?$k$, $k$1. Ingrese a Mesas y seleccione una mesa libre. Indique cuántas personas hay.

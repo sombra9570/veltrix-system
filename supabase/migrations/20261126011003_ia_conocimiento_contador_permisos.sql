@@ -1,4 +1,3 @@
--- Equipo de plataforma: función de contador y dos permisos independientes, de una sola acción cada uno
 alter table public.platform_staff add column if not exists can_edit_knowledge boolean not null default false;
 alter table public.platform_staff add column if not exists can_verify_knowledge boolean not null default false;
 
@@ -43,7 +42,6 @@ end $$;
 revoke all on function public.staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean) from public, anon;
 grant execute on function public.staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
 
--- Historial de cambios de la biblioteca: quién, qué y cuándo
 create table if not exists public.ai_knowledge_log (
   id bigserial primary key,
   knowledge_id uuid not null references public.ai_knowledge(id) on delete cascade,
@@ -56,7 +54,6 @@ alter table public.ai_knowledge_log enable row level security;
 revoke all on public.ai_knowledge_log from anon, authenticated;
 create index if not exists ai_knowledge_log_k_idx on public.ai_knowledge_log (knowledge_id, at desc);
 
--- Guardar: el administrador y el equipo con permiso; verificar y retirar exigen su propio permiso
 create or replace function public.admin_save_ai_knowledge(p_id uuid, p_kind text, p_country text, p_topic text, p_title text, p_summary text,
   p_source_name text, p_source_url text, p_license text, p_lang text, p_status text, p_verified_by text, p_area text default null)
  returns uuid language plpgsql security definer set search_path to 'public' as $$
@@ -101,7 +98,6 @@ begin
   return coalesce((select jsonb_agg(to_jsonb(k) - 'created_by' - 'search' order by k.updated_at desc) from ai_knowledge k), '[]'::jsonb);
 end $$;
 
--- Qué puede hacer quien llama, para mostrar solo lo que le corresponde
 create or replace function public.knowledge_my_access() returns jsonb
 language sql stable security definer set search_path to 'public' as $$
   select jsonb_build_object('edit', staff_can('kb_edit'), 'verify', staff_can('kb_verify'));

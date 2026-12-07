@@ -1,4 +1,3 @@
--- El repartidor solo se asigna si el negocio tiene reparto activo; el error lo dice con claridad
 create or replace function public.set_member_role(p_membership uuid, p_role text, p_custom uuid default null, p_branch uuid default null)
 returns void language plpgsql security definer set search_path to 'public' as $$
 declare m memberships%rowtype; c custom_roles%rowtype; v_role app_role;

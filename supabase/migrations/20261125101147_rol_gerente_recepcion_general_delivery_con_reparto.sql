@@ -1,7 +1,3 @@
--- Etapa 3 · Gerente, recepción general, delivery con reparto activo
--- Gerente ('manager'): gestiona la sucursal/empresa como un supervisor en cualquier rubro; no ocupa los cupos de supervisores de ruta.
--- Todo lugar que acepta 'supervisor' acepta también 'manager' (se centraliza en has_branch_role / has_company_role).
-
 create or replace function public.has_branch_role(p_branch uuid, p_roles app_role[])
  returns boolean language sql stable security definer set search_path to 'public' as $$
   with r as (
@@ -76,7 +72,6 @@ create or replace function public.can_post_channel(p_channel uuid)
                          and m.role in ('supervisor','manager') and m.is_active and m.deleted_at is null)));
 $$;
 
--- Rubros: gerente en cualquiera; recepción donde hay caja o taller; delivery solo si el negocio tiene reparto activo
 create or replace function public.role_allowed_in_company(p_company uuid, p_role text)
  returns boolean language sql stable security definer set search_path to 'public' as $$
   with m as (select company_modules(p_company) as mods)
@@ -136,7 +131,6 @@ begin
   return cur;
 end $$;
 
--- Panel: el gerente ofrece lo mismo que el supervisor y recepción suma lo de caja del rubro
 create or replace function public.role_offered_keys(p_role text)
  returns text[] language sql immutable set search_path to 'public' as $$
   select case p_role
@@ -157,7 +151,6 @@ create or replace function public.role_offered_keys(p_role text)
     else '{}'::text[] end;
 $$;
 
--- El gerente parte con los mismos valores que el supervisor; el administrador los ajusta por rol
 create or replace function public.perm_default(p_role text, p_key text)
  returns boolean language sql immutable set search_path to 'public' as $$
   select case

@@ -1,4 +1,3 @@
--- Borradores iniciales de la biblioteca de Veltrix IA: ninguna entrada está verificada, por lo que la IA todavía no las usa.
 insert into public.ai_knowledge (kind, country_code, topic, title, summary, source_name, source_url, license)
 select v.* from (values
   ($k$veltrix_help$k$, null, $k$equipo$k$, $k$¿Cómo agrego a un trabajador?$k$, $k$1. Ingrese a Equipo → Agregar trabajador.

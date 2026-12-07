@@ -1,4 +1,3 @@
-
 -- Límites del plan sobre rubros y cargos (editables luego desde la consola del superadmin)
 alter table public.plans
   add column if not exists max_niches int not null default 99,
