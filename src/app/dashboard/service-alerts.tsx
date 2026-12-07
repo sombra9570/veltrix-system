@@ -33,6 +33,12 @@ function pushHist(list: Ev[]) {
   hist = [...list.map((e) => ({ ...e, at: now })), ...hist].filter((x) => now - x.at < DAY_MS).slice(0, 40);
   saveHist();
 }
+/* Pedidos enviados desde ESTE equipo: no se avisa aquí de lo que uno mismo acaba de mandar,
+   pero sí en los demás equipos (la tablet de cocina puede tener la misma cuenta abierta) */
+const sentHere = new Map<string, number>();
+export function markSentHere(orderId: string) { sentHere.set(orderId, Date.now()); }
+const justSentHere = (id: string) => { const at = sentHere.get(id); return !!at && Date.now() - at < 120_000; };
+
 /** Campana: avisos recientes del servicio, cuántos sin ver y marcar como vistos */
 export function useAlertHistory() {
   const [, force] = useState(0);
@@ -90,8 +96,6 @@ function play(k: Kind) {
   }
 }
 
-const KITCHEN = ['/dashboard/kitchen', '/dashboard/owner/cocina', '/dashboard/supervisor/cocina'];
-const TABLES = ['/dashboard/waiter', '/dashboard/owner/mesas', '/dashboard/supervisor/mesas'];
 
 /** A qué pantalla lleva cada aviso según el panel de quien lo recibe */
 function target(k: Kind, path: string) {
@@ -125,11 +129,9 @@ export function ServiceAlerts() {
       if (svcOn !== r.on) { svcOn = r.on; subs.forEach((f) => f()); }
       since.current = r.now;
       // El administrador recibe "pedido nuevo para preparar", "en preparación" y "listo" solo si está en Cocina o Mesas
-      const here = pathRef.current;
-      const onKitchen = KITCHEN.includes(here);
       const news = (r.events ?? []).filter((e) => {
-        // Un pedido que tomó uno mismo solo avisa en la pantalla de Cocina (la misma cuenta puede estar en la tablet de cocina)
-        if (e.mine && !onKitchen) return false;
+        // Lo que este mismo equipo acaba de enviar no se avisa aquí (sí en los demás equipos)
+        if ((e.k === 'kitchen_new' || e.k === 'table_new') && justSentHere(e.id)) return false;
         const key = `${e.k}:${e.id}:${e.n}`;
         if (seen.current.has(key)) return false;
         seen.current.add(key);
@@ -139,11 +141,8 @@ export function ServiceAlerts() {
       if (!news.length) return;
       // Todo queda en la campana; tarjeta y sonido según la pantalla
       pushHist(news);
-      const fresh = news.filter((e) => {
-        if (e.opt && (e.k === 'kitchen_new' || e.k === 'void') && !onKitchen) return false;
-        if (e.opt && (e.k === 'ready' || e.k === 'preparing') && !TABLES.includes(here)) return false;
-        return true;
-      });
+      // El administrador recibe todo con tarjeta y sonido, menos "en preparación" (solo queda en la campana)
+      const fresh = news.filter((e) => !(e.opt && e.k === 'preparing'));
       if (!fresh.length) return;
       const now = Date.now();
       setShown((s) => [...fresh.map((e) => ({ ...e, key: `${e.k}:${e.id}:${now}`, at: now })), ...s.filter((x) => !fresh.some((f) => f.k === x.k && f.id === x.id))].slice(0, 5));

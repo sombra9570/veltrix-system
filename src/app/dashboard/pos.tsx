@@ -25,6 +25,7 @@ import { QrPayBox, attachPaymentProof, useShiftQr } from './sale-files';
 import { useOrgServices } from './org-services';
 import { PosTabs } from './pos-tabs';
 import { ReceiptButtons } from './receipt-buttons';
+import { markSentHere } from './service-alerts';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null };
@@ -371,6 +372,7 @@ export function PosScreen() {
         };
         try {
           const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at, p_type: sale.type ?? null, p_table: sale.table ?? null });
+          markSentHere(orderId);
           // Si algo va a cocina o bar, el pedido lleva su número del día
           let ticket = '';
           if (cart.some((l) => l.product.station)) {
@@ -774,13 +776,16 @@ export function PosScreen() {
           </button>
         </div>
       )}
+      {/* Celular: el pedido ocupa toda la pantalla (sin ventanas a medias) para cobrar rápido */}
       {sheet && (
-        <div className="fixed inset-x-0 top-0 z-40 h-dvh desk:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setSheet(false)} />
-          <div className="absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] dark:bg-slate-900">
-            <div className="mb-3 flex justify-end">
-              <button type="button" onClick={() => setSheet(false)} aria-label={t('pos.close')} className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
-            </div>
+        <div className="fixed inset-0 z-50 flex flex-col bg-white desk:hidden dark:bg-slate-950">
+          <div className="safe-top flex shrink-0 items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+            <button type="button" onClick={() => setSheet(false)} aria-label={t('pos.close')}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-300 text-lg font-bold cursor-pointer dark:border-slate-700">←</button>
+            <p className="min-w-0 flex-1 truncate text-base font-extrabold">🧾 {t('pos.cart')}{units > 0 ? ` · ${units}` : ''}</p>
+            {total > 0 && <p className="shrink-0 text-lg font-black">{fmt(total)}</p>}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {cartPanel}
           </div>
         </div>

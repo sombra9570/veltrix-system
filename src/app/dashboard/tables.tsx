@@ -1,6 +1,7 @@
 'use client';
 import { pushNotify } from '../push-client';
 import { copyText, publicUrl } from '../copy';
+import { markSentHere } from './service-alerts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { Card } from './shell';
@@ -329,6 +330,7 @@ function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeTables, 
       const items = adding.map((l) => ({ product_id: l.product.id, qty: l.qty, notes: l.notes, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}), ...(order.courses ? { course } : {}) }));
       const sig = order.id + JSON.stringify(items);
       if (!sendKey.current || sendKey.current.sig !== sig) sendKey.current = { k: crypto.randomUUID(), sig };
+      markSentHere(order.id);
       await rpc('add_table_items', { p_order: order.id, p_client: sendKey.current.k, p_items: items });
       sendKey.current = null;
       setAdding([]);
