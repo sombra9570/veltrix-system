@@ -3003,6 +3003,11 @@ const es = {
   "sh.fromCats": "Las secciones de la tienda son las categorías de Productos, en el mismo orden. Aquí se elige el fondo de cada una.",
   "sh.fromCatsOrder": "Las secciones de la tienda son las categorías de Productos. Aquí se ordenan por prioridad (↑ ↓) y se elige el fondo de cada una.",
   "sh.sectionsTitle": "Secciones de la carta",
+  "al.bell": "Avisos",
+  "al.recent": "Avisos recientes",
+  "al.none": "Sin avisos por ahora.",
+  "pos.tableNo": "Número de mesa",
+  "pos.ticketNo": "Sin mesa · N.º de ticket",
 };
 
 export default es;

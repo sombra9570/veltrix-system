@@ -10,10 +10,39 @@ import { useT } from '../i18n';
 import type { DictKey } from '../i18n/es';
 import { useLive } from './live';
 
-type Kind = 'kitchen_new' | 'table_new' | 'preparing' | 'ready' | 'togo' | 'late' | 'void';
-type Ev = { k: Kind; id: string; title: string | null; type: string; n: number; items?: string | null; opt?: boolean };
+export type Kind = 'kitchen_new' | 'table_new' | 'preparing' | 'ready' | 'togo' | 'late' | 'void';
+type Ev = { k: Kind; id: string; title: string | null; type: string; n: number; items?: string | null; opt?: boolean; mine?: boolean };
 type Res = { now: string; on: boolean; events: Ev[] } | null;
 type Shown = Ev & { key: string; at: number };
+
+/* ---- Historial de avisos de este equipo (lo muestra la campana) ---- */
+export type AlertItem = Ev & { at: number };
+const HIST_KEY = 'vx_alert_hist';
+const DAY_MS = 12 * 3_600_000;
+let hist: AlertItem[] = [];
+let seenAt = 0;
+let svcOn = false;
+const subs = new Set<() => void>();
+try {
+  const raw = JSON.parse(localStorage.getItem(HIST_KEY) ?? 'null') as { items: AlertItem[]; seenAt: number } | null;
+  if (raw) { hist = raw.items.filter((x) => Date.now() - x.at < DAY_MS); seenAt = raw.seenAt ?? 0; }
+} catch { /* sin almacenamiento */ }
+const saveHist = () => { try { localStorage.setItem(HIST_KEY, JSON.stringify({ items: hist, seenAt })); } catch { /* */ } subs.forEach((f) => f()); };
+function pushHist(list: Ev[]) {
+  const now = Date.now();
+  hist = [...list.map((e) => ({ ...e, at: now })), ...hist].filter((x) => now - x.at < DAY_MS).slice(0, 40);
+  saveHist();
+}
+/** Campana: avisos recientes del servicio, cuántos sin ver y marcar como vistos */
+export function useAlertHistory() {
+  const [, force] = useState(0);
+  const [ready, setReady] = useState(false); // en el servidor no hay historial: se muestra al montar
+  useEffect(() => { const f = () => force((n) => n + 1); subs.add(f); setReady(true); return () => { subs.delete(f); }; }, []);
+  const items = ready ? hist : [];
+  return { on: ready && svcOn, items, unread: items.filter((x) => x.at > seenAt).length, markRead: () => { seenAt = Date.now(); saveHist(); } };
+}
+export const alertLook = (k: Kind) => LOOK[k];
+export { target as alertTarget };
 
 const LOOK: Record<Kind, { icon: string; cls: string; label: DictKey; sticky?: boolean }> = {
   kitchen_new: { icon: '🔔', cls: 'border-blue-500 bg-blue-600', label: 'al.kitchen_new' },
@@ -93,18 +122,28 @@ export function ServiceAlerts() {
       const r = await rpc<Res>('my_service_alerts', { p_since: since.current });
       if (!r) return;
       setOn(r.on);
+      if (svcOn !== r.on) { svcOn = r.on; subs.forEach((f) => f()); }
       since.current = r.now;
       // El administrador recibe "pedido nuevo para preparar", "en preparación" y "listo" solo si está en Cocina o Mesas
       const here = pathRef.current;
-      const fresh = (r.events ?? []).filter((e) => {
-        if (e.opt && (e.k === 'kitchen_new' || e.k === 'void') && !KITCHEN.includes(here)) return false;
-        if (e.opt && (e.k === 'ready' || e.k === 'preparing') && !TABLES.includes(here)) return false;
+      const onKitchen = KITCHEN.includes(here);
+      const news = (r.events ?? []).filter((e) => {
+        // Un pedido que tomó uno mismo solo avisa en la pantalla de Cocina (la misma cuenta puede estar en la tablet de cocina)
+        if (e.mine && !onKitchen) return false;
         const key = `${e.k}:${e.id}:${e.n}`;
         if (seen.current.has(key)) return false;
         seen.current.add(key);
         return true;
       });
       if (seen.current.size > 300) seen.current = new Set(Array.from(seen.current).slice(-150));
+      if (!news.length) return;
+      // Todo queda en la campana; tarjeta y sonido según la pantalla
+      pushHist(news);
+      const fresh = news.filter((e) => {
+        if (e.opt && (e.k === 'kitchen_new' || e.k === 'void') && !onKitchen) return false;
+        if (e.opt && (e.k === 'ready' || e.k === 'preparing') && !TABLES.includes(here)) return false;
+        return true;
+      });
       if (!fresh.length) return;
       const now = Date.now();
       setShown((s) => [...fresh.map((e) => ({ ...e, key: `${e.k}:${e.id}:${now}`, at: now })), ...s.filter((x) => !fresh.some((f) => f.k === x.k && f.id === x.id))].slice(0, 5));

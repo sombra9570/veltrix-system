@@ -10,6 +10,7 @@ import { useLive } from './live';
 import { useLanguage } from '../language-selector';
 import { usePush } from '../push-client';
 import { BellPanel } from './bell-panel';
+import { useAlertHistory, alertLook, alertTarget } from './service-alerts';
 
 type Alert = { eligible: boolean; pending: number; assigned: number; waiting: number; total: number };
 
@@ -42,10 +43,11 @@ function useStoreOrdersAlert() {
 
 const storeHref = (path: string) => `${path.split('/').slice(0, 3).join('/')}/tienda`;
 
-/** Campana de la barra superior: solo aparece a quien tiene acceso a los pedidos de la tienda. */
+/** Campana de la barra superior: pedidos de la tienda (si tiene acceso) y avisos del servicio del restaurante. */
 export function StoreOrdersBell() {
-  const { t } = useT();
+  const { t, lang: uiLang } = useT();
   const a = useStoreOrdersAlert();
+  const svc = useAlertHistory();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [perm, setPerm] = useState<NotificationPermission | 'none'>('none');
@@ -53,23 +55,53 @@ export function StoreOrdersBell() {
   const { lang } = useLanguage();
   const push = usePush(lang);
   const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (!a?.eligible) return null;
+  const store = !!a?.eligible;
+  if (!store && !svc.on && svc.items.length === 0) return null;
   const href = storeHref(path);
+  const badge = (store ? a!.total : 0) + svc.unread;
+  const toggle = () => setOpen((o) => { if (!o && svc.unread > 0) svc.markRead(); return !o; });
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-label={t('so.title')}
+      <button type="button" onClick={toggle} aria-label={t('al.bell')}
         className="relative grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700">
         🔔
-        {a.total > 0 && <span className="absolute -end-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-bold text-white">{a.total > 99 ? '99+' : a.total}</span>}
+        {badge > 0 && <span className="absolute -end-1.5 -top-1.5 min-w-5 rounded-full bg-red-600 px-1.5 text-center text-[11px] font-bold text-white">{badge > 99 ? '99+' : badge}</span>}
       </button>
       <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-200 bg-white text-blue-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
         <div className="space-y-2">
+          {/* Avisos del servicio (cocina, mesas, para llevar) */}
+          {(svc.on || svc.items.length > 0) && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-extrabold">🔔 {t('al.recent')}</p>
+              {svc.items.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('al.none')}</p> : (
+                <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                  {svc.items.map((x, i) => {
+                    const L = alertLook(x.k);
+                    const go = alertTarget(x.k, path);
+                    const body = (
+                      <span className="flex items-start gap-2 py-1.5 text-sm">
+                        <span className="shrink-0">{L.icon}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold">{t(L.label)}</span>
+                          <span className={`block truncate text-xs ${ui.muted}`}>{[x.title, x.items].filter(Boolean).join(' · ')}</span>
+                        </span>
+                        <span className={`shrink-0 text-xs tabular-nums ${ui.muted}`}>{new Date(x.at).toLocaleTimeString(uiLang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</span>
+                      </span>
+                    );
+                    return <li key={`${x.k}-${x.id}-${i}`}>{go ? <Link href={go} onClick={() => setOpen(false)} className="block rounded-lg px-1 hover:bg-slate-50 dark:hover:bg-slate-800">{body}</Link> : <div className="px-1">{body}</div>}</li>;
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+          {store && <>
           <p className="text-sm font-extrabold">🧾 {t('so.title')}</p>
-          {a.total === 0 && <p className={`text-sm ${ui.muted}`}>{t('sa.none')}</p>}
-          {a.pending > 0 && <p className="text-sm font-semibold">🆕 {t('sa.pending', { n: a.pending })}</p>}
-          {a.assigned > 0 && <p className="text-sm font-semibold">👷 {t('sa.assigned', { n: a.assigned })}</p>}
-          {a.waiting > 0 && <p className="text-sm font-semibold">💬 {t('sa.waiting', { n: a.waiting })}</p>}
+          {a!.total === 0 && <p className={`text-sm ${ui.muted}`}>{t('sa.none')}</p>}
+          {a!.pending > 0 && <p className="text-sm font-semibold">🆕 {t('sa.pending', { n: a!.pending })}</p>}
+          {a!.assigned > 0 && <p className="text-sm font-semibold">👷 {t('sa.assigned', { n: a!.assigned })}</p>}
+          {a!.waiting > 0 && <p className="text-sm font-semibold">💬 {t('sa.waiting', { n: a!.waiting })}</p>}
           <Link href={href} onClick={() => setOpen(false)} className={`${ui.btnPrimary} w-full`}>{t('sa.view')}</Link>
+          </>}
           {push.state === 'off' && <button type="button" disabled={push.busy} onClick={() => void push.enable()} className={`${ui.btnGhost} w-full text-xs`}>📲 {t('sa.pushOff')}</button>}
           {push.state === 'on' && <button type="button" disabled={push.busy} onClick={() => void push.disable()} className={`${ui.btnGhost} w-full text-xs`}>✅ {t('sa.pushOn')}</button>}
           {push.state === 'denied' && <p className={`text-xs ${ui.muted}`}>{t('sa.pushDenied')}</p>}

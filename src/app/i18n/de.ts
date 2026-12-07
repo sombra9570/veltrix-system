@@ -2994,6 +2994,11 @@ const de: Record<DictKey, string> = {
   "sh.fromCats": "Die Shop-Bereiche sind die Kategorien aus Produkte, in derselben Reihenfolge. Hier wählen Sie den Hintergrund jedes Bereichs.",
   "sh.fromCatsOrder": "Die Shop-Bereiche sind die Kategorien aus Produkte. Hier nach Priorität sortieren (↑ ↓) und den Hintergrund wählen.",
   "sh.sectionsTitle": "Bereiche der Karte",
+  "al.bell": "Hinweise",
+  "al.recent": "Neueste Hinweise",
+  "al.none": "Noch keine Hinweise.",
+  "pos.tableNo": "Tischnummer",
+  "pos.ticketNo": "Ohne Tisch · Ticketnummer",
 };
 
 export default de;

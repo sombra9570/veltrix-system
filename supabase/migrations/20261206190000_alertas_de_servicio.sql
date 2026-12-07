@@ -182,3 +182,15 @@ begin
   if p_event = 'ready' then return push_claim_ready(p_request); end if;$x$);
   assert n <> d, 'push_claim'; execute n;
 end $mig$;
+
+-- Pedido tomado por uno mismo: no se descarta; se marca 'mine' y la pantalla de Cocina igual avisa
+-- (la misma cuenta puede estar abierta en la tablet de cocina)
+do $mig$
+declare d text; n text;
+begin
+  d := pg_get_functiondef('public.my_service_alerts(timestamptz)'::regprocedure);
+  n := replace(d, $x$           and o.vendor_id is distinct from auth.uid()
+$x$, '');
+  n := replace(n, $x$'opt', v_owner and not (o.order_type = 'dine_in' and a_tn)) e$x$, $x$'opt', v_owner and not (o.order_type = 'dine_in' and a_tn), 'mine', o.vendor_id = auth.uid()) e$x$);
+  if n <> d then execute n; end if;
+end $mig$;

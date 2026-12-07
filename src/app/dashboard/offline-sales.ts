@@ -13,6 +13,8 @@ export type PendingSale = {
   lines: { name: string; qty: number }[];
   /** Restaurante: para mesa (counter) o para llevar (takeaway) */
   type?: 'counter' | 'takeaway';
+  /** Para mesa: la mesa elegida (si no, el pedido lleva su N.º de ticket) */
+  table?: string | null;
 };
 export type RejectedSale = PendingSale & { reason: string };
 

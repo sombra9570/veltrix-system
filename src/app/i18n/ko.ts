@@ -2994,6 +2994,11 @@ const ko: Record<DictKey, string> = {
   "sh.fromCats": "스토어 섹션은 상품의 카테고리와 같은 순서입니다. 여기서 각 섹션의 배경을 고릅니다.",
   "sh.fromCatsOrder": "스토어 섹션은 상품의 카테고리입니다. 여기서 우선순위로 정렬(↑ ↓)하고 배경을 고릅니다.",
   "sh.sectionsTitle": "메뉴 섹션",
+  "al.bell": "알림",
+  "al.recent": "최근 알림",
+  "al.none": "아직 알림이 없습니다.",
+  "pos.tableNo": "테이블 번호",
+  "pos.ticketNo": "테이블 없음 · 주문 번호",
 };
 
 export default ko;

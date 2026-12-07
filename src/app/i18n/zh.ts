@@ -2994,6 +2994,11 @@ const zh: Record<DictKey, string> = {
   "sh.fromCats": "商店的分区就是“商品”中的分类，顺序相同。在这里为每个分区选择背景。",
   "sh.fromCatsOrder": "商店分区就是“商品”中的分类。在这里按优先级排序（↑ ↓）并选择每个分区的背景。",
   "sh.sectionsTitle": "菜单分区",
+  "al.bell": "通知",
+  "al.recent": "最近通知",
+  "al.none": "暂无通知。",
+  "pos.tableNo": "桌号",
+  "pos.ticketNo": "无桌号 · 取餐号",
 };
 
 export default zh;

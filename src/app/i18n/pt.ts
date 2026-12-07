@@ -2994,6 +2994,11 @@ const pt: Record<DictKey, string> = {
   "sh.fromCats": "As seções da loja são as categorias de Produtos, na mesma ordem. Aqui se escolhe o fundo de cada uma.",
   "sh.fromCatsOrder": "As seções da loja são as categorias de Produtos. Aqui se ordenam por prioridade (↑ ↓) e se escolhe o fundo de cada uma.",
   "sh.sectionsTitle": "Seções do cardápio",
+  "al.bell": "Avisos",
+  "al.recent": "Avisos recentes",
+  "al.none": "Nenhum aviso por enquanto.",
+  "pos.tableNo": "Número da mesa",
+  "pos.ticketNo": "Sem mesa · N.º do ticket",
 };
 
 export default pt;

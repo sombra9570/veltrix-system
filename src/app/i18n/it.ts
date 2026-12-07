@@ -2994,6 +2994,11 @@ const it: Record<DictKey, string> = {
   "sh.fromCats": "Le sezioni del negozio sono le categorie di Prodotti, nello stesso ordine. Qui si sceglie lo sfondo di ciascuna.",
   "sh.fromCatsOrder": "Le sezioni del negozio sono le categorie di Prodotti. Qui si ordinano per priorità (↑ ↓) e si sceglie lo sfondo di ciascuna.",
   "sh.sectionsTitle": "Sezioni del menù",
+  "al.bell": "Avvisi",
+  "al.recent": "Avvisi recenti",
+  "al.none": "Nessun avviso per ora.",
+  "pos.tableNo": "Numero del tavolo",
+  "pos.ticketNo": "Senza tavolo · N. scontrino",
 };
 
 export default it;
