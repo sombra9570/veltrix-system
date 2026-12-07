@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../shell';
 import { ui } from '../../../site-header';
@@ -8,8 +8,8 @@ import { useT } from '../../../i18n';
 import { money, parseAmount } from '../../format';
 import { friendlyError, useOwner } from '../owner-context';
 import { ModelForm } from './model-form';
-import { NewPhotoField, uploadNewPhoto, useCanPhoto } from './new-photo';
-import { photoErrorKey } from '../../photo-picker';
+import { uploadNewPhoto, useCanPhoto } from './new-photo';
+import { PhotoSlot, photoErrorKey } from '../../photo-picker';
 import { Loading } from '../../fit';
 import { ModsManager } from '../../mods';
 import { storeThumbUrl } from '../../image';
@@ -54,6 +54,8 @@ export default function ProductsPage() {
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoKey, setPhotoKey] = useState('n0'); // vacía la foto al crear otro
+  const nameRef = useRef<HTMLInputElement>(null);
   const canPhoto = useCanPhoto(companyId);
   const [msg, setMsg] = useNotice();
   // Categorías: se crean aquí y ordenan los productos en el Punto de venta
@@ -100,8 +102,8 @@ export default function ProductsPage() {
   }, [data, query, suppliesApart, catSel]);
   const paged = usePaged(list, 40, list);
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Guardar; con "Guardar y crear otro" queda el formulario limpio con el mismo tipo y categoría para cargar el siguiente
+  const save = async (again = false) => {
     if (!form || !companyId) return;
     const price = parseAmount(form.price);
     if (!form.name.trim() || Number.isNaN(price) || price < 0) return flash(false, t('cash.invalidAmount'));
@@ -136,7 +138,11 @@ export default function ProductsPage() {
       }
       setPhoto(null);
       flash(!photoFailed, photoFailed ? `${t('prod.saved')} · ${photoFailed}` : t('prod.saved'));
-      setForm(null);
+      if (again && !form.id) {
+        setForm({ ...empty, type: form.type, category: form.category, unit: form.unit, track: form.track });
+        setPhotoKey((k) => `n${Number(k.slice(1)) + 1}`);
+        setTimeout(() => nameRef.current?.focus(), 0);
+      } else setForm(null);
       await load();
     } catch (err) {
       flash(false, friendlyError((err as Error).message, t));
@@ -155,7 +161,7 @@ export default function ProductsPage() {
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           {apparel && <button type="button" onClick={() => { setModelOpen(true); setForm(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>🏷️ {t('mod.new')}</button>}
           {food && company && svc?.mods && <button type="button" onClick={() => setModsOpen(true)} className={`${ui.btnGhost} max-sm:w-full`}>🧩 {t('mods.btn')}</button>}
-          <button type="button" onClick={() => { setForm({ ...empty }); setPhoto(null); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
+          <button type="button" onClick={() => { setForm({ ...empty }); setPhoto(null); setPhotoKey((k) => `n${Number(k.slice(1)) + 1}`); setModelOpen(false); }} className={`${apparel ? ui.btnGhost : ui.btnPrimary} max-sm:w-full`}>+ {t('prod.add')}</button>
         </div>
       </div>
 
@@ -201,88 +207,88 @@ export default function ProductsPage() {
       )}
 
       {form && (
-        <Card>
-          <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <label className={ui.label}>{t('prod.name')}</label>
-              <input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={ui.input} />
+        <Card className="!p-4">
+          {/* Producto en una sola tarjeta compacta: lo de siempre a la vista y lo ocasional en "Más opciones" */}
+          <form onSubmit={(e) => { e.preventDefault(); void save(false); }} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold">{form.id ? `✏️ ${t('prod.edit')}` : `+ ${t('prod.add')}`}</h2>
+              <button type="button" onClick={() => setForm(null)} aria-label={t('prod.cancel')}
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700">✕</button>
             </div>
-            <div>
-              <label className={ui.label}>{form.type === 'ingredient' ? t('rec.costPer', { unit: form.unit || 'unid' }) : t('prod.price')} ({company?.base_currency})</label>
-              <input required inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} className={ui.input} />
-            </div>
-            <div>
-              <p className={ui.label}>{t('prod.type')}</p>
-              <div className="grid grid-cols-2 gap-2">
-                {(food ? (suppliesApart ? (['good', 'combo', 'service'] as const) : (['good', 'combo', 'ingredient', 'service'] as const)) : (['good', 'service'] as const)).map((ty) => (
-                  <button key={ty} type="button" onClick={() => setForm({ ...form, type: ty, unit: ty === 'ingredient' && form.unit === 'unid' ? 'kg' : form.unit })}
-                    className={`rounded-xl px-2 py-2.5 text-sm font-semibold transition cursor-pointer ${form.type === ty ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-                    {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : ty === 'combo' ? `🍔 ${t('rec.combo')}` : `🧂 ${t('rec.ingredientType')}`}
-                  </button>
-                ))}
-              </div>
-              {form.type === 'ingredient' && <p className={`mt-1 text-xs ${ui.muted}`}>{t('rec.ingredientHint')}</p>}
-              {form.type === 'combo' && <p className={`mt-1 text-xs ${ui.muted}`}>{t('rec.comboHint')}</p>}
-            </div>
-            {!form.id && !storeEnabled && form.type !== 'ingredient' && (
-              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
-                <input type="checkbox" checked={inMenu} onChange={(e) => setInMenu(e.target.checked)} className="mt-1 h-4 w-4" />
-                <span>
-                  <span className="block text-sm font-semibold">📋 {t('prod.inMenu')}</span>
-                  <span className={`block text-xs ${ui.muted}`}>{t('prod.inMenuHint')}</span>
-                </span>
-              </label>
-            )}
-            {form.type === 'good' && !suppliesApart && (
-              <>
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
-                  <input type="checkbox" checked={form.track} onChange={(e) => setForm({ ...form, track: e.target.checked })} className="mt-1 h-4 w-4" />
-                  <span>
-                    <span className="block text-sm font-semibold">{t('prod.track')}</span>
-                    <span className={`block text-xs ${ui.muted}`}>{t('prod.trackHint')}</span>
-                  </span>
-                </label>
-                <div>
-                  <label className={ui.label}>{t('prod.unit')}</label>
-                  <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} className={ui.input} />
+
+            <div className="flex gap-3">
+              {canPhoto && (form.type === 'good' || form.type === 'combo') && (
+                <PhotoSlot key={form.id ?? photoKey} current={form.id ? storeThumbUrl(data?.products.find((x) => x.id === form.id)?.photo) ?? null : null} onFile={setPhoto} size="h-[4.75rem] w-[4.75rem]" />
+              )}
+              <div className="min-w-0 flex-1 space-y-2">
+                <input ref={nameRef} required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder={t('prod.name')} aria-label={t('prod.name')} className={ui.input} />
+                <div className={`grid gap-2 ${form.type !== 'ingredient' && cats.length > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  <div className="relative">
+                    <input required inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
+                      placeholder={form.type === 'ingredient' ? t('rec.costPer', { unit: form.unit || 'unid' }) : t('prod.price')}
+                      aria-label={form.type === 'ingredient' ? t('rec.costPer', { unit: form.unit || 'unid' }) : t('prod.price')} className={`${ui.input} !pe-14`} />
+                    <span className={`pointer-events-none absolute inset-y-0 end-3 grid place-items-center text-xs font-bold ${ui.muted}`}>{company?.base_currency}</span>
+                  </div>
+                  {form.type !== 'ingredient' && cats.length > 0 && (
+                    <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} aria-label={t('pcat.category')} className={ui.input}>
+                      <option value="">{t('pcat.none')}</option>
+                      {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
                 </div>
-              </>
-            )}
-            {form.type === 'ingredient' && (
-              <div>
-                <label className={ui.label}>{t('prod.unit')}</label>
-                <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder="kg, l, unid" className={ui.input} />
               </div>
-            )}
-            {((form.type === 'good' && form.track && !suppliesApart) || form.type === 'ingredient') && !form.id && (
-              <div>
-                <label className={ui.label}>{t('prod.stockInit')}</label>
-                <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })} placeholder="0" className={ui.input} />
-              </div>
-            )}
-            {form.type !== 'ingredient' && cats.length > 0 && (
-              <div>
-                <label className={ui.label}>{t('pcat.category')}</label>
-                <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={ui.input}>
-                  <option value="">{t('pcat.none')}</option>
-                  {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-            )}
-            {canPhoto && (form.type === 'good' || form.type === 'combo') && (
-              <div className="space-y-2">
-                {form.id && data?.products.find((x) => x.id === form.id)?.photo && !photo && (
-                  <img src={storeThumbUrl(data.products.find((x) => x.id === form.id)?.photo) ?? ''} alt="" className="h-16 w-16 rounded-xl object-cover" />
-                )}
-                <NewPhotoField onFile={setPhoto} />
-              </div>
-            )}
-            <div>
-              <label className={ui.label}>{t('prod.sku')}</label>
-              <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className={ui.input} />
             </div>
-            <div className="flex items-end gap-2 sm:col-span-2 sm:justify-end">
-              <button type="button" onClick={() => setForm(null)} className={`${ui.btnGhost} max-sm:flex-1`}>{t('prod.cancel')}</button>
+
+            {/* Tipo: una fila de opciones chicas */}
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('prod.type')}>
+              {(food ? (suppliesApart ? (['good', 'combo', 'service'] as const) : (['good', 'combo', 'ingredient', 'service'] as const)) : (['good', 'service'] as const)).map((ty) => (
+                <button key={ty} type="button" aria-pressed={form.type === ty} onClick={() => setForm({ ...form, type: ty, unit: ty === 'ingredient' && form.unit === 'unid' ? 'kg' : form.unit })}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${form.type === ty ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                  {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : ty === 'combo' ? `🍔 ${t('rec.combo')}` : `🧂 ${t('rec.ingredientType')}`}
+                </button>
+              ))}
+            </div>
+            {form.type === 'ingredient' && <p className={`-mt-1 text-xs ${ui.muted}`}>{t('rec.ingredientHint')}</p>}
+            {form.type === 'combo' && <p className={`-mt-1 text-xs ${ui.muted}`}>{t('rec.comboHint')}</p>}
+
+            {/* Stock inicial y unidad: solo donde se cuenta el stock */}
+            {((form.type === 'good' && form.track && !suppliesApart) || form.type === 'ingredient') && (
+              <div className="grid grid-cols-2 gap-2">
+                {!form.id ? (
+                  <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })}
+                    placeholder={t('prod.stockInit')} aria-label={t('prod.stockInit')} className={ui.input} />
+                ) : <span />}
+                <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder={t('prod.unit')} aria-label={t('prod.unit')} className={ui.input} />
+              </div>
+            )}
+
+            {/* Lo ocasional */}
+            <details className="group rounded-xl border border-slate-200 dark:border-slate-800">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold">
+                {t('prod.more')}<span className={`text-xs transition group-open:rotate-180 ${ui.muted}`}>▾</span>
+              </summary>
+              <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
+                <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder={t('prod.sku')} aria-label={t('prod.sku')} className={ui.input} />
+                {form.type === 'good' && !suppliesApart && (
+                  <label className="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" checked={form.track} onChange={(e) => setForm({ ...form, track: e.target.checked })} className="mt-0.5 h-4 w-4" />
+                    <span className="text-sm"><span className="font-semibold">{t('prod.track')}</span> <span className={`text-xs ${ui.muted}`}>· {t('prod.trackHint')}</span></span>
+                  </label>
+                )}
+                {!form.id && !storeEnabled && form.type !== 'ingredient' && (
+                  <label className="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" checked={inMenu} onChange={(e) => setInMenu(e.target.checked)} className="mt-0.5 h-4 w-4" />
+                    <span className="text-sm"><span className="font-semibold">📋 {t('prod.inMenu')}</span> <span className={`text-xs ${ui.muted}`}>· {t('prod.inMenuHint')}</span></span>
+                  </label>
+                )}
+              </div>
+            </details>
+
+            <div className="flex flex-wrap gap-2 sm:justify-end">
+              {!form.id && (
+                <button type="button" disabled={busy} onClick={() => { void save(true); }} className={`${ui.btnGhost} max-sm:flex-1`}>{t('prod.saveAndNew')}</button>
+              )}
               <button type="submit" disabled={busy} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('prod.save')}</button>
             </div>
           </form>

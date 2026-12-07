@@ -2998,6 +2998,8 @@ const es = {
   "scr.hintTv": "Abra este enlace en la TV del local: muestra los productos disponibles con su precio y el número del último pedido listo para retirar. Se actualiza sola.",
   "scr.full": "Pantalla completa",
   "scr.exitFull": "Salir de pantalla completa",
+  "prod.more": "Más opciones",
+  "prod.saveAndNew": "Guardar y crear otro",
 };
 
 export default es;

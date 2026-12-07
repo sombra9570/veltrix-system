@@ -2989,6 +2989,8 @@ const ar: Record<DictKey, string> = {
   "scr.hintTv": "افتح هذا الرابط على تلفاز المحل: يعرض المنتجات المتاحة بأسعارها ورقم آخر طلب جاهز للاستلام. يتحدّث تلقائيًا.",
   "scr.full": "ملء الشاشة",
   "scr.exitFull": "الخروج من ملء الشاشة",
+  "prod.more": "خيارات أخرى",
+  "prod.saveAndNew": "حفظ وإنشاء آخر",
 };
 
 export default ar;

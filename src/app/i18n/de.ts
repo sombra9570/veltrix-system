@@ -2989,6 +2989,8 @@ const de: Record<DictKey, string> = {
   "scr.hintTv": "Öffnen Sie diesen Link auf dem Fernseher im Lokal: Er zeigt die verfügbaren Produkte mit Preis und die Nummer der zuletzt fertigen Bestellung. Er aktualisiert sich selbst.",
   "scr.full": "Vollbild",
   "scr.exitFull": "Vollbild beenden",
+  "prod.more": "Weitere Optionen",
+  "prod.saveAndNew": "Speichern und weiteres anlegen",
 };
 
 export default de;

@@ -2989,6 +2989,8 @@ const ja: Record<DictKey, string> = {
   "scr.hintTv": "店内のテレビでこのリンクを開いてください。注文できる商品と価格、受け取り可能になった最新の注文番号を表示し、自動で更新されます。",
   "scr.full": "全画面表示",
   "scr.exitFull": "全画面を終了",
+  "prod.more": "その他のオプション",
+  "prod.saveAndNew": "保存して続けて作成",
 };
 
 export default ja;

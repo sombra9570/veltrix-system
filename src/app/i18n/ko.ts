@@ -2989,6 +2989,8 @@ const ko: Record<DictKey, string> = {
   "scr.hintTv": "매장 TV에서 이 링크를 여세요. 주문 가능한 상품과 가격, 가장 최근에 준비된 주문 번호를 보여 주며 자동으로 업데이트됩니다.",
   "scr.full": "전체 화면",
   "scr.exitFull": "전체 화면 종료",
+  "prod.more": "추가 옵션",
+  "prod.saveAndNew": "저장하고 하나 더 만들기",
 };
 
 export default ko;

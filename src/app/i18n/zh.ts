@@ -2989,6 +2989,8 @@ const zh: Record<DictKey, string> = {
   "scr.hintTv": "在店内电视上打开此链接：显示可点商品及价格，以及最新可取餐的订单号。会自动更新。",
   "scr.full": "全屏",
   "scr.exitFull": "退出全屏",
+  "prod.more": "更多选项",
+  "prod.saveAndNew": "保存并继续新建",
 };
 
 export default zh;

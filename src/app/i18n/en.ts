@@ -2989,6 +2989,8 @@ const en: Record<DictKey, string> = {
   "scr.hintTv": "Open this link on the venue's TV: it shows the available products with prices and the number of the latest order ready for pickup. It updates on its own.",
   "scr.full": "Full screen",
   "scr.exitFull": "Exit full screen",
+  "prod.more": "More options",
+  "prod.saveAndNew": "Save and add another",
 };
 
 export default en;
