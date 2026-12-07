@@ -126,12 +126,15 @@ export function ReadyScreen({ token }: { token: string }) {
           <span className="tabular-nums text-white">🕒 {clock}</span>
         </footer>
       )}
-      {(
-        <button type="button" onClick={toggleFull}
-          className={`fixed bottom-12 right-4 z-10 rounded-2xl bg-white/90 px-5 py-3 text-lg font-extrabold text-slate-950 shadow-xl transition-opacity cursor-pointer ${showBtn ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
-          {full ? `↙ ${t('scr.exitFull')}` : `⛶ ${t('scr.full')}`}
-        </button>
-      )}
+      {/* Pantalla completa: solo un ícono discreto que aparece al mover el mouse o el control */}
+      <button type="button" onClick={toggleFull} aria-label={full ? t('scr.exitFull') : t('scr.full')} title={full ? t('scr.exitFull') : t('scr.full')}
+        className={`fixed bottom-12 right-4 z-10 grid h-11 w-11 place-items-center rounded-xl bg-white/10 text-white/80 backdrop-blur transition-opacity duration-500 hover:bg-white/20 cursor-pointer ${showBtn ? 'opacity-100' : 'pointer-events-none opacity-0'}`}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {full
+            ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+            : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+        </svg>
+      </button>
     </main>
   );
 }
