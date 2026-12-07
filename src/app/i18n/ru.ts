@@ -2999,6 +2999,11 @@ const ru: Record<DictKey, string> = {
   "al.none": "Пока уведомлений нет.",
   "pos.tableNo": "Номер стола",
   "pos.ticketNo": "Без стола · номер чека",
+  "pos.openHere": "Откройте кассу, чтобы принимать оплату здесь",
+  "pos.openingCash": "Наличные на начало",
+  "pos.open": "Открыть кассу",
+  "pos.shiftOpened": "Касса открыта: можно принимать оплату здесь.",
+  "pos.paidLast": "Оплачено {amount}",
 };
 
 export default ru;

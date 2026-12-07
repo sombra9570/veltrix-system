@@ -3008,6 +3008,11 @@ const es = {
   "al.none": "Sin avisos por ahora.",
   "pos.tableNo": "Número de mesa",
   "pos.ticketNo": "Sin mesa · N.º de ticket",
+  "pos.openHere": "Abra su caja para cobrar aquí mismo",
+  "pos.openingCash": "Efectivo inicial",
+  "pos.open": "Abrir caja",
+  "pos.shiftOpened": "Caja abierta: ya puede cobrar aquí.",
+  "pos.paidLast": "Cobrado {amount}",
 };
 
 export default es;

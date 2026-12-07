@@ -2999,6 +2999,11 @@ const en: Record<DictKey, string> = {
   "al.none": "No notifications yet.",
   "pos.tableNo": "Table number",
   "pos.ticketNo": "No table · ticket number",
+  "pos.openHere": "Open your register to charge right here",
+  "pos.openingCash": "Opening cash",
+  "pos.open": "Open register",
+  "pos.shiftOpened": "Register open: you can charge here now.",
+  "pos.paidLast": "Paid {amount}",
 };
 
 export default en;

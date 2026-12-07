@@ -2999,6 +2999,11 @@ const ar: Record<DictKey, string> = {
   "al.none": "لا توجد تنبيهات بعد.",
   "pos.tableNo": "رقم الطاولة",
   "pos.ticketNo": "بدون طاولة · رقم التذكرة",
+  "pos.openHere": "افتح صندوقك لتحصّل هنا مباشرة",
+  "pos.openingCash": "النقد الافتتاحي",
+  "pos.open": "فتح الصندوق",
+  "pos.shiftOpened": "تم فتح الصندوق: يمكنك التحصيل هنا الآن.",
+  "pos.paidLast": "تم تحصيل {amount}",
 };
 
 export default ar;

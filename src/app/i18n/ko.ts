@@ -2999,6 +2999,11 @@ const ko: Record<DictKey, string> = {
   "al.none": "아직 알림이 없습니다.",
   "pos.tableNo": "테이블 번호",
   "pos.ticketNo": "테이블 없음 · 주문 번호",
+  "pos.openHere": "여기서 바로 결제하려면 계산대를 여세요",
+  "pos.openingCash": "시작 현금",
+  "pos.open": "계산대 열기",
+  "pos.shiftOpened": "계산대가 열렸습니다. 이제 여기서 결제할 수 있습니다.",
+  "pos.paidLast": "{amount} 결제 완료",
 };
 
 export default ko;

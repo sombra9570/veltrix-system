@@ -2999,6 +2999,11 @@ const ja: Record<DictKey, string> = {
   "al.none": "お知らせはまだありません。",
   "pos.tableNo": "テーブル番号",
   "pos.ticketNo": "テーブルなし · 受付番号",
+  "pos.openHere": "ここで会計するにはレジを開けてください",
+  "pos.openingCash": "釣り銭準備金",
+  "pos.open": "レジを開ける",
+  "pos.shiftOpened": "レジを開けました。ここで会計できます。",
+  "pos.paidLast": "{amount} 受領",
 };
 
 export default ja;

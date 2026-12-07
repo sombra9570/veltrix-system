@@ -2999,6 +2999,11 @@ const it: Record<DictKey, string> = {
   "al.none": "Nessun avviso per ora.",
   "pos.tableNo": "Numero del tavolo",
   "pos.ticketNo": "Senza tavolo · N. scontrino",
+  "pos.openHere": "Apri la tua cassa per incassare qui",
+  "pos.openingCash": "Fondo cassa",
+  "pos.open": "Apri cassa",
+  "pos.shiftOpened": "Cassa aperta: ora puoi incassare qui.",
+  "pos.paidLast": "Incassato {amount}",
 };
 
 export default it;

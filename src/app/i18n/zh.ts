@@ -2999,6 +2999,11 @@ const zh: Record<DictKey, string> = {
   "al.none": "暂无通知。",
   "pos.tableNo": "桌号",
   "pos.ticketNo": "无桌号 · 取餐号",
+  "pos.openHere": "开启收银后可在此直接收款",
+  "pos.openingCash": "初始现金",
+  "pos.open": "开启收银",
+  "pos.shiftOpened": "收银已开启：现在可在此收款。",
+  "pos.paidLast": "已收款 {amount}",
 };
 
 export default zh;

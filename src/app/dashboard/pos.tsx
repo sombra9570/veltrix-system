@@ -24,6 +24,7 @@ import { storeThumbUrl } from './image';
 import { QrPayBox, attachPaymentProof, useShiftQr } from './sale-files';
 import { useOrgServices } from './org-services';
 import { PosTabs } from './pos-tabs';
+import { ReceiptButtons } from './receipt-buttons';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Product = { id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null; mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null };
@@ -156,10 +157,28 @@ export function PosScreen() {
       .catch(() => {});
   }, [branchId]);
 
-  useEffect(() => {
-    if (session?.role !== 'owner') return;
-    rpc<{ shift: { id: string } | null }>('cashier_home').then((h) => setMyShift(h?.shift?.id ?? null)).catch(() => setMyShift(null));
-  }, [session?.role, branchId]);
+  // Caja propia: si tiene un turno abierto cobra aquí mismo; si no, puede abrirlo aquí sin ir a "Mi caja"
+  const [registers, setRegisters] = useState<{ id: string; name: string; busy: boolean }[]>([]);
+  const loadShift = useCallback(() => {
+    rpc<{ shift: { id: string } | null; registers?: { id: string; name: string; busy: boolean }[] }>('cashier_home')
+      .then((h) => { setMyShift(h?.shift?.id ?? null); setRegisters(h?.registers ?? []); })
+      .catch(() => { setMyShift(null); setRegisters([]); });
+  }, []);
+  useEffect(() => { loadShift(); }, [loadShift, branchId]);
+  const [openReg, setOpenReg] = useState('');
+  const [openCash, setOpenCash] = useState('');
+  const openShiftHere = async () => {
+    const reg = openReg || registers.find((x) => !x.busy)?.id;
+    const amount = parseFloat((openCash || '0').replace(',', '.'));
+    if (!reg || Number.isNaN(amount) || amount < 0) return flash(false, t('cash.invalidAmount'));
+    setBusy(true);
+    try { await rpc('open_shift', { p_register: reg, p_opening_cash: amount }); setOpenCash(''); loadShift(); flash(true, t('pos.shiftOpened')); }
+    catch (e) { flash(false, posError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
+  // Último cobro hecho aquí: comprobante para imprimir o enviar
+  const [lastPaid, setLastPaid] = useState<{ id: string; total: number } | null>(null);
+  const [received, setReceived] = useState('');
 
   useEffect(() => {
     load();
@@ -371,6 +390,8 @@ export function PosScreen() {
             const okProof = payNow !== 'qr_transfer' || await attachPaymentProof(shiftQr, payId, proof);
             setProof(null);
             flash(okProof, okProof ? ticket + t('pos.collectedOk', { amount: fmt(total) }) : t('qr.proofFailed'));
+            setLastPaid({ id: orderId, total });
+            setReceived('');
           } else flash(true, ticket + t('pos.sent', { amount: fmt(total) }));
         } catch (err) {
           if (!isNetworkError((err as Error).message)) throw err;
@@ -419,6 +440,13 @@ export function PosScreen() {
               {posTables.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           )}
+        </div>
+      )}
+      {lastPaid && cart.length === 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-2.5 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
+          <span className="min-w-0 flex-1 font-bold text-emerald-700 dark:text-emerald-300">✅ {t('pos.paidLast', { amount: fmt(lastPaid.total) })}</span>
+          <ReceiptButtons orderId={lastPaid.id} />
+          <button type="button" onClick={() => setLastPaid(null)} aria-label={t('pos.close')} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>✕</button>
         </div>
       )}
       {cart.length === 0 ? (
@@ -529,9 +557,30 @@ export function PosScreen() {
             ))}
           </div>
           {payNow === 'qr_transfer' && <QrPayBox info={shiftQr} photo={proof} onPhoto={setProof} disabled={busy} />}
+          {payNow === 'cash' && (
+            <div className="grid grid-cols-2 items-center gap-2">
+              <input inputMode="decimal" value={received} onChange={(e) => setReceived(e.target.value)} placeholder={t('cash.received')} aria-label={t('cash.received')} className={`${ui.input} !py-2`} />
+              <p className="text-end text-sm">{t('cash.change')}: <b className="text-base text-emerald-600 dark:text-emerald-400">{fmt(Math.max(0, (parseFloat(received.replace(',', '.')) || 0) - total))}</b></p>
+            </div>
+          )}
           <button type="button" disabled={busy || cart.length === 0} onClick={() => send(true)} className={`${ui.btnPrimary} w-full !bg-emerald-600 py-3 text-base`}>
             {busy ? t('common.wait') : `💵 ${t('pos.collectNow')}`}
           </button>
+        </div>
+      )}
+      {/* Sin caja abierta: se abre aquí para poder cobrar en el mismo punto de venta */}
+      {mode === 'cash' && !myShift && online && registers.some((x) => !x.busy) && (
+        <div className="space-y-2 rounded-xl border border-dashed border-emerald-400 p-3">
+          <p className="text-sm font-bold">🔓 {t('pos.openHere')}</p>
+          <div className="flex gap-2">
+            {registers.filter((x) => !x.busy).length > 1 && (
+              <select value={openReg} onChange={(e) => setOpenReg(e.target.value)} aria-label={t('cash.register')} className={`${ui.input} !py-2 text-sm`}>
+                {registers.filter((x) => !x.busy).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            )}
+            <input inputMode="decimal" value={openCash} onChange={(e) => setOpenCash(e.target.value)} placeholder={t('pos.openingCash')} aria-label={t('pos.openingCash')} className={`${ui.input} !py-2 text-sm`} />
+            <button type="button" disabled={busy} onClick={openShiftHere} className={`${ui.btnPrimary} shrink-0 !bg-emerald-600 !py-2 text-sm`}>{t('pos.open')}</button>
+          </div>
         </div>
       )}
       <button type="button" disabled={busy || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>

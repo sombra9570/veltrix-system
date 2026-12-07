@@ -2999,6 +2999,11 @@ const hi: Record<DictKey, string> = {
   "al.none": "अभी कोई सूचना नहीं।",
   "pos.tableNo": "टेबल नंबर",
   "pos.ticketNo": "टेबल नहीं · टिकट नंबर",
+  "pos.openHere": "यहीं भुगतान लेने के लिए अपना कैश खोलें",
+  "pos.openingCash": "शुरुआती नकद",
+  "pos.open": "कैश खोलें",
+  "pos.shiftOpened": "कैश खुल गया: अब यहीं भुगतान ले सकते हैं।",
+  "pos.paidLast": "{amount} भुगतान मिला",
 };
 
 export default hi;
