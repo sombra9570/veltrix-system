@@ -10,7 +10,6 @@ import type { DictKey } from '../i18n/es';
 import { money, shortTime } from './format';
 import { useOrgCredit } from './org-credit';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from './mods';
-import { ShareStoreButton } from './share-store';
 import { useVeltrixAuth } from '../auth-system';
 import {
   cacheBranches, cacheCatalog, isNetworkError, loadPending, loadRejected, readBranches, readCatalog,
@@ -540,7 +539,6 @@ export function PosScreen() {
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold sm:text-2xl">🛒 {t('pos.title')}</h1>
           {branch && <p className={`text-sm ${ui.muted}`}>{manyBranches ? `${branch.company} · ${branch.name}` : branch.company}</p>}
-          {branchId && online && <div className="mt-2"><ShareStoreButton branchId={branchId} /></div>}
         </div>
         {branches.length > 1 && (
           <select

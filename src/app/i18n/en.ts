@@ -2992,6 +2992,7 @@ const en: Record<DictKey, string> = {
   "prod.more": "More options",
   "prod.saveAndNew": "Save and add another",
   "sh.fromCats": "The store sections are the categories from Products, in the same order. Choose each one's background here.",
+  "sh.fromCatsOrder": "The store sections are the categories from Products. Sort them by priority here (↑ ↓) and choose each one's background.",
 };
 
 export default en;

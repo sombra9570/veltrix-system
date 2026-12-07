@@ -2992,6 +2992,7 @@ const zh: Record<DictKey, string> = {
   "prod.more": "更多选项",
   "prod.saveAndNew": "保存并继续新建",
   "sh.fromCats": "商店的分区就是“商品”中的分类，顺序相同。在这里为每个分区选择背景。",
+  "sh.fromCatsOrder": "商店分区就是“商品”中的分类。在这里按优先级排序（↑ ↓）并选择每个分区的背景。",
 };
 
 export default zh;

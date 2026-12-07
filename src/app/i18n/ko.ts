@@ -2992,6 +2992,7 @@ const ko: Record<DictKey, string> = {
   "prod.more": "추가 옵션",
   "prod.saveAndNew": "저장하고 하나 더 만들기",
   "sh.fromCats": "스토어 섹션은 상품의 카테고리와 같은 순서입니다. 여기서 각 섹션의 배경을 고릅니다.",
+  "sh.fromCatsOrder": "스토어 섹션은 상품의 카테고리입니다. 여기서 우선순위로 정렬(↑ ↓)하고 배경을 고릅니다.",
 };
 
 export default ko;

@@ -2992,6 +2992,7 @@ const it: Record<DictKey, string> = {
   "prod.more": "Altre opzioni",
   "prod.saveAndNew": "Salva e creane un altro",
   "sh.fromCats": "Le sezioni del negozio sono le categorie di Prodotti, nello stesso ordine. Qui si sceglie lo sfondo di ciascuna.",
+  "sh.fromCatsOrder": "Le sezioni del negozio sono le categorie di Prodotti. Qui si ordinano per priorità (↑ ↓) e si sceglie lo sfondo di ciascuna.",
 };
 
 export default it;

@@ -56,7 +56,7 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
     <Card className="space-y-3">
       <div>
         <h2 className="font-bold">📑 {t('sh.cardTitle')}</h2>
-        <p className={`text-xs ${ui.muted}`}>{data.from_categories ? t('sh.fromCats') : t('sh.hint')}</p>
+        <p className={`text-xs ${ui.muted}`}>{data.from_categories ? t('sh.fromCatsOrder') : t('sh.hint')}</p>
       </div>
       {data.headings.length > 0 && (
         <ul className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -85,6 +85,10 @@ export function HeadingsCard({ companyId, orgId, data, onChanged, flash }: {
                           {h.bg ? '' : '🎨'}
                         </button>
                       )}
+                      {data.from_categories && <>
+                      <button type="button" aria-label={t('sh.up')} disabled={busy || i === 0} onClick={() => run(() => rpc('move_store_section', { p_id: h.id, p_dir: -1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↑</button>
+                      <button type="button" aria-label={t('sh.down')} disabled={busy || i === data.headings.length - 1} onClick={() => run(() => rpc('move_store_section', { p_id: h.id, p_dir: 1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↓</button>
+                      </>}
                       {!data.from_categories && <>
                       <button type="button" aria-label={t('sh.up')} disabled={busy || i === 0} onClick={() => run(() => rpc('move_store_heading', { p_id: h.id, p_dir: -1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↑</button>
                       <button type="button" aria-label={t('sh.down')} disabled={busy || i === data.headings.length - 1} onClick={() => run(() => rpc('move_store_heading', { p_id: h.id, p_dir: 1 }))} className="grid h-8 w-8 place-items-center rounded-lg cursor-pointer hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800">↓</button>
