@@ -56,7 +56,7 @@ type Route = {
   unsettled_cash: number; unsettled_digital: number; unsettled_expenses: number; unsettled_loans?: number;
   fund_balance?: number; fund_float?: number;
   period?: Period; liquidations?: Liquidation[]; days?: DayRow[]; can_liquidate?: boolean; can_invest?: boolean;
-  policy?: LoanPolicy; can_loan?: boolean; can_customers?: boolean; can_no_photo?: boolean; can_no_id_photo?: boolean; can_gallery?: boolean; can_change_loc?: boolean; can_interest?: boolean;
+  policy?: LoanPolicy; can_loan?: boolean; can_customers?: boolean; can_no_photo?: boolean; can_no_id_photo?: boolean; can_backdate?: boolean; can_gallery?: boolean; can_change_loc?: boolean; can_interest?: boolean;
   can_expenses?: boolean; can_portfolio?: boolean; can_settings?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean; can_delete_installments?: boolean; commission_pct?: number; locked?: boolean; max_loan?: number; pay_qr?: string | null; pay_qr_note?: string | null; org_id?: string; branch_id?: string; own_qr?: boolean; notices_unread?: number;
   customers: Customer[]; settlements: Settlement[];
 };
@@ -290,7 +290,7 @@ export default function CollectorPage() {
           } else if (op.kind === 'loan') {
             await rpc('create_street_loan_v2', {
               p_route: op.route, p_customer: op.customer, p_principal: op.principal, p_interest: op.interest, p_count: op.count,
-              p_every_days: op.every, p_first_due: op.first, p_notes: op.notes, p_offline_uuid: op.id,
+              p_every_days: op.every, p_first_due: op.first, p_notes: op.notes, p_offline_uuid: op.id, p_loan_date: op.loanDate ?? null,
             });
             creditSent = true;
           } else if (op.kind === 'credit_sale') {
@@ -716,7 +716,7 @@ export default function CollectorPage() {
                 onDone={async (text, ok, customerId) => { flash(ok, text); if (ok) { setHist(['home']); setScreen('list'); setSel(null); } setPanel(null); await patch(route.id, { customers: customerId ? [customerId] : [], totals: true }); }} />
             )}
             {panel === 'loan' && !merch && route.policy && (
-              <LoanForm routeId={route.id} today={route.today} policy={route.policy} canInterest={!!route.can_interest}
+              <LoanForm routeId={route.id} today={route.today} policy={route.policy} canInterest={!!route.can_interest} canBackdate={!!route.can_backdate}
                 canCustomers={route.can_customers !== false} fmt={fmt} online={online} localCustomers={localCust(route)}
                 fund={fund} maxLoan={Number(route.max_loan ?? 0)} onQueue={(op) => enqueue(op)} fixedCustomer={loanFor ?? undefined}
                 onDone={async (text, ok, customerId) => { flash(ok, text); if (ok) { setHist(['home']); setScreen('list'); setSel(null); } setPanel(null); await patch(route.id, { customers: customerId ? [customerId] : [], totals: true }); }} />

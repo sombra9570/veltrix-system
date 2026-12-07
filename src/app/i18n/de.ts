@@ -3018,6 +3018,9 @@ const de: Record<DictKey, string> = {
   "perm.supplies.delete.d": "Eine Zutat mit Bestand 0 aus der Liste entfernen.",
   "nav.pin": "Beim Anmelden direkt dieses Profil öffnen",
   "nav.unpin": "Direkten Einstieg entfernen",
+  "perm.loans.backdate": "Kredit mit anderem Datum als heute",
+  "perm.loans.backdate.d": "Erlaubt ein Kreditdatum in der Vergangenheit, um Routen zu übernehmen, die bereits im Heft oder in einem anderen System geführt wurden.",
+  "loan.e.backdate": "Sie dürfen kein anderes Datum als heute verwenden.",
 };
 
 export default de;

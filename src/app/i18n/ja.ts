@@ -3018,6 +3018,9 @@ const ja: Record<DictKey, string> = {
   "perm.supplies.delete.d": "在庫 0 の材料を一覧から削除します。",
   "nav.pin": "ログイン時にこのプロフィールを開く",
   "nav.unpin": "直接開く設定を解除",
+  "perm.loans.backdate": "今日以外の日付での貸付",
+  "perm.loans.backdate.d": "過去の貸付日を入力でき、ノートや他のシステムで管理していたルートを取り込めます。",
+  "loan.e.backdate": "今日以外の日付を使用する権限がありません。",
 };
 
 export default ja;

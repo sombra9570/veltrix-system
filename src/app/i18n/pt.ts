@@ -3018,6 +3018,9 @@ const pt: Record<DictKey, string> = {
   "perm.supplies.delete.d": "Remover da lista um insumo com estoque 0.",
   "nav.pin": "Entrar direto neste perfil",
   "nav.unpin": "Remover a entrada direta",
+  "perm.loans.backdate": "Crédito com data diferente de hoje",
+  "perm.loans.backdate.d": "Permite colocar a data do empréstimo no passado, para carregar rotas que já existiam em caderno ou outro sistema.",
+  "loan.e.backdate": "Você não tem permissão para usar uma data diferente da de hoje.",
 };
 
 export default pt;

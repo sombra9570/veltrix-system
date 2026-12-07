@@ -3018,6 +3018,9 @@ const fr: Record<DictKey, string> = {
   "perm.supplies.delete.d": "Retirer de la liste un intrant dont le stock est à 0.",
   "nav.pin": "Ouvrir ce profil à la connexion",
   "nav.unpin": "Ne plus ouvrir ce profil à la connexion",
+  "perm.loans.backdate": "Crédit à une date autre qu'aujourd'hui",
+  "perm.loans.backdate.d": "Permet de mettre une date de prêt passée, pour charger des tournées déjà tenues sur cahier ou dans un autre système.",
+  "loan.e.backdate": "Vous n'avez pas l'autorisation d'utiliser une date autre qu'aujourd'hui.",
 };
 
 export default fr;

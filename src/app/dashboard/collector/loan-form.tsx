@@ -28,11 +28,13 @@ export const RATING_DOT: Record<string, string> = {
 const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer, createFn = 'create_street_loan_v2' }: {
+export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer, createFn = 'create_street_loan_v2', canBackdate = false }: {
   routeId: string; today: string; policy: LoanPolicy; canInterest: boolean; canCustomers: boolean;
   fmt: (n: number) => string; onDone: (text: string, ok: boolean, customerId?: string) => void;
   online: boolean; localCustomers: RouteCustomer[]; fund: number | null; maxLoan: number; onQueue: (op: LoanOp) => void;
   fixedCustomer?: { id: string; name: string }; createFn?: string;
+  /** Permiso de la ruta: poner la fecha del préstamo distinta a hoy (rutas que ya existían en cuaderno u otro sistema) */
+  canBackdate?: boolean;
 }) {
   const { t, lang } = useT();
   const [customers, setCustomers] = useState<RouteCustomer[]>(localCustomers);
@@ -44,18 +46,19 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   const COUNT_BY_EVERY: Record<number, string> = { 1: '24', 7: '4', 15: '2', 30: '1' };
   const [count, setCount] = useState('24');
   const [every, setEvery] = useState(1);
+  const [loanDate, setLoanDate] = useState(today);
   const [first, setFirst] = useState(addDays(today, 1));
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => { if (navigator.onLine) rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(localCustomers)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [routeId, online]);
-  useEffect(() => { setFirst(every === 30 && parseInt(count, 10) === 1 ? addMonth(today) : addDays(today, every)); }, [every, today, count]);
+  useEffect(() => { setFirst(every === 30 && parseInt(count, 10) === 1 ? addMonth(loanDate) : addDays(loanDate, every)); }, [every, loanDate, count]);
 
   const p = parseAmount(amount);
   const i = canInterest ? parseAmount(interest) : Number(policy.interest_default);
   const n = parseInt(count, 10);
-  const valid = !Number.isNaN(p) && p > 0 && !Number.isNaN(i) && i >= 0 && n >= 1 && n <= 120 && first >= today
+  const valid = !Number.isNaN(p) && p > 0 && !Number.isNaN(i) && i >= 0 && n >= 1 && n <= 120 && first >= loanDate && loanDate <= today
     && (cid || (newC && newC.name.trim()));
   const total = valid ? Math.round(p * (1 + i / 100) * 100) / 100 : 0;
   const each = valid ? Math.trunc((total / n) * 100) / 100 : 0;
@@ -74,7 +77,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
     if (maxLoan > 0 && p > maxLoan) { setErr(t('loan.e.maxAmount')); return; }
     if (fund !== null && p > fund + 0.004) { setErr(t('loan.e.fundLocal')); return; }
     onQueue({ kind: 'loan', id: opId, at: new Date().toISOString(), route: routeId, customer: cid, principal: p, interest: canInterest ? i : null,
-      count: n, every, first, notes: notes || null, total });
+      count: n, every, first, loanDate: loanDate === today ? null : loanDate, notes: notes || null, total });
     onDone(t('loan.queued', { amount: fmt(p) }), true);
   };
 
@@ -92,6 +95,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
       const r = await rpc<{ approval: string; reasons: string[] }>(createFn, {
         p_route: routeId, p_customer: customer, p_principal: p, p_interest: canInterest ? i : null,
         p_count: n, p_every_days: every, p_first_due: first, p_notes: notes || null, p_offline_uuid: opId,
+        p_loan_date: loanDate === today ? null : loanDate,
       });
       onDone(r.approval === 'pending_supervisor'
         ? t('loan.pending', { reasons: r.reasons.map((x) => t(`loan.r.${x}` as DictKey)).join(', ') })
@@ -100,7 +104,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
       const m = (e as Error).message;
       // Se cortó la señal justo al enviar: se guarda con el mismo identificador (si ya había llegado, el servidor no lo repite)
       if (cid && !newC && isNetworkError(m)) { queueIt(opId); return; }
-      setErr(m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('LOAN_INTEREST_LOCKED') ? t('loan.e.interest') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm')
+      setErr(m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('LOAN_BACKDATE_LOCKED') ? t('loan.e.backdate') : m.includes('LOAN_INTEREST_LOCKED') ? t('loan.e.interest') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm')
         : m.includes('LOAN_MAX_CUSTOMERS') ? t('loan.e.maxCustomers') : m.includes('LOAN_OTHER_ROUTE') ? t('loan.e.otherRoute')
         : m.includes('LOAN_CUSTOMER_CAP') ? t('loan.e.customerCap') : m.includes('LOAN_ROUTE_MAX_AMOUNT') ? t('loan.e.maxAmount') : m.includes('LOAN_ROUTE_MAX_CARDS') ? t('loan.e.maxCards')
         : m.includes('ROUTE_LOCKED') ? t('sp.locked') : m.includes('LOAN_NEEDS_PHOTO') ? t('loan.e.photo') : m.includes('LOAN_NEEDS_ID') ? t('loan.e.id')
@@ -175,12 +179,12 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
         {every === 30 && n === 1 && (
           <div className="col-span-2">
             <label className={ui.label}>{t('loan.payDate')}</label>
-            <input type="date" min={today} value={first} onChange={(e) => setFirst(e.target.value)} className={ui.input} />
+            <input type="date" min={loanDate} value={first} onChange={(e) => setFirst(e.target.value)} className={ui.input} />
           </div>
         )}
         <div className="col-span-2">
           <label className={ui.label}>{t('loan.creditDate')}</label>
-          <input type="date" value={today} readOnly className={ui.input} />
+          <input type="date" value={loanDate} max={today} readOnly={!canBackdate} onChange={(e) => e.target.value && setLoanDate(e.target.value)} className={ui.input} />
         </div>
         <div className="col-span-2">
           <label className={ui.label}>{t('cust.notes')}</label>

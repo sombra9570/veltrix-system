@@ -3018,6 +3018,9 @@ const en: Record<DictKey, string> = {
   "perm.supplies.delete.d": "Remove a supply that has 0 in stock from the list.",
   "nav.pin": "Open this profile on sign-in",
   "nav.unpin": "Stop opening this profile on sign-in",
+  "perm.loans.backdate": "Loan with a date other than today",
+  "perm.loans.backdate.d": "Lets the collector set a past loan date, to load routes that already existed in a notebook or another system.",
+  "loan.e.backdate": "You are not allowed to use a date other than today.",
 };
 
 export default en;
