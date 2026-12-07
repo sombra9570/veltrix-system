@@ -3018,6 +3018,9 @@ const ko: Record<DictKey, string> = {
   "perm.supplies.delete.d": "재고가 0인 재료를 목록에서 제거합니다.",
   "nav.pin": "로그인 시 이 프로필로 바로 이동",
   "nav.unpin": "바로 이동 해제",
+  "perm.loans.backdate": "오늘이 아닌 날짜의 대출",
+  "perm.loans.backdate.d": "과거 대출 날짜를 입력할 수 있어, 노트나 다른 시스템에 있던 경로를 불러올 수 있습니다.",
+  "loan.e.backdate": "오늘이 아닌 날짜를 사용할 권한이 없습니다.",
 };
 
 export default ko;

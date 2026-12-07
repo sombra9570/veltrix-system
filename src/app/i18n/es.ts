@@ -3027,6 +3027,9 @@ const es = {
   "perm.supplies.delete.d": "Quitar de la lista un insumo que tiene 0 en stock.",
   "nav.pin": "Entrar directo a este perfil",
   "nav.unpin": "Quitar la entrada directa",
+  "perm.loans.backdate": "Crédito con fecha distinta a hoy",
+  "perm.loans.backdate.d": "Permite poner la fecha del préstamo en una fecha pasada, para cargar rutas que ya existían en cuaderno u otro sistema.",
+  "loan.e.backdate": "No tiene permiso para poner una fecha distinta a la de hoy.",
 };
 
 export default es;

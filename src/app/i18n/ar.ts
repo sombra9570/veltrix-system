@@ -3018,6 +3018,9 @@ const ar: Record<DictKey, string> = {
   "perm.supplies.delete.d": "إزالة مستلزم مخزونه 0 من القائمة.",
   "nav.pin": "فتح هذا الملف مباشرة عند تسجيل الدخول",
   "nav.unpin": "إلغاء الدخول المباشر",
+  "perm.loans.backdate": "قرض بتاريخ غير تاريخ اليوم",
+  "perm.loans.backdate.d": "يسمح بوضع تاريخ قرض سابق لإدخال مسارات كانت موجودة في دفتر أو نظام آخر.",
+  "loan.e.backdate": "ليس لديك إذن لاستخدام تاريخ غير تاريخ اليوم.",
 };
 
 export default ar;

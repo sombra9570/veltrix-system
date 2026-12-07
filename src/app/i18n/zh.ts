@@ -3018,6 +3018,9 @@ const zh: Record<DictKey, string> = {
   "perm.supplies.delete.d": "从列表中移除库存为 0 的原料。",
   "nav.pin": "登录后直接进入此角色",
   "nav.unpin": "取消直接进入",
+  "perm.loans.backdate": "使用非今日日期的贷款",
+  "perm.loans.backdate.d": "允许填写过去的放款日期，用于录入已在笔记本或其他系统中的线路。",
+  "loan.e.backdate": "您无权使用今天以外的日期。",
 };
 
 export default zh;

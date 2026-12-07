@@ -2,7 +2,7 @@
  * Cada una lleva su identificador: si el envío se repite, el servidor devuelve la misma operación (no duplica). */
 export type LoanOp = {
   kind: 'loan'; id: string; at: string; route: string; customer: string;
-  principal: number; interest: number | null; count: number; every: number; first: string; notes: string | null; total: number;
+  principal: number; interest: number | null; count: number; every: number; first: string; loanDate?: string | null; notes: string | null; total: number;
 };
 export type SaleOp = {
   kind: 'credit_sale'; id: string; at: string; route: string; customer: string;

@@ -3018,6 +3018,9 @@ const it: Record<DictKey, string> = {
   "perm.supplies.delete.d": "Togliere dall'elenco un ingrediente con stock 0.",
   "nav.pin": "Apri direttamente questo profilo all'accesso",
   "nav.unpin": "Rimuovi l'accesso diretto",
+  "perm.loans.backdate": "Credito con data diversa da oggi",
+  "perm.loans.backdate.d": "Consente di impostare una data del prestito passata, per caricare percorsi già esistenti su quaderno o in un altro sistema.",
+  "loan.e.backdate": "Non hai il permesso di usare una data diversa da oggi.",
 };
 
 export default it;
