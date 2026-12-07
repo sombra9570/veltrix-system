@@ -3005,6 +3005,7 @@ const fr: Record<DictKey, string> = {
   "pos.shiftOpened": "Caisse ouverte : vous pouvez encaisser ici.",
   "pos.paidLast": "Encaissé {amount}",
   "pos.chargeHere": "Encaisser ici",
+  "sa.viewStore": "Voir les commandes de la boutique en ligne",
 };
 
 export default fr;

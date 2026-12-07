@@ -3005,6 +3005,7 @@ const ru: Record<DictKey, string> = {
   "pos.shiftOpened": "Касса открыта: можно принимать оплату здесь.",
   "pos.paidLast": "Оплачено {amount}",
   "pos.chargeHere": "Принять оплату здесь",
+  "sa.viewStore": "Заказы интернет-магазина",
 };
 
 export default ru;

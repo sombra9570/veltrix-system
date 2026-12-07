@@ -3005,6 +3005,7 @@ const ja: Record<DictKey, string> = {
   "pos.shiftOpened": "レジを開けました。ここで会計できます。",
   "pos.paidLast": "{amount} 受領",
   "pos.chargeHere": "ここで会計",
+  "sa.viewStore": "オンラインストアの注文を見る",
 };
 
 export default ja;

@@ -94,13 +94,14 @@ export function StoreOrdersBell() {
               )}
             </div>
           )}
-          {store && <>
+          {/* Pedidos de la tienda online: en restaurante solo aparecen cuando hay alguno pendiente */}
+          {store && (a!.total > 0 || (!svc.on && svc.items.length === 0)) && <>
           <p className="text-sm font-extrabold">🧾 {t('so.title')}</p>
           {a!.total === 0 && <p className={`text-sm ${ui.muted}`}>{t('sa.none')}</p>}
           {a!.pending > 0 && <p className="text-sm font-semibold">🆕 {t('sa.pending', { n: a!.pending })}</p>}
           {a!.assigned > 0 && <p className="text-sm font-semibold">👷 {t('sa.assigned', { n: a!.assigned })}</p>}
           {a!.waiting > 0 && <p className="text-sm font-semibold">💬 {t('sa.waiting', { n: a!.waiting })}</p>}
-          <Link href={href} onClick={() => setOpen(false)} className={`${ui.btnPrimary} w-full`}>{t('sa.view')}</Link>
+          <Link href={`${href}#pedidos-tienda`} onClick={() => setOpen(false)} className={`${ui.btnPrimary} w-full`}>{t('sa.viewStore')}</Link>
           </>}
           {push.state === 'off' && <button type="button" disabled={push.busy} onClick={() => void push.enable()} className={`${ui.btnGhost} w-full text-xs`}>📲 {t('sa.pushOff')}</button>}
           {push.state === 'on' && <button type="button" disabled={push.busy} onClick={() => void push.disable()} className={`${ui.btnGhost} w-full text-xs`}>✅ {t('sa.pushOn')}</button>}
@@ -130,7 +131,7 @@ export function StoreOrdersBanner() {
           {[a.pending > 0 ? t('sa.pending', { n: a.pending }) : '', a.assigned > 0 ? t('sa.assigned', { n: a.assigned }) : '', a.waiting > 0 ? t('sa.waiting', { n: a.waiting }) : ''].filter(Boolean).join(' · ')}
         </p>
       </div>
-      <Link href={storeHref(path)} className={ui.btnPrimary}>{t('sa.view')}</Link>
+      <Link href={`${storeHref(path)}#pedidos-tienda`} className={ui.btnPrimary}>{t('sa.viewStore')}</Link>
     </Card>
   );
 }

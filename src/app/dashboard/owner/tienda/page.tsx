@@ -254,7 +254,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
 
       {msg && <p className={`rounded-xl border p-3 text-sm font-semibold ${msg.ok ? okBox : errBox}`}>{msg.text}</p>}
 
-      {pm.orders && <StoreOrders companyId={companyId} currency={data.currency} flash={flash} />}
+      {pm.orders && <div id="pedidos-tienda" className="scroll-mt-24"><StoreOrders companyId={companyId} currency={data.currency} flash={flash} /></div>}
 
       <div className="grid grid-cols-2 gap-2">
         {(['settings', 'products'] as const).map((v) => (

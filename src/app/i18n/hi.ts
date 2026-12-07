@@ -3005,6 +3005,7 @@ const hi: Record<DictKey, string> = {
   "pos.shiftOpened": "कैश खुल गया: अब यहीं भुगतान ले सकते हैं।",
   "pos.paidLast": "{amount} भुगतान मिला",
   "pos.chargeHere": "यहीं भुगतान लें",
+  "sa.viewStore": "ऑनलाइन स्टोर के ऑर्डर देखें",
 };
 
 export default hi;

@@ -3014,6 +3014,7 @@ const es = {
   "pos.shiftOpened": "Caja abierta: ya puede cobrar aquí.",
   "pos.paidLast": "Cobrado {amount}",
   "pos.chargeHere": "Cobrar aquí",
+  "sa.viewStore": "Ver pedidos de la tienda online",
 };
 
 export default es;

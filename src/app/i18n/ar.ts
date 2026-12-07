@@ -3005,6 +3005,7 @@ const ar: Record<DictKey, string> = {
   "pos.shiftOpened": "تم فتح الصندوق: يمكنك التحصيل هنا الآن.",
   "pos.paidLast": "تم تحصيل {amount}",
   "pos.chargeHere": "تحصيل هنا",
+  "sa.viewStore": "عرض طلبات المتجر الإلكتروني",
 };
 
 export default ar;
