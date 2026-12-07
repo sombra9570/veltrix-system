@@ -1808,3 +1808,16 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.profiles TO authenticated;
 -- ACL: TABLE user_devices
 GRANT ALL ON TABLE public.user_devices TO authenticated;
 GRANT ALL ON TABLE public.user_devices TO service_role;
+
+-- ======================================================================
+-- Comentarios
+-- ======================================================================
+
+-- COMMENT: COLUMN organizations.signup_country
+COMMENT ON COLUMN public.organizations.signup_country IS 'País (código ISO) detectado por la conexión al registrarse; solo para soporte y administración de la plataforma.';
+
+-- COMMENT: COLUMN organizations.signup_city
+COMMENT ON COLUMN public.organizations.signup_city IS 'Ciudad aproximada detectada por la conexión al registrarse; solo para soporte y administración de la plataforma.';
+
+-- COMMENT: COLUMN organizations.uses_credit
+COMMENT ON COLUMN public.organizations.uses_credit IS 'Ventas a crédito encendidas (null = según la respuesta del registro)';

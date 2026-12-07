@@ -3,6 +3,17 @@
 -- los cambios se hacen con una migración nueva en supabase/migrations/.
 
 -- ======================================================================
+-- Tipos
+-- ======================================================================
+
+-- TYPE: subscription_status
+CREATE TYPE public.subscription_status AS ENUM (
+    'active',
+    'past_due_grace',
+    'suspended'
+);
+
+-- ======================================================================
 -- Tablas
 -- ======================================================================
 

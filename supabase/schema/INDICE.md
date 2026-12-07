@@ -263,6 +263,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `street_plan`
 - table `street_requests`
 - table `visits`
+- type `settlement_status`
+- type `visit_result`
+- view `v_commissions`
+- view `v_my_route_today`
 
 ## Delivery y mensajería — `delivery.sql`
 
@@ -355,6 +359,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_product_photo(uuid, text)`
 - table `product_categories`
 - table `products`
+- type `product_type`
 
 ## Núcleo: inventario, compras y proveedores — `nucleo_inventario.sql`
 
@@ -391,7 +396,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `supplier_payments`
 - table `suppliers`
 - table `warehouses`
+- type `purchase_status`
 - type `stock_movement_type`
+- view `v_purchase_balance`
+- view `v_stock`
 
 ## Núcleo: clientes, crédito y cuotas — `nucleo_clientes_credito.sql`
 
@@ -427,6 +435,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `installment_totals`
 - table `installments`
 - type `credit_status`
+- view `v_customer_balance`
+- view `v_installment_balance`
 
 ## Núcleo: ventas, pagos, caja y turnos — `nucleo_ventas_caja.sql`
 
@@ -493,12 +503,15 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `payments`
 - table `register_shifts`
 - type `cash_movement_type`
+- type `custody_status`
 - type `order_status`
 - type `order_type`
 - type `payment_condition`
 - type `payment_method`
 - type `payment_origin`
+- type `reversal_status`
 - type `shift_status`
+- view `v_order_balance`
 
 ## Núcleo: gastos, cuentas, reportes, aprobaciones y asistencia — `nucleo_finanzas_reportes.sql`
 
@@ -529,6 +542,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `financial_accounts`
 - table `fx_rates`
 - table `reports`
+- type `approval_status`
+- type `asset_kind`
+- type `financial_account_type`
+- view `v_profit_and_loss`
 
 ## Núcleo: roles, permisos y personal — `nucleo_permisos_roles.sql`
 
@@ -571,6 +588,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `validate_shift_staff()`
 - table `custom_roles`
 - table `rubro_roles`
+- type `app_role`
 
 ## Núcleo: organizaciones, empresas, sucursales, usuarios y dispositivos — `nucleo_organizacion.sql`
 
@@ -829,25 +847,4 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `support_leads`
 - table `support_messages`
 - table `support_tickets`
-
-## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
-
-- type `app_role`
-- type `approval_status`
-- type `asset_kind`
-- type `custody_status`
-- type `financial_account_type`
-- type `product_type`
-- type `purchase_status`
-- type `reversal_status`
-- type `settlement_status`
 - type `subscription_status`
-- type `visit_result`
-- view `v_commissions`
-- view `v_customer_balance`
-- view `v_installment_balance`
-- view `v_my_route_today`
-- view `v_order_balance`
-- view `v_profit_and_loss`
-- view `v_purchase_balance`
-- view `v_stock`

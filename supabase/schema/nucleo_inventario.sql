@@ -6,6 +6,13 @@
 -- Tipos
 -- ======================================================================
 
+-- TYPE: purchase_status
+CREATE TYPE public.purchase_status AS ENUM (
+    'draft',
+    'received',
+    'cancelled'
+);
+
 -- TYPE: stock_movement_type
 CREATE TYPE public.stock_movement_type AS ENUM (
     'initial',
@@ -134,6 +141,26 @@ CREATE TABLE public.suppliers (
     CONSTRAINT suppliers_payment_terms_days_check CHECK ((payment_terms_days >= 0))
 );
 
+-- VIEW: v_purchase_balance
+CREATE VIEW public.v_purchase_balance WITH (security_invoker='true') AS
+ SELECT pu.id,
+    pu.org_id,
+    pu.branch_id,
+    pu.supplier_id,
+    s.name AS supplier,
+    pu.total_amount,
+    pu.currency,
+    pu.due_date,
+    COALESCE(( SELECT sum(sp.amount) AS sum
+           FROM public.supplier_payments sp
+          WHERE (sp.purchase_id = pu.id)), (0)::numeric) AS paid,
+    (pu.total_amount - COALESCE(( SELECT sum(sp.amount) AS sum
+           FROM public.supplier_payments sp
+          WHERE (sp.purchase_id = pu.id)), (0)::numeric)) AS balance
+   FROM (public.purchases pu
+     JOIN public.suppliers s ON ((s.id = pu.supplier_id)))
+  WHERE (pu.status = 'received'::public.purchase_status);
+
 -- TABLE: warehouses
 CREATE TABLE public.warehouses (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -147,6 +174,24 @@ CREATE TABLE public.warehouses (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone
 );
+
+-- VIEW: v_stock
+CREATE VIEW public.v_stock WITH (security_invoker='true') AS
+ SELECT sl.org_id,
+    sl.branch_id,
+    sl.warehouse_id,
+    w.name AS warehouse,
+    p.id AS product_id,
+    p.sku,
+    p.barcode,
+    p.name AS product,
+    p.unit,
+    sl.qty,
+    p.cost,
+    round((sl.qty * p.cost), 2) AS stock_value
+   FROM ((public.stock_levels sl
+     JOIN public.warehouses w ON ((w.id = sl.warehouse_id)))
+     JOIN public.products p ON ((p.id = sl.product_id)));
 
 -- ======================================================================
 -- Restricciones e índices
@@ -1132,6 +1177,14 @@ GRANT ALL ON TABLE public.supplier_payments TO service_role;
 GRANT ALL ON TABLE public.suppliers TO authenticated;
 GRANT ALL ON TABLE public.suppliers TO service_role;
 
+-- ACL: TABLE v_purchase_balance
+GRANT ALL ON TABLE public.v_purchase_balance TO authenticated;
+GRANT ALL ON TABLE public.v_purchase_balance TO service_role;
+
 -- ACL: TABLE warehouses
 GRANT ALL ON TABLE public.warehouses TO authenticated;
 GRANT ALL ON TABLE public.warehouses TO service_role;
+
+-- ACL: TABLE v_stock
+GRANT ALL ON TABLE public.v_stock TO authenticated;
+GRANT ALL ON TABLE public.v_stock TO service_role;

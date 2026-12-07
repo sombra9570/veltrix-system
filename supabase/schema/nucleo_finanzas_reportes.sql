@@ -3,6 +3,34 @@
 -- los cambios se hacen con una migración nueva en supabase/migrations/.
 
 -- ======================================================================
+-- Tipos
+-- ======================================================================
+
+-- TYPE: approval_status
+CREATE TYPE public.approval_status AS ENUM (
+    'auto_approved',
+    'pending_supervisor',
+    'approved',
+    'rejected'
+);
+
+-- TYPE: asset_kind
+CREATE TYPE public.asset_kind AS ENUM (
+    'vehicle',
+    'motorcycle',
+    'equipment',
+    'device',
+    'other'
+);
+
+-- TYPE: financial_account_type
+CREATE TYPE public.financial_account_type AS ENUM (
+    'cash',
+    'bank',
+    'wallet'
+);
+
+-- ======================================================================
 -- Tablas
 -- ======================================================================
 
@@ -142,6 +170,71 @@ CREATE TABLE public.reports (
     CONSTRAINT reports_target_check CHECK ((target = ANY (ARRAY['admin'::text, 'board'::text]))),
     CONSTRAINT reports_title_check CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 160)))
 );
+
+-- VIEW: v_profit_and_loss
+CREATE VIEW public.v_profit_and_loss WITH (security_invoker='true') AS
+ WITH rev AS (
+         SELECT orders.org_id,
+            orders.branch_id,
+            (date_trunc('month'::text, orders.confirmed_at))::date AS month,
+            sum(orders.subtotal) AS revenue
+           FROM public.orders
+          WHERE ((orders.status = 'confirmed'::public.order_status) AND (orders.approval_status <> 'rejected'::public.approval_status))
+          GROUP BY orders.org_id, orders.branch_id, ((date_trunc('month'::text, orders.confirmed_at))::date)
+        ), cogs AS (
+         SELECT stock_movements.org_id,
+            stock_movements.branch_id,
+            (date_trunc('month'::text, stock_movements.created_at))::date AS month,
+            sum(((- stock_movements.qty) * stock_movements.unit_cost)) AS cogs
+           FROM public.stock_movements
+          WHERE (stock_movements.movement_type = ANY (ARRAY['sale'::public.stock_movement_type, 'sale_return'::public.stock_movement_type, 'recipe_consumption'::public.stock_movement_type, 'work_order'::public.stock_movement_type]))
+          GROUP BY stock_movements.org_id, stock_movements.branch_id, ((date_trunc('month'::text, stock_movements.created_at))::date)
+        ), exp AS (
+         SELECT expenses.org_id,
+            expenses.branch_id,
+            (date_trunc('month'::text, (expenses.expense_date)::timestamp with time zone))::date AS month,
+            sum(expenses.amount) AS expenses
+           FROM public.expenses
+          GROUP BY expenses.org_id, expenses.branch_id, ((date_trunc('month'::text, (expenses.expense_date)::timestamp with time zone))::date)
+        UNION ALL
+         SELECT cash_movements.org_id,
+            cash_movements.branch_id,
+            (date_trunc('month'::text, cash_movements.created_at))::date AS date_trunc,
+            sum(cash_movements.amount) AS sum
+           FROM public.cash_movements
+          WHERE (cash_movements.type = 'expense'::public.cash_movement_type)
+          GROUP BY cash_movements.org_id, cash_movements.branch_id, ((date_trunc('month'::text, cash_movements.created_at))::date)
+        ), keys AS (
+         SELECT rev.org_id,
+            rev.branch_id,
+            rev.month
+           FROM rev
+        UNION
+         SELECT cogs.org_id,
+            cogs.branch_id,
+            cogs.month
+           FROM cogs
+        UNION
+         SELECT exp.org_id,
+            exp.branch_id,
+            exp.month
+           FROM exp
+        )
+ SELECT k.org_id,
+    k.branch_id,
+    k.month,
+    COALESCE(r.revenue, (0)::numeric) AS revenue,
+    round(COALESCE(c.cogs, (0)::numeric), 2) AS cost_of_sales,
+    round((COALESCE(r.revenue, (0)::numeric) - COALESCE(c.cogs, (0)::numeric)), 2) AS gross_profit,
+    COALESCE(( SELECT sum(e.expenses) AS sum
+           FROM exp e
+          WHERE ((e.org_id = k.org_id) AND (e.branch_id = k.branch_id) AND (e.month = k.month))), (0)::numeric) AS expenses,
+    round(((COALESCE(r.revenue, (0)::numeric) - COALESCE(c.cogs, (0)::numeric)) - COALESCE(( SELECT sum(e.expenses) AS sum
+           FROM exp e
+          WHERE ((e.org_id = k.org_id) AND (e.branch_id = k.branch_id) AND (e.month = k.month))), (0)::numeric)), 2) AS net_profit
+   FROM ((keys k
+     LEFT JOIN rev r ON (((r.org_id = k.org_id) AND (r.branch_id = k.branch_id) AND (r.month = k.month))))
+     LEFT JOIN cogs c ON (((c.org_id = k.org_id) AND (c.branch_id = k.branch_id) AND (c.month = k.month))));
 
 -- ======================================================================
 -- Restricciones e índices
@@ -1041,3 +1134,7 @@ GRANT ALL ON TABLE public.fx_rates TO service_role;
 
 -- ACL: TABLE reports
 GRANT ALL ON TABLE public.reports TO service_role;
+
+-- ACL: TABLE v_profit_and_loss
+GRANT ALL ON TABLE public.v_profit_and_loss TO authenticated;
+GRANT ALL ON TABLE public.v_profit_and_loss TO service_role;

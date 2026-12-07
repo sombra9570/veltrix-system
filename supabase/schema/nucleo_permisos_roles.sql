@@ -3,6 +3,29 @@
 -- los cambios se hacen con una migración nueva en supabase/migrations/.
 
 -- ======================================================================
+-- Tipos
+-- ======================================================================
+
+-- TYPE: app_role
+CREATE TYPE public.app_role AS ENUM (
+    'owner',
+    'supervisor',
+    'cashier',
+    'vendor',
+    'collector',
+    'waiter',
+    'kitchen',
+    'technician',
+    'storekeeper',
+    'accountant',
+    'director',
+    'secretary',
+    'reception',
+    'delivery',
+    'manager'
+);
+
+-- ======================================================================
 -- Tablas
 -- ======================================================================
 

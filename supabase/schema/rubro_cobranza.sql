@@ -3,6 +3,27 @@
 -- los cambios se hacen con una migración nueva en supabase/migrations/.
 
 -- ======================================================================
+-- Tipos
+-- ======================================================================
+
+-- TYPE: settlement_status
+CREATE TYPE public.settlement_status AS ENUM (
+    'pending_delivery',
+    'received_in_pos',
+    'audited'
+);
+
+-- TYPE: visit_result
+CREATE TYPE public.visit_result AS ENUM (
+    'paid',
+    'partial',
+    'promise',
+    'no_one_home',
+    'refused',
+    'other'
+);
+
+-- ======================================================================
 -- Tablas
 -- ======================================================================
 
@@ -294,6 +315,53 @@ CREATE TABLE public.street_requests (
     CONSTRAINT street_requests_extra_check CHECK (((extra >= 1) AND (extra <= 500))),
     CONSTRAINT street_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
 );
+
+-- VIEW: v_commissions
+CREATE VIEW public.v_commissions WITH (security_invoker='true') AS
+ SELECT o.org_id,
+    o.branch_id,
+    o.vendor_id,
+    pr.full_name AS seller,
+    (date_trunc('month'::text, o.confirmed_at))::date AS month,
+    sum(o.subtotal) AS sales,
+    COALESCE(( SELECT cr.rate
+           FROM public.commission_rules cr
+          WHERE ((cr.org_id = o.org_id) AND (cr.user_id = o.vendor_id))), ( SELECT max(cr.rate) AS max
+           FROM (public.commission_rules cr
+             JOIN public.memberships m ON (((m.role = cr.role) AND (m.user_id = o.vendor_id) AND (m.org_id = o.org_id))))
+          WHERE ((cr.org_id = o.org_id) AND (cr.user_id IS NULL))), (0)::numeric) AS rate,
+    round((sum(o.subtotal) * COALESCE(( SELECT cr.rate
+           FROM public.commission_rules cr
+          WHERE ((cr.org_id = o.org_id) AND (cr.user_id = o.vendor_id))), ( SELECT max(cr.rate) AS max
+           FROM (public.commission_rules cr
+             JOIN public.memberships m ON (((m.role = cr.role) AND (m.user_id = o.vendor_id) AND (m.org_id = o.org_id))))
+          WHERE ((cr.org_id = o.org_id) AND (cr.user_id IS NULL))), (0)::numeric)), 2) AS commission
+   FROM (public.orders o
+     JOIN public.profiles pr ON ((pr.id = o.vendor_id)))
+  WHERE ((o.status = 'confirmed'::public.order_status) AND (o.approval_status <> 'rejected'::public.approval_status))
+  GROUP BY o.org_id, o.branch_id, o.vendor_id, pr.full_name, (date_trunc('month'::text, o.confirmed_at));
+
+-- VIEW: v_my_route_today
+CREATE VIEW public.v_my_route_today WITH (security_invoker='true') AS
+ SELECT ra.id AS assignment_id,
+    ra.route_id,
+    ra.visit_order,
+    ra.assign_date,
+    c.id AS customer_id,
+    c.name AS customer_name,
+    c.phone,
+    c.address,
+    c.gps_lat,
+    c.gps_lng,
+    i.id AS installment_id,
+    i.number,
+    i.due_date,
+    i.amount,
+    (i.amount - public.installment_paid(i.id)) AS balance
+   FROM ((public.route_assignments ra
+     JOIN public.installments i ON ((i.id = ra.installment_id)))
+     JOIN public.customers c ON ((c.id = i.customer_id)))
+  WHERE (ra.assign_date = public.branch_today(ra.branch_id));
 
 -- TABLE: visits
 CREATE TABLE public.visits (
@@ -4046,6 +4114,14 @@ GRANT ALL ON TABLE public.street_plan TO service_role;
 
 -- ACL: TABLE street_requests
 GRANT ALL ON TABLE public.street_requests TO service_role;
+
+-- ACL: TABLE v_commissions
+GRANT ALL ON TABLE public.v_commissions TO authenticated;
+GRANT ALL ON TABLE public.v_commissions TO service_role;
+
+-- ACL: TABLE v_my_route_today
+GRANT ALL ON TABLE public.v_my_route_today TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.v_my_route_today TO authenticated;
 
 -- ACL: TABLE visits
 GRANT ALL ON TABLE public.visits TO service_role;
