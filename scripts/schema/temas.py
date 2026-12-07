@@ -31,7 +31,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"work_order.*", r"wo_.*", r"can_work_shop", r"_wo_resolve", r"workshop_board", r"create_work_order", r"set_work_order_status",
     ]),
     ("rubro_cobranza", "Rubro cobranza en calle y préstamos: rutas, cobradores, supervisores", [
-        r"collection_routes", r"route_.*", r"routes_admin", r"collector_.*", r"sup_.*", r"_sup_.*", r"supervisor_.*",
+        r"settlement_status", r"visit_result", r"v_commissions", r"v_my_route_today", r"collection_routes", r"route_.*", r"routes_admin", r"collector_.*", r"sup_.*", r"_sup_.*", r"supervisor_.*",
         r"street_.*", r"loans?", r"loan_.*", r"loans_admin", r"create_street_loan.*", r"cancel_street_loan",
         r"decide_street_loan", r"reschedule_loan", r"liquidate_route", r"liquidated", r"liquidations_admin",
         r"close_route", r"assert_route_open", r"_route_actor", r"visits", r"auto_route_day_cuts", r"owner_routes",
@@ -52,18 +52,18 @@ TEMAS: list[tuple[str, str, list[str]]] = [
     ]),
     # ---------------- Núcleo (común a todos los rubros) ----------------
     ("nucleo_productos", "Núcleo: productos y categorías", [
-        r"products", r"product_categor.*", r"save_product", r"save_product_category", r"delete_product",
+        r"product_type", r"products", r"product_categor.*", r"save_product", r"save_product_category", r"delete_product",
         r"delete_product_category", r"set_product_.*", r"move_product_category", r"products_admin",
         r"can_manage_catalog", r"can_set_product_photo", r"category_modules", r"branch_cats",
     ]),
     ("nucleo_inventario", "Núcleo: inventario, compras y proveedores", [
-        r"stock_.*", r"warehouses", r"inv_.*", r"_inv_.*", r"inventory_.*", r"purchases?", r"purchase_items",
+        r"purchase_status", r"v_stock", r"v_purchase_balance", r"stock_.*", r"warehouses", r"inv_.*", r"_inv_.*", r"inventory_.*", r"purchases?", r"purchase_items",
         r"suppliers?", r"supplier_payments", r"pay_supplier", r"save_supplier", r"receive_purchase",
         r"adjust_stock", r"transfer_stock", r"post_stock", r"apply_stock_level", r"apply_order_stock",
         r"default_warehouse", r"ensure_default_warehouse", r"can_stock", r"can_view_stock", r"can_access_inventory_file",
     ]),
     ("nucleo_clientes_credito", "Núcleo: clientes, crédito y cuotas", [
-        r"customers?", r"customer_.*", r"customers_list", r"save_customer", r"cust_name", r"walk_in_customer",
+        r"v_customer_balance", r"v_installment_balance", r"customers?", r"customer_.*", r"customers_list", r"save_customer", r"cust_name", r"walk_in_customer",
         r"installments?", r"installment_.*", r"generate_installments", r"create_credit_sale", r"credit_.*",
         r"decide_credit", r"decide_customer_credit", r"set_customer_.*", r"guard_customer_credit",
         r"can_handle_customers", r"can_read_customers", r"can_upload_customer_file", r"can_access_customer_file",
@@ -71,7 +71,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"set_org_credit",
     ]),
     ("nucleo_ventas_caja", "Núcleo: ventas, pagos, caja y turnos", [
-        r"orders", r"order_items", r"order_.*", r"_order_paid", r"payments", r"payment_(?!proofs$).*", r"add_cash_movement", r"create_sale.*",
+        r"custody_status", r"reversal_status", r"v_order_balance", r"orders", r"order_items", r"order_.*", r"_order_paid", r"payments", r"payment_(?!proofs$).*", r"add_cash_movement", r"create_sale.*",
         r"cancel_sale", r"refund_sale", r"register_payment", r"sales_list", r"sale_detail", r"my_sales.*",
         r"receipt_data", r"cash_.*", r"register_shifts", r"cash_registers", r"open_shift", r"close_shift",
         r"shift_.*", r"_shift_expected_cash", r"save_register", r"cashier_.*", r"get_cashier_queue", r"pos_.*",
@@ -81,13 +81,13 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"can_access_sale_file", r"check_order_module", r"walk_in.*", r"table_send_batches",
     ]),
     ("nucleo_finanzas_reportes", "Núcleo: gastos, cuentas, reportes, aprobaciones y asistencia", [
-        r"expenses?", r"expense_.*", r"financial_accounts", r"fin_.*", r"fx_.*", r"fx_rates", r"exchange_rates",
+        r"approval_status", r"asset_kind", r"financial_account_type", r"v_profit_and_loss", r"expenses?", r"expense_.*", r"financial_accounts", r"fin_.*", r"fx_.*", r"fx_rates", r"exchange_rates",
         r"money_txt", r"reports?", r"report_.*", r"reports_.*", r"owner_overview", r"business_growth",
         r"branch_today", r"approvals_.*", r"approval_requests", r"decide_approval", r"assets", r"attendance",
         r"clock_in", r"clock_out", r"informes?", r"installment_totals",
     ]),
     ("nucleo_permisos_roles", "Núcleo: roles, permisos y personal", [
-        r"perm_.*", r"role_.*", r"rubro_roles", r"custom_roles?", r"custom_role_.*", r"custom_roles_list", r"set_role_.*",
+        r"app_role", r"perm_.*", r"role_.*", r"rubro_roles", r"custom_roles?", r"custom_role_.*", r"custom_roles_list", r"set_role_.*",
         r"set_user_permission", r"permissions_admin", r"my_permissions", r"staff_.*", r"set_member_role",
         r"set_owner_roles", r"plan_role_rules", r"enforce_plan_roles", r"enforce_worker_slots", r"user_slots",
         r"assert_staff", r"has_perm.*", r"org_roles_.*", r"org_add_team_role", r"org_delegate_can",
@@ -116,7 +116,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"can_post_channel", r"can_read_channel", r"can_access_chat_file", r"platform_announcements",
     ]),
     ("plataforma", "Plataforma Veltrix: planes, cobro de suscripciones, referidos, soporte, borrado de cuentas", [
-        r"plans", r"admin_.*", r"platform_.*", r"addons?", r"addon_.*", r"plan_.*", r"billing_.*", r"my_billing",
+        r"subscription_status", r"plans", r"admin_.*", r"platform_.*", r"addons?", r"addon_.*", r"plan_.*", r"billing_.*", r"my_billing",
         r"my_addons", r"set_my_addons", r"public_plans", r"public_addons", r"subscription_events",
         r"on_subscription_paid", r"process_subscriptions", r"payment_proofs", r"submit_payment_proof",
         r"my_payment_proofs", r"enforce_plan_limits", r"limits_admin", r"my_plan_usage", r"set_trial_plan",

@@ -1,3 +1,7 @@
+-- NO APLICADA: este archivo nunca se ejecutó en la base (solo su primera línea, el tipo 'production', llegó por la migración
+-- 20261204021357_movimiento_produccion). La app no usa estas funciones. Se guarda como borrador de la idea de
+-- producción y encargos de panadería.
+
 -- Panadería (y cocina): producción del día y encargos con seña.
 --   inv.produce   registrar producción: entra el producto elaborado y salen sus insumos según la receta
 --                 (por defecto: almacenero y cocina; el encargado lo tiene ofrecido)

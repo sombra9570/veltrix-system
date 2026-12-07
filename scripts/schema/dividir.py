@@ -28,7 +28,7 @@ ENCABEZADO = re.compile(r"^--\n-- Name: (?P<name>.+?); Type: (?P<type>[A-Z ]+); 
 # Orden de lectura dentro de cada archivo
 SECCIONES = [
     ("Tipos", {"TYPE", "DOMAIN"}),
-    ("Tablas", {"TABLE", "SEQUENCE", "SEQUENCE OWNED BY", "DEFAULT", "VIEW", "MATERIALIZED VIEW"}),
+    ("Tablas", {"TABLE", "SEQUENCE", "SEQUENCE OWNED BY", "DEFAULT", "VIEW", "MATERIALIZED VIEW", "RULE"}),
     ("Restricciones e índices", {"CONSTRAINT", "FK CONSTRAINT", "INDEX"}),
     ("Funciones", {"FUNCTION", "PROCEDURE", "AGGREGATE"}),
     ("Triggers", {"TRIGGER"}),
@@ -49,11 +49,12 @@ def objeto_base(nombre: str, tipo: str, cuerpo: str) -> str:
         return partes[1].split("(")[0] if len(partes) > 1 else n
     if tipo == "COMMENT":
         partes = n.split(" ", 1)
-        return (partes[1] if len(partes) > 1 else n).split("(")[0]
+        objeto = (partes[1] if len(partes) > 1 else n).split("(")[0]
+        return objeto.split(".")[0] if partes[0] == "COLUMN" else objeto
     if tipo == "INDEX":
         m = re.search(r"\bON (?:ONLY )?(?:public\.)?\"?([a-z_0-9]+)\"?", cuerpo)
         return m.group(1) if m else n
-    if tipo in ("CONSTRAINT", "FK CONSTRAINT", "TRIGGER", "POLICY", "DEFAULT"):
+    if tipo in ("CONSTRAINT", "FK CONSTRAINT", "TRIGGER", "POLICY", "DEFAULT", "RULE"):
         return n.split(" ", 1)[0]  # "<tabla> <nombre>"
     if tipo.startswith("SEQUENCE"):
         m = re.match(r"(.+?)_[a-z]+_seq$", n)
@@ -86,7 +87,7 @@ def main(origen: str, destino: str) -> None:
             por_tema["nucleo_base"]["Tipos"].append(f"-- {tipo}: {nombre}\n{cuerpo}\n")
             continue
         base = objeto_base(nombre, tipo, cuerpo)
-        tema = "nucleo_base" if base == "public" else tema_de(base)
+        tema = "nucleo_base" if base == "public" or tipo == "DEFAULT ACL" else tema_de(base)
         if tema == "otros":
             sin_tema.add(base)
         seccion = next((s for s, tipos in SECCIONES if tipo in tipos), "Otros")
