@@ -16,6 +16,7 @@ import { ReceiptButtons } from '../receipt-buttons';
 import { IconClose } from '../../icons';
 import { Loading } from '../fit';
 import { useOrgServices } from '../org-services';
+import { useOrgCredit } from '../org-credit';
 import { useRestaurant } from '../supplies';
 import { useNotice } from '../notice';
 
@@ -102,6 +103,8 @@ export default function CashierPage() {
   // Pestañas que no aplican al negocio se ocultan (cuotas y rendiciones son de crédito y cobradores)
   const [mods, setMods] = useState<string[] | null>(null);
   const [hasDebts, setHasDebts] = useState(false);
+  // Sin ventas a crédito ni préstamos no hay cuotas que cobrar
+  const credit = useOrgCredit();
   useEffect(() => { rpc<string[]>('my_modules').then((m) => setMods(m ?? [])).catch(() => setMods([])); }, []);
   const shiftId = home?.shift?.id;
   useEffect(() => {
@@ -125,7 +128,8 @@ export default function CashierPage() {
   // Con una sola sucursal no se nombra
   const manyBranches = new Set(home.registers.map((r) => r.branch)).size > 1;
   const wide = !mods || mods.length === 0;
-  const showDebts = wide || mods.includes('field_collection') || mods.includes('finance') || hasDebts;
+  const lending = !!mods && (mods.includes('field_collection') || mods.includes('finance'));
+  const showDebts = (credit === true || lending) && (wide || lending || hasDebts);
   const showSettle = wide || mods.includes('field_collection') || settlements.length > 0;
   const tabsShown = TABS.filter((x) => (x.id !== 'debts' || showDebts) && (x.id !== 'settlements' || showSettle));
   const curTab: Tab = tabsShown.some((x) => x.id === tab) ? tab : 'queue';

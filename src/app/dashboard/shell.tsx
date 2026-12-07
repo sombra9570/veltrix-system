@@ -252,7 +252,10 @@ export function AppShell({
         <NetBanner />
         <AnnouncementsBanner />
         {banner}
-        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-5 pb-[calc(1.5rem+var(--vx-bubble-pad,0px)+env(safe-area-inset-bottom))] sm:px-6 md:p-8">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-[1600px] flex-1 px-4 pt-5 pb-[calc(1.5rem+var(--vx-bubble-pad,0px)+env(safe-area-inset-bottom))] sm:px-6 md:p-8">
+          {/* Cada pantalla se abre nueva al elegirla en el menú: nunca se ve un instante de la vista anterior */}
+          <Fragment key={pathname}>{children}</Fragment>
+        </main>
         <ServiceAlerts />
       </div>
       <AiBubble />

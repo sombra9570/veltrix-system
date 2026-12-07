@@ -39,13 +39,13 @@ export function Skel({ className = '' }: { className?: string }) {
 export function Loading({ list = false, rows, className = '' }: { list?: boolean; rows?: number; className?: string }) {
   if (list || rows) {
     return (
-      <div role="status" aria-busy="true" className={`space-y-2 ${className}`}>
+      <div role="status" aria-busy="true" className={`vx-appear space-y-2 ${className}`}>
         {Array.from({ length: rows ?? 3 }, (_, i) => <Skel key={i} className="h-14 rounded-2xl" />)}
       </div>
     );
   }
   return (
-    <div role="status" aria-busy="true" className={`space-y-4 ${className}`}>
+    <div role="status" aria-busy="true" className={`vx-appear space-y-4 ${className}`}>
       <Skel className="h-12 w-2/3" />
       <Skel className="h-32 rounded-2xl" />
       <Skel className="h-32 rounded-2xl" />

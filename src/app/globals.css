@@ -162,3 +162,8 @@ main, section, header, footer, nav, aside {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Carga sin parpadeo: si la pantalla llega rápido (menos de ~0,15 s) el esqueleto gris ni se ve */
+@keyframes vx-appear { 0%, 50% { opacity: 0; } 100% { opacity: 1; } }
+.vx-appear { animation: vx-appear 0.32s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .vx-appear { animation: none; } }
