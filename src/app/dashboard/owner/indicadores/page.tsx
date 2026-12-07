@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { useT, countryName } from '../../../i18n';
 import { COUNTRIES } from '../../../language-selector';
 import { useOwner } from '../owner-context';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 // Indicadores por país: hora de cada sucursal, divisas del día (subió / bajó / igual), feriados e impuestos.
 type Fx = { currency: string; rate: number | null; prev: number | null; day: string | null; source: string | null; series: number[] };
@@ -64,7 +65,7 @@ export default function IndicatorsPage() {
     try { setFx(await rpc<Fx[]>('fx_board', { p_currencies: [local, ...watch] })); } catch { setFx([]); }
     try { setHolidays(await rpc<Holiday[]>('holidays_next', { p_country: country, p_limit: 5 })); } catch { setHolidays([]); }
   }, [country, local, watch]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const myCountries = [...new Set(companies.map((c) => c.country_code))];
   const countryBranches = branches.filter((b) => companies.find((c) => c.id === b.company_id)?.country_code === country);

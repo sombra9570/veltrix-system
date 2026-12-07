@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type Req = { id: string; org_id: string; org: string; extra: number; contracted: number; created_at: string };
 
@@ -17,7 +18,7 @@ export function StreetRequests() {
   const load = useCallback(async () => {
     try { setRows(await rpc<Req[]>('admin_street_requests') ?? []); } catch { setRows(null); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const decide = async (r: Req, approve: boolean) => {
     setBusy(true); setMsg('');

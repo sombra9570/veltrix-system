@@ -26,6 +26,7 @@ import { cartaView, HeadingTitle, SectionTabs } from '../../../tienda/headings';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError, PHOTO_ERRORS, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 const BUCKET = 'store-images';
 
 /** Errores de la tienda virtual (además de fotos y comunes) */
@@ -79,7 +80,7 @@ export default function StoreAdminPage() {
       setForm(d.store);
     } catch { /* sin conexión */ }
   }, [companyId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const fmt = (n: number) => money(Number(n), data?.currency ?? 'USD', lang);
   const link = form ? `${origin}/tienda/${form.slug}` : '';

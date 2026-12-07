@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Skel } from '../../_nucleo/interfaz/fit';
@@ -8,6 +8,7 @@ import { useT } from '../../../i18n';
 import { usePlanMoney } from '../../../plan-money';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number; pending_extra: number | null };
 
@@ -24,7 +25,7 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
   const load = useCallback(async () => {
     try { const r = await rpc<State | null>('my_street_state', { p_org: orgId }); setS(r); onPrice?.(r ? Number(r.price_bs) : null); } catch { setS(null); onPrice?.(null); }
   }, [orgId, onPrice]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   if (s === undefined) return <Skel className="h-72 rounded-2xl" />;
   if (!s) return null;

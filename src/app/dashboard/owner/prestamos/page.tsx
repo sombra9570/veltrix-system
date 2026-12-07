@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -16,6 +16,7 @@ import { IconClose } from '../../../icons';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 // Préstamos en calle: reglas que fija el administrador, aprobaciones pendientes y préstamos de las rutas.
 type Policy = Record<string, number>;
@@ -66,7 +67,7 @@ export default function LoansPage() {
   const load = useCallback(async () => {
     try { await loadLoans(); await loadFunds(); } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
   }, [loadLoans, loadFunds, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const val = (k: string) => edit[k] ?? String(policy?.[k] ?? '');
   const savePolicy = async () => {

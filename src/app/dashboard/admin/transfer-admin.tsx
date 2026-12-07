@@ -1,8 +1,9 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { supabase, rpc } from '../../../lib/supabase';
 import { compressImage } from '../_nucleo/datos/image';
 import { grossUp } from '../../../lib/tax';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Other = { id: string; name: string; enabled: boolean; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -34,7 +35,7 @@ export function TransferAdmin() {
       setUsd(Object.fromEntries(p.map((x) => [x.id, String(Math.round((x.currency === 'BOB' ? grossUp(Number(x.plan_usd ?? 0), 'BO') : Number(x.plan_usd ?? 0)) * x.months * 100) / 100)])));
     } catch (e) { setMsg(e instanceof Error ? e.message : 'No se pudo cargar'); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const saveInfo = async (qrFile?: File) => {
     setBusy(true); setMsg('');

@@ -10,6 +10,7 @@ import { useOwner } from '../owner-context';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Branch = { id: string; name: string; company: string; currency: string };
 type Route = { id: string; name: string; collector_id: string | null; collector: string | null; active: boolean; customers: number };
@@ -40,7 +41,7 @@ export default function RoutesPage() {
     if (!branchId) return;
     try { setData(await rpc<Admin>('routes_admin', { p_branch: branchId })); } catch { /* sin conexión */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const currency = branches.find((b) => b.id === branchId)?.currency ?? 'USD';
 

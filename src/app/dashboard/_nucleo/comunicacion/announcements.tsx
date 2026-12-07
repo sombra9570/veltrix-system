@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { IconClose } from '../../../icons';
+import { useLoadOnOpen } from '../datos/sync';
 
 type Notice = { id: string; title: string; body: string };
 
@@ -9,7 +10,7 @@ type Notice = { id: string; title: string; body: string };
 export function AnnouncementsBanner() {
   const [list, setList] = useState<Notice[]>([]);
   const load = useCallback(async () => { try { setList((await rpc<Notice[]>('my_announcements')) ?? []); } catch { /* sin avisos */ } }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   const close = async (id: string) => {
     setList((l) => l.filter((x) => x.id !== id));
     try { await rpc('announcement_dismiss', { p_id: id }); } catch { /* se vuelve a mostrar la próxima vez */ }

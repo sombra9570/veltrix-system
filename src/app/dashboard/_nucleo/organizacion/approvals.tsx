@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../interfaz/shell';
 import { ui } from '../../../site-header';
@@ -8,6 +8,7 @@ import { money } from '../datos/format';
 import { useLive } from '../datos/live';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { useLoadOnOpen } from '../datos/sync';
 
 type Req = { id: string; kind: string; amount: number | null; reason: string; at: string; by: string | null; branch: string; currency: string | null; notes: string | null };
 
@@ -21,7 +22,7 @@ export function ApprovalsTray() {
   const load = useCallback(() => {
     rpc<Req[]>('approvals_list').then((r) => setRows(r ?? [])).catch(() => setRows([]));
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useLive('approvals', load);
 
   const decide = async (r: Req, approve: boolean) => {

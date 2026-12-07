@@ -13,6 +13,7 @@ import { suggestedRoles } from '../../../business-catalog';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery'] as const;
 // Roles que solo tienen sentido si el módulo de su rubro está activo
@@ -117,7 +118,7 @@ export default function TeamPage() {
     setReady(true);
   }, [orgId]);
 
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   // El cargo por defecto ('cashier') puede no existir en este rubro: el selector mostraba otro pero se enviaba el oculto
   useEffect(() => { if (roles.length > 0 && !form.role.startsWith('custom:') && !(roles as readonly string[]).includes(form.role)) setForm((f) => ({ ...f, role: roles[0] })); }, [roles, form.role]);
 

@@ -8,6 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { compressImage } from '../../_nucleo/datos/image';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { PhotoPicker, photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 export type Evidence = { condition: string; note: string; photo: File | null };
 export const emptyEvidence = (): Evidence => ({ condition: 'ok', note: '', photo: null });
@@ -151,7 +152,7 @@ export function EvidenceLog({ branchId }: { branchId: string }) {
       }
     } catch { setRows([]); }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   if (!rows) return <Card><p className={`text-sm ${ui.muted}`}>…</p></Card>;
   return (

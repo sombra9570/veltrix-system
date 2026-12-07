@@ -1,10 +1,10 @@
 'use client';
 import { publicUrl } from '../../../copy';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
-import { useSync } from '../../_nucleo/datos/sync';
+import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useT } from '../../../i18n';
 import { money } from '../../_nucleo/datos/format';
 import { QrImage, downloadQr } from '../../_nucleo/interfaz/qr-image';
@@ -28,7 +28,7 @@ export function QrRequests({ branchId, currency, onChanged, flash }: {
     if (!branchId) return;
     try { setList(await rpc<Req[]>('table_requests_list', { p_branch: branchId }) ?? []); } catch { /* sin conexión */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('tables', load);
 
@@ -96,7 +96,7 @@ export function TableQrCard({ branchId, flash }: { branchId: string; flash: (ok:
   const load = useCallback(async () => {
     try { setTables(await rpc<QrTable[]>('table_qr_info', { p_branch: branchId, p_regenerate: null }) ?? []); } catch { /* */ }
   }, [branchId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const renew = async (id: string) => {
     if (!window.confirm(t('tq.qrRenewConfirm'))) return;

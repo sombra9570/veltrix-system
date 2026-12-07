@@ -6,6 +6,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 // Platos disponibles (restaurante): por día o por horario de atención (desayuno, almuerzo, cena).
 // Todas las ventas descuentan del mismo cupo; al llegar a 0 el plato sale agotado.
@@ -29,7 +30,7 @@ export function usePortions(companyId: string, enabled: boolean) {
     if (!companyId || !enabled) return;
     try { setData(await rpc<PortionsData>('portions_admin', { p_company: companyId })); } catch { setData(null); }
   }, [companyId, enabled]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   return { data, reload: load };
 }
 

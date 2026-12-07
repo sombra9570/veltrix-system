@@ -14,6 +14,7 @@ import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parsePercent } from '../../_nucleo/datos/format';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Data = {
   keys: string[];
@@ -88,7 +89,7 @@ export default function PermissionsPage() {
     if (!orgId) return;
     try { setD(await rpc<Data>('permissions_admin', { p_org: orgId })); } catch (e) { setErr(friendlyError((e as Error).message, t)); }
   }, [orgId, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const setRole = async (role: string, key: string, value: boolean) => {
     setBusy(true); setErr('');

@@ -8,6 +8,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
+import { useLoadOnOpen } from '../datos/sync';
 
 type Status = { allowed: boolean; reason?: string; quota?: number; used?: number; day_quota?: number; day_used?: number; resets?: string };
 type Offer = { price_usd: number | null; monthly_quota: number | null; requested: boolean };
@@ -29,7 +30,7 @@ export default function AiPage() {
   const load = useCallback(async () => {
     try { setStatus(await rpc<Status>('ai_quota_status')); } catch { setStatus({ allowed: false }); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useEffect(() => { rpc<Offer>('ai_offer').then(setOffer).catch(() => setOffer(null)); }, []);
   const requestAi = async () => {
     setBusy(true); setReqMsg(null);

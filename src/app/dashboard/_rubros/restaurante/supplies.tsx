@@ -10,6 +10,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 // Insumos del restaurante: lo que se usa para preparar los platos.
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
@@ -128,7 +129,7 @@ export function SuppliesScreen() {
     try { setData(await rpc<SData>('supplies_list', { p_branch: branchId })); }
     catch (e) { setMsg({ ok: false, text: supplyError((e as Error).message, t) }); }
   }, [branchId, t]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();

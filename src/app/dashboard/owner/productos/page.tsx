@@ -20,6 +20,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { BUSINESS_CATEGORIES } from '../../../business-catalog';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -92,7 +93,7 @@ export default function ProductsPage() {
     } catch { /* sin conexión */ }
   }, [companyId]);
 
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
 
   const company = companies.find((c) => c.id === companyId);

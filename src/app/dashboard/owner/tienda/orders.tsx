@@ -7,7 +7,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { useLive } from '../../_nucleo/datos/live';
-import { useSync } from '../../_nucleo/datos/sync';
+import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { friendlyError } from '../../_nucleo/datos/errores';
 
@@ -78,7 +78,7 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
     if (!companyId) return;
     try { setD(await rpc<Data>('store_orders', { p_company: companyId })); } catch { /* sin permiso o sin conexión */ }
   }, [companyId]);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('delivery', load);
 

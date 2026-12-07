@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { rpc } from '../../../lib/supabase';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type Kind = 'management' | 'tax_rule' | 'veltrix_help';
 type Status = 'draft' | 'verified' | 'retired';
@@ -51,7 +52,7 @@ export function ConocimientoPanel({ access = { edit: true, verify: true } }: { a
   const file = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => { try { setList((await rpc<Row[]>('admin_list_ai_knowledge')) ?? []); } catch (e) { setMsg(e instanceof Error ? e.message : 'Error'); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
   useEffect(() => { rpc<Gap[]>('admin_list_ai_knowledge_gaps').then((g) => setGaps(g ?? [])).catch(() => setGaps([])); }, []);
 
   const needsSource = f.kind !== 'veltrix_help';

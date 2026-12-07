@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
+import { useLoadOnOpen } from '../_nucleo/datos/sync';
 
 type Notice = { id: string; title: string; body: string; org_id: string | null; org_name: string | null; created_at: string; expires_at: string; active: boolean; reads: number };
 
@@ -11,7 +12,7 @@ export function AvisosPanel({ orgs }: { orgs: { org_id: string; name: string }[]
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const load = useCallback(async () => { try { setList((await rpc<Notice[]>('admin_announcements')) ?? []); } catch (e) { setMsg(e instanceof Error ? e.message : 'Error'); } }, []);
-  useEffect(() => { load(); }, [load]);
+  useLoadOnOpen(load);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
