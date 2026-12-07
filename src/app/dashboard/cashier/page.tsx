@@ -128,7 +128,8 @@ export default function CashierPage() {
   // Con una sola sucursal no se nombra
   const manyBranches = new Set(home.registers.map((r) => r.branch)).size > 1;
   const wide = !mods || mods.length === 0;
-  const lending = !!mods && (mods.includes('field_collection') || mods.includes('finance'));
+  // Cuotas solo con ventas a crédito encendidas o con préstamos (cobranza en calle); 'finanzas' sola no tiene cuotas
+  const lending = !!mods && mods.includes('field_collection');
   const showDebts = (credit === true || lending) && (wide || lending || hasDebts);
   const showSettle = wide || mods.includes('field_collection') || settlements.length > 0;
   const tabsShown = TABS.filter((x) => (x.id !== 'debts' || showDebts) && (x.id !== 'settlements' || showSettle));
