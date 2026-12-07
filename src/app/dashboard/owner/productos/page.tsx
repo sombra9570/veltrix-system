@@ -17,6 +17,7 @@ import { CategoryBar, type Cat } from './categories';
 import { RecipeEditor } from './recipe-editor';
 import { useOrgServices } from '../../org-services';
 import { useNotice } from '../../notice';
+import { BUSINESS_CATEGORIES } from '../../../business-catalog';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -50,6 +51,8 @@ export default function ProductsPage() {
   // Receta del plato (insumos que descuenta al venderse)
   const [recipeOf, setRecipeOf] = useState<Product | null>(null);
   const apparel = categories.includes('clothing');
+  // "Servicio" solo en rubros de servicios (que además venden productos); un rubro de productos vende productos
+  const offersServices = categories.length === 0 || categories.some((c) => BUSINESS_CATEGORIES.find((b) => b.id === c)?.kind === 'services');
   const [modelOpen, setModelOpen] = useState(false);
   const [modelAdd, setModelAdd] = useState<{ name: string; price: number; category: string } | null>(null);
   const [modelEdit, setModelEdit] = useState<{ model: string; name: string; price: string; category: string; photo: string | null } | null>(null);
@@ -331,15 +334,21 @@ export default function ProductsPage() {
               </div>
             </div>
 
-            {/* Tipo: una fila de opciones chicas */}
+            {/* Tipo: una fila de opciones chicas (si solo hay una, no se muestra) */}
+            {(() => {
+              const types = (food ? (suppliesApart ? ['good', 'combo', 'service'] : ['good', 'combo', 'ingredient', 'service']) : ['good', 'service'] as const)
+                .filter((ty) => ty !== 'service' || offersServices || form.type === 'service') as Form['type'][];
+              return types.length > 1 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('prod.type')}>
-              {(food ? (suppliesApart ? (['good', 'combo', 'service'] as const) : (['good', 'combo', 'ingredient', 'service'] as const)) : (['good', 'service'] as const)).map((ty) => (
+              {types.map((ty) => (
                 <button key={ty} type="button" aria-pressed={form.type === ty} onClick={() => setForm({ ...form, type: ty, unit: ty === 'ingredient' && form.unit === 'unid' ? 'kg' : form.unit })}
                   className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${form.type === ty ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
                   {ty === 'good' ? `📦 ${t('prod.good')}` : ty === 'service' ? `🛠️ ${t('prod.service')}` : ty === 'combo' ? `🍔 ${t('rec.combo')}` : `🧂 ${t('rec.ingredientType')}`}
                 </button>
               ))}
             </div>
+              );
+            })()}
             {form.type === 'ingredient' && <p className={`-mt-1 text-xs ${ui.muted}`}>{t('rec.ingredientHint')}</p>}
             {form.type === 'combo' && <p className={`-mt-1 text-xs ${ui.muted}`}>{t('rec.comboHint')}</p>}
 
