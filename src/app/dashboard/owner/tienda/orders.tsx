@@ -80,7 +80,7 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
   }, [companyId]);
   useLoadOnOpen(load);
   useSync(load, 0);
-  useLive('delivery', load);
+  useLive('delivery', load, true, true);
 
   const run = async (id: string, fn: () => Promise<unknown>, ok?: string) => {
     setBusy(id);

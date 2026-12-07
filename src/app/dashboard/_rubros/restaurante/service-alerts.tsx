@@ -175,7 +175,7 @@ export function ServiceAlerts() {
     const id = setInterval(() => { void poll(); }, 15_000);
     return () => clearInterval(id);
   }, [on, poll]);
-  useLive('tables', () => { void poll(); }, on);
+  useLive('tables', () => { void poll(); }, on, true);
 
   // Los avisos comunes se van solos; "listo", "para llevar" y "demorado" quedan hasta cerrarlos
   useEffect(() => {

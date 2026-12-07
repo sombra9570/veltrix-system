@@ -77,11 +77,6 @@ export function KitchenScreen() {
   }, [load]);
   useSync(load, 0);
   useLive('tables', load, true, true);
-  // Red de seguridad: si la conexión en vivo se duerme (celular o tablet de cocina), igual se pide cada 6 s con la pantalla visible
-  useEffect(() => {
-    const id = setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) void load(); }, 6000);
-    return () => clearInterval(id);
-  }, [load]);
   // Los minutos de espera avanzan solos
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
 

@@ -37,7 +37,7 @@ function useStoreOrdersAlert() {
     } catch { /* sin conexión */ }
   }, [t]);
   useEffect(() => { void load(); }, [load]);
-  useLive('delivery', load);
+  useLive('delivery', load, true, true);
   return a;
 }
 

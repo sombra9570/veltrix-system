@@ -66,7 +66,7 @@ export function StoreView({ slug }: { slug: string }) {
     };
     tick();
     const ch = supabase.channel(`req:${dReq}`).on('broadcast', { event: 'ping' }, () => { if (document.visibilityState === 'visible') tick(); }).subscribe();
-    const id = setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 90_000);
+    const id = setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 15_000);
     return () => { stop = true; clearInterval(id); void supabase.removeChannel(ch); };
   }, [dReq, DREQ_KEY]);
   useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* */ } }, [cart, CART_KEY]);

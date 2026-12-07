@@ -164,7 +164,7 @@ export function PosScreen() {
     try { setReady((await rpc<{ id: string; no: number | null }[]>('ready_orders', { p_branch: branchId })) ?? []); } catch { /* sin señal */ }
   }, [branchId, kitchenOn]);
   useEffect(() => { void loadReady(); }, [loadReady]);
-  useLive('tables', loadReady);
+  useLive('tables', loadReady, true, true);
   const deliver = async (id: string) => {
     setReady((r) => r.filter((x) => x.id !== id));
     try { await rpc('serve_order', { p_order: id }); } catch { void loadReady(); }

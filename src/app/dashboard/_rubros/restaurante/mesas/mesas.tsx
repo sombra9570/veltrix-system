@@ -57,7 +57,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   }, [loadBoard]);
   // Mesas en vivo, pero solo con la pantalla visible
   useSync(() => { loadBoard(); if (order?.id) loadOrder(order.id); }, 0);
-  useLive('tables', () => { loadBoard(); if (order?.id) loadOrder(order.id); });
+  useLive('tables', () => { loadBoard(); if (order?.id) loadOrder(order.id); }, true, true);
 
   // En celular la comanda reemplaza al tablero: empieza arriba y al cerrarla se vuelve a la misma altura
   const desk = useDesk();

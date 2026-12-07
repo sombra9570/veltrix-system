@@ -31,7 +31,7 @@ export function useOrgId(): string | null {
   return org;
 }
 
-/** Escucha un tema y llama a `onPing` (junta avisos seguidos en uno solo; con `fast` casi al instante, para cocina). */
+/** Escucha un tema y llama a `onPing` (junta avisos seguidos en uno solo; con `fast` casi al instante y con respaldo cada 6 s, para pantallas críticas). */
 export function useLiveTopic(topic: string | null, onPing: () => void, enabled = true, fast = false) {
   const ref = useRef(onPing);
   ref.current = onPing;
@@ -49,7 +49,10 @@ export function useLiveTopic(topic: string | null, onPing: () => void, enabled =
     const vis = () => { if (document.visibilityState === 'visible' && dirty) fire(); };
     const ch = supabase.channel(topic).on('broadcast', { event: 'ping' }, fire).subscribe();
     document.addEventListener('visibilitychange', vis);
+    // Pantallas críticas (cocina, caja, mesas, tienda): si la conexión en vivo se duerme, igual se pide cada 6 s con la pantalla visible
+    const safety = fast ? setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) ref.current(); }, 6000) : undefined;
     return () => {
+      clearInterval(safety);
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', vis);
       void supabase.removeChannel(ch);
