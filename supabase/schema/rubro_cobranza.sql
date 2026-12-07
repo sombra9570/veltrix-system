@@ -1043,6 +1043,7 @@ CREATE FUNCTION public.collector_day() RETURNS jsonb
         'can_customers', coalesce((r.permissions->>'loans.customers')::boolean, has_perm('loans.customers', r.branch_id)),
         'can_no_photo', coalesce((r.permissions->>'loans.no_photo')::boolean, has_perm('loans.no_photo', r.branch_id)),
         'can_no_id_photo', coalesce((r.permissions->>'loans.no_id_photo')::boolean, has_perm('loans.no_id_photo', r.branch_id)),
+        'can_backdate', coalesce((r.permissions->>'loans.backdate')::boolean, false),
         'can_gallery', coalesce((r.permissions->>'customers.photo_gallery')::boolean, has_perm('customers.photo_gallery', r.branch_id)),
         'can_change_loc', coalesce((r.permissions->>'customers.change_location')::boolean, has_perm('customers.change_location', r.branch_id)),
         'can_interest', coalesce((r.permissions->>'loans.interest')::boolean, has_perm('loans.interest', r.branch_id)),
@@ -1509,13 +1510,14 @@ begin
   return v_id;
 end $$;
 
--- FUNCTION: create_street_loan(uuid, uuid, numeric, numeric, integer, integer, date, text)
-CREATE FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text DEFAULT NULL::text) RETURNS jsonb
+-- FUNCTION: create_street_loan(uuid, uuid, numeric, numeric, integer, integer, date, text, date)
+CREATE FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text DEFAULT NULL::text, p_loan_date date DEFAULT NULL::date) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare r collection_routes%rowtype; c customers%rowtype; pol jsonb; v_int numeric; v_total numeric; v_cur char(3);
         v_order uuid; v_reasons text[] := '{}'; v_status approval_status; v_today date;
+        v_can_back boolean; v_at timestamptz; v_tz text;
 begin
   perform assert_route_open(p_route);
   select * into r from collection_routes where id = p_route and deleted_at is null and is_active;
@@ -1533,6 +1535,12 @@ begin
 
   pol := loan_policy(r.org_id);
   v_today := branch_today(r.branch_id);
+  -- Fecha distinta a la de hoy (rutas que ya existían en cuaderno u otro sistema): solo con el permiso de la ruta
+  v_can_back := is_org_owner(r.org_id) or is_branch_manager(r.branch_id) or coalesce((r.permissions->>'loans.backdate')::boolean, false);
+  if p_loan_date is not null and p_loan_date <> v_today then
+    if not v_can_back then raise exception 'LOAN_BACKDATE_LOCKED'; end if;
+    if p_loan_date > v_today then raise exception 'Fecha del préstamo inválida'; end if;
+  end if;
   v_int := coalesce(p_interest, (pol->>'interest_default')::numeric);
   if v_int <> (pol->>'interest_default')::numeric and not has_perm('loans.interest', r.branch_id) then
     raise exception 'LOAN_INTEREST_LOCKED';
@@ -1540,7 +1548,7 @@ begin
   if p_principal is null or p_principal <= 0 then raise exception 'Monto inválido'; end if;
   if p_count is null or p_count < 1 or p_count > 120 then raise exception 'Número de cuotas inválido'; end if;
   if p_every_days is null or p_every_days < 1 or p_every_days > 92 then raise exception 'Frecuencia inválida'; end if;
-  if p_first_due is null or p_first_due < v_today then raise exception 'Fecha de primera cuota inválida'; end if;
+  if p_first_due is null or (p_first_due < v_today and not v_can_back) then raise exception 'Fecha de primera cuota inválida'; end if;
   if v_int < 0 or v_int > 500 then raise exception 'LOAN_POLICY_INVALID'; end if;
 
   if c.credit_cap is not null then
@@ -1572,30 +1580,36 @@ begin
 
   if p_principal > route_fund_balance(r.id) then v_reasons := array_append(v_reasons, 'funds'); end if;
   select base_currency into v_cur from companies where id = r.company_id;
-  insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes, route_id)
-  values (r.branch_id, c.id, auth.uid(), 'credit', v_cur, 'loan', nullif(trim(coalesce(p_notes, '')), ''), r.id)
+  select timezone into v_tz from branches where id = r.branch_id;
+  v_at := case when p_loan_date is null or p_loan_date = v_today then now() else (p_loan_date + time '12:00') at time zone v_tz end;
+  insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes, route_id, created_at)
+  values (r.branch_id, c.id, auth.uid(), 'credit', v_cur, 'loan', nullif(trim(coalesce(p_notes, '')), ''), r.id, v_at)
   returning id into v_order;
   insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
   values (r.org_id, v_order, null, 'Préstamo', 1, v_total, 0);
   perform generate_installments(v_order, p_count, p_every_days, p_first_due, false);
 
   insert into loans (order_id, org_id, branch_id, customer_id, route_id, collector_id, principal, interest_pct,
-                     installments, every_days, first_due, pending_reasons)
+                     installments, every_days, first_due, pending_reasons, created_at)
   values (v_order, r.org_id, r.branch_id, c.id, r.id, r.collector_id, round(p_principal, 2), v_int,
-          p_count, p_every_days, p_first_due, v_reasons);
+          p_count, p_every_days, p_first_due, v_reasons, v_at);
 
   perform set_config('veltrix.loan_approval',
                      case when cardinality(v_reasons) = 0 or is_branch_manager(r.branch_id) or is_org_owner(r.org_id) then 'auto_approved' else 'pending_supervisor' end, true);
   update orders set status = 'confirmed' where id = v_order;
   perform set_config('veltrix.loan_approval', '', true);
 
+  -- El movimiento de caja del desembolso queda con la misma fecha del préstamo
+  if p_loan_date is not null and p_loan_date <> v_today then
+    update cash_movements set created_at = v_at where id = (select movement_id from loans where order_id = v_order);
+  end if;
   select approval_status into v_status from orders where id = v_order;
   return jsonb_build_object('order_id', v_order, 'approval', v_status, 'reasons', to_jsonb(v_reasons),
                             'total', v_total, 'each', (select amount from installments where order_id = v_order and number = 1));
 end $$;
 
--- FUNCTION: create_street_loan_v2(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid)
-CREATE FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid) RETURNS jsonb
+-- FUNCTION: create_street_loan_v2(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid, date)
+CREATE FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date DEFAULT NULL::date) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1606,7 +1620,7 @@ begin
   perform pg_advisory_xact_lock(hashtext(p_offline_uuid::text));
   select result into prev from offline_ops where op_id = p_offline_uuid and user_id = auth.uid();
   if found then return prev; end if;
-  res := create_street_loan(p_route, p_customer, p_principal, p_interest, p_count, p_every_days, p_first_due, p_notes);
+  res := create_street_loan(p_route, p_customer, p_principal, p_interest, p_count, p_every_days, p_first_due, p_notes, p_loan_date);
   insert into offline_ops (op_id, user_id, kind, result) values (p_offline_uuid, auth.uid(), 'loan', res);
   return res;
 end $$;
@@ -1634,13 +1648,13 @@ CREATE FUNCTION public.enforce_street_limits() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare sc int; per int; used int; mgr int; main_branch uuid; allowed int;
+declare sc int; used int; mgr int; main_branch uuid; allowed int;
 begin
   if new.deleted_at is not null or not new.is_active or new.role not in ('collector','supervisor','manager') then return new; end if;
   if tg_op = 'UPDATE' and old.is_active and old.deleted_at is null and old.role = new.role then return new; end if;
   select street_collectors into sc from organizations where id = new.org_id;
   if sc is null then return new; end if;
-  select collectors_per_supervisor, manager_after_collectors into per, mgr from street_plan where id;
+  select manager_after_collectors into mgr from street_plan where id;
   if new.role = 'manager' then
     select id into main_branch from branches where org_id = new.org_id and deleted_at is null order by created_at limit 1;
     if new.branch_id is not distinct from main_branch and sc <= mgr then raise exception 'STREET_MANAGER_LOCKED:%', mgr + 1; end if;
@@ -1654,10 +1668,8 @@ begin
        and used + 1 > sc then raise exception 'STREET_COLLECTORS_LIMIT:%', sc; end if;
     return new;
   end if;
-  allowed := ceil(street_workers_in_branch(new.org_id, new.branch_id)::numeric / per)::int;
-  select count(*) into used from memberships where org_id = new.org_id and role = 'supervisor' and is_active and deleted_at is null
-     and branch_id is not distinct from new.branch_id and id <> new.id;
-  if allowed = 0 then raise exception 'STREET_SUPERVISOR_NEEDS_WORKER'; end if;
+  allowed := street_supervisors_allowed(new.org_id);
+  select count(*) into used from memberships where org_id = new.org_id and role = 'supervisor' and is_active and deleted_at is null and id <> new.id;
   if used + 1 > allowed then raise exception 'STREET_SUPERVISORS_LIMIT:%', allowed; end if;
   return new;
 end $$;
@@ -2449,20 +2461,16 @@ CREATE FUNCTION public.street_reconcile_supervisors(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b record; per int; allowed int; extra int;
+declare extra int;
 begin
   if not street_org(p_org) then return; end if;
-  select collectors_per_supervisor into per from street_plan where id;
-  for b in select id from branches where org_id = p_org and deleted_at is null loop
-    allowed := ceil(street_workers_in_branch(p_org, b.id)::numeric / per)::int;
-    select greatest(count(*) - allowed, 0) into extra from memberships
-     where org_id = p_org and branch_id = b.id and role = 'supervisor' and is_active and deleted_at is null;
-    if extra > 0 then
-      update memberships set is_active = false
-       where id in (select id from memberships where org_id = p_org and branch_id = b.id and role = 'supervisor' and is_active and deleted_at is null
-                     order by created_at desc limit extra);
-    end if;
-  end loop;
+  select greatest(count(*) - street_supervisors_allowed(p_org), 0) into extra from memberships
+   where org_id = p_org and role = 'supervisor' and is_active and deleted_at is null;
+  if extra > 0 then
+    update memberships set is_active = false
+     where id in (select id from memberships where org_id = p_org and role = 'supervisor' and is_active and deleted_at is null
+                   order by created_at desc limit extra);
+  end if;
 end $$;
 
 -- FUNCTION: street_request_collectors(uuid, integer)
@@ -2526,8 +2534,9 @@ CREATE FUNCTION public.street_supervisors_allowed(p_org uuid) RETURNS integer
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select coalesce(sum(ceil(street_workers_in_branch(p_org, b.id)::numeric / (select collectors_per_supervisor from street_plan where id)))::int, 0)
-    from branches b where b.org_id = p_org and b.deleted_at is null and b.is_active;
+  select coalesce((select greatest(1, ceil(o.street_collectors::numeric / sp.collectors_per_supervisor))::int
+                     from organizations o, street_plan sp
+                    where o.id = p_org and sp.id and o.street_collectors is not null), 0);
 $$;
 
 -- FUNCTION: street_workers_in_branch(uuid, uuid)
@@ -3637,15 +3646,15 @@ REVOKE ALL ON FUNCTION public.collector_visit(p_route uuid, p_customer uuid, p_r
 GRANT ALL ON FUNCTION public.collector_visit(p_route uuid, p_customer uuid, p_result public.visit_result, p_promise_date date, p_promise_amount numeric, p_notes text, p_lat numeric, p_lng numeric, p_offline_uuid uuid, p_visited_at timestamp with time zone) TO authenticated;
 GRANT ALL ON FUNCTION public.collector_visit(p_route uuid, p_customer uuid, p_result public.visit_result, p_promise_date date, p_promise_amount numeric, p_notes text, p_lat numeric, p_lng numeric, p_offline_uuid uuid, p_visited_at timestamp with time zone) TO service_role;
 
--- ACL: FUNCTION create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text)
-REVOKE ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO authenticated;
-GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO service_role;
+-- ACL: FUNCTION create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date)
+REVOKE ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) TO authenticated;
+GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) TO service_role;
 
--- ACL: FUNCTION create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid)
-REVOKE ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid) TO service_role;
+-- ACL: FUNCTION create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date)
+REVOKE ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date) TO authenticated;
+GRANT ALL ON FUNCTION public.create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date) TO service_role;
 
 -- ACL: FUNCTION decide_street_loan(p_order uuid, p_approve boolean, p_reason text)
 REVOKE ALL ON FUNCTION public.decide_street_loan(p_order uuid, p_approve boolean, p_reason text) FROM PUBLIC;
