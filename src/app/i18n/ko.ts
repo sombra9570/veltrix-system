@@ -3016,6 +3016,8 @@ const ko: Record<DictKey, string> = {
   "prod.hasStock": "재고가 있습니다: 먼저 0이어야 합니다",
   "perm.supplies.delete": "재고 없는 재료 삭제",
   "perm.supplies.delete.d": "재고가 0인 재료를 목록에서 제거합니다.",
+  "nav.pin": "로그인 시 이 프로필로 바로 이동",
+  "nav.unpin": "바로 이동 해제",
 };
 
 export default ko;

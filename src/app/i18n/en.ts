@@ -3016,6 +3016,8 @@ const en: Record<DictKey, string> = {
   "prod.hasStock": "It has stock: it must be at 0 first",
   "perm.supplies.delete": "Delete supplies with no stock",
   "perm.supplies.delete.d": "Remove a supply that has 0 in stock from the list.",
+  "nav.pin": "Open this profile on sign-in",
+  "nav.unpin": "Stop opening this profile on sign-in",
 };
 
 export default en;

@@ -24,11 +24,11 @@ export default function HomePage() {
   const router = useRouter();
   // En la app instalada (PWA / APK) se entra directo al panel o a ingresar, sin la portada comercial
   useEffect(() => {
-    if (loaded && isInstalledApp()) router.replace(session ? homeForRole(session.role) : '/ingresar');
+    if (loaded && isInstalledApp()) router.replace(session ? homeForRole(session.role, session.userId) : '/ingresar');
   }, [loaded, session, router]);
 
   const cta = loaded && session
-    ? <Link href={homeForRole(session.role)} className={`${ui.btnPrimary} px-7 py-3`}>{t('home.ctaPanel')}</Link>
+    ? <Link href={homeForRole(session.role, session.userId)} className={`${ui.btnPrimary} px-7 py-3`}>{t('home.ctaPanel')}</Link>
     : <Link href="/registro" className={`${ui.btnPrimary} px-7 py-3`}>{t('home.ctaTrial')}</Link>;
   const wrap = 'mx-auto w-full max-w-7xl 2xl:max-w-[1440px] px-4';
 
@@ -180,7 +180,7 @@ export default function HomePage() {
         <div className="rounded-3xl bg-blue-600 px-6 py-10 text-center text-white sm:py-12">
           <h2 className="text-2xl font-extrabold sm:text-3xl">{t('home.final.title')}</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm opacity-90 sm:text-base">{t('home.final.sub')}</p>
-          <Link href={loaded && session ? homeForRole(session.role) : '/registro'}
+          <Link href={loaded && session ? homeForRole(session.role, session.userId) : '/registro'}
             className="mt-6 inline-flex items-center justify-center rounded-xl bg-white px-7 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 transition">
             {loaded && session ? t('home.ctaPanel') : t('home.ctaTrial')}
           </Link>

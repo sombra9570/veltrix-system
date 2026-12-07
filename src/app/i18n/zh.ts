@@ -3016,6 +3016,8 @@ const zh: Record<DictKey, string> = {
   "prod.hasStock": "仍有库存：须先为 0",
   "perm.supplies.delete": "删除无库存的原料",
   "perm.supplies.delete.d": "从列表中移除库存为 0 的原料。",
+  "nav.pin": "登录后直接进入此角色",
+  "nav.unpin": "取消直接进入",
 };
 
 export default zh;

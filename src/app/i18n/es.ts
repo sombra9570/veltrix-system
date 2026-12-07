@@ -3025,6 +3025,8 @@ const es = {
   "prod.hasStock": "Tiene existencia: primero debe quedar en 0",
   "perm.supplies.delete": "Eliminar insumos sin existencia",
   "perm.supplies.delete.d": "Quitar de la lista un insumo que tiene 0 en stock.",
+  "nav.pin": "Entrar directo a este perfil",
+  "nav.unpin": "Quitar la entrada directa",
 };
 
 export default es;

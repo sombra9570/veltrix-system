@@ -3016,6 +3016,8 @@ const de: Record<DictKey, string> = {
   "prod.hasStock": "Es ist Bestand vorhanden: zuerst muss er 0 sein",
   "perm.supplies.delete": "Zutaten ohne Bestand löschen",
   "perm.supplies.delete.d": "Eine Zutat mit Bestand 0 aus der Liste entfernen.",
+  "nav.pin": "Beim Anmelden direkt dieses Profil öffnen",
+  "nav.unpin": "Direkten Einstieg entfernen",
 };
 
 export default de;

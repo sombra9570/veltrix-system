@@ -3016,6 +3016,8 @@ const ar: Record<DictKey, string> = {
   "prod.hasStock": "يوجد مخزون: يجب أن يكون 0 أولاً",
   "perm.supplies.delete": "حذف المستلزمات بلا مخزون",
   "perm.supplies.delete.d": "إزالة مستلزم مخزونه 0 من القائمة.",
+  "nav.pin": "فتح هذا الملف مباشرة عند تسجيل الدخول",
+  "nav.unpin": "إلغاء الدخول المباشر",
 };
 
 export default ar;

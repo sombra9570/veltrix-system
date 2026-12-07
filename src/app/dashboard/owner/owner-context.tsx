@@ -308,8 +308,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   // Perfiles que el administrador activó para sí ("Mis roles"): su ruta y su supervisión
   const ownRoles: NavItem[] = [];
   if (modules.includes('field_collection')) {
-    if ((session.alsoRoles ?? []).includes('collector')) ownRoles.push({ href: '/dashboard/collector', icon: '🛵', label: 'nav.route' });
-    if ((session.alsoRoles ?? []).includes('supervisor')) ownRoles.push({ href: '/dashboard/supervisor', icon: '📍', label: 'sp.title' });
+    if ((session.alsoRoles ?? []).includes('collector')) ownRoles.push({ href: '/dashboard/collector', icon: '🛵', label: 'nav.route', pinnable: true });
+    if ((session.alsoRoles ?? []).includes('supervisor')) ownRoles.push({ href: '/dashboard/supervisor', icon: '📍', label: 'sp.title', pinnable: true });
   }
 
   return (

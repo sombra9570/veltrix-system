@@ -3016,6 +3016,8 @@ const hi: Record<DictKey, string> = {
   "prod.hasStock": "स्टॉक मौजूद है: पहले 0 होना चाहिए",
   "perm.supplies.delete": "बिना स्टॉक वाली सामग्री हटाएँ",
   "perm.supplies.delete.d": "0 स्टॉक वाली सामग्री को सूची से हटाएँ।",
+  "nav.pin": "साइन-इन पर सीधे यह प्रोफ़ाइल खोलें",
+  "nav.unpin": "सीधा प्रवेश हटाएँ",
 };
 
 export default hi;

@@ -3016,6 +3016,8 @@ const it: Record<DictKey, string> = {
   "prod.hasStock": "Ha giacenza: prima deve essere a 0",
   "perm.supplies.delete": "Eliminare ingredienti senza giacenza",
   "perm.supplies.delete.d": "Togliere dall'elenco un ingrediente con stock 0.",
+  "nav.pin": "Apri direttamente questo profilo all'accesso",
+  "nav.unpin": "Rimuovi l'accesso diretto",
 };
 
 export default it;

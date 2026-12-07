@@ -12,7 +12,8 @@ import { BrandMark, RegionSelectors, ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useSync, SyncButton, NetBanner } from '../datos/sync';
 import { AnnouncementsBanner } from '../comunicacion/announcements';
-import { loadAuth } from '../../../auth-system';
+import { loadAuth, useVeltrixAuth } from '../../../auth-system';
+import { usePinnedProfile } from '../organizacion/perfil-anclado';
 import type { DictKey } from '../../../i18n/es';
 import { useLive } from '../datos/live';
 import { AiBubble } from '../ia/ia-bubble';
@@ -25,7 +26,7 @@ export const navHas = (modules: string[] | null, need?: string) =>
 
 /** Sub-ítem desplegable del menú (por ejemplo, cada ruta activa); su texto viene de los datos, no del diccionario */
 export type NavChild = { href: string; label: string };
-export type NavItem = { href: string; icon: string; label: DictKey; soon?: boolean; module?: string; ai?: boolean; supplies?: boolean; delivery?: boolean; charge?: boolean; also?: string[]; group?: DictKey; children?: NavChild[] };
+export type NavItem = { href: string; icon: string; label: DictKey; soon?: boolean; module?: string; ai?: boolean; supplies?: boolean; delivery?: boolean; charge?: boolean; also?: string[]; group?: DictKey; children?: NavChild[]; pinnable?: boolean };
 
 function ChildLink({ child, onGo }: { child: NavChild; onGo: () => void }) {
   const pathname = usePathname();
@@ -78,6 +79,8 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const { t } = useT();
+  const { session } = useVeltrixAuth();
+  const [pinned, togglePin] = usePinnedProfile(session?.userId);
   // Pantallas del menú (y de las pestañas) listas de antemano: en el celular el menú está cerrado
   // y sus enlaces no se precargan solos, por eso al tocar una se quedaba un ratito la anterior
   const router = useRouter();
@@ -160,6 +163,11 @@ export function AppShell({
               >
                 <span className="text-base">{item.icon}</span>
                 <span className="flex-1">{t(item.label)}</span>
+                {item.pinnable && (
+                  <span role="button" aria-label={t(pinned === item.href ? 'nav.unpin' : 'nav.pin')} title={t(pinned === item.href ? 'nav.unpin' : 'nav.pin')} aria-pressed={pinned === item.href}
+                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); togglePin(item.href); }}
+                    className={`grid h-6 w-6 place-items-center rounded-md text-xs hover:bg-black/10 ${pinned === item.href ? '' : 'opacity-40 hover:opacity-100'}`}>📌</span>
+                )}
                 {item.children && (
                   <span role="button" aria-label="toggle" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setClosedKids((c) => ({ ...c, [item.href]: !c[item.href] })); }}
                     className="grid h-6 w-6 place-items-center rounded-md text-xs opacity-80 hover:bg-black/10">{closedKids[item.href] ? '▸' : '▾'}</span>

@@ -29,7 +29,7 @@ export default function IngresarPage() {
 
   // Si ya tiene sesión, directo a su panel
   useEffect(() => {
-    if (loaded && session && session.role !== 'none') router.replace(homeForRole(session.role));
+    if (loaded && session && session.role !== 'none') router.replace(homeForRole(session.role, session.userId));
   }, [loaded, session, router]);
   const noAccess = loaded && session?.role === 'none';
 
@@ -40,7 +40,7 @@ export default function IngresarPage() {
     const res = await login(email, password);
     setBusy(false);
     if (res.ok && res.session) {
-      if (res.session.role !== 'none') router.push(homeForRole(res.session.role));
+      if (res.session.role !== 'none') router.push(homeForRole(res.session.role, res.session.userId));
     } else setError(res.code === 'device' ? t('login.deviceBusy') : res.code === 'net' ? t('login.needNet') : t('login.error'));
   };
 

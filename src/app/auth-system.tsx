@@ -1,4 +1,5 @@
 'use client';
+import { readPinned } from './dashboard/_nucleo/organizacion/perfil-anclado';
 import { suggestedModules } from './business-catalog';
 // =====================================================================
 //  Veltrix · Sistema de acceso conectado a Supabase
@@ -15,11 +16,12 @@ import { COUNTRIES, CountryCode, TaxRegimeId, BusinessSectorId } from './languag
 export type UserRole = 'superadmin' | 'owner' | 'cashier' | 'vendor' | 'collector' | 'supervisor' | 'manager' | 'waiter' | 'kitchen' | 'technician'
   | 'storekeeper' | 'accountant' | 'director' | 'secretary' | 'reception' | 'delivery' | 'support' | 'none'; // none: sin acceso activo (usuario desactivado o empresa sin terminar)
 
-// Panel de inicio de cada rol (un solo botón "Ingresar" para todos)
-export function homeForRole(role: UserRole): string {
+// Panel de inicio de cada rol (un solo botón "Ingresar" para todos).
+// El administrador que ancló uno de sus perfiles propios entra directo a ese panel (con su userId).
+export function homeForRole(role: UserRole, userId?: string): string {
   switch (role) {
     case 'superadmin': return '/dashboard/admin';
-    case 'owner': return '/dashboard/owner';
+    case 'owner': return readPinned(userId) ?? '/dashboard/owner';
     case 'supervisor': return '/dashboard/supervisor';
     case 'manager': return '/dashboard/supervisor';
     case 'cashier': return '/dashboard/cashier';

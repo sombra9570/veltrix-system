@@ -3016,6 +3016,8 @@ const ru: Record<DictKey, string> = {
   "prod.hasStock": "Есть остаток: сначала он должен быть 0",
   "perm.supplies.delete": "Удалять ингредиенты без остатка",
   "perm.supplies.delete.d": "Убрать из списка ингредиент с остатком 0.",
+  "nav.pin": "Открывать этот профиль при входе",
+  "nav.unpin": "Убрать прямой вход",
 };
 
 export default ru;

@@ -3016,6 +3016,8 @@ const pt: Record<DictKey, string> = {
   "prod.hasStock": "Tem estoque: primeiro deve ficar em 0",
   "perm.supplies.delete": "Excluir insumos sem estoque",
   "perm.supplies.delete.d": "Remover da lista um insumo com estoque 0.",
+  "nav.pin": "Entrar direto neste perfil",
+  "nav.unpin": "Remover a entrada direta",
 };
 
 export default pt;

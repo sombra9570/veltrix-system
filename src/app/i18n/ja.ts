@@ -3016,6 +3016,8 @@ const ja: Record<DictKey, string> = {
   "prod.hasStock": "在庫があります：先に 0 にしてください",
   "perm.supplies.delete": "在庫のない材料を削除",
   "perm.supplies.delete.d": "在庫 0 の材料を一覧から削除します。",
+  "nav.pin": "ログイン時にこのプロフィールを開く",
+  "nav.unpin": "直接開く設定を解除",
 };
 
 export default ja;
