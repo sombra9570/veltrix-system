@@ -76,9 +76,9 @@ Las carpetas que empiezan con `_` no son rutas: Next.js las ignora al armar las 
 - Las pantallas siguen `BRAND_KIT.md` y se revisan con `scripts/auditoria-fluidez.js`.
 - Los cambios en la base siguen `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - Antes de publicar: `npx tsc --noEmit` y la compilación completa (`npm run build`). Sin acceso a Google Fonts se compila con
-  `NEXT_FONT_GOOGLE_MOCKED_RESPONSES=scripts/fuentes-simuladas.js npx next build --webpack`.
+  `NEXT_FONT_GOOGLE_MOCKED_RESPONSES=$PWD/scripts/fuentes-simuladas.js npx next build --webpack`.
 
 ## Orden pendiente
 
 Esta es la primera etapa del ordenamiento. Falta:
-1. Partir las pantallas más largas (`tables.tsx`, `pos.tsx`, `cashier/page.tsx`, `collector/page.tsx`) en piezas de un solo propósito.
+1. Partir las pantallas más largas (`pos.tsx`, `cashier/page.tsx`, `collector/page.tsx`) en piezas de un solo propósito.
