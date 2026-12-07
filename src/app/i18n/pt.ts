@@ -3004,6 +3004,7 @@ const pt: Record<DictKey, string> = {
   "pos.open": "Abrir caixa",
   "pos.shiftOpened": "Caixa aberto: já pode cobrar aqui.",
   "pos.paidLast": "Cobrado {amount}",
+  "pos.chargeHere": "Cobrar aqui",
 };
 
 export default pt;

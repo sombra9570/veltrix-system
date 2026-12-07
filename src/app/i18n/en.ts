@@ -3004,6 +3004,7 @@ const en: Record<DictKey, string> = {
   "pos.open": "Open register",
   "pos.shiftOpened": "Register open: you can charge here now.",
   "pos.paidLast": "Paid {amount}",
+  "pos.chargeHere": "Charge here",
 };
 
 export default en;

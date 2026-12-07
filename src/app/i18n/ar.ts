@@ -3004,6 +3004,7 @@ const ar: Record<DictKey, string> = {
   "pos.open": "فتح الصندوق",
   "pos.shiftOpened": "تم فتح الصندوق: يمكنك التحصيل هنا الآن.",
   "pos.paidLast": "تم تحصيل {amount}",
+  "pos.chargeHere": "تحصيل هنا",
 };
 
 export default ar;

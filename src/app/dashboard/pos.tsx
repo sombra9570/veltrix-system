@@ -564,7 +564,7 @@ export function PosScreen() {
             </div>
           )}
           <button type="button" disabled={busy || cart.length === 0} onClick={() => send(true)} className={`${ui.btnPrimary} w-full !bg-emerald-600 py-3 text-base`}>
-            {busy ? t('common.wait') : `💵 ${t('pos.collectNow')}`}
+            {busy ? t('common.wait') : `💵 ${t('pos.chargeHere')} · ${fmt(total)}`}
           </button>
         </div>
       )}

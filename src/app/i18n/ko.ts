@@ -3004,6 +3004,7 @@ const ko: Record<DictKey, string> = {
   "pos.open": "계산대 열기",
   "pos.shiftOpened": "계산대가 열렸습니다. 이제 여기서 결제할 수 있습니다.",
   "pos.paidLast": "{amount} 결제 완료",
+  "pos.chargeHere": "여기서 결제",
 };
 
 export default ko;

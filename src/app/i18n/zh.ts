@@ -3004,6 +3004,7 @@ const zh: Record<DictKey, string> = {
   "pos.open": "开启收银",
   "pos.shiftOpened": "收银已开启：现在可在此收款。",
   "pos.paidLast": "已收款 {amount}",
+  "pos.chargeHere": "在此收款",
 };
 
 export default zh;

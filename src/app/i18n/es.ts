@@ -3013,6 +3013,7 @@ const es = {
   "pos.open": "Abrir caja",
   "pos.shiftOpened": "Caja abierta: ya puede cobrar aquí.",
   "pos.paidLast": "Cobrado {amount}",
+  "pos.chargeHere": "Cobrar aquí",
 };
 
 export default es;
