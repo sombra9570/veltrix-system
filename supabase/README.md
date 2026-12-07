@@ -1,10 +1,13 @@
-# Migraciones de la base de datos
+# Base de datos (Supabase)
 
-`supabase/migrations/` es el registro completo y ordenado de todo lo aplicado en Supabase (166 migraciones, generado desde
-`supabase_migrations.schema_migrations`). Es la fuente de verdad: reconstruir la base = aplicar estos archivos en orden de nombre.
+| Carpeta | Qué es |
+|---|---|
+| `schema/` | Versión **actual** de la base, separada por tema. Empieza por `schema/INDICE.md`. Se genera sola desde la base real (acción "Esquema legible"); no se edita a mano. |
+| `migrations/` | Historial de cambios, con la versión y el nombre que registró Supabase. Solo se agregan archivos. |
+| `inicio/` | Los 5 archivos que crearon la base antes de que Supabase llevara registro (`core`, `modules`, `app_bridge`, `trials_metrics`, `business_categories`). |
+| `historial/` | Copias antiguas de migraciones que ya están en `migrations/`. Se conservan solo como referencia. |
+| `tests/` | Pruebas SQL que se deshacen al terminar. |
 
-Los archivos `0001`–`0005` de la carpeta raíz (`20261112000001_core.sql` … `20261113000005_business_categories.sql`) son anteriores al
-registro de Supabase y siguen siendo necesarios como punto de partida. Los demás `.sql` de la raíz son copias antiguas de lo que ya
-está en esta carpeta; se conservan sin cambios.
+Reconstruir la base = aplicar `inicio/` y luego `migrations/` en orden de nombre.
 
-Regla: toda migración nueva se aplica en Supabase y se guarda aquí con el mismo nombre y versión que le asigne Supabase.
+Cómo se hace un cambio: `docs/CAMBIOS-BASE-DE-DATOS.md`.

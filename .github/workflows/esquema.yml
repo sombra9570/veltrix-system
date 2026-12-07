@@ -1,0 +1,56 @@
+# Esquema legible de la base de datos.
+# Lee la base real de Supabase (solo lectura) y guarda en el repositorio:
+#   - supabase/schema/      versión actual de cada tabla, función, trigger y política, separada por tema
+#   - supabase/migrations/  cada migración tal como quedó registrada en Supabase
+# Se ejecuta a mano (Actions → "Esquema legible" → Run workflow) y cada vez que se sube una migración.
+# Necesita el secreto SUPABASE_DB_URL (cadena de conexión "Session pooler" de Supabase).
+name: Esquema legible
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['supabase/migrations/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: esquema
+  cancel-in-progress: true
+
+jobs:
+  esquema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar cliente de PostgreSQL 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Leer la base (solo lectura)
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          test -n "$DB_URL" || { echo "Falta el secreto SUPABASE_DB_URL"; exit 1; }
+          export PGOPTIONS="-c default_transaction_read_only=on"
+          /usr/lib/postgresql/17/bin/pg_dump "$DB_URL" --schema-only --schema=public --no-owner > /tmp/volcado.sql
+          psql "$DB_URL" -At -c "select coalesce(json_agg(json_build_object('v', version, 'n', name, 's', statements) order by version), '[]') from supabase_migrations.schema_migrations" > /tmp/registro.json
+
+      - name: Separar por tema y exportar migraciones
+        run: |
+          python3 scripts/schema/dividir.py /tmp/volcado.sql supabase/schema
+          python3 scripts/schema/exportar_migraciones.py /tmp/registro.json supabase/migrations
+
+      - name: Guardar si hubo cambios
+        run: |
+          git add supabase/schema supabase/migrations
+          if git diff --cached --quiet; then echo "Sin cambios"; exit 0; fi
+          git config user.name "veltrix-esquema"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Esquema: actualizado desde la base de datos [skip ci]"
+          git push
