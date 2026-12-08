@@ -163,6 +163,8 @@ CREATE TABLE public.organizations (
     logo_dark_path text,
     uses_credit boolean,
     services jsonb DEFAULT '{}'::jsonb NOT NULL,
+    is_demo boolean DEFAULT false NOT NULL,
+    demo_niche text,
     CONSTRAINT organizations_addon_branches_check CHECK ((addon_branches >= 0)),
     CONSTRAINT organizations_addon_storage_units_check CHECK ((addon_storage_units >= 0)),
     CONSTRAINT organizations_addon_users_check CHECK ((addon_users >= 0)),
@@ -296,6 +298,9 @@ CREATE INDEX memberships_org_user_idx ON public.memberships USING btree (org_id,
 
 -- INDEX: organizations_billing_sub
 CREATE UNIQUE INDEX organizations_billing_sub ON public.organizations USING btree (billing_subscription_id) WHERE (billing_subscription_id IS NOT NULL);
+
+-- INDEX: organizations_demo_niche_uq
+CREATE UNIQUE INDEX organizations_demo_niche_uq ON public.organizations USING btree (demo_niche) WHERE is_demo;
 
 -- INDEX: organizations_referral_code
 CREATE UNIQUE INDEX organizations_referral_code ON public.organizations USING btree (referral_code) WHERE (referral_code IS NOT NULL);
@@ -753,7 +758,10 @@ CREATE FUNCTION public.guard_profile_update() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 begin
-  if old.org_id is not null and new.org_id is distinct from old.org_id then
+  if old.org_id is not null and new.org_id is distinct from old.org_id
+     and not (old.id = auth.uid() and is_platform_admin()
+              and exists (select 1 from organizations o where o.id = old.org_id and o.is_demo)
+              and (new.org_id is null or exists (select 1 from organizations o where o.id = new.org_id and o.is_demo))) then
     raise exception 'Un usuario no puede cambiar de organización';
   end if;
   if new.is_active is distinct from old.is_active and auth.uid() is not null
