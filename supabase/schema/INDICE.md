@@ -752,9 +752,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_announcements()`
 - function `admin_clear_pilot(uuid)`
 - function `admin_decide_payment_proof(uuid, boolean, numeric, text)`
-- function `admin_demo_create(text)`
+- function `admin_demo_create(text, text, text, text[])`
 - function `admin_demo_enter(text, text)`
 - function `admin_demo_exit()`
+- function `admin_demo_seed(uuid)`
 - function `admin_demo_state()`
 - function `admin_org_overview()`
 - function `admin_org_usage()`
