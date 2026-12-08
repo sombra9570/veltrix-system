@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { rpc } from '../../../lib/supabase';
+import { rpc, supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
 import { homeForRole, type UserRole } from '../../auth-system';
 import { BUSINESS_CATEGORIES, suggestedRoles, type BusinessCategory } from '../../business-catalog';
@@ -13,6 +13,8 @@ export function DemoPanel() {
   const [role, setRole] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const [ask, setAsk] = useState<string | null>(null);
   const enter = async (niche: string) => {
     const r = role[niche] ?? 'owner';
     setBusy(niche); setErr('');
@@ -24,12 +26,29 @@ export function DemoPanel() {
       window.location.assign(homeForRole(r as UserRole));
     } catch (e) { setErr(e instanceof Error ? e.message : 'No se pudo entrar'); setBusy(null); }
   };
+  const reset = async (niche: string) => {
+    const c = BUSINESS_CATEGORIES.find((x) => x.id === niche);
+    if (!c) return;
+    setBusy(niche); setErr(''); setOk(''); setAsk(null);
+    try {
+      const { data: s } = await supabase.auth.getSession();
+      const res = await fetch('/api/admin/demo-reset', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
+        body: JSON.stringify({ niche, label: c.label, kind: c.kind, modules: c.modules }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(d.error ?? 'No se pudo reiniciar');
+      setOk(`${c.label}: datos reiniciados`);
+    } catch (e) { setErr(e instanceof Error ? e.message : 'No se pudo reiniciar'); }
+    setBusy(null);
+  };
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-lg font-extrabold">🧪 Zona de pruebas</h2>
         <p className="text-sm text-slate-400">Negocios de demostración de la plataforma, uno por rubro. Elige el rol y entra: nada se envía a clientes reales.</p>
       </div>
+      {ok && <p className="rounded-lg bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-600">{ok}</p>}
       {err && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-500">{err}</p>}
       {GROUPS.map((g) => (
         <div key={g.kind} className="space-y-2">
@@ -49,6 +68,16 @@ export function DemoPanel() {
                       className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-500 disabled:opacity-50 cursor-pointer">
                       {busy === n.id ? '…' : 'Entrar'}
                     </button>
+                  </div>
+                  <div className="mt-2 flex justify-end">
+                    {ask === n.id ? (
+                      <span className="flex items-center gap-2 text-xs">
+                        <button type="button" onClick={() => reset(n.id)} disabled={busy !== null} className="rounded-lg bg-red-600 px-3 py-1.5 font-bold text-white cursor-pointer disabled:opacity-50">Confirmar reinicio</button>
+                        <button type="button" onClick={() => setAsk(null)} className="rounded-lg px-2 py-1.5 font-semibold text-slate-500 cursor-pointer">Cancelar</button>
+                      </span>
+                    ) : (
+                      <button type="button" onClick={() => setAsk(n.id)} disabled={busy !== null} className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:text-red-500 cursor-pointer disabled:opacity-50">Reiniciar datos</button>
+                    )}
                   </div>
                 </div>
               );
