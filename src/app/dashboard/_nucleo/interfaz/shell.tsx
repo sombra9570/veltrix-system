@@ -17,6 +17,7 @@ import { usePinnedProfile } from '../organizacion/perfil-anclado';
 import type { DictKey } from '../../../i18n/es';
 import { useLive } from '../datos/live';
 import { AiBubble } from '../ia/ia-bubble';
+import { DemoBar } from './demo-bar';
 import { IconBack, IconMenu } from '../../../icons';
 import { FitText } from './fit';
 
@@ -267,6 +268,7 @@ export function AppShell({
         <ServiceAlerts />
       </div>
       <AiBubble />
+      <DemoBar />
     </div>
     </SlotCtx.Provider>
   );

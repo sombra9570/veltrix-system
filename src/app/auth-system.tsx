@@ -75,6 +75,7 @@ export interface ActiveSession {
   role: UserRole;
   companyId: string | null;
   alsoRoles?: UserRole[]; // roles propios: funciones de otros roles que también cubre
+  demo?: { niche: string; name: string }; // el superadmin está dentro de un negocio de demostración (zona de pruebas)
 }
 
 type NewCompany = {
@@ -294,9 +295,11 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
       supabase.rpc('is_platform_staff'),
     ]);
 
+    // Zona de pruebas: el superadmin dentro de un negocio demo funciona como el rol elegido, no como superadmin
+    const demo = admin ? await rpc<{ niche: string; name: string } | null>('admin_demo_state').catch(() => null) : null;
     const roles = (myMems ?? []).map((m) => m.role as string);
-    const role: UserRole = admin ? 'superadmin'
-      : staffRes.data === true ? 'support'
+    const role: UserRole = admin && !demo ? 'superadmin'
+      : staffRes.data === true && !demo ? 'support'
       : roles.includes('owner') ? 'owner'
       : ((roles[0] ?? 'none') as UserRole);
 
@@ -385,6 +388,7 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
       role,
       companyId: role === 'superadmin' ? null : companyId,
       alsoRoles,
+      demo: demo ? { niche: demo.niche, name: demo.name } : undefined,
     };
     setSession(s);
     setLoaded(true);

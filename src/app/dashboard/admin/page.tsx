@@ -17,6 +17,7 @@ import { AvisosPanel } from './avisos-panel';
 import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
 import { ConocimientoPanel } from './conocimiento-panel';
+import { DemoPanel } from './demo-panel';
 import { IconClose } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { parseAmount } from '../_nucleo/datos/format';
@@ -39,7 +40,7 @@ type Metrics = {
 };
 
 type Filter = 'all' | Stage;
-type AdminTab = 'menu' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'tools';
+type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'tools';
 // Estructura de cada organización (solo cuántas empresas, sucursales, usuarios y módulos; nunca sus datos de negocio)
 type OrgOverview = {
   org_id: string; signup_country?: string | null; signup_city?: string | null; users: number; modules: string[]; roles: Record<string, number>;
@@ -312,6 +313,7 @@ export default function GlobalCoreAdminPage() {
     { id: 'usage', icon: '📦', label: 'Recursos', d: 'Almacenamiento y consumo por cliente' },
     { id: 'activity', icon: '🧾', label: 'Actividad', d: 'Registro de acciones realizadas en la plataforma' },
     { id: 'knowledge', icon: '🧠', label: 'Conocimiento IA', d: 'Biblioteca verificada que usa Veltrix IA' },
+    { id: 'tests', icon: '🧪', label: 'Zona de pruebas', d: 'Negocios de demostración por rubro y rol' },
     { id: 'tools', icon: '🛠️', label: 'Plataforma', d: 'Idioma, país, limpieza y mantenimiento' },
   ];
 
@@ -746,6 +748,7 @@ export default function GlobalCoreAdminPage() {
         {tab === 'usage' && <RecursosPanel />}
         {tab === 'activity' && <ActividadPanel />}
         {tab === 'knowledge' && <ConocimientoPanel />}
+        {tab === 'tests' && <DemoPanel />}
 
         {tab === 'tools' && (
           <section className="space-y-3">
