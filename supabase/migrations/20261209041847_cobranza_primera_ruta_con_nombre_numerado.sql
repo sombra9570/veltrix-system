@@ -1,4 +1,3 @@
--- La primera ruta automática se llama "Ruta 1": por número, no por el nombre de quien la tiene
 create or replace function public.street_first_route(p_org uuid)
  returns void
  language plpgsql
@@ -16,6 +15,7 @@ begin
     if v_owner is null or v_branch is null then return; end if;
     update memberships set extra_roles = array(select distinct unnest(coalesce(extra_roles, '{}') || '{collector}'::app_role[]))
      where org_id = p_org and role = 'owner' and user_id = v_owner;
+    -- Nombre por número: sigue siendo claro cuando la ruta se entrega a otro cobrador
     insert into collection_routes (branch_id, name, collector_id, is_active, created_by)
     values (v_branch, 'Ruta 1', v_owner, true, v_owner);
   exception when others then
