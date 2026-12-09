@@ -382,6 +382,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `inv_movements(uuid, uuid)`
 - function `inv_out(uuid, uuid, numeric, text, text)`
 - function `inv_overview(uuid)`
+- function `inv_perishable(text)`
 - function `inv_purchases(uuid)`
 - function `inv_receive(uuid, uuid, jsonb, text, integer)`
 - function `inv_set_min(uuid, numeric)`
@@ -861,3 +862,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `support_messages`
 - table `support_tickets`
 - type `subscription_status`
+
+## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
+
+- function `companies_inv_format()`

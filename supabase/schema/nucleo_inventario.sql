@@ -717,6 +717,14 @@ begin
   return r;
 end $$;
 
+-- FUNCTION: inv_perishable(text)
+CREATE FUNCTION public.inv_perishable(p_cat text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select p_cat in ('grocery','pharmacy','bakery','restaurant','fast_food') and 'inventory' = any(category_modules(p_cat));
+$$;
+
 -- FUNCTION: inv_purchases(uuid)
 CREATE FUNCTION public.inv_purchases(p_branch uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -774,7 +782,13 @@ begin
     insert into purchase_items (org_id, purchase_id, product_id, qty, unit_cost)
     select b.org_id, v_purchase, (x->>'product_id')::uuid, (x->>'qty')::numeric, coalesce((x->>'cost')::numeric, 0)
       from jsonb_array_elements(p_items) x;
+    -- El vencimiento de cada producto viaja a los lotes que crea la recepción
+    perform set_config('veltrix.lot_expiries',
+      coalesce((select jsonb_object_agg(x->>'product_id', x->>'expires')::text
+                  from jsonb_array_elements(p_items) x
+                 where nullif(trim(coalesce(x->>'expires', '')), '') is not null), ''), true);
     perform receive_purchase(v_purchase);
+    perform set_config('veltrix.lot_expiries', '', true);
     select total_amount into v_total from purchases where id = v_purchase;
     return v_total;
   end if;
@@ -1010,7 +1024,9 @@ begin
   if not v_use then return new; end if;
 
   if new.qty > 0 then
-    v_exp := nullif(current_setting('veltrix.lot_expiry', true), '')::date;
+    -- Vencimiento: el de la entrada manual o, en compras a proveedor, el de cada producto
+    v_exp := coalesce(nullif(current_setting('veltrix.lot_expiry', true), '')::date,
+                      nullif((nullif(current_setting('veltrix.lot_expiries', true), '')::jsonb) ->> new.product_id::text, '')::date);
     v_left := new.qty;
     if new.movement_type = 'transfer_in' then
       v_xfer := nullif(current_setting('veltrix.xfer', true), '')::jsonb;
@@ -1309,6 +1325,10 @@ GRANT ALL ON FUNCTION public.inv_out(p_branch uuid, p_product uuid, p_qty numeri
 REVOKE ALL ON FUNCTION public.inv_overview(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_overview(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_overview(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_perishable(p_cat text)
+GRANT ALL ON FUNCTION public.inv_perishable(p_cat text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_perishable(p_cat text) TO service_role;
 
 -- ACL: FUNCTION inv_purchases(p_branch uuid)
 REVOKE ALL ON FUNCTION public.inv_purchases(p_branch uuid) FROM PUBLIC;
