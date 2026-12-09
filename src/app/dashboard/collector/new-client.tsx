@@ -47,7 +47,7 @@ export function GpsButton({ value, onChange, label }: { value: Gps; onChange: (g
   return (
     <div className="space-y-1">
       <button type="button" onClick={get} disabled={busy} className={`${ui.btnGhost} w-full`}>
-        📍 {busy ? t('common.wait') : value ? t('cx.nc.gpsSet') : label}
+        {value ? '✅' : '📍'} {busy ? t('common.wait') : value ? t('cx.nc.gpsSet') : label}
       </button>
       {value && <p className={`text-xs ${ui.muted}`}>{value.lat}, {value.lng} · {t('cx.nc.gpsRetry')}</p>}
       {fail && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{fail === 'denied' ? t('cx.nc.gpsDenied') : t('cx.near.noGps')}</p>}
