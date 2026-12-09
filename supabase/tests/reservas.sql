@@ -1,5 +1,6 @@
 -- Reservas de mesa (se deshace sola). Esperado: defecto: mozo=false caja=true encargado=true | mozo reserva: PERM_DENIED |
 -- choque: RES_CONFLICT | otra hora ok: [] | tablero: Juan Pérez | lista del día: 2 | mozo cancela otra: PERM_DENIED
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); ca uuid := gen_random_uuid(); o uuid; c uuid; br uuid; t1 uuid; r1 uuid; r text := ''; j jsonb; v_day date;
 begin
@@ -28,5 +29,7 @@ begin
   r := r || ' | lista del día: ' || jsonb_array_length(reservations_list(br, v_day)->'items');
   perform pg_temp.as_user(w1);
   r := r || ' | mozo cancela otra: ' || pg_temp.try(format('select set_reservation_status(%L, %L)', (select id from table_reservations where name = 'Ana' and branch_id = br), 'cancelled'));
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

@@ -1,6 +1,7 @@
 -- Liberar mesa (se deshace sola). Esperado:
 -- mozo release=true caja release=true encargado release=true | vacía: ok libre=true | sin preparar: ok libre=true platos=0 |
 -- en cocina, mozo: PERM_DENIED sigue=draft | dueño: ok estado=cancelled anulados=1 libre=true | cobrada: libre=true
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); ca uuid := gen_random_uuid(); o uuid; c uuid; br uuid; t1 uuid;
   a uuid; o1 uuid; r text := ''; j jsonb; free_ boolean;
@@ -47,5 +48,7 @@ begin
   perform close_table(o1, 0, 0);
   select (x->>'order_id') is null into free_ from jsonb_array_elements(tables_board(br)) x where (x->>'id')::uuid = t1;
   r := r || ' | cobrada: libre=' || free_;
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

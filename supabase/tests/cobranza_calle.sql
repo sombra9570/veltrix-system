@@ -1,10 +1,11 @@
 -- ============================================================================================
 -- PRUEBAS DE COBRANZA EN CALLE (sellado del rubro)
--- Corre todo dentro de una transacción que se revierte al final: no deja datos.
--- Resultado: un mensaje "RESULTADO ok=N fallas=M" con la lista de fallas.
+-- Corre todo dentro de una transacción (begin … rollback) que se revierte al final: no deja datos.
+-- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
 -- Usa la empresa de prueba indicada abajo (debe tener administrador, gerente, supervisor con ruta
 -- asignada, cobrador con clientes y créditos con cuotas pendientes).
 -- ============================================================================================
+begin;
 do $test$
 declare
   v_org_name text := 'Credi app';
@@ -230,5 +231,7 @@ begin
   select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;
   select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok;
   select fails || coalesce(E'\nSin probar: ' || string_agg(name, '; '), '') into fails from t_res where ok is null;
-  raise exception E'RESULTADO ok=% fallas=%\n%', oks, nf, fails;
+  perform set_config('prueba.resultado', format(E'RESULTADO ok=%s fallas=%s\n%s', oks, nf, fails), true);
 end $test$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

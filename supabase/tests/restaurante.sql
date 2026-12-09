@@ -1,5 +1,6 @@
 -- Pruebas del rubro restaurante (todo se deshace al final: no deja datos).
 -- Crea un restaurante de prueba con dueño, dos mozos, cajero y cocina, y revisa mesas, cocina, permisos y caja.
+begin;
 do $test$
 declare
   ow uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); w2 uuid := gen_random_uuid();
@@ -143,5 +144,7 @@ begin
 
   select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;
   select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok;
-  raise exception E'RESULTADO ok=% fallas=%\n%', oks, nf, fails;
+  perform set_config('prueba.resultado', format(E'RESULTADO ok=%s fallas=%s\n%s', oks, nf, fails), true);
 end $test$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

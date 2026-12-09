@@ -1,6 +1,7 @@
 -- Recetas e insumos (se deshace sola). Esperado: insumo: ingredient stock=true vendible=false |
 -- admin: Pique macho costo receta=15.55 n=2 insumos en lista=2 | insumo en Vender: 0 |
 -- tras vender 2: carne=9.500 papa=19.400 | receta de sí mismo: RECIPE_INVALID
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); o uuid; c uuid; br uuid; carne uuid; papa uuid; plato uuid; r text := ''; e text; j jsonb;
 begin
@@ -27,5 +28,7 @@ begin
   r := r || ' | tras vender 2: carne=' || (select qty from stock_levels s join warehouses w on w.id = s.warehouse_id where w.branch_id = br and s.product_id = carne)
          || ' papa=' || (select qty from stock_levels s join warehouses w on w.id = s.warehouse_id where w.branch_id = br and s.product_id = papa);
   r := r || ' | receta de sí mismo: ' || pg_temp.try(format('select save_product_recipe(%L, %L::jsonb)', plato, jsonb_build_array(jsonb_build_object('ingredient_id', plato, 'qty', 1))));
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

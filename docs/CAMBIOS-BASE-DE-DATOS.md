@@ -24,7 +24,9 @@ Para saber qué hace hoy una función, se lee `supabase/schema/`, no las migraci
 4. **Los permisos nuevos** se agregan en `perm_catalog`, `role_offered_keys_base` y, si corresponde, `role_default_keys`; y en la pantalla
    de Permisos (`ROLE_KEYS`). El administrador siempre los tiene; los trabajadores solo si su rol los tiene activos.
 5. **Cada función pública** termina con `revoke all … from public, anon` y `grant execute … to authenticated` (o lo que corresponda).
-6. **Se prueba antes de publicar** con un bloque que se deshace al final (`raise exception` dentro de `do $t$ … $t$`), como en `supabase/tests/`.
+6. **Se prueba antes de publicar** dentro de `begin; … rollback;`, como en `supabase/tests/`: el bloque `do` guarda su resultado con
+   `set_config('prueba.resultado', …, true)`, se muestra con `select current_setting('prueba.resultado')` y el `rollback` deshace todo.
+   El resultado no se lanza como error, para que los registros de Supabase no muestren fallas que no lo son.
 7. Se aplica en Supabase y el archivo se guarda en `supabase/migrations/` con **la misma versión y nombre** que registró Supabase.
    La acción "Esquema legible" vuelve a escribir esos archivos desde el registro y actualiza `supabase/schema/`.
 

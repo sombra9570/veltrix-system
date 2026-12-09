@@ -2,6 +2,7 @@
 -- estación rara: Estación inválida | combo: combo vendible=true en catálogo=1 | números: 1,2 | mesa sin número: null |
 -- cocina: #1 Jugo natural (bar); #1 Hamburguesa (cocina); #2 Combo 1 (cocina); Mesa 1 Hamburguesa (cocina) | solo bar: 1 |
 -- mesa cerrada, cocina avanza: [] | listos: [{... "no": 1 ...}] | tras entregar: []
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); ki uuid := gen_random_uuid(); o uuid; c uuid; br uuid; burger uuid; jugo uuid; combo uuid; s1 uuid; s2 uuid; r text := ''; it uuid; t1 uuid; o3 uuid;
 begin
@@ -41,5 +42,7 @@ begin
   r := r || ' | listos: ' || ready_orders(br)::text;
   perform serve_order(s1);
   r := r || ' | tras entregar: ' || ready_orders(br)::text;
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

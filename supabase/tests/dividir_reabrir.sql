@@ -3,6 +3,7 @@
 -- separada: confirmed dine_in mesa=true total=55.00 quedan=2 | mozo con descuento: PERM_DENIED | resto -10%: 63.00 |
 -- mozo reabre: PERM_DENIED | mesa ocupada: TABLE_BUSY | dueño reabre: vieja=cancelled nueva=draft precios=10.00,50.00 |
 -- caja: saldo separada=35.00 | con cobro parcial: REOPEN_PAID
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); ca uuid := gen_random_uuid(); o uuid; c uuid; br uuid; t1 uuid;
   a uuid; b uuid; o1 uuid; s1 uuid; o2 uuid; e text; r text := ''; j jsonb; ids uuid[]; reg uuid; sh uuid;
@@ -54,5 +55,7 @@ begin
   r := r || ' | caja: saldo separada=' || (select balance from get_cashier_queue() where order_id = s1);
   perform pg_temp.as_user(ow);
   r := r || ' | con cobro parcial: ' || pg_temp.try(format('select reopen_table_order(%L)', s1));
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;

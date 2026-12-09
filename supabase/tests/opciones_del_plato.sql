@@ -1,6 +1,7 @@
 -- Opciones del plato (se deshace sola). Esperado: "R: grupos=2 catálogo mods=2 | sin término: OPTIONS_REQUIRED:Bife |
 -- con opciones: [] Bife · Jugoso, Queso, Huevo a 68.00 mods=3 | ... | dos términos: OPTIONS_INVALID:Bife |
 -- venta mostrador -10%: [] 58.50 ... | editar quitando una: [] opciones=2 | mozo crea grupo: PERM_DENIED"
+begin;
 do $t$
 declare ow uuid := gen_random_uuid(); w1 uuid := gen_random_uuid(); o uuid; c uuid; br uuid; t1 uuid; plato uuid; g1 uuid; g2 uuid; j jsonb;
   o1 uuid; e text; r text := ''; jug uuid; apunto uuid; queso uuid; huevo uuid; oi record;
@@ -46,5 +47,7 @@ begin
   perform pg_temp.as_user(w1);
   e := pg_temp.try(format('select save_modifier_group(%L, null, %L, 0, 1, %L::jsonb, null)', c, 'X', '[{"name":"a"}]'));
   r := r || ' | mozo crea grupo: ' || e;
-  raise exception 'R: %', r;
+  perform set_config('prueba.resultado', 'R: ' || r, true);
 end $t$;
+select current_setting('prueba.resultado') as resultado;
+rollback;
