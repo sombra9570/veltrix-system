@@ -12,7 +12,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
     # ---------------- Rubros (extensiones) ----------------
     ("rubro_restaurante", "Rubro restaurante: mesas, cocina, comanda, reservas, pantalla de pedidos", [
         r"dining_.*", r"table_.*", r"tables_board", r"(open|close|release|save|transfer)_table.*", r"merge_tables",
-        r"add_table_items", r"remove_table_item", r"reopen_table_order", r"get_open_tables", r"serve_order",
+        r"add_table_items", r"remove_table_item", r"reopen_table_order", r"serve_order",
         r"fire_course", r"get_kitchen_queue", r"kitchen_.*", r"set_kitchen.*", r"set_item_ready_at",
         r"log_order_item_event", r"order_item_events", r"order_item_history", r"ready_orders", r"ready_screen_info",
         r"public_ready_screen", r"public_table_.*", r"can_serve_tables", r"can_charge_tables", r"my_can_charge_tables",
@@ -33,12 +33,12 @@ TEMAS: list[tuple[str, str, list[str]]] = [
     ("rubro_cobranza", "Rubro cobranza en calle y préstamos: rutas, cobradores, supervisores", [
         r"settlement_status", r"visit_result", r"v_commissions", r"v_my_route_today", r"collection_routes", r"route_.*", r"routes_admin", r"collector_.*", r"sup_.*", r"_sup_.*", r"supervisor_.*",
         r"street_.*", r"loans?", r"loan_.*", r"loans_admin", r"create_street_loan.*", r"cancel_street_loan",
-        r"decide_street_loan", r"reschedule_loan", r"liquidate_route", r"liquidated", r"liquidations_admin",
+        r"decide_street_loan", r"reschedule_loan", r"liquidate_route", r"liquidated",
         r"close_route", r"assert_route_open", r"_route_actor", r"visits", r"auto_route_day_cuts", r"owner_routes",
         r"owner_supervisors", r"owner_collector_ratings", r"customer_sup_ratings", r"save_route", r"mark_street_org",
         r"enforce_street_limits", r"public_street_plan", r"admin_save_street_plan", r"admin_street_requests",
         r"validate_route_staff", r"trg_notice_.*", r"trg_street_reconcile", r"transfer_worker_post",
-        r"commission_rules", r"get_pending_settlements", r"receive_settlement", r"audit_settlement",
+        r"commission_rules", r"get_pending_settlements", r"receive_settlement",
         r"manager_street_default", r"set_customer_route", r"my_street_state", r"set_loan_policy",
     ]),
     ("delivery", "Delivery y mensajería", [
@@ -84,7 +84,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"approval_status", r"asset_kind", r"financial_account_type", r"v_profit_and_loss", r"expenses?", r"expense_.*", r"financial_accounts", r"fin_.*", r"fx_.*", r"fx_rates", r"exchange_rates",
         r"money_txt", r"reports?", r"report_.*", r"reports_.*", r"owner_overview", r"business_growth",
         r"branch_today", r"approvals_.*", r"approval_requests", r"decide_approval", r"assets", r"attendance",
-        r"clock_in", r"clock_out", r"informes?", r"installment_totals",
+        r"informes?", r"installment_totals",
     ]),
     ("nucleo_permisos_roles", "Núcleo: roles, permisos y personal", [
         r"app_role", r"perm_.*", r"role_.*", r"rubro_roles", r"custom_roles?", r"custom_role_.*", r"custom_roles_list", r"set_role_.*",
@@ -119,7 +119,7 @@ TEMAS: list[tuple[str, str, list[str]]] = [
         r"subscription_status", r"plans", r"admin_.*", r"platform_.*", r"addons?", r"addon_.*", r"plan_.*", r"billing_.*", r"my_billing",
         r"my_addons", r"set_my_addons", r"public_plans", r"public_addons", r"subscription_events",
         r"on_subscription_paid", r"process_subscriptions", r"payment_proofs", r"submit_payment_proof",
-        r"my_payment_proofs", r"enforce_plan_limits", r"limits_admin", r"my_plan_usage", r"set_trial_plan",
+        r"my_payment_proofs", r"enforce_plan_limits", r"limits_admin", r"set_trial_plan",
         r"referral.*", r"apply_referral", r"ensure_referral_code", r"reward_referrer", r"my_referrals",
         r"clear_referred_by", r"support_.*", r"ev_.*", r"purge_.*", r"auto_purge_.*", r"holidays_.*",
         r"public_holidays", r"is_platform_.*", r"org_storage_mb", r"storage_has_room", r"public_submit_lead",

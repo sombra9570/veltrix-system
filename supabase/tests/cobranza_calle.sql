@@ -203,8 +203,8 @@ begin
   end loop;
   insert into t_res values ('ruta de más: rechazada por cupo', pg_temp.try(format('insert into collection_routes (branch_id, name, collector_id) values (%L, ''Sobra'', %L)', b, col)) like '%STREET_COLLECTORS_LIMIT%', null);
   insert into t_res values ('un cobrador puede tener varias rutas', (select count(*) from collection_routes where collector_id = col and deleted_at is null and is_active) >= 2 or n = 0, null);
-  insert into t_res values ('supervisores: 1 por cada 3 cobradores',
-    street_supervisors_allowed(o) = (select coalesce(sum(ceil(street_workers_in_branch(o, b0.id)::numeric / 3))::int, 0) from branches b0 where b0.org_id = o and b0.deleted_at is null and b0.is_active), null);
+  insert into t_res values ('supervisores: 1 por cada N cobradores contratados (mínimo 1)',
+    street_supervisors_allowed(o) = (select greatest(1, ceil(sc::numeric / sp.collectors_per_supervisor))::int from street_plan sp where sp.id), null);
   insert into t_res values ('un solo gerente por sucursal', pg_temp.try(format('update memberships set role = ''manager'' where id = %L', colm)) like '%STREET_MANAGER%', null);
 
   -- ============ 8. Avisos al cobrador ============
