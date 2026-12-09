@@ -13,11 +13,11 @@ type PaddleJs = {
 
 export default function PayPage() {
   const { t } = useT();
-  const [state, setState] = useState<'loading' | 'open' | 'error'>('loading');
+  const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
+  const [state, setState] = useState<'loading' | 'open' | 'error'>(token ? 'loading' : 'error'); // sin clave de la pasarela no se puede pagar
 
   useEffect(() => {
-    const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
-    if (!token) { setState('error'); return; }
+    if (!token) return;
     const s = document.createElement('script');
     s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
     s.async = true;
@@ -37,7 +37,7 @@ export default function PayPage() {
     s.onerror = () => setState('error');
     document.body.appendChild(s);
     return () => { s.remove(); };
-  }, []);
+  }, [token]);
 
   return (
     <main className="flex min-h-dvh flex-col">

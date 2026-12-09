@@ -1,5 +1,6 @@
 'use client';
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useSyncExternalStore } from 'react';
+import { leerAlmacen, useDelNavegador, useLoadOnOpen } from '../lib/hooks';
 
 export type LangCode = 'es' | 'en' | 'it' | 'pt' | 'fr' | 'de' | 'zh' | 'ja' | 'ru' | 'ar' | 'ko' | 'hi';
 export type CountryCode =
@@ -780,19 +781,51 @@ const LanguageContext = createContext<LangContextType>({
   localTime: '--:--:--',
 });
 
+const DEFAULT_COUNTRY = COUNTRIES.find((c) => c.code === 'BO') ?? COUNTRIES[0];
+const isLang = (x: string | null): x is LangCode => !!x && LANGUAGES.some((l) => l.code === x);
+const countryOf = (code: string | null) => COUNTRIES.find((c) => c.code === code);
+/** Idioma del país detectado (si la persona no eligió uno) */
+const langOfCountry = (c: CountryConfig): LangCode => { const base = (c.locale ?? 'en').split('-')[0]; return isLang(base) ? base : 'en'; };
+/** País de la zona horaria del dispositivo (respaldo si no se puede saber por la conexión) */
+const countryByDeviceTz = () => { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; return COUNTRIES.find((x) => x.timezones.some((t) => t.tz === tz))?.code ?? null; };
+const save = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<LangCode>('es');
-  const [countryCode, setCountryCode] = useState<CountryCode>('BO');
-  const [customTz, setCustomTz] = useState<string>(COUNTRIES[0].timezones[0].tz);
-  const [liveRates, setLiveRates] = useState<Record<string, number>>({});
-  const [lastRateSync, setLastRateSync] = useState<string>('Base');
-  const [customRate, setCustomRateState] = useState<number | null>(null);
-  const [currencyMode, setCurrencyModeState] = useState<CurrencyMode>('dual');
-  const [taxRegime, setTaxRegimeState] = useState<TaxRegimeId>('general');
-  const [businessSector, setBusinessSectorState] = useState<BusinessSectorId>('standard');
+  // Lo que la persona elige se guarda en este navegador y se lee de ahí (en el servidor y al hidratar: valores por defecto).
+  // Cada cambio escribe lo guardado y sube `version` para volver a leerlo.
+  const [, setVersion] = useState(0);
+  const reread = useCallback(() => setVersion((v) => v + 1), []);
+  const savedLang = useDelNavegador(() => leerAlmacen('veltrix_lang'), null);
+  const savedCountry = useDelNavegador(() => leerAlmacen('veltrix_country'), null);
+  const savedTz = useDelNavegador(() => leerAlmacen('veltrix_tz'), null);
+  const savedMode = useDelNavegador(() => leerAlmacen('veltrix_curr_mode'), null);
+  const savedRegime = useDelNavegador(() => leerAlmacen('veltrix_tax_regime'), null);
+  const savedSector = useDelNavegador(() => leerAlmacen('veltrix_sector'), null);
+  const savedRates = useDelNavegador(() => leerAlmacen('veltrix_fx_rates'), null);
+  const savedRatesAt = useDelNavegador(() => Number(leerAlmacen('veltrix_fx_timestamp') || '0'), 0);
+  const geoSaved = useDelNavegador(() => leerAlmacen('veltrix_geo', 'session'), null);
+  const deviceTz = useDelNavegador(() => Intl.DateTimeFormat().resolvedOptions().timeZone, '');
+  const [geoFound, setGeoFound] = useState<string | null>(null); // país detectado en esta visita
+
+  // País: el elegido; si no, el detectado por la conexión (o la zona horaria del dispositivo)
+  const chosen = countryOf(savedCountry);
+  const detected = chosen ? undefined : countryOf(geoSaved ?? geoFound);
+  const rawCountry = chosen ?? detected ?? DEFAULT_COUNTRY;
+  // Idioma: el elegido; sin elección, el del país detectado
+  const lang: LangCode = isLang(savedLang) ? savedLang : detected ? langOfCountry(detected) : 'es';
+  // Zona horaria: la elegida para ese país; si no, la del dispositivo si es de ese país; si no, la principal del país
+  const customTz = savedTz && rawCountry.timezones.some((t) => t.tz === savedTz) ? savedTz
+    : detected && rawCountry.timezones.some((t) => t.tz === deviceTz) ? deviceTz
+    : rawCountry.timezones[0].tz;
+  const savedRate = useDelNavegador(() => leerAlmacen(`veltrix_rate_${rawCountry.code}`), null);
+  const customRate = savedRate && !isNaN(parseFloat(savedRate)) ? parseFloat(savedRate) : null;
+  const currencyMode: CurrencyMode = savedMode === 'local' || savedMode === 'dual' || savedMode === 'anchor' ? savedMode : 'dual';
+  const taxRegime: TaxRegimeId = savedRegime === 'general' || savedRegime === 'simplified' || savedRegime === 'exempt' ? savedRegime : 'general';
+  const businessSector: BusinessSectorId = savedSector === 'standard' || savedSector === 'essential' || savedSector === 'special' ? savedSector : 'standard';
+  const liveRates = useMemo<Record<string, number>>(() => { try { return savedRates ? JSON.parse(savedRates) : {}; } catch { return {}; } }, [savedRates]);
+  const lastRateSync = savedRates && savedRatesAt > 0 ? new Date(savedRatesAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Base';
   const localTime = ''; // el reloj vive solo en la pantalla que lo muestra (useDeviceClock)
 
-  const rawCountry = COUNTRIES.find((c) => c.code === countryCode) || COUNTRIES[0];
   const officialRate = liveRates[rawCountry.currency] || rawCountry.rate;
   const activeRate = customRate !== null && customRate > 0 ? customRate : officialRate;
 
@@ -838,158 +871,57 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         } catch {
           // sin conexión al BCB: se queda la tasa internacional
         }
-        const nowTs = Date.now();
-        setLiveRates(roundedRates);
-        localStorage.setItem('veltrix_fx_rates', JSON.stringify(roundedRates));
-        localStorage.setItem('veltrix_fx_timestamp', String(nowTs));
-        setLastRateSync(
-          new Date(nowTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        );
+        save('veltrix_fx_rates', JSON.stringify(roundedRates));
+        save('veltrix_fx_timestamp', String(Date.now()));
+        reread();
       }
     } catch {
       // Si no hay internet, usa las tasas oficiales guardadas o de respaldo sin romper la app
     }
-  }, []);
+  }, [reread]);
 
-  useEffect(() => {
-    const savedLang = localStorage.getItem('veltrix_lang') as LangCode | null;
-    if (savedLang && LANGUAGES.some((l) => l.code === savedLang)) setLang(savedLang);
-
-    const savedMode = localStorage.getItem('veltrix_curr_mode') as CurrencyMode | null;
-    if (savedMode === 'local' || savedMode === 'dual' || savedMode === 'anchor') {
-      setCurrencyModeState(savedMode);
-    }
-
-    const savedRegime = localStorage.getItem('veltrix_tax_regime') as TaxRegimeId | null;
-    if (savedRegime === 'general' || savedRegime === 'simplified' || savedRegime === 'exempt') {
-      setTaxRegimeState(savedRegime);
-    }
-
-    const savedSector = localStorage.getItem('veltrix_sector') as BusinessSectorId | null;
-    if (savedSector === 'standard' || savedSector === 'essential' || savedSector === 'special') {
-      setBusinessSectorState(savedSector);
-    }
-
-    const savedCountry = localStorage.getItem('veltrix_country') as CountryCode | null;
-    const foundCountry = COUNTRIES.find((c) => c.code === savedCountry);
-    // Sin elección guardada: país (y su idioma, si tampoco eligió idioma) según la ubicación de la conexión;
-    // si no se puede, por la zona horaria del dispositivo. Una elección manual siempre manda.
-    if (!foundCountry) {
-      const apply = (code: string | null) => {
-        const c = COUNTRIES.find((x) => x.code === code);
-        if (!c) return false;
-        const devTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        setCountryCode(c.code);
-        setCustomTz(c.timezones.some((t) => t.tz === devTz) ? devTz : c.timezones[0].tz);
-        if (!savedLang) {
-          const base = (c.locale ?? 'en').split('-')[0] as LangCode;
-          setLang(LANGUAGES.some((l) => l.code === base) ? base : 'en');
-        }
-        try { sessionStorage.setItem('veltrix_geo', c.code); } catch {}
-        return true;
+  // Al abrir (en el navegador): detectar el país si no hay uno elegido ni detectado antes, y renovar tasas de más de 24 h
+  const onOpen = useCallback(() => {
+    if (!countryOf(leerAlmacen('veltrix_country')) && !countryOf(leerAlmacen('veltrix_geo', 'session'))) {
+      const found = (code: string | null) => {
+        const c = countryOf(code)?.code ?? countryByDeviceTz();
+        if (!c) return;
+        try { sessionStorage.setItem('veltrix_geo', c); } catch { /* sin almacenamiento */ }
+        setGeoFound(c);
       };
-      const byTz = () => {
-        const devTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const c = COUNTRIES.find((x) => x.timezones.some((t) => t.tz === devTz));
-        apply(c?.code ?? null);
-      };
-      let cached: string | null = null;
-      try { cached = sessionStorage.getItem('veltrix_geo'); } catch {}
-      if (!cached || !apply(cached)) {
-        const ctl = new AbortController();
-        const timer = setTimeout(() => ctl.abort(), 2500);
-        fetch('/api/geo', { signal: ctl.signal })
-          .then((r) => r.json())
-          .then((d: { country: string | null }) => { if (!apply(d.country)) byTz(); })
-          .catch(byTz)
-          .finally(() => clearTimeout(timer));
-      }
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 2500);
+      fetch('/api/geo', { signal: ctl.signal })
+        .then((r) => r.json())
+        .then((d: { country: string | null }) => found(d.country))
+        .catch(() => found(null))
+        .finally(() => clearTimeout(timer));
     }
-    if (foundCountry) {
-      setCountryCode(foundCountry.code);
-      const savedTz = localStorage.getItem('veltrix_tz');
-      if (savedTz && foundCountry.timezones.some((t) => t.tz === savedTz)) {
-        setCustomTz(savedTz);
-      } else {
-        setCustomTz(foundCountry.timezones[0].tz);
-      }
-      const savedRate = localStorage.getItem(`veltrix_rate_${foundCountry.code}`);
-      if (savedRate && !isNaN(parseFloat(savedRate))) {
-        setCustomRateState(parseFloat(savedRate));
-      }
-    }
-
-    // Verificar si las tasas guardadas tienen menos de 24 horas
-    const cachedRates = localStorage.getItem('veltrix_fx_rates');
-    const cachedTs = Number(localStorage.getItem('veltrix_fx_timestamp') || '0');
-    if (cachedRates) {
-      try {
-        setLiveRates(JSON.parse(cachedRates));
-        if (cachedTs > 0) {
-          setLastRateSync(
-            new Date(cachedTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          );
-        }
-      } catch {}
-    }
-
-    if (Date.now() - cachedTs >= TWENTY_FOUR_HOURS_MS || !cachedRates) {
-      syncOfficialRatesNow();
-    }
+    const ratesAt = Number(leerAlmacen('veltrix_fx_timestamp') || '0');
+    if (Date.now() - ratesAt >= TWENTY_FOUR_HOURS_MS || !leerAlmacen('veltrix_fx_rates')) void syncOfficialRatesNow();
   }, [syncOfficialRatesNow]);
-
+  useLoadOnOpen(onOpen);
 
   const setLanguage = (newLang: LangCode) => {
-    localStorage.setItem('veltrix_lang', newLang);
-    setLang(newLang);
-    // Forzamos un re-renderizado global del estado de idioma de forma limpia
+    save('veltrix_lang', newLang);
+    reread();
+    // Avisa a las demás partes que escuchan lo guardado
     window.dispatchEvent(new Event('storage'));
   };
-  
+
   const setCountryByCode = (code: CountryCode) => {
     const nextCountry = COUNTRIES.find((c) => c.code === code) || COUNTRIES[0];
-    localStorage.setItem('veltrix_country', code);
-    localStorage.setItem('veltrix_tz', nextCountry.timezones[0].tz);
-    setCountryCode(code);
-    setCustomTz(nextCountry.timezones[0].tz);
-
-    const savedRate = localStorage.getItem(`veltrix_rate_${code}`);
-    if (savedRate && !isNaN(parseFloat(savedRate))) {
-      setCustomRateState(parseFloat(savedRate));
-    } else {
-      setCustomRateState(null);
-    }
+    save('veltrix_country', code);
+    save('veltrix_tz', nextCountry.timezones[0].tz);
+    reread(); // la tasa propia guardada de ese país (si hay) se lee sola
   };
 
-  const setSelectedTimezoneByTz = (tz: string) => {
-    localStorage.setItem('veltrix_tz', tz);
-    setCustomTz(tz);
-  };
-
-  const setCustomRate = (rate: number) => {
-    setCustomRateState(rate);
-    localStorage.setItem(`veltrix_rate_${rawCountry.code}`, String(rate));
-  };
-
-  const resetRateToOfficial = () => {
-    setCustomRateState(null);
-    localStorage.removeItem(`veltrix_rate_${rawCountry.code}`);
-  };
-
-  const setCurrencyMode = (mode: CurrencyMode) => {
-    setCurrencyModeState(mode);
-    localStorage.setItem('veltrix_curr_mode', mode);
-  };
-
-  const setTaxRegime = (regime: TaxRegimeId) => {
-    setTaxRegimeState(regime);
-    localStorage.setItem('veltrix_tax_regime', regime);
-  };
-
-  const setBusinessSector = (sector: BusinessSectorId) => {
-    setBusinessSectorState(sector);
-    localStorage.setItem('veltrix_sector', sector);
-  };
+  const setSelectedTimezoneByTz = (tz: string) => { save('veltrix_tz', tz); reread(); };
+  const setCustomRate = (rate: number) => { save(`veltrix_rate_${rawCountry.code}`, String(rate)); reread(); };
+  const resetRateToOfficial = () => { save(`veltrix_rate_${rawCountry.code}`, null); reread(); };
+  const setCurrencyMode = (mode: CurrencyMode) => { save('veltrix_curr_mode', mode); reread(); };
+  const setTaxRegime = (regime: TaxRegimeId) => { save('veltrix_tax_regime', regime); reread(); };
+  const setBusinessSector = (sector: BusinessSectorId) => { save('veltrix_sector', sector); reread(); };
 
   const formatMoney = (amountInUsd: number, applyTax = false, whole = false) => {
     const finalUsd = applyTax ? amountInUsd * (1 + effectiveTaxRate / 100) : amountInUsd;
@@ -1043,20 +975,19 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
 export const useLanguage = () => useContext(LanguageContext);
 
+/** Avisa al empezar cada minuto (para relojes en pantalla) */
+const everyMinute = (cb: () => void) => {
+  let iv: ReturnType<typeof setInterval> | undefined;
+  const to = setTimeout(() => { cb(); iv = setInterval(cb, 60_000); }, 60_000 - (Date.now() % 60_000));
+  return () => { clearTimeout(to); if (iv) clearInterval(iv); };
+};
+
 /** Reloj del propio dispositivo para una zona horaria; se actualiza 1 vez por minuto y solo donde se muestra */
 export function useDeviceClock(locale: string, tz: string): string {
   const fmt = () => {
     try { return new Intl.DateTimeFormat(locale, { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()); }
     catch { return new Date().toLocaleTimeString(); }
   };
-  const [now, setNow] = useState(fmt);
-  useEffect(() => {
-    setNow(fmt());
-    const msToMinute = 60_000 - (Date.now() % 60_000);
-    let iv: ReturnType<typeof setInterval> | undefined;
-    const to = setTimeout(() => { setNow(fmt()); iv = setInterval(() => setNow(fmt()), 60_000); }, msToMinute);
-    return () => { clearTimeout(to); if (iv) clearInterval(iv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locale, tz]);
-  return now;
+  // En el servidor no hay hora del dispositivo; en el navegador se vuelve a leer al cambiar cada minuto
+  return useSyncExternalStore(everyMinute, fmt, () => '--:--');
 }

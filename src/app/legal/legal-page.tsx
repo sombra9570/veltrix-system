@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useState } from 'react';
+
 import { useRouter } from 'next/navigation';
 import { SiteHeader, SiteFooter, ui } from '../site-header';
 import { useT } from '../i18n';
 import { LEGAL, type LegalKind } from './content';
+import { useDelNavegador } from '../../lib/hooks';
 
 /** Texto legal: español (oficial) para quien usa la app en español; inglés para los demás idiomas */
 export function LegalDoc({ kind }: { kind: LegalKind }) {
@@ -29,8 +30,7 @@ export function LegalDoc({ kind }: { kind: LegalKind }) {
 export function LegalPage({ kind }: { kind: LegalKind }) {
   const { t } = useT();
   const router = useRouter();
-  const [canBack, setCanBack] = useState(false);
-  useEffect(() => { setCanBack(window.history.length > 1); }, []);
+  const canBack = useDelNavegador(() => window.history.length > 1, false); // vino desde otra página
   return (
     <main className="flex min-h-dvh flex-col">
       <SiteHeader />

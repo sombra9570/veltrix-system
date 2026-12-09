@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useLanguage, COUNTRIES, LANGUAGES, CountryCode, LangCode } from './language-selector';
 import { useT, countryName } from './i18n';
 import { ThemeToggle } from './theme';
 import { InstallAppButton } from './pwa';
 import { IconClose, IconMenu } from './icons';
+import { useDelNavegador } from '../lib/hooks';
 
 // Estilos compartidos por las pantallas públicas (inicio, ingresar, registro)
 export const ui = {
@@ -161,8 +162,7 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
 
 export function SiteFooter() {
   // El año se calcula en el navegador: con cacheComponents no se puede leer la fecha al prerenderizar
-  const [year, setYear] = useState(2026);
-  useEffect(() => setYear(new Date().getFullYear()), []);
+  const year = useDelNavegador(() => new Date().getFullYear(), 2026);
   const { t } = useT();
   return (
     <footer className="mt-auto border-t border-slate-200 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-500">

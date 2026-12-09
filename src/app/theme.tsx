@@ -1,15 +1,19 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useT } from './i18n';
 
 export type Theme = 'light' | 'dark';
 
-export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>('light');
+// El tema vive en la clase "dark" de la página: todos los botones de tema ven el mismo, al instante
+const watchTheme = (cb: () => void) => {
+  const mo = new MutationObserver(cb);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  return () => mo.disconnect();
+};
+const readTheme = (): Theme => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
 
-  useEffect(() => {
-    setThemeState(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
-  }, []);
+export function useTheme() {
+  const theme = useSyncExternalStore(watchTheme, readTheme, () => 'light' as Theme);
 
   const setTheme = (t: Theme) => {
     document.documentElement.classList.toggle('dark', t === 'dark');
@@ -18,7 +22,6 @@ export function useTheme() {
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) =>
       m.setAttribute('content', t === 'dark' ? '#020617' : '#ffffff'),
     );
-    setThemeState(t);
   };
 
   return { theme, setTheme, toggle: () => setTheme(theme === 'dark' ? 'light' : 'dark') };

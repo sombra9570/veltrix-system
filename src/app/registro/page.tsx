@@ -15,6 +15,7 @@ import type { DictKey } from '../i18n/es';
 import { Sheet } from '../dashboard/_nucleo/interfaz/sheet';
 import { LegalDoc } from '../legal/legal-page';
 import { useQ, type QKey } from './quiz-text';
+import { useDelNavegador, leerAlmacen } from '../../lib/hooks';
 import {
   GROUPS, ACTIVITIES, categoriesFor, groupsOf, canJoin, modulesFor, hasRestaurant, hasSales, kindFor, UNSURE_LIMIT,
   type Sells, type Tri, type Group, type Specifics,
@@ -162,19 +163,20 @@ export default function RegistroPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   // Invitación de otro negocio (?ref=CODIGO): 7 días gratis, igual que todos
-  const [referred, setReferred] = useState(false);
+  // Con código en el enlace se valida ese; sin código, vale la invitación guardada de una visita anterior
+  const refCode = useDelNavegador(() => {
+    const code = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase() ?? '';
+    return /^[A-Z0-9]{6}$/.test(code) ? code : null;
+  }, null);
+  const refSaved = useDelNavegador(() => leerAlmacen('vx_ref') !== null, false);
+  const [refValid, setReferred] = useState(false);
+  const referred = refCode ? refValid : refSaved;
   useEffect(() => {
-    try {
-      const code = new URLSearchParams(window.location.search).get('ref')?.trim().toUpperCase();
-      if (code && /^[A-Z0-9]{6}$/.test(code)) {
-        rpc<boolean>('referral_valid', { p_code: code }).then((ok) => {
-          if (ok) { localStorage.setItem('vx_ref', code); setReferred(true); }
-        }).catch(() => {});
-      } else if (localStorage.getItem('vx_ref')) {
-        setReferred(true);
-      }
-    } catch { /* */ }
-  }, []);
+    if (!refCode) return;
+    rpc<boolean>('referral_valid', { p_code: refCode }).then((ok) => {
+      if (ok) { try { localStorage.setItem('vx_ref', refCode); } catch { /* sin almacenamiento */ } setReferred(true); }
+    }).catch(() => {});
+  }, [refCode]);
 
   const streetOnly = bizCats.some((c) => c.some(isStreet)); // cobranza en calle: un solo negocio, sin sucursales ni otros planes
   const nBiz = bizCount === '2' ? 2 : bizCount === '3' ? 3 : 1;

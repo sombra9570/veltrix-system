@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useT } from './i18n';
+import { useDelNavegador } from '../lib/hooks';
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -63,13 +64,14 @@ function isStandalone() {
 export function InstallAppButton({ className = '' }: { className?: string }) {
   const { t } = useT();
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
-  const [ios, setIos] = useState(false);
+  const ios = useDelNavegador(() => /iphone|ipad|ipod/i.test(navigator.userAgent), false);
   const [showIosHelp, setShowIosHelp] = useState(false);
-  const [installed, setInstalled] = useState(true);
+  // Ya instalada (abierta como app) o recién instalada: el botón no se muestra (en el servidor tampoco)
+  const standalone = useDelNavegador(isStandalone, true);
+  const [justInstalled, setInstalled] = useState(false);
+  const installed = standalone || justInstalled;
 
   useEffect(() => {
-    setInstalled(isStandalone());
-    setIos(/iphone|ipad|ipod/i.test(navigator.userAgent));
     const onPrompt = (e: Event) => { e.preventDefault(); setDeferred(e as InstallEvent); };
     const onInstalled = () => { setInstalled(true); setDeferred(null); };
     window.addEventListener('beforeinstallprompt', onPrompt);

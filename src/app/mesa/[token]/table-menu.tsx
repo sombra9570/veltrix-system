@@ -10,6 +10,7 @@ import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/_rubros/restaurante/mods';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../../tienda/headings';
 import { pushNotify } from '../../push-client';
+import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; mods?: Mod[] };
 type Menu = { table: string; name: string; logo: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; page_bg?: string | null; carta_mode?: string };
@@ -31,20 +32,23 @@ export function TableMenu({ token }: { token: string }) {
   const [pay, setPay] = useState<'qr' | 'cash'>('cash');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [reqId, setReqId] = useState<string | null>(null);
+  // Pedido en curso: el de esta visita, o el guardado en el teléfono (si recargó la página)
+  const [reqHere, setReqId] = useState<string | null | undefined>(undefined);
   const [status, setStatus] = useState<Status | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const REQ_KEY = `vx_mesa_req_${token}`;
+  const reqSaved = useDelNavegador(() => leerAlmacen(REQ_KEY), null);
+  const reqId = reqHere !== undefined ? reqHere : reqSaved;
 
   useEffect(() => {
     supabase.rpc('public_table_menu', { p_token: token }).then(({ data }) => setMenu((data as Menu | null) ?? null));
-    try { setReqId(localStorage.getItem(REQ_KEY)); } catch { /* */ }
-  }, [token, REQ_KEY]);
+  }, [token]);
 
+  const currency = menu?.currency;
   const fmt = useCallback((n: number) => {
-    try { return new Intl.NumberFormat(lang, { style: 'currency', currency: menu?.currency ?? 'USD' }).format(n); }
-    catch { return `${menu?.currency ?? ''} ${n.toFixed(2)}`; }
-  }, [lang, menu?.currency]);
+    try { return new Intl.NumberFormat(lang, { style: 'currency', currency: currency ?? 'USD' }).format(n); }
+    catch { return `${currency ?? ''} ${n.toFixed(2)}`; }
+  }, [lang, currency]);
 
   // Mientras hay un pedido en curso, consulta cada pocos segundos cómo va
   useEffect(() => {

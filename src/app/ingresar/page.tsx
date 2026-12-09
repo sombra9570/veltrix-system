@@ -7,25 +7,23 @@ import { supabase } from '../../lib/supabase';
 import { SiteHeader, SiteFooter, ui, PasswordInput } from '../site-header';
 import { useT } from '../i18n';
 import { isInstalledApp } from '../../lib/standalone';
+import { useDelNavegador, leerAlmacen } from '../../lib/hooks';
 
 export default function IngresarPage() {
   const router = useRouter();
   const { loaded, session, login, logout } = useVeltrixAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [typedError, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
   const { t } = useT();
-  const [installed, setInstalled] = useState<boolean | null>(null); // null: aún no se sabe (evita el parpadeo del encabezado)
-  useEffect(() => { setInstalled(isInstalledApp()); }, []);
+  const installed = useDelNavegador<boolean | null>(isInstalledApp, null); // null: aún no se sabe (evita el parpadeo del encabezado)
 
-  // Si el dueño liberó este dispositivo (o ingresó otro en su lugar), se avisa al volver aquí
-  useEffect(() => {
-    try { if (sessionStorage.getItem('vx_device_msg')) { sessionStorage.removeItem('vx_device_msg'); setError(t('login.deviceReleased')); } } catch { /* */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Si el dueño liberó este dispositivo (o ingresó otro en su lugar), se avisa aquí hasta volver a ingresar
+  const released = useDelNavegador(() => leerAlmacen('vx_device_msg', 'session') !== null, false);
+  const error = typedError || (released ? t('login.deviceReleased') : '');
 
   // Si ya tiene sesión, directo a su panel
   useEffect(() => {
@@ -36,6 +34,7 @@ export default function IngresarPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    try { sessionStorage.removeItem('vx_device_msg'); } catch { /* sin almacenamiento */ }
     setBusy(true);
     const res = await login(email, password);
     setBusy(false);

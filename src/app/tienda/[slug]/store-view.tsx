@@ -13,6 +13,7 @@ import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/imag
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
+import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
 type Store = { room_service?: boolean; slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
@@ -25,7 +26,7 @@ export function StoreView({ slug }: { slug: string }) {
   const { t, lang } = useT();
   const [store, setStore] = useState<Store | null | undefined>(undefined);
   const [q, setQ] = useState('');
-  const [cart, setCart] = useState<Line[]>([]);
+  const [cartHere, setCartHere] = useState<Line[] | null>(null); // carrito tocado en esta visita
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [note, setNote] = useState('');
@@ -34,26 +35,38 @@ export function StoreView({ slug }: { slug: string }) {
   const th = resolveTheme(store?.theme);
   const CART_KEY = `vx_store_cart_${slug}`;
   const DREQ_KEY = `vx_store_dreq_${slug}`;
+  // El carrito y el pedido en curso se guardan en el teléfono: al volver a la tienda siguen ahí
+  const cartSavedText = useDelNavegador(() => leerAlmacen(CART_KEY), null);
+  const cartSaved = useMemo<Line[]>(() => { try { return JSON.parse(cartSavedText ?? '[]'); } catch { return []; } }, [cartSavedText]);
+  const cart = cartHere ?? cartSaved;
+  const setCart = (next: Line[] | ((c: Line[]) => Line[])) => {
+    const value = typeof next === 'function' ? next(cart) : next;
+    try { localStorage.setItem(CART_KEY, JSON.stringify(value)); } catch { /* sin almacenamiento */ }
+    setCartHere(value);
+  };
   const [phone, setPhone] = useState('');
   const [pay, setPay] = useState<'qr' | 'cash'>('cash');
   // QR de una habitación (hotel): el enlace trae el número (?hab=204) y el pedido va directo a esa habitación
-  const [hab] = useState(() => (typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('hab') ?? '').replace(/[^\w -]/g, '').slice(0, 20)));
-  const [address, setAddress] = useState(hab);
+  // Hotel: el QR de la habitación trae su número (?hab=204)
+  const hab = useDelNavegador(() => (new URLSearchParams(window.location.search).get('hab') ?? '').replace(/[^\w -]/g, '').slice(0, 20), '');
+  const [addressTyped, setAddress] = useState<string | null>(null);
+  const address = addressTyped ?? hab;
   const [reference, setReference] = useState('');
   const [zoneId, setZoneId] = useState(''); // zona de entrega que eligió el cliente (las define el administrador)
-  const [method, setMethod] = useState<'pickup' | 'delivery'>(hab ? 'delivery' : 'pickup');
+  const [methodPicked, setMethod] = useState<'pickup' | 'delivery' | null>(null);
+  const method = methodPicked ?? (hab ? 'delivery' : 'pickup');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [dBusy, setDBusy] = useState(false);
   const [dErr, setDErr] = useState('');
-  const [dReq, setDReq] = useState<string | null>(null);
+  const dReqSaved = useDelNavegador(() => leerAlmacen(DREQ_KEY), null);
+  const [dReqHere, setDReq] = useState<string | null | undefined>(undefined); // pedido hecho o cerrado en esta visita
+  const dReq = dReqHere !== undefined ? dReqHere : dReqSaved;
   const [dStatus, setDStatus] = useState<DStatus | null>(null);
   const [ping, setPing] = useState(0);
 
   useEffect(() => {
     supabase.rpc('public_store', { p_slug: slug }).then(({ data }) => setStore((data as Store | null) ?? null));
-    try { setCart(JSON.parse(localStorage.getItem(CART_KEY) ?? '[]')); } catch { /* */ }
-    try { setDReq(localStorage.getItem(DREQ_KEY)); } catch { /* */ }
-  }, [slug, CART_KEY, DREQ_KEY]);
+  }, [slug]);
 
   // Seguimiento del pedido de delivery en curso
   useEffect(() => {
@@ -71,7 +84,6 @@ export function StoreView({ slug }: { slug: string }) {
     const id = setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 15_000);
     return () => { stop = true; clearInterval(id); void supabase.removeChannel(ch); };
   }, [dReq, DREQ_KEY]);
-  useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* */ } }, [cart, CART_KEY]);
 
   const fmt = (n: number) => {
     try { return new Intl.NumberFormat(lang, { style: 'currency', currency: store?.currency ?? 'USD' }).format(n); }
@@ -106,7 +118,7 @@ export function StoreView({ slug }: { slug: string }) {
     if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition((pos) => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }), () => setDErr(t('dl.noLocation')), { enableHighAccuracy: true, timeout: 10000 });
   };
-  const isPickup = (() => { try { return localStorage.getItem(`${DREQ_KEY}_pk`) === '1'; } catch { return false; } })();
+  const isPickup = useDelNavegador(() => leerAlmacen(`${DREQ_KEY}_pk`) === '1', false);
   const dAgain = () => { try { localStorage.removeItem(DREQ_KEY); localStorage.removeItem(`${DREQ_KEY}_pk`); } catch { /* */ } setDReq(null); setDStatus(null); };
 
   // Registra el pedido (para que el negocio lo vea y descuente stock al aceptarlo) y abre WhatsApp con el detalle
