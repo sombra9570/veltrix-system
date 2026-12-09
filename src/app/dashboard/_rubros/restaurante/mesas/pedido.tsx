@@ -12,6 +12,7 @@ import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { IconClose } from '../../../../icons';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { Customer, Line, Order, Product, Table, restError, statusPill } from './comun';
+import { useAlCambiar } from '../../../../../lib/hooks';
 
 /** Pedido de una mesa: agregar platos, enviar a cocina, cobrar, dividir, unir y cliente de la mesa. */
 
@@ -57,7 +58,8 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId]);
-  useEffect(() => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); setReleaseAsk(false); }, [order.id]);
+  // Otro pedido: se cierran las preguntas y acciones abiertas del anterior
+  useAlCambiar([order.id], () => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); setReleaseAsk(false); });
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -473,13 +475,14 @@ function CustomerSheet({ orderId, hasCustomer, onClose, onDone, flash }: {
 }) {
   const { t } = useT();
   const [q, setQ] = useState('');
-  const [found, setFound] = useState<Customer[]>([]);
+  const [results, setFound] = useState<Customer[]>([]);
+  const found = q.trim().length >= 2 ? results : []; // se busca desde 2 letras
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const s = q.trim();
-    if (s.length < 2) { setFound([]); return; }
+    if (s.length < 2) return;
     const id = setTimeout(() => {
       rpc<Customer[]>('table_customer_search', { p_order: orderId, p_q: s }).then((r) => setFound(r ?? [])).catch(() => setFound([]));
     }, 250);

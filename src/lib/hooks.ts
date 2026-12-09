@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react';
 
 /**
  * Ajusta estado propio cuando cambian ciertos valores (otro cliente, otra ruta, otra sucursal…).
@@ -62,4 +62,11 @@ export function useDatoPorClave<T>(clave: string | null, pedir: (clave: string) 
     return () => { vivo = false; };
   }, [clave]);
   return clave && r?.clave === clave ? r.v : null;
+}
+
+/** Enlace local para ver un archivo elegido (vista previa de una foto); se libera solo al cambiar o al salir */
+export function useUrlDeArchivo(archivo: Blob | null): string | null {
+  const url = useMemo(() => (archivo ? URL.createObjectURL(archivo) : null), [archivo]);
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  return url;
 }

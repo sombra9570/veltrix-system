@@ -13,7 +13,7 @@ export function useScrollMemory(key: string, box?: RefObject<HTMLElement | null>
     const el = box ? box.current : null;
     if (!key || (box && !el)) { stack.current = []; return; }
     const get = () => (el ? el.scrollTop : window.scrollY);
-    const set = (y: number) => { if (el) el.scrollTop = y; else window.scrollTo(0, y); };
+    const set = (y: number) => (el ?? window).scrollTo(0, y);
     const s = stack.current;
     const i = s.findIndex((x) => x.key === key);
     if (i >= 0) {

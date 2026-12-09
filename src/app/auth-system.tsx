@@ -9,7 +9,7 @@ import { suggestedModules } from './business-catalog';
 //  pero ahora los datos viven en la base de datos real, no en el navegador.
 //  La versión anterior (demo con localStorage) quedó en /respaldo.
 // =====================================================================
-import { useEffect, useState } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { supabase, rpc } from '../lib/supabase';
 import { COUNTRIES, CountryCode, TaxRegimeId, BusinessSectorId } from './language-selector';
 
@@ -179,8 +179,11 @@ function isOfflineError(e: { message?: string; name?: string }) {
 // Antes cada pantalla volvía a pedir la sesión y los datos al servidor; ahora hay un solo estado
 // en memoria, que se valida en segundo plano y se refresca solo al entrar/salir o al sincronizar.
 type AuthState = { companies: TenantCompany[]; workers: WorkerAccount[]; session: ActiveSession | null; loaded: boolean };
-let authState: AuthState = { companies: [], workers: [], session: null, loaded: false };
+// Al hidratar se dibuja como en el servidor (sesión sin cargar) y enseguida con la del navegador
+const AUTH_INICIAL: AuthState = { companies: [], workers: [], session: null, loaded: false };
+let authState: AuthState = AUTH_INICIAL;
 const authListeners = new Set<(s: AuthState) => void>();
+const subscribeAuth = (cb: () => void) => { authListeners.add(cb); return () => { authListeners.delete(cb); }; };
 const emitAuth = (patch: Partial<AuthState>) => { authState = { ...authState, ...patch }; authListeners.forEach((l) => l(authState)); };
 const setCompanies = (v: TenantCompany[]) => { emitAuth({ companies: v }); try { localStorage.setItem(COMPANIES_KEY, JSON.stringify(v)); } catch { /* */ } };
 const setWorkers = (v: WorkerAccount[]) => emitAuth({ workers: v });
@@ -399,13 +402,8 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
 }
 
 export function useVeltrixAuth() {
-  const [snap, setSnap] = useState<AuthState>(authState);
-  useEffect(() => {
-    authListeners.add(setSnap);
-    setSnap(authState);
-    startAuth();
-    return () => { authListeners.delete(setSnap); };
-  }, []);
+  const snap = useSyncExternalStore(subscribeAuth, () => authState, () => AUTH_INICIAL);
+  useEffect(() => { startAuth(); }, []);
   const { companies, workers, session, loaded } = snap;
   const load = loadAuth;
 

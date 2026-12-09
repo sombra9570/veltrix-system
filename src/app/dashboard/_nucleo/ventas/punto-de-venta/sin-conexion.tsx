@@ -10,6 +10,7 @@ import {
 } from '../../datos/offline-sales';
 import { posError, type Product } from './tipos';
 import { TONE } from '../../interfaz/aviso';
+import { useAlCambiar } from '../../../../../lib/hooks';
 
 /**
  * Ventas sin internet: lo vendido sin señal se guarda en el equipo, aparece al instante
@@ -21,24 +22,22 @@ export function useOfflineSales({ userId, onSynced, setCatalog }: {
   onSynced: (n: number) => void | Promise<void>;
   setCatalog: (fn: (cur: Product[]) => Product[]) => void;
 }) {
-  const [online, setOnline] = useState(true);
-  const [pending, setPending] = useState<PendingSale[]>([]);
-  const [rejected, setRejected] = useState<RejectedSale[]>([]);
+  // Ventas guardadas en este equipo (el punto de venta solo se dibuja en el navegador, con la sesión ya cargada)
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const [pending, setPending] = useState<PendingSale[]>(() => (userId ? loadPending(userId) : []));
+  const [rejected, setRejected] = useState<RejectedSale[]>(() => (userId ? loadRejected(userId) : []));
+  useAlCambiar([userId], () => { setPending(userId ? loadPending(userId) : []); setRejected(userId ? loadRejected(userId) : []); });
   const flushing = useRef(false);
   const synced = useRef(onSynced);
   useEffect(() => { synced.current = onSynced; });
 
   useEffect(() => {
-    if (!userId) return;
-    setPending(loadPending(userId));
-    setRejected(loadRejected(userId));
-    setOnline(navigator.onLine);
     const on = () => setOnline(true);
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, [userId]);
+  }, []);
 
   const flush = useCallback(async () => {
     if (flushing.current || !userId) return;

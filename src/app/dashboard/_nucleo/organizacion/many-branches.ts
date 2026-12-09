@@ -8,7 +8,7 @@ let cache: { at: number; many: boolean } | null = null;
 export function useManyBranches(): boolean {
   const [many, setMany] = useState(cache?.many ?? false);
   useEffect(() => {
-    if (cache && Date.now() - cache.at < 5 * 60_000) { setMany(cache.many); return; }
+    if (cache && Date.now() - cache.at < 5 * 60_000) return; // dato reciente: ya se usó al crear el estado
     let alive = true;
     rpc<number>('my_org_branch_count')
       .then((n) => { cache = { at: Date.now(), many: Number(n) > 1 }; if (alive) setMany(cache.many); })

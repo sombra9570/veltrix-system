@@ -1,8 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { IconClose } from '../../../icons';
+import { useUrlDeArchivo, useAlCambiar } from '../../../../lib/hooks';
 
 /**
  * Elegir una foto de dos maneras, siempre las dos:
@@ -14,14 +15,7 @@ export function PhotoPicker({ value, onChange, facing = 'environment', disabled,
   value: File | null; onChange: (f: File | null) => void; facing?: 'environment' | 'user'; disabled?: boolean; cameraOnly?: boolean;
 }) {
   const { t } = useT();
-  const [url, setUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!value) { setUrl(null); return; }
-    const u = URL.createObjectURL(value);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [value]);
+  const url = useUrlDeArchivo(value);
 
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -71,14 +65,15 @@ export function PhotoSlot({ current, fallback, onFile, busy, size = 'h-16 w-16',
   current: string | null; fallback?: string | null; onFile: (f: File) => void; busy?: boolean; size?: string; icon?: string; accept?: string; contain?: boolean;
 }) {
   const { t } = useT();
-  const [local, setLocal] = useState<string | null>(null);
-  useEffect(() => () => { if (local) URL.revokeObjectURL(local); }, [local]);
-  useEffect(() => { if (current) setLocal(null); }, [current]);
+  // Vista previa de la foto elegida mientras se sube; al llegar la del servidor se muestra esa
+  const [localFile, setLocalFile] = useState<File | null>(null);
+  const local = useUrlDeArchivo(localFile);
+  useAlCambiar([current], () => { if (current) setLocalFile(null); });
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    setLocal(URL.createObjectURL(f));
+    setLocalFile(f);
     onFile(f);
   };
   const shown = local ?? current;

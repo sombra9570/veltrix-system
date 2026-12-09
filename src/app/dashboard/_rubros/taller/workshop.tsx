@@ -14,6 +14,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useAlCambiar } from '../../../../lib/hooks';
 
 type Branch = { id: string; name: string; currency: string };
 type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
@@ -228,7 +229,8 @@ function OrderDetail({ d, technicians, branchId, fmt, onClose, onChanged, flash 
   const [laborPrice, setLaborPrice] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { setStatus(d.status); setDiag(d.diagnosis ?? ''); setTech(d.technician_id ?? ''); }, [d]);
+  // Llegó la orden actualizada del servidor: se muestran sus datos
+  useAlCambiar([d], () => { setStatus(d.status); setDiag(d.diagnosis ?? ''); setTech(d.technician_id ?? ''); });
   useEffect(() => {
     rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId]);

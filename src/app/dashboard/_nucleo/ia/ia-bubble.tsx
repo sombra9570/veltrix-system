@@ -25,7 +25,13 @@ export function AiBubble() {
   const pathname = usePathname();
   const [show, setShow] = useState(false);
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<Pos | null>(null);
+  // Posición guardada o, la primera vez, abajo a la derecha (en el servidor no hay pantalla: el círculo aún no se muestra)
+  const [pos, setPos] = useState<Pos | null>(() => {
+    if (typeof window === 'undefined') return null;
+    let saved: Pos | null = null;
+    try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { /* sin almacenamiento: posición por defecto */ }
+    return clampPos(saved ?? { x: window.innerWidth - SIZE - 8, y: window.innerHeight - SIZE - BOTTOM });
+  });
   const drag = useRef<{ sx: number; sy: number; px: number; py: number; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -40,10 +46,8 @@ export function AiBubble() {
     return () => { document.documentElement.style.removeProperty('--vx-bubble-pad'); };
   }, [show]);
 
+  // Al girar o achicar la pantalla, el círculo no queda afuera
   useEffect(() => {
-    let saved: Pos | null = null;
-    try { saved = JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { /* sin almacenamiento: posición por defecto */ }
-    setPos(clampPos(saved ?? { x: window.innerWidth - SIZE - 8, y: window.innerHeight - SIZE - BOTTOM }));
     const onResize = () => setPos((p) => (p ? clampPos(p) : p));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);

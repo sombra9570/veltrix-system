@@ -2,7 +2,7 @@
 // Alertas de servicio del restaurante: se ven (tarjeta arriba) y se escuchan (sonido propio por tipo) en cualquier pantalla.
 // Qué le llega a cada persona lo decide la base según sus permisos (Permisos → "Aviso de …"):
 // pedido nuevo para preparar, pedido nuevo de mesa, en preparación, plato listo, para llevar listo y pedido demorado.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
@@ -23,11 +23,15 @@ let hist: AlertItem[] = [];
 let seenAt = 0;
 let svcOn = false;
 const subs = new Set<() => void>();
+// Cada cambio (aviso nuevo, visto, servicio encendido) sube la versión y avisa a las campanas abiertas
+let version = 0;
+const changed = () => { version += 1; subs.forEach((f) => f()); };
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 try {
   const raw = JSON.parse(localStorage.getItem(HIST_KEY) ?? 'null') as { items: AlertItem[]; seenAt: number } | null;
   if (raw) { hist = raw.items.filter((x) => Date.now() - x.at < DAY_MS); seenAt = raw.seenAt ?? 0; }
 } catch { /* sin almacenamiento */ }
-const saveHist = () => { try { localStorage.setItem(HIST_KEY, JSON.stringify({ items: hist, seenAt })); } catch { /* */ } subs.forEach((f) => f()); };
+const saveHist = () => { try { localStorage.setItem(HIST_KEY, JSON.stringify({ items: hist, seenAt })); } catch { /* */ } changed(); };
 function pushHist(list: Ev[]) {
   const now = Date.now();
   hist = [...list.map((e) => ({ ...e, at: now })), ...hist].filter((x) => now - x.at < DAY_MS).slice(0, 40);
@@ -41,9 +45,8 @@ const justSentHere = (id: string) => { const at = sentHere.get(id); return !!at 
 
 /** Campana: avisos recientes del servicio, cuántos sin ver y marcar como vistos */
 export function useAlertHistory() {
-  const [, force] = useState(0);
-  const [ready, setReady] = useState(false); // en el servidor no hay historial: se muestra al montar
-  useEffect(() => { const f = () => force((n) => n + 1); subs.add(f); setReady(true); return () => { subs.delete(f); }; }, []);
+  // En el servidor (y al hidratar) no hay historial: -1; en el navegador, la versión actual
+  const ready = useSyncExternalStore(subscribe, () => version, () => -1) >= 0;
   const items = ready ? hist : [];
   return { on: ready && svcOn, items, unread: items.filter((x) => x.at > seenAt).length, markRead: () => { seenAt = Date.now(); saveHist(); } };
 }
@@ -126,7 +129,7 @@ export function ServiceAlerts() {
       const r = await rpc<Res>('my_service_alerts', { p_since: since.current });
       if (!r) return;
       setOn(r.on);
-      if (svcOn !== r.on) { svcOn = r.on; subs.forEach((f) => f()); }
+      if (svcOn !== r.on) { svcOn = r.on; changed(); }
       since.current = r.now;
       // El administrador recibe "pedido nuevo para preparar", "en preparación" y "listo" solo si está en Cocina o Mesas
       const news = (r.events ?? []).filter((e) => {

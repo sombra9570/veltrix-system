@@ -5,6 +5,7 @@ import { prepareLogo, LOGO_ACCEPT } from '../datos/image';
 import { useT } from '../../../i18n';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { useAlCambiar } from '../../../../lib/hooks';
 
 type Branding = { name: string; logo: string | null; logo_dark: string | null };
 const EVT = 'vx-branding';
@@ -115,10 +116,10 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
 export function BrandingCard({ orgId }: { orgId: string }) {
   const { t } = useT();
   const b = useOrgBranding(orgId);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(b?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useNotice();
-  useEffect(() => { if (b) setName(b.name); }, [b?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useAlCambiar([b?.name], () => { if (b) setName(b.name); }); // llegó (o cambió) el nombre guardado
 
   const done = (ok: boolean, text: string) => { setMsg({ ok, text }); if (ok) window.dispatchEvent(new Event(EVT)); };
   const saveName = async () => {
