@@ -168,6 +168,8 @@ function readCachedSession(): ActiveSession | null {
 function writeCachedSession(s: ActiveSession | null) {
   try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch { /* sin almacenamiento */ }
 }
+/** Zona de pruebas: al entrar o salir de una demo cambia el rol; se borra la copia guardada para que la pantalla espere al rol nuevo */
+export function clearCachedSession() { writeCachedSession(null); }
 function isOfflineError(e: { message?: string; name?: string }) {
   return (typeof navigator !== 'undefined' && !navigator.onLine)
     || /fetch|network|Retryable/i.test(`${e.name ?? ''} ${e.message ?? ''}`);

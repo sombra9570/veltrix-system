@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { useVeltrixAuth } from '../../../auth-system';
+import { clearCachedSession, useVeltrixAuth } from '../../../auth-system';
 
 /** Zona de pruebas: mientras el superadmin está dentro de un negocio de demostración, queda esta barra fija con la salida. */
 export function DemoBar() {
@@ -11,6 +11,7 @@ export function DemoBar() {
   const exit = async () => {
     setBusy(true);
     try { await rpc('admin_demo_exit'); } catch { /* si falla, la barra sigue para reintentar */ setBusy(false); return; }
+    clearCachedSession();
     window.location.assign('/dashboard/admin');
   };
   return (

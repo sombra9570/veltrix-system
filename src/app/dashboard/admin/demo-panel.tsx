@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
-import { homeForRole, type UserRole } from '../../auth-system';
+import { clearCachedSession, homeForRole, type UserRole } from '../../auth-system';
 import { BUSINESS_CATEGORIES, suggestedRoles, type BusinessCategory } from '../../business-catalog';
 
 const GROUPS: { kind: BusinessCategory['kind']; label: string }[] = [{ kind: 'products', label: 'Productos' }, { kind: 'services', label: 'Servicios' }];
@@ -23,6 +23,7 @@ export function DemoPanel() {
       if (!c) throw new Error('Rubro inexistente');
       await rpc('admin_demo_create', { p_niche: niche, p_label: c.label, p_kind: c.kind, p_modules: c.modules });
       await rpc('admin_demo_enter', { p_niche: niche, p_role: r });
+      clearCachedSession();
       window.location.assign(homeForRole(r as UserRole));
     } catch (e) { setErr(e instanceof Error ? e.message : 'No se pudo entrar'); setBusy(null); }
   };
