@@ -132,6 +132,9 @@ ALTER TABLE ONLY public.platform_ai_offer
 -- INDEX: ai_knowledge_area_idx
 CREATE INDEX ai_knowledge_area_idx ON public.ai_knowledge USING btree (area, status);
 
+-- INDEX: ai_knowledge_created_by_idx
+CREATE INDEX ai_knowledge_created_by_idx ON public.ai_knowledge USING btree (created_by);
+
 -- INDEX: ai_knowledge_log_k_idx
 CREATE INDEX ai_knowledge_log_k_idx ON public.ai_knowledge_log USING btree (knowledge_id, at DESC);
 
@@ -146,6 +149,12 @@ CREATE INDEX ai_usage_org_month ON public.ai_usage USING btree (org_id, created_
 
 -- INDEX: ai_usage_user_created_idx
 CREATE INDEX ai_usage_user_created_idx ON public.ai_usage USING btree (user_id, created_at DESC);
+
+-- INDEX: ai_user_addon_activated_by_idx
+CREATE INDEX ai_user_addon_activated_by_idx ON public.ai_user_addon USING btree (activated_by);
+
+-- INDEX: ai_user_addon_org_idx
+CREATE INDEX ai_user_addon_org_idx ON public.ai_user_addon USING btree (org_id);
 
 -- INDEX: fk_ai_usage_user_id
 CREATE INDEX fk_ai_usage_user_id ON public.ai_usage USING btree (user_id);
@@ -943,7 +952,7 @@ ALTER TABLE public.ai_usage ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ai_user_addon ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: ai_user_addon ai_user_addon_own_read
-CREATE POLICY ai_user_addon_own_read ON public.ai_user_addon FOR SELECT USING (((user_id = auth.uid()) OR public.is_platform_admin()));
+CREATE POLICY ai_user_addon_own_read ON public.ai_user_addon FOR SELECT USING (((user_id = ( SELECT auth.uid() AS uid)) OR public.is_platform_admin()));
 
 -- ROW SECURITY: platform_ai_offer
 ALTER TABLE public.platform_ai_offer ENABLE ROW LEVEL SECURITY;
@@ -969,7 +978,6 @@ GRANT ALL ON FUNCTION public.admin_save_ai_knowledge(p_id uuid, p_kind text, p_c
 
 -- ACL: FUNCTION admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone)
 REVOKE ALL ON FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) TO service_role;
 
 -- ACL: FUNCTION ai_admin_overview()
@@ -988,7 +996,6 @@ GRANT ALL ON FUNCTION public.ai_business_snapshot(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION ai_can_use(p_org uuid)
 REVOKE ALL ON FUNCTION public.ai_can_use(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ai_can_use(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.ai_can_use(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION ai_ctx(p_from date, p_to date)
@@ -1086,7 +1093,6 @@ GRANT ALL ON FUNCTION public.ai_used_this_month(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION ai_user_limits(p_org uuid)
 REVOKE ALL ON FUNCTION public.ai_user_limits(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ai_user_limits(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.ai_user_limits(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION knowledge_my_access()

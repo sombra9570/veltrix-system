@@ -1523,7 +1523,6 @@ GRANT ALL ON FUNCTION public.branch_reader(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_brand(p_org uuid)
 REVOKE ALL ON FUNCTION public.can_brand(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_brand(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_brand(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION can_write_org_logo(p_name text)
@@ -1542,12 +1541,10 @@ GRANT ALL ON FUNCTION public.check_module_allowed() TO service_role;
 
 -- ACL: FUNCTION company_allows_withdrawals(p_company uuid)
 REVOKE ALL ON FUNCTION public.company_allows_withdrawals(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.company_allows_withdrawals(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.company_allows_withdrawals(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION company_modules(p_company uuid)
 REVOKE ALL ON FUNCTION public.company_modules(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.company_modules(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.company_modules(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION create_branch(p_company uuid, p_name text, p_timezone text, p_address text)
@@ -1567,7 +1564,6 @@ GRANT ALL ON FUNCTION public.create_organization(p_org_name text, p_billing_emai
 
 -- ACL: FUNCTION device_limit_for(p_user uuid)
 REVOKE ALL ON FUNCTION public.device_limit_for(p_user uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.device_limit_for(p_user uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.device_limit_for(p_user uuid) TO service_role;
 
 -- ACL: FUNCTION fill_org_from_item()
@@ -1634,7 +1630,6 @@ GRANT ALL ON FUNCTION public.is_company_member(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION is_org_manager(p_org uuid)
 REVOKE ALL ON FUNCTION public.is_org_manager(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.is_org_manager(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.is_org_manager(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION is_org_member(p_org uuid)
@@ -1669,7 +1664,6 @@ GRANT ALL ON FUNCTION public.my_lang() TO service_role;
 
 -- ACL: FUNCTION my_limit(p_key text, p_branch uuid)
 REVOKE ALL ON FUNCTION public.my_limit(p_key text, p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_limit(p_key text, p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.my_limit(p_key text, p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION my_modules()
@@ -1684,7 +1678,6 @@ GRANT ALL ON FUNCTION public.my_org_branch_count() TO service_role;
 
 -- ACL: FUNCTION my_org_role_in(p_org uuid, p_roles public.app_role[])
 REVOKE ALL ON FUNCTION public.my_org_role_in(p_org uuid, p_roles public.app_role[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_org_role_in(p_org uuid, p_roles public.app_role[]) TO authenticated;
 GRANT ALL ON FUNCTION public.my_org_role_in(p_org uuid, p_roles public.app_role[]) TO service_role;
 
 -- ACL: FUNCTION my_org_services()
@@ -1708,7 +1701,6 @@ GRANT ALL ON FUNCTION public.org_branding(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION org_has_module(p_org uuid, p_module text)
 REVOKE ALL ON FUNCTION public.org_has_module(p_org uuid, p_module text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.org_has_module(p_org uuid, p_module text) TO authenticated;
 GRANT ALL ON FUNCTION public.org_has_module(p_org uuid, p_module text) TO service_role;
 
 -- ACL: FUNCTION org_is_latam(p_org uuid)

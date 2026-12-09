@@ -294,9 +294,6 @@ CREATE INDEX fk_table_requests_order_id ON public.table_requests USING btree (or
 -- INDEX: fk_table_requests_org_id
 CREATE INDEX fk_table_requests_org_id ON public.table_requests USING btree (org_id);
 
--- INDEX: modifier_options_group_idx
-CREATE INDEX modifier_options_group_idx ON public.modifier_options USING btree (group_id);
-
 -- INDEX: order_dispatches_branch_idx
 CREATE INDEX order_dispatches_branch_idx ON public.order_dispatches USING btree (branch_id, delivered_at DESC);
 
@@ -308,9 +305,6 @@ CREATE INDEX order_item_events_order_idx ON public.order_item_events USING btree
 
 -- INDEX: product_modifier_groups_product_idx
 CREATE INDEX product_modifier_groups_product_idx ON public.product_modifier_groups USING btree (product_id);
-
--- INDEX: product_modifier_groups_uq
-CREATE UNIQUE INDEX product_modifier_groups_uq ON public.product_modifier_groups USING btree (product_id, group_id);
 
 -- INDEX: table_requests_branch_idx
 CREATE INDEX table_requests_branch_idx ON public.table_requests USING btree (branch_id, status, created_at DESC);
@@ -2372,7 +2366,6 @@ GRANT ALL ON FUNCTION public.can_charge_tables(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_serve_tables(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_serve_tables(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_serve_tables(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_serve_tables(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_supplies(p_branch uuid)
@@ -2421,7 +2414,6 @@ GRANT ALL ON FUNCTION public.get_kitchen_queue(p_branch uuid, p_station text) TO
 
 -- ACL: FUNCTION get_open_tables(p_branch uuid)
 REVOKE ALL ON FUNCTION public.get_open_tables(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.get_open_tables(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.get_open_tables(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION guard_draft_children()
@@ -2449,7 +2441,6 @@ GRANT ALL ON FUNCTION public.kitchen_products(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION log_order_item_event()
 REVOKE ALL ON FUNCTION public.log_order_item_event() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.log_order_item_event() TO authenticated;
 GRANT ALL ON FUNCTION public.log_order_item_event() TO service_role;
 
 -- ACL: FUNCTION meal_window_now(p_company uuid, p_branch uuid, OUT k text, OUT started timestamp with time zone)
@@ -2689,7 +2680,6 @@ GRANT ALL ON FUNCTION public.supplies_waste(p_branch uuid, p_product uuid, p_qty
 
 -- ACL: FUNCTION table_check(p_order public.orders, p_key text)
 REVOKE ALL ON FUNCTION public.table_check(p_order public.orders, p_key text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.table_check(p_order public.orders, p_key text) TO authenticated;
 GRANT ALL ON FUNCTION public.table_check(p_order public.orders, p_key text) TO service_role;
 
 -- ACL: FUNCTION table_customer_search(p_order uuid, p_q text)

@@ -855,7 +855,6 @@ CREATE POLICY stores_read ON public.stores FOR SELECT TO authenticated USING (pu
 
 -- ACL: FUNCTION _store_order_staff_ok(p_request uuid)
 REVOKE ALL ON FUNCTION public._store_order_staff_ok(p_request uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public._store_order_staff_ok(p_request uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._store_order_staff_ok(p_request uuid) TO service_role;
 
 -- ACL: FUNCTION can_write_store_file(p_name text)
@@ -979,7 +978,6 @@ GRANT ALL ON FUNCTION public.store_admin(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION store_category_sections(p_company uuid)
 REVOKE ALL ON FUNCTION public.store_category_sections(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.store_category_sections(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.store_category_sections(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION store_enabled(p_org uuid)
@@ -1024,17 +1022,14 @@ GRANT ALL ON FUNCTION public.store_orders(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION store_perm(p_key text, p_company uuid)
 REVOKE ALL ON FUNCTION public.store_perm(p_key text, p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.store_perm(p_key text, p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.store_perm(p_key text, p_company uuid) TO service_role;
 
 -- ACL: FUNCTION store_share(p_branch uuid)
 REVOKE ALL ON FUNCTION public.store_share(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.store_share(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.store_share(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION store_uses_categories(p_company uuid)
 REVOKE ALL ON FUNCTION public.store_uses_categories(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.store_uses_categories(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.store_uses_categories(p_company uuid) TO service_role;
 
 -- ACL: TABLE store_headings

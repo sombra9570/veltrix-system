@@ -478,6 +478,9 @@ ALTER TABLE ONLY public.visits
 ALTER TABLE ONLY public.visits
     ADD CONSTRAINT visits_pkey PRIMARY KEY (id);
 
+-- INDEX: collector_ratings_org_idx
+CREATE INDEX collector_ratings_org_idx ON public.collector_ratings USING btree (org_id);
+
 -- INDEX: customer_sup_ratings_cust_idx
 CREATE INDEX customer_sup_ratings_cust_idx ON public.customer_sup_ratings USING btree (customer_id, at DESC);
 
@@ -3534,7 +3537,6 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.collection_routes TO authenticated;
 
 -- ACL: FUNCTION _route_actor(p_route uuid)
 REVOKE ALL ON FUNCTION public._route_actor(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public._route_actor(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._route_actor(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION _sup_active(p_route uuid)
@@ -3547,12 +3549,10 @@ GRANT ALL ON FUNCTION public._sup_note(p_route uuid, p_text text) TO service_rol
 
 -- ACL: FUNCTION _sup_open(p_route uuid)
 REVOKE ALL ON FUNCTION public._sup_open(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public._sup_open(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._sup_open(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION _sup_route(p_route uuid)
 REVOKE ALL ON FUNCTION public._sup_route(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public._sup_route(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._sup_route(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION admin_save_street_plan(p_base_bs numeric, p_collector_bs numeric, p_base_usd numeric, p_collector_usd numeric, p_collectors_per_supervisor integer, p_manager_after_collectors integer, p_manager_free boolean)
@@ -3567,12 +3567,10 @@ GRANT ALL ON FUNCTION public.admin_street_requests() TO service_role;
 
 -- ACL: FUNCTION assert_route_open(p_route uuid)
 REVOKE ALL ON FUNCTION public.assert_route_open(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.assert_route_open(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.assert_route_open(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION audit_settlement(p_settlement uuid, p_notes text)
 REVOKE ALL ON FUNCTION public.audit_settlement(p_settlement uuid, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.audit_settlement(p_settlement uuid, p_notes text) TO authenticated;
 GRANT ALL ON FUNCTION public.audit_settlement(p_settlement uuid, p_notes text) TO service_role;
 
 -- ACL: FUNCTION auto_route_day_cuts()
@@ -3591,7 +3589,6 @@ GRANT ALL ON FUNCTION public.close_route(p_route uuid, p_deliver numeric) TO ser
 
 -- ACL: FUNCTION collector_credit_sale(p_route uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text)
 REVOKE ALL ON FUNCTION public.collector_credit_sale(p_route uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.collector_credit_sale(p_route uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO authenticated;
 GRANT ALL ON FUNCTION public.collector_credit_sale(p_route uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO service_role;
 
 -- ACL: FUNCTION collector_credit_sale_v2(p_route uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid)
@@ -3621,7 +3618,6 @@ GRANT ALL ON FUNCTION public.collector_delete_customer(p_customer uuid) TO servi
 
 -- ACL: FUNCTION collector_delete_installment(p_order uuid, p_n integer)
 REVOKE ALL ON FUNCTION public.collector_delete_installment(p_order uuid, p_n integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.collector_delete_installment(p_order uuid, p_n integer) TO authenticated;
 GRANT ALL ON FUNCTION public.collector_delete_installment(p_order uuid, p_n integer) TO service_role;
 
 -- ACL: FUNCTION collector_delete_installments(p_order uuid, p_numbers integer[])
@@ -3651,7 +3647,6 @@ GRANT ALL ON FUNCTION public.collector_notices_read(p_route uuid) TO service_rol
 
 -- ACL: FUNCTION collector_products(p_route uuid)
 REVOKE ALL ON FUNCTION public.collector_products(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.collector_products(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.collector_products(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION collector_products_v2(p_route uuid)
@@ -3706,7 +3701,6 @@ GRANT ALL ON FUNCTION public.collector_visit(p_route uuid, p_customer uuid, p_re
 
 -- ACL: FUNCTION create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date)
 REVOKE ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) TO authenticated;
 GRANT ALL ON FUNCTION public.create_street_loan(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_loan_date date) TO service_role;
 
 -- ACL: FUNCTION create_street_loan_v2(p_route uuid, p_customer uuid, p_principal numeric, p_interest numeric, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_offline_uuid uuid, p_loan_date date)
@@ -3721,7 +3715,6 @@ GRANT ALL ON FUNCTION public.decide_street_loan(p_order uuid, p_approve boolean,
 
 -- ACL: FUNCTION enforce_street_limits()
 REVOKE ALL ON FUNCTION public.enforce_street_limits() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.enforce_street_limits() TO authenticated;
 GRANT ALL ON FUNCTION public.enforce_street_limits() TO service_role;
 
 -- ACL: FUNCTION get_pending_settlements()
@@ -3736,12 +3729,10 @@ GRANT ALL ON FUNCTION public.liquidate_route(p_route uuid, p_counted numeric, p_
 
 -- ACL: FUNCTION liquidated(p_route uuid, p_at timestamp with time zone)
 REVOKE ALL ON FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) TO authenticated;
 GRANT ALL ON FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) TO service_role;
 
 -- ACL: FUNCTION liquidations_admin(p_org uuid)
 REVOKE ALL ON FUNCTION public.liquidations_admin(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.liquidations_admin(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.liquidations_admin(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION loan_disburse()
@@ -3763,7 +3754,6 @@ GRANT ALL ON FUNCTION public.manager_street_default(p_key text) TO service_role;
 
 -- ACL: FUNCTION mark_street_org()
 REVOKE ALL ON FUNCTION public.mark_street_org() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.mark_street_org() TO authenticated;
 GRANT ALL ON FUNCTION public.mark_street_org() TO service_role;
 
 -- ACL: FUNCTION my_street_state(p_org uuid)
@@ -3822,7 +3812,6 @@ GRANT ALL ON FUNCTION public.route_cut_perms(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION route_day_cut(p_route uuid)
 REVOKE ALL ON FUNCTION public.route_day_cut(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.route_day_cut(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.route_day_cut(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION route_days(p_route uuid, p_limit integer)
@@ -3921,7 +3910,6 @@ GRANT ALL ON FUNCTION public.street_first_route_trg() TO service_role;
 
 -- ACL: FUNCTION street_org(p_org uuid)
 REVOKE ALL ON FUNCTION public.street_org(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.street_org(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.street_org(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION street_reconcile_supervisors(p_org uuid)
@@ -3943,17 +3931,14 @@ GRANT ALL ON FUNCTION public.street_route_limit() TO service_role;
 
 -- ACL: FUNCTION street_routes_used(p_org uuid, p_except uuid)
 REVOKE ALL ON FUNCTION public.street_routes_used(p_org uuid, p_except uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.street_routes_used(p_org uuid, p_except uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.street_routes_used(p_org uuid, p_except uuid) TO service_role;
 
 -- ACL: FUNCTION street_supervisors_allowed(p_org uuid)
 REVOKE ALL ON FUNCTION public.street_supervisors_allowed(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.street_supervisors_allowed(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.street_supervisors_allowed(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION street_workers_in_branch(p_org uuid, p_branch uuid)
 REVOKE ALL ON FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION sup_collector_rated(p_route uuid)
@@ -4023,7 +4008,6 @@ GRANT ALL ON FUNCTION public.sup_register_payment(p_route uuid, p_customer uuid,
 
 -- ACL: FUNCTION sup_reports()
 REVOKE ALL ON FUNCTION public.sup_reports() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.sup_reports() TO authenticated;
 GRANT ALL ON FUNCTION public.sup_reports() TO service_role;
 
 -- ACL: FUNCTION sup_reports_sent_today()
@@ -4033,7 +4017,6 @@ GRANT ALL ON FUNCTION public.sup_reports_sent_today() TO service_role;
 
 -- ACL: FUNCTION sup_reports_team()
 REVOKE ALL ON FUNCTION public.sup_reports_team() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.sup_reports_team() TO authenticated;
 GRANT ALL ON FUNCTION public.sup_reports_team() TO service_role;
 
 -- ACL: FUNCTION sup_route_detail(p_route uuid)
@@ -4063,12 +4046,10 @@ GRANT ALL ON FUNCTION public.supervisor_board() TO service_role;
 
 -- ACL: FUNCTION supervisor_branch_default(p_branch uuid, p_key text)
 REVOKE ALL ON FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) TO authenticated;
 GRANT ALL ON FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) TO service_role;
 
 -- ACL: FUNCTION supervisor_report(p_route uuid, p_body text)
 REVOKE ALL ON FUNCTION public.supervisor_report(p_route uuid, p_body text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.supervisor_report(p_route uuid, p_body text) TO authenticated;
 GRANT ALL ON FUNCTION public.supervisor_report(p_route uuid, p_body text) TO service_role;
 
 -- ACL: FUNCTION supervisor_reports_admin(p_org uuid)
@@ -4093,52 +4074,42 @@ GRANT ALL ON FUNCTION public.transfer_worker_post(p_org uuid, p_from uuid, p_to 
 
 -- ACL: FUNCTION trg_notice_customer()
 REVOKE ALL ON FUNCTION public.trg_notice_customer() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_customer() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_customer() TO service_role;
 
 -- ACL: FUNCTION trg_notice_customer_route()
 REVOKE ALL ON FUNCTION public.trg_notice_customer_route() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_customer_route() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_customer_route() TO service_role;
 
 -- ACL: FUNCTION trg_notice_expense()
 REVOKE ALL ON FUNCTION public.trg_notice_expense() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_expense() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_expense() TO service_role;
 
 -- ACL: FUNCTION trg_notice_fund_move()
 REVOKE ALL ON FUNCTION public.trg_notice_fund_move() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_fund_move() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_fund_move() TO service_role;
 
 -- ACL: FUNCTION trg_notice_liquidation()
 REVOKE ALL ON FUNCTION public.trg_notice_liquidation() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_liquidation() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_liquidation() TO service_role;
 
 -- ACL: FUNCTION trg_notice_loan()
 REVOKE ALL ON FUNCTION public.trg_notice_loan() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_loan() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_loan() TO service_role;
 
 -- ACL: FUNCTION trg_notice_payment()
 REVOKE ALL ON FUNCTION public.trg_notice_payment() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_payment() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_payment() TO service_role;
 
 -- ACL: FUNCTION trg_notice_permissions()
 REVOKE ALL ON FUNCTION public.trg_notice_permissions() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_permissions() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_permissions() TO service_role;
 
 -- ACL: FUNCTION trg_notice_route_change()
 REVOKE ALL ON FUNCTION public.trg_notice_route_change() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_route_change() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_notice_route_change() TO service_role;
 
 -- ACL: FUNCTION trg_street_reconcile()
 REVOKE ALL ON FUNCTION public.trg_street_reconcile() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_street_reconcile() TO authenticated;
 GRANT ALL ON FUNCTION public.trg_street_reconcile() TO service_role;
 
 -- ACL: FUNCTION validate_route_staff()

@@ -545,6 +545,9 @@ CREATE INDEX orders_customer_idx ON public.orders USING btree (customer_id);
 -- INDEX: orders_route_idx
 CREATE INDEX orders_route_idx ON public.orders USING btree (route_id) WHERE (route_id IS NOT NULL);
 
+-- INDEX: orders_service_table_idx
+CREATE INDEX orders_service_table_idx ON public.orders USING btree (service_table_id);
+
 -- INDEX: orders_table_idx
 CREATE INDEX orders_table_idx ON public.orders USING btree (org_id, branch_id, table_id);
 
@@ -2264,7 +2267,6 @@ GRANT ALL ON FUNCTION public.cashier_home() TO service_role;
 
 -- ACL: FUNCTION cashier_order_items(p_order uuid)
 REVOKE ALL ON FUNCTION public.cashier_order_items(p_order uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.cashier_order_items(p_order uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.cashier_order_items(p_order uuid) TO service_role;
 
 -- ACL: FUNCTION cashier_order_items_v2(p_order uuid)
@@ -2283,7 +2285,6 @@ GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) 
 
 -- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric)
 REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric) TO service_role;
 
 -- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid)
@@ -2316,7 +2317,6 @@ GRANT ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_s
 
 -- ACL: FUNCTION my_sales_today(p_branch uuid)
 REVOKE ALL ON FUNCTION public.my_sales_today(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_sales_today(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.my_sales_today(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION open_shift(p_register uuid, p_opening_cash numeric)
@@ -2428,7 +2428,6 @@ GRANT ALL ON FUNCTION public.shift_detail(p_shift uuid) TO service_role;
 
 -- ACL: FUNCTION shift_expected_cash(p_shift uuid)
 REVOKE ALL ON FUNCTION public.shift_expected_cash(p_shift uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.shift_expected_cash(p_shift uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.shift_expected_cash(p_shift uuid) TO service_role;
 
 -- ACL: FUNCTION shift_proofs(p_shift uuid)

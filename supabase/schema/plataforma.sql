@@ -2570,17 +2570,14 @@ GRANT ALL ON FUNCTION public.admin_demo_exit() TO service_role;
 
 -- ACL: FUNCTION admin_demo_seed(p_org uuid)
 REVOKE ALL ON FUNCTION public.admin_demo_seed(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_demo_seed(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_demo_seed(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION admin_demo_seed_comida(p_org uuid)
 REVOKE ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION admin_demo_seed_comida_datos(p_org uuid)
 REVOKE ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION admin_demo_state()
@@ -2629,7 +2626,6 @@ GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, 
 
 -- ACL: FUNCTION admin_route_notice(p_route uuid, p_body text)
 REVOKE ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) TO service_role;
 
 -- ACL: FUNCTION admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer)
@@ -2711,17 +2707,14 @@ GRANT ALL ON FUNCTION public.ensure_referral_code(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION ev_company()
 REVOKE ALL ON FUNCTION public.ev_company() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ev_company() TO authenticated;
 GRANT ALL ON FUNCTION public.ev_company() TO service_role;
 
 -- ACL: FUNCTION ev_lead()
 REVOKE ALL ON FUNCTION public.ev_lead() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ev_lead() TO authenticated;
 GRANT ALL ON FUNCTION public.ev_lead() TO service_role;
 
 -- ACL: FUNCTION ev_support_msg()
 REVOKE ALL ON FUNCTION public.ev_support_msg() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ev_support_msg() TO authenticated;
 GRANT ALL ON FUNCTION public.ev_support_msg() TO service_role;
 
 -- ACL: FUNCTION has_support_grant(p_org uuid)
@@ -2770,7 +2763,6 @@ GRANT ALL ON FUNCTION public.my_payment_proofs(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION my_plan_usage(p_org uuid)
 REVOKE ALL ON FUNCTION public.my_plan_usage(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_plan_usage(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.my_plan_usage(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION my_referrals(p_org uuid)
@@ -2789,7 +2781,6 @@ GRANT ALL ON FUNCTION public.plan_addon_cap(p_plan text, p_code text) TO service
 
 -- ACL: FUNCTION plan_addon_price(p_plan text, p_code text, p_latam boolean)
 REVOKE ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam boolean) TO service_role;
 
 -- ACL: FUNCTION plan_price_for(p_plan uuid, p_org uuid)

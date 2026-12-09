@@ -649,7 +649,6 @@ GRANT ALL ON FUNCTION public.can_access_chat_file(p_name text, p_write boolean) 
 
 -- ACL: FUNCTION can_post_channel(p_channel uuid)
 REVOKE ALL ON FUNCTION public.can_post_channel(p_channel uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_post_channel(p_channel uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_post_channel(p_channel uuid) TO service_role;
 
 -- ACL: FUNCTION can_read_channel(p_channel uuid)
@@ -703,7 +702,6 @@ GRANT ALL ON FUNCTION public.chat_unread_total() TO service_role;
 
 -- ACL: FUNCTION live_ping()
 REVOKE ALL ON FUNCTION public.live_ping() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.live_ping() TO authenticated;
 GRANT ALL ON FUNCTION public.live_ping() TO service_role;
 
 -- ACL: FUNCTION live_ping_msg()
@@ -712,12 +710,10 @@ GRANT ALL ON FUNCTION public.live_ping_msg() TO service_role;
 
 -- ACL: FUNCTION live_ping_plat()
 REVOKE ALL ON FUNCTION public.live_ping_plat() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.live_ping_plat() TO authenticated;
 GRANT ALL ON FUNCTION public.live_ping_plat() TO service_role;
 
 -- ACL: FUNCTION live_ping_req()
 REVOKE ALL ON FUNCTION public.live_ping_req() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.live_ping_req() TO authenticated;
 GRANT ALL ON FUNCTION public.live_ping_req() TO service_role;
 
 -- ACL: FUNCTION my_announcements()

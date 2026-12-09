@@ -797,12 +797,10 @@ GRANT ALL ON FUNCTION public.custom_roles_list(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION enforce_plan_roles()
 REVOKE ALL ON FUNCTION public.enforce_plan_roles() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.enforce_plan_roles() TO authenticated;
 GRANT ALL ON FUNCTION public.enforce_plan_roles() TO service_role;
 
 -- ACL: FUNCTION enforce_worker_slots()
 REVOKE ALL ON FUNCTION public.enforce_worker_slots() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.enforce_worker_slots() TO authenticated;
 GRANT ALL ON FUNCTION public.enforce_worker_slots() TO service_role;
 
 -- ACL: FUNCTION has_perm(p_key text, p_branch uuid)
@@ -812,7 +810,6 @@ GRANT ALL ON FUNCTION public.has_perm(p_key text, p_branch uuid) TO service_role
 
 -- ACL: FUNCTION has_perm_company(p_key text, p_company uuid)
 REVOKE ALL ON FUNCTION public.has_perm_company(p_key text, p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.has_perm_company(p_key text, p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.has_perm_company(p_key text, p_company uuid) TO service_role;
 
 -- ACL: FUNCTION manager_access(p_org uuid)
@@ -832,12 +829,10 @@ GRANT ALL ON FUNCTION public.org_add_team_role(p_org uuid, p_role text) TO servi
 
 -- ACL: FUNCTION org_delegate_can(p_org uuid, p_key text)
 REVOKE ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) TO authenticated;
 GRANT ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) TO service_role;
 
 -- ACL: FUNCTION org_roles_in_use(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_roles_in_use(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.org_roles_in_use(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.org_roles_in_use(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION org_roles_used(p_org uuid, p_exclude uuid, p_extra public.app_role[], p_owner_extra public.app_role[])
@@ -871,7 +866,6 @@ GRANT ALL ON FUNCTION public.plan_role_rules(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION role_allowed_in_company(p_company uuid, p_role text)
 REVOKE ALL ON FUNCTION public.role_allowed_in_company(p_company uuid, p_role text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.role_allowed_in_company(p_company uuid, p_role text) TO authenticated;
 GRANT ALL ON FUNCTION public.role_allowed_in_company(p_company uuid, p_role text) TO service_role;
 
 -- ACL: FUNCTION role_default_keys(p_role text)
@@ -881,7 +875,6 @@ GRANT ALL ON FUNCTION public.role_default_keys(p_role text) TO service_role;
 
 -- ACL: FUNCTION role_in_org_rubros(p_org uuid, p_role text)
 REVOKE ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) TO authenticated;
 GRANT ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) TO service_role;
 
 -- ACL: FUNCTION role_module_ok(p_org uuid, p_roles public.app_role[])
@@ -928,7 +921,6 @@ GRANT ALL ON FUNCTION public.set_user_permission(p_membership uuid, p_key text, 
 
 -- ACL: FUNCTION staff_can(p text)
 REVOKE ALL ON FUNCTION public.staff_can(p text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.staff_can(p text) TO authenticated;
 GRANT ALL ON FUNCTION public.staff_can(p text) TO service_role;
 
 -- ACL: FUNCTION staff_list()

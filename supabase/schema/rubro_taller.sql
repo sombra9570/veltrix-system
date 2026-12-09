@@ -437,7 +437,6 @@ GRANT ALL ON FUNCTION public.create_work_order(p_customer uuid, p_asset uuid, p_
 
 -- ACL: FUNCTION set_work_order_status(p_wo uuid, p_status public.work_order_status, p_diagnosis text)
 REVOKE ALL ON FUNCTION public.set_work_order_status(p_wo uuid, p_status public.work_order_status, p_diagnosis text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.set_work_order_status(p_wo uuid, p_status public.work_order_status, p_diagnosis text) TO authenticated;
 GRANT ALL ON FUNCTION public.set_work_order_status(p_wo uuid, p_status public.work_order_status, p_diagnosis text) TO service_role;
 
 -- ACL: FUNCTION wo_add_line(p_wo uuid, p_product uuid, p_description text, p_qty numeric, p_price numeric)

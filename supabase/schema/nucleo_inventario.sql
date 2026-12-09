@@ -306,6 +306,9 @@ CREATE INDEX stock_lots_company ON public.stock_lots USING btree (company_id);
 -- INDEX: stock_lots_pick
 CREATE INDEX stock_lots_pick ON public.stock_lots USING btree (warehouse_id, product_id, expires_on, received_at) WHERE (qty_left > (0)::numeric);
 
+-- INDEX: stock_lots_product_idx
+CREATE INDEX stock_lots_product_idx ON public.stock_lots USING btree (product_id);
+
 -- INDEX: stock_mov_wh_idx
 CREATE INDEX stock_mov_wh_idx ON public.stock_movements USING btree (org_id, branch_id, warehouse_id);
 
@@ -1254,7 +1257,6 @@ GRANT ALL ON FUNCTION public._inv_overview_full(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text)
 REVOKE ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
 
 -- ACL: FUNCTION apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer)
@@ -1272,12 +1274,10 @@ GRANT ALL ON FUNCTION public.can_access_inventory_file(p_name text) TO service_r
 
 -- ACL: FUNCTION can_stock(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_stock(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_stock(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_stock(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_view_stock(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_view_stock(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_view_stock(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_view_stock(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION default_warehouse(p_branch uuid)
@@ -1378,7 +1378,6 @@ GRANT ALL ON FUNCTION public.post_stock(p_branch uuid, p_warehouse uuid, p_produ
 
 -- ACL: FUNCTION receive_purchase(p_purchase uuid)
 REVOKE ALL ON FUNCTION public.receive_purchase(p_purchase uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.receive_purchase(p_purchase uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.receive_purchase(p_purchase uuid) TO service_role;
 
 -- ACL: FUNCTION save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer)
@@ -1388,12 +1387,10 @@ GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name tex
 
 -- ACL: FUNCTION stock_lots_apply()
 REVOKE ALL ON FUNCTION public.stock_lots_apply() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.stock_lots_apply() TO authenticated;
 GRANT ALL ON FUNCTION public.stock_lots_apply() TO service_role;
 
 -- ACL: FUNCTION transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text)
 REVOKE ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) TO service_role;
 
 -- ACL: TABLE inventory_evidence

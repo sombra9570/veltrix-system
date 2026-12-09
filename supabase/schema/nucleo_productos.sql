@@ -424,12 +424,10 @@ CREATE POLICY products_update ON public.products FOR UPDATE TO authenticated USI
 
 -- ACL: FUNCTION branch_cats(p_branch uuid)
 REVOKE ALL ON FUNCTION public.branch_cats(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.branch_cats(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.branch_cats(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_manage_catalog(p_company uuid)
 REVOKE ALL ON FUNCTION public.can_manage_catalog(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_manage_catalog(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_manage_catalog(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION can_set_product_photo(p_company uuid)

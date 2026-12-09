@@ -776,12 +776,10 @@ GRANT ALL ON FUNCTION public.can_access_customer_file(p_name text) TO service_ro
 
 -- ACL: FUNCTION can_handle_customers(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_handle_customers(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_handle_customers(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_handle_customers(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_read_customers(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_read_customers(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.can_read_customers(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_read_customers(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION can_upload_customer_file(p_name text)
@@ -806,7 +804,6 @@ GRANT ALL ON FUNCTION public.credit_approvals() TO service_role;
 
 -- ACL: FUNCTION cust_name(p uuid)
 REVOKE ALL ON FUNCTION public.cust_name(p uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.cust_name(p uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.cust_name(p uuid) TO service_role;
 
 -- ACL: FUNCTION customer_credit_cards(p_customer uuid)
@@ -867,7 +864,6 @@ GRANT ALL ON FUNCTION public.my_org_uses_credit() TO service_role;
 
 -- ACL: FUNCTION org_uses_credit(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_uses_credit(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.org_uses_credit(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.org_uses_credit(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION owner_update_customer(p_customer uuid, p_name text, p_phone text, p_address text, p_tax_id text)

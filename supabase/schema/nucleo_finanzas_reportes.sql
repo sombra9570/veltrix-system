@@ -1035,12 +1035,10 @@ GRANT ALL ON FUNCTION public.business_growth(p_org uuid, p_gran text, p_n intege
 
 -- ACL: FUNCTION clock_in(p_branch uuid, p_lat numeric, p_lng numeric)
 REVOKE ALL ON FUNCTION public.clock_in(p_branch uuid, p_lat numeric, p_lng numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.clock_in(p_branch uuid, p_lat numeric, p_lng numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.clock_in(p_branch uuid, p_lat numeric, p_lng numeric) TO service_role;
 
 -- ACL: FUNCTION clock_out()
 REVOKE ALL ON FUNCTION public.clock_out() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.clock_out() TO authenticated;
 GRANT ALL ON FUNCTION public.clock_out() TO service_role;
 
 -- ACL: FUNCTION decide_approval(p_id uuid, p_approve boolean, p_note text)
