@@ -2471,7 +2471,7 @@ CREATE FUNCTION public.street_first_route(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_owner uuid; v_branch uuid; v_name text;
+declare v_owner uuid; v_branch uuid;
 begin
   begin
     if not street_org(p_org) then return; end if;
@@ -2482,9 +2482,9 @@ begin
     if v_owner is null or v_branch is null then return; end if;
     update memberships set extra_roles = array(select distinct unnest(coalesce(extra_roles, '{}') || '{collector}'::app_role[]))
      where org_id = p_org and role = 'owner' and user_id = v_owner;
-    select coalesce(nullif(trim(full_name), ''), 'Administrador') into v_name from profiles where id = v_owner;
+    -- Nombre por número: sigue siendo claro cuando la ruta se entrega a otro cobrador
     insert into collection_routes (branch_id, name, collector_id, is_active, created_by)
-    values (v_branch, 'Ruta ' || v_name, v_owner, true, v_owner);
+    values (v_branch, 'Ruta 1', v_owner, true, v_owner);
   exception when others then
     null;
   end;

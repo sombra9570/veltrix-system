@@ -616,7 +616,7 @@ begin
      and not exists (select 1 from collection_routes x where x.org_id = p_org and x.collector_id = auth.uid() and x.deleted_at is null) then
     insert into collection_routes (branch_id, name, collector_id, is_active, created_by)
     values ((select id from branches where org_id = p_org and deleted_at is null order by created_at limit 1),
-            'Ruta ' || coalesce((select nullif(trim(full_name), '') from profiles where id = auth.uid()), 'Administrador'), auth.uid(), true, auth.uid());
+            'Ruta ' || ((select count(*) from collection_routes x where x.org_id = p_org and x.deleted_at is null) + 1), auth.uid(), true, auth.uid());
   end if;
 end $$;
 
