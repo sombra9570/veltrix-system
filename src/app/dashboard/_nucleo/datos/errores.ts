@@ -33,6 +33,7 @@ export const COMMON_ERRORS: ErrorRule[] = [
   { match: 'REPORT_ALREADY_SENT', key: 'rep.sent' },
   { match: 'PLAN_LIMIT_BRANCHES', key: 'err.limitBranches' },
   { match: 'STREET_COLLECTORS_LIMIT', key: 'err.streetCollectors' },
+  { match: 'OWNER_ROUTE_ACTIVE', key: 'err.ownerRouteActive' },
   { match: 'ROUTE_LOCKED', key: 'err.routeLocked' },
   { match: 'STREET_SUPERVISOR_NEEDS_WORKER', key: 'err.streetSupNeedsWorker' },
   { match: 'STREET_SUPERVISORS_LIMIT', key: 'err.streetSupervisors' },

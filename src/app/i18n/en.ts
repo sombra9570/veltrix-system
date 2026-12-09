@@ -1923,6 +1923,7 @@ const en: Record<DictKey, string> = {
   'street.mine.sent': 'Request sent. It will be activated once approved.',
   'street.mine.error': 'The request could not be sent.',
   'err.streetCollectors': 'You have reached the maximum of contracted routes. Request additional routes in My plan.',
+  'err.ownerRouteActive': "Hand your route over to another collector before turning off the Collector role.",
   'err.streetSupervisors': 'You have reached the maximum of supervisors available for the contracted routes.',
   'err.routeLocked': "This customer already has a route and cannot be moved to another.",
   'err.streetSupNeedsWorker': "This branch cannot have a supervisor yet: it first needs at least one collector besides the administrator.",

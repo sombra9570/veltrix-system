@@ -1923,6 +1923,7 @@ const fr: Record<DictKey, string> = {
   'street.mine.sent': 'Demande envoyée. Elle sera activée une fois approuvée.',
   'street.mine.error': 'La demande n’a pas pu être envoyée.',
   'err.streetCollectors': 'Vous avez atteint le maximum de tournées contractées. Demandez des tournées supplémentaires dans Mon forfait.',
+  'err.ownerRouteActive': "Confiez votre tournée à un autre collecteur avant de désactiver le rôle Collecteur.",
   'err.streetSupervisors': 'Vous avez atteint le maximum de superviseurs disponibles pour les tournées contractées.',
   'err.routeLocked': "Ce client a déjà une tournée et ne peut pas être déplacé vers une autre.",
   'err.streetSupNeedsWorker': "Cette succursale ne peut pas encore avoir de superviseur : il lui faut d'abord au moins un collecteur en plus de l'administrateur.",

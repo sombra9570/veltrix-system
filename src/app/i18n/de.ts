@@ -1923,6 +1923,7 @@ const de: Record<DictKey, string> = {
   'street.mine.sent': 'Anfrage gesendet. Sie wird nach der Genehmigung aktiviert.',
   'street.mine.error': 'Die Anfrage konnte nicht gesendet werden.',
   'err.streetCollectors': 'Die Höchstzahl gebuchter Routen ist erreicht. Fordern Sie unter Mein Tarif weitere an.',
+  'err.ownerRouteActive': "Übergeben Sie Ihre Route an einen anderen Kassierer, bevor Sie die Rolle Kassierer deaktivieren.",
   'err.streetSupervisors': 'Die Höchstzahl verfügbarer Supervisoren für die gebuchten Routen ist erreicht.',
   'err.routeLocked': "Dieser Kunde hat bereits eine Route und kann nicht in eine andere verschoben werden.",
   'err.streetSupNeedsWorker': "Diese Filiale kann noch keinen Supervisor haben: Sie braucht zuerst mindestens einen Inkassomitarbeiter neben dem Administrator.",

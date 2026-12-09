@@ -1923,6 +1923,7 @@ const pt: Record<DictKey, string> = {
   'street.mine.sent': 'Solicitação enviada. Será ativada quando aprovada.',
   'street.mine.error': 'Não foi possível enviar a solicitação.',
   'err.streetCollectors': 'Você atingiu o máximo de rotas contratadas. Solicite rotas adicionais em Meu plano.',
+  'err.ownerRouteActive': "Entregue sua rota a outro cobrador antes de desativar o papel de Cobrador.",
   'err.streetSupervisors': 'Você atingiu o máximo de supervisores disponíveis para as rotas contratadas.',
   'err.routeLocked': "O cliente já tem rota e não pode ser movido para outra.",
   'err.streetSupNeedsWorker': "Esta filial ainda não pode ter supervisor: primeiro precisa de pelo menos um cobrador além do administrador.",
