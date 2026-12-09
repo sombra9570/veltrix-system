@@ -63,7 +63,7 @@ export default function InventoryPage() {
   const [paying, setPaying] = useState<Purchase | null>(null);
   const [msg, , flash] = useNotice();
   // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
-  const { categories } = useOwner();
+  const { categories, modules } = useOwner();
   const restaurantOnly = useFoodOnly();
   const foodOnly = restaurantOnly === null ? null : restaurantOnly || allFoodCategories(categories);
   // Restaurante: Insumos muestra solo los insumos (lo que se compra). Los platos y productos de venta no tienen stock propio:
@@ -206,7 +206,7 @@ export default function InventoryPage() {
           <h1 className="text-xl font-extrabold sm:text-2xl">{foodOnly === null ? '\u00a0' : foodOnly ? `🥕 ${t('nav.supplies')}` : `🗃️ ${t('nav.inventory')}`}</h1>
           <p className={`text-sm ${ui.muted}`}>{foodOnly === null ? '\u00a0' : foodOnly ? t('supl.subtitle') : t('inv.subtitle')}</p>
         </div>
-        {foodOnly && !readOnly && <button type="button" disabled={!branchId} onClick={() => setAddSupply(true)} className={`${ui.btnPrimary} shrink-0`}>+ {t('supl.add')}</button>}
+        {(foodOnly || modules.includes('restaurant')) && !readOnly && <button type="button" disabled={!branchId} onClick={() => setAddSupply(true)} className={`${ui.btnPrimary} shrink-0`}>+ {t('supl.add')}</button>}
       </div>
       {addSupply && <SupplyForm branchId={branchId} showCost={!!s && s.value != null} onClose={() => setAddSupply(false)}
         onSaved={async () => { flash(true, t('supl.added')); await load(); }} />}
