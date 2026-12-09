@@ -231,10 +231,10 @@ export default function InventoryPage() {
         ))}
       </div>
 
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] sm:grid sm:grid-flow-col sm:auto-cols-fr sm:overflow-visible">
+      <div className="flex flex-wrap gap-1.5 sm:grid sm:grid-flow-col sm:auto-cols-fr">
         {shownTabs.map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
-            className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer sm:text-sm ${tab === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+            className={`grow whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer sm:grow-0 sm:text-sm ${tab === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
             {label}
           </button>
         ))}

@@ -113,14 +113,14 @@ export function WorkshopScreen() {
       )}
 
       {/* Filtro por estado */}
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-2">
+      <div>
+        <div className="flex flex-wrap gap-1.5">
           {(['open', ...STATUSES] as const).map((s) => {
             const n = s === 'open' ? (board?.orders ?? []).filter((o) => !['delivered', 'cancelled'].includes(o.status)).length
               : (board?.orders ?? []).filter((o) => o.status === s).length;
             return (
               <button key={s} type="button" onClick={() => setFilter(s)}
-                className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${filter === s ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                className={`rounded-full px-3 py-1.5 text-xs font-bold transition cursor-pointer ${filter === s ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
                 {s === 'open' ? t('shop.open') : t(`shop.s.${s}` as DictKey)} · {n}
               </button>
             );

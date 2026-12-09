@@ -43,12 +43,12 @@ export function PosTabs() {
   if (tabs.length < 2) return null;
 
   return (
-    <nav aria-label={t('nav.pos')} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+    <nav aria-label={t('nav.pos')} className="flex flex-wrap gap-1.5">
       {tabs.map((x) => {
         const on = x.href === pathname;
         return (
           <Link key={x.href} href={x.href} aria-current={on ? 'page' : undefined}
-            className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-bold ${on ? 'bg-blue-600 text-white' : 'border border-slate-300 hover:border-blue-400 dark:border-slate-700'}`}>
+            className={`grow whitespace-nowrap rounded-xl px-3 py-2 text-center text-xs font-bold sm:grow-0 sm:px-4 sm:text-sm ${on ? 'bg-blue-600 text-white' : 'border border-slate-300 hover:border-blue-400 dark:border-slate-700'}`}>
             {x.icon} {t(x.label)}
           </Link>
         );

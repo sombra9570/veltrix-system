@@ -16,7 +16,7 @@ export function CategoryChips({ cats, total, count, selected, onSelect }: {
     ...(count('none') > 0 ? [{ id: 'none', name: t('pcat.others'), n: count('none') }] : []),
   ].filter((c) => c.id === '' || c.n > 0);
   return (
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label={t('pcat.title')}>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('pcat.title')}>
       {chips.map((c) => (
         <button key={c.id || 'all'} type="button" aria-pressed={selected === c.id} onClick={() => onSelect(c.id)}
           className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-bold cursor-pointer ${selected === c.id ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>

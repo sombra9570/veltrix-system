@@ -166,9 +166,9 @@ export default function CashierPage() {
             <button type="button" onClick={load} className={`${ui.btnGhost} !py-2 text-sm`}>↻ {t('cash.refresh')}</button>
           </div>
 
-          {/* Pestañas: en celular se deslizan; en computadora caben todas */}
-          <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-            <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+          {/* Pestañas: se acomodan en varias filas, nunca se salen de la pantalla */}
+          <div>
+            <div className="flex flex-wrap gap-1.5">
               {tabsShown.map((x) => {
                 const count = x.id === 'queue' ? queue.length : x.id === 'settlements' ? settlements.length : 0;
                 return (
@@ -176,7 +176,7 @@ export default function CashierPage() {
                     key={x.id}
                     type="button"
                     onClick={() => setTab(x.id)}
-                    className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition cursor-pointer ${
+                    className={`flex grow items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-semibold transition cursor-pointer sm:grow-0 sm:gap-2 sm:px-4 sm:text-sm ${
                       curTab === x.id
                         ? 'bg-blue-600 text-white shadow-sm'
                         : 'border border-slate-300 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'

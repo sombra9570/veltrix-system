@@ -42,7 +42,7 @@ export function CategoryBar({ companyId, cats, selected, onSelect, total, withou
 
   return (
     <div className="space-y-2">
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label={t('pcat.title')}>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('pcat.title')}>
         {chip('', t('pcat.all'), total)}
         {cats.map((c) => chip(c.id, c.name, c.n))}
         {cats.length > 0 && without > 0 && chip('none', t('pcat.none'), without)}

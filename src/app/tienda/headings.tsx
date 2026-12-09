@@ -78,7 +78,7 @@ export function SectionTabs({ sections, current, onPick, othersLabel, hasOthers,
 }) {
   const tabs = [...sections.map((s, i) => ({ i, label: s.section?.text ?? '—' })), ...(hasOthers ? [{ i: sections.length, label: othersLabel }] : [])];
   return (
-    <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" aria-label={label}>
+    <nav className="flex flex-wrap gap-1.5" aria-label={label}>
       {tabs.map((x) => (
         <button key={x.i} type="button" aria-pressed={current === x.i} onClick={() => onPick(x.i)}
           className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold cursor-pointer ${current === x.i ? 'bg-blue-600 text-white' : 'border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900'}`}>
