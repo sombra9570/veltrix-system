@@ -36,10 +36,12 @@ export function StoreView({ slug }: { slug: string }) {
   const DREQ_KEY = `vx_store_dreq_${slug}`;
   const [phone, setPhone] = useState('');
   const [pay, setPay] = useState<'qr' | 'cash'>('cash');
-  const [address, setAddress] = useState('');
+  // QR de una habitación (hotel): el enlace trae el número (?hab=204) y el pedido va directo a esa habitación
+  const [hab] = useState(() => (typeof window === 'undefined' ? '' : (new URLSearchParams(window.location.search).get('hab') ?? '').replace(/[^\w -]/g, '').slice(0, 20)));
+  const [address, setAddress] = useState(hab);
   const [reference, setReference] = useState('');
   const [zoneId, setZoneId] = useState(''); // zona de entrega que eligió el cliente (las define el administrador)
-  const [method, setMethod] = useState<'pickup' | 'delivery'>('pickup');
+  const [method, setMethod] = useState<'pickup' | 'delivery'>(hab ? 'delivery' : 'pickup');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [dBusy, setDBusy] = useState(false);
   const [dErr, setDErr] = useState('');

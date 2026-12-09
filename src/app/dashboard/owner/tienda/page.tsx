@@ -27,6 +27,8 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError, PHOTO_ERRORS, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useOrgServices } from '../../_nucleo/organizacion/org-services';
+import { RoomQrs } from './room-qrs';
 const BUCKET = 'store-images';
 
 /** Errores de la tienda virtual (además de fotos y comunes) */
@@ -58,6 +60,7 @@ export default function StoreAdminPage() {
   const [pq, setPq] = useState('');
   // Restaurante: platos disponibles por día o por horario
   const restaurant = useRestaurant();
+  const svcRooms = useOrgServices();
   const portions = usePortions(companyId, !!restaurant);
   const [porOf, setPorOf] = useState<{ id: string; name: string } | null>(null);
   // Títulos y subtítulos que separan los productos (todos los rubros)
@@ -527,6 +530,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                   </>
                 );
               })()}
+              {svcRooms?.room_service && <RoomQrs link={link} storeName={form.name} />}
             </>
           ) : (
             <p className={`text-sm ${ui.muted}`}>{t('store.notPublished')}</p>
