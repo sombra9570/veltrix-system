@@ -965,7 +965,7 @@ CREATE FUNCTION public.my_org_services() RETURNS jsonb
     SET search_path TO 'public'
     AS $$
   select jsonb_object_agg(k, coalesce(org_service(p.org_id, k), false))
-    from profiles p, unnest(array['tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand']) k
+    from profiles p, unnest(array['tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand', 'room_service']) k
    where p.id = auth.uid()
    group by p.org_id;
 $$;
@@ -1264,7 +1264,7 @@ CREATE FUNCTION public.set_org_service(p_org uuid, p_key text, p_on boolean) RET
     AS $$
 begin
   if not is_org_owner(p_org) then raise exception 'PERM_DENIED'; end if;
-  if p_key not in ('tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand') then raise exception 'PERM_DENIED'; end if;
+  if p_key not in ('tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand', 'room_service') then raise exception 'PERM_DENIED'; end if;
   update organizations set services = services || jsonb_build_object(p_key, coalesce(p_on, false)), updated_at = now() where id = p_org;
   -- Sin sucursales (una sola): encender el servicio enciende el delivery de esa sucursal
   if p_key = 'delivery' and coalesce(p_on, false)
@@ -1274,7 +1274,7 @@ begin
   if p_key = 'delivery' and not coalesce(p_on, false) then
     update branches set delivery_enabled = false where org_id = p_org and delivery_enabled;
   end if;
-  return (select jsonb_object_agg(k, org_service(p_org, k)) from unnest(array['tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand']) k);
+  return (select jsonb_object_agg(k, org_service(p_org, k)) from unnest(array['tips', 'reservations', 'split', 'qr_menu', 'mods', 'tickets', 'delivery', 'courses', 'card', 'screen_brand', 'room_service']) k);
 end $$;
 
 -- FUNCTION: set_updated_at()
