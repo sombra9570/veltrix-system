@@ -16,7 +16,7 @@ import { friendlyError } from '../../_nucleo/datos/errores';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
-type Sup = { membership_id: string; user_id: string; name: string; permissions: Record<string, boolean>; routes: string[] };
+type Sup = { membership_id: string; user_id: string; name: string; permissions: Record<string, boolean>; routes: string[]; is_owner?: boolean };
 type Rep = { id: string; route: string; at: string; body: string; author_id: string; author?: string | null };
 const PERMS = ['loans.customers', 'payments.record_installment', 'collector.delete_installments', 'loans.create', 'collector.delete_credits', 'payments.record_partial',
   'collector.delete_customers', 'loans.interest', 'routes.liquidate', 'collector.expenses', 'collector.delete_expenses', 'routes.invest', 'collectors.lock'];
@@ -67,14 +67,14 @@ function SupervisorScreen() {
 
       {screen === 'home' && (
         <TileGrid>
-          {mgrCan('perms.manage') && <MenuTile icon="sliders" label={t('sv.permissions')} tone="blue" onClick={() => setScreen('perms')} />}
+          {mgrCan('perms.manage') && !sup.is_owner && <MenuTile icon="sliders" label={t('sv.permissions')} tone="blue" onClick={() => setScreen('perms')} />}
           {mgrCan('routes.assign') && <MenuTile icon="pin" label={t('sv.routes')} tone="blue" onClick={() => setScreen('routes')} />}
           {mgrCan('reports.supervisors') && <MenuTile icon="receipt" label={t('rep.supTitle')} tone="plain" onClick={() => setScreen('reports')} />}
           <MenuTile icon="clock" label={t('sv.duties')} tone="amber" onClick={() => setScreen('duties')} />
         </TileGrid>
       )}
 
-      {screen === 'perms' && mgrCan('perms.manage') && (
+      {screen === 'perms' && mgrCan('perms.manage') && !sup.is_owner && (
         <Card className="space-y-3">
           <ul className="space-y-3">
             {PERMS.map((key) => {
