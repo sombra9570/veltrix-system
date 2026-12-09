@@ -1,4 +1,3 @@
--- Al marcar una cuenta nueva como cobranza en calle también se intenta crear su primera ruta.
 create or replace function public.mark_street_org()
 returns trigger language plpgsql security definer set search_path = public as $function$
 begin

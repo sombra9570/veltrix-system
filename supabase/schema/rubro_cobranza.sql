@@ -1862,6 +1862,8 @@ begin
     -- solo cuentas recién creadas: las existentes no se modifican
     update organizations set street_collectors = 1
      where id = new.org_id and street_collectors is null and created_at > now() - interval '1 day';
+    -- la cuenta nueva nace con su primera ruta
+    perform street_first_route(new.org_id);
   end if;
   return new;
 end $$;
@@ -2462,6 +2464,41 @@ begin
   update street_requests set status = case when p_approve then 'approved' else 'rejected' end, note = p_note,
          decided_by = auth.uid(), decided_at = now() where id = p_id;
   if p_approve then update organizations set street_collectors = street_collectors + r.extra where id = r.org_id; end if;
+end $$;
+
+-- FUNCTION: street_first_route(uuid)
+CREATE FUNCTION public.street_first_route(p_org uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_owner uuid; v_branch uuid; v_name text;
+begin
+  begin
+    if not street_org(p_org) then return; end if;
+    if not exists (select 1 from organizations where id = p_org and created_at > now() - interval '1 day') then return; end if;
+    if exists (select 1 from collection_routes where org_id = p_org and deleted_at is null) then return; end if;
+    select user_id into v_owner from memberships where org_id = p_org and role = 'owner' and is_active and deleted_at is null order by created_at limit 1;
+    select id into v_branch from branches where org_id = p_org and deleted_at is null order by created_at limit 1;
+    if v_owner is null or v_branch is null then return; end if;
+    update memberships set extra_roles = array(select distinct unnest(coalesce(extra_roles, '{}') || '{collector}'::app_role[]))
+     where org_id = p_org and role = 'owner' and user_id = v_owner;
+    select coalesce(nullif(trim(full_name), ''), 'Administrador') into v_name from profiles where id = v_owner;
+    insert into collection_routes (branch_id, name, collector_id, is_active, created_by)
+    values (v_branch, 'Ruta ' || v_name, v_owner, true, v_owner);
+  exception when others then
+    null;
+  end;
+end $$;
+
+-- FUNCTION: street_first_route_trg()
+CREATE FUNCTION public.street_first_route_trg() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if tg_table_name = 'memberships' and new.role <> 'owner' then return new; end if;
+  perform street_first_route(new.org_id);
+  return new;
 end $$;
 
 -- FUNCTION: street_org(uuid)
@@ -3868,6 +3905,14 @@ GRANT ALL ON FUNCTION public.set_loan_policy(p_org uuid, p_policy jsonb) TO serv
 REVOKE ALL ON FUNCTION public.street_decide_request(p_id uuid, p_approve boolean, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.street_decide_request(p_id uuid, p_approve boolean, p_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.street_decide_request(p_id uuid, p_approve boolean, p_note text) TO service_role;
+
+-- ACL: FUNCTION street_first_route(p_org uuid)
+REVOKE ALL ON FUNCTION public.street_first_route(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.street_first_route(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION street_first_route_trg()
+REVOKE ALL ON FUNCTION public.street_first_route_trg() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.street_first_route_trg() TO service_role;
 
 -- ACL: FUNCTION street_org(p_org uuid)
 GRANT ALL ON FUNCTION public.street_org(p_org uuid) TO authenticated;

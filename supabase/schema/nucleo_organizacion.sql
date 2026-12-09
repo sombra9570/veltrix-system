@@ -1366,6 +1366,12 @@ CREATE TRIGGER profiles_org_guard BEFORE INSERT OR UPDATE OF org_id ON public.pr
 -- TRIGGER: profiles profiles_updated_at
 CREATE TRIGGER profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+-- TRIGGER: branches street_first_route_branch
+CREATE TRIGGER street_first_route_branch AFTER INSERT ON public.branches FOR EACH ROW EXECUTE FUNCTION public.street_first_route_trg();
+
+-- TRIGGER: memberships street_first_route_membership
+CREATE TRIGGER street_first_route_membership AFTER INSERT ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.street_first_route_trg();
+
 -- TRIGGER: memberships street_reconcile
 CREATE TRIGGER street_reconcile AFTER DELETE OR UPDATE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.trg_street_reconcile();
 
