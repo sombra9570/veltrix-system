@@ -1,4 +1,3 @@
--- Asignar rutas a un supervisor del equipo o al administrador con el rol Supervisor activado.
 create or replace function public.supervisor_set_routes(p_membership uuid, p_routes uuid[])
 returns void language plpgsql security definer set search_path = public as $function$
 declare m memberships%rowtype;

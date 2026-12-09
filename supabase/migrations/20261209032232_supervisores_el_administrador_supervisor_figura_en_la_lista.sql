@@ -1,4 +1,3 @@
--- Supervisores: el administrador que activó el rol Supervisor en "Mis roles" figura en la lista (marcado is_owner; no lleva permisos porque el administrador ya los tiene todos).
 create or replace function public.owner_supervisors(p_org uuid)
 returns jsonb language sql stable security definer set search_path = public as $function$
   select case when is_org_owner(p_org) or (is_org_manager(p_org) and street_org(p_org)) then coalesce((
