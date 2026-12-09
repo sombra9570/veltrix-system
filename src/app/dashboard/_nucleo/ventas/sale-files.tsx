@@ -10,6 +10,7 @@ import { PhotoPicker, photoErrorKey } from '../interfaz/photo-picker';
 import { Card } from '../interfaz/shell';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
+import { useDatoPorClave } from '../../../../lib/hooks';
 
 // Carpeta privada "sale-files": <org>/<sucursal>/<tipo>/<archivo>  (migración 057)
 const BUCKET = 'sale-files';
@@ -25,19 +26,15 @@ export async function uploadSaleFile(orgId: string, branchId: string, kind: 'qr'
 
 /** Enlaces temporales (1 h) para ver las imágenes privadas */
 export function useSignedUrls(paths: string[]) {
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  const key = paths.join('|');
-  useEffect(() => {
-    const list = key ? key.split('|') : [];
-    if (list.length === 0) { setUrls({}); return; }
-    supabase.storage.from(BUCKET).createSignedUrls(list, 3600).then(({ data }) => {
-      const m: Record<string, string> = {};
-      (data ?? []).forEach((d) => { if (d.path && d.signedUrl) m[d.path] = d.signedUrl; });
-      setUrls(m);
-    });
-  }, [key]);
-  return urls;
+  const urls = useDatoPorClave(paths.join('|') || null, async (key) => {
+    const { data } = await supabase.storage.from(BUCKET).createSignedUrls(key.split('|'), 3600);
+    const m: Record<string, string> = {};
+    (data ?? []).forEach((d) => { if (d.path && d.signedUrl) m[d.path] = d.signedUrl; });
+    return m;
+  });
+  return urls ?? NO_URLS;
 }
+const NO_URLS: Record<string, string> = {};
 
 type QrInfo = { org_id: string; branch_id: string; path: string | null; note: string | null; manager: boolean };
 

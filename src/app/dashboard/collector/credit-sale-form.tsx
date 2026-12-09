@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useEffectEvent } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -7,6 +7,7 @@ import type { DictKey } from '../../i18n/es';
 import { SkuTag } from '../_nucleo/interfaz/sku-tag';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { readProducts, cacheProducts, type SaleOp } from './credit-ops';
+import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
  * Venta a plazos de mercadería en la calle: cuotas fijas y SIN interés.
@@ -36,14 +37,20 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => { if (navigator.onLine) rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(localCustomers)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [routeId, online]);
+  // Clientes de la ruta: con señal, los del servidor (de nuevo al volver la señal); si falla, los guardados en el teléfono
+  const saved = useEffectEvent(() => localCustomers);
+  useEffect(() => {
+    if (!navigator.onLine) return;
+    rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(saved()));
+  }, [routeId, online]);
   useEffect(() => {
     if (!navigator.onLine) return;
     rpc<Product[]>('collector_products_v2', { p_route: routeId })
       .then((x) => { setProducts(x ?? []); cacheProducts(routeId, x ?? []); })
       .catch((e) => { const m = (e as Error).message; if (m.includes('SALE_NO_PERMISSION')) setErr(t('sale.e.perm')); else if (!isNetworkError(m)) setErr(m); });
   }, [routeId, t, online]);
-  useEffect(() => { setFirst(addDays(today, every)); }, [every, today]);
+  // Primer vencimiento sugerido: al cambiar la frecuencia vuelve a la sugerencia (se puede elegir otro día)
+  useAlCambiar([every, today], () => setFirst(addDays(today, every)));
 
   const custList = useMemo(() => {
     const s = q.trim().toLowerCase();

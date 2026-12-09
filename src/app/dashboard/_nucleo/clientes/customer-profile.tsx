@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { supabase } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -8,6 +8,7 @@ import { whatsappLink } from '../datos/format';
 import { freqOf, type Credit } from '../../collector/credit-card';
 import { RATING_DOT } from '../../collector/loan-form';
 import { GpsButton } from '../../collector/new-client';
+import { useDatoPorClave } from '../../../../lib/hooks';
 
 /* Lista de clientes y ficha del cliente: iguales para administrador, gerente, supervisor y cobrador.
    Lo único que cambia entre roles son los bloques extra (acciones) y la pestaña "Cambiar ubicación", que depende de permisos. */
@@ -106,22 +107,16 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
     ? `https://maps.google.com/?q=${c.lat},${c.lng}`
     : c.address ? `https://maps.google.com/?q=${encodeURIComponent(c.address)}` : null;
   const initials = c.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('');
-  const [photo, setPhoto] = useState<string | null>(null);
-  useEffect(() => {
-    let off = false;
-    setPhoto(null);
-    if (!navigator.onLine) return;
-    (async () => {
-      try {
-        const { data } = await supabase.from('customers').select('photo_path').eq('id', c.id).maybeSingle();
-        const path = (data as { photo_path?: string | null } | null)?.photo_path;
-        if (!path) return;
-        const { data: u } = await supabase.storage.from('customer-files').createSignedUrl(path, 600);
-        if (!off && u?.signedUrl) setPhoto(u.signedUrl);
-      } catch { /* sin foto: se muestran las iniciales */ }
-    })();
-    return () => { off = true; };
-  }, [c.id]);
+  // Foto del cliente (sin señal, sin foto o si no carga: se muestran las iniciales)
+  const [broken, setBroken] = useState<string | null>(null);
+  const photoUrl = useDatoPorClave(online ? c.id : null, async (id) => {
+    const { data } = await supabase.from('customers').select('photo_path').eq('id', id).maybeSingle();
+    const path = (data as { photo_path?: string | null } | null)?.photo_path;
+    if (!path) return null;
+    const { data: u } = await supabase.storage.from('customer-files').createSignedUrl(path, 600);
+    return u?.signedUrl ?? null;
+  });
+  const photo = photoUrl !== broken ? photoUrl : null;
   const credits = c.credits ?? [];
   const [newGps, setNewGps] = useState<{ lat: number; lng: number } | null>(null);
   const [savingLoc, setSavingLoc] = useState(false);
@@ -180,7 +175,7 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
       <div className="flex items-center gap-4 rounded-3xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-500/30 dark:bg-blue-500/10">
         {photo
           // eslint-disable-next-line @next/next/no-img-element
-          ? <img src={photo} alt={c.name} onError={() => setPhoto(null)} className="h-24 w-24 shrink-0 rounded-full object-cover" />
+          ? <img src={photo} alt={c.name} onError={() => setBroken(photoUrl)} className="h-24 w-24 shrink-0 rounded-full object-cover" />
           : <span className="grid h-24 w-24 shrink-0 place-items-center rounded-full bg-blue-600 text-3xl font-extrabold text-white">{initials || '👤'}</span>}
         <div className="min-w-0 flex-1">
           <h2 className="break-words text-lg font-bold leading-tight text-blue-700 dark:text-blue-300">{c.name}</h2>

@@ -37,19 +37,19 @@ export default function RouteInfoPage() {
   const { t, lang } = useT();
   const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const { userId } = useStaff();
-  const [day, setDay] = useState<D | null>(null);
-  const [split, setSplit] = useState<Split>({});
-  const [rid, setRid] = useState('');
+  // Lo guardado en el teléfono se ve al instante, aun sin señal (esta pantalla solo se dibuja en el navegador)
+  const [saved] = useState(() => {
+    const read = <T,>(k: string): T | null => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; } catch { return null; } };
+    return { day: read<D>(`vx_collector_day_${userId}`), split: read<Split>(`vx_collector_split_${userId}`) };
+  });
+  const [day, setDay] = useState<D | null>(saved.day);
+  const [split, setSplit] = useState<Split>(saved.split ?? {});
+  const [rid, setRid] = useState(saved.day?.routes[0]?.id ?? '');
   const [freq, setFreq] = useState<Freq>('daily');
   const [open, setOpen] = useState<'clients' | 'credits' | null>(null);
 
+  // Con señal: lo último del servidor
   useEffect(() => {
-    try {
-      const d = JSON.parse(localStorage.getItem(`vx_collector_day_${userId}`) ?? 'null') as D | null;
-      if (d) { setDay(d); setRid(d.routes[0]?.id ?? ''); }
-      const s = JSON.parse(localStorage.getItem(`vx_collector_split_${userId}`) ?? 'null') as Split | null;
-      if (s) setSplit(s);
-    } catch { /* sin datos guardados */ }
     rpc<D>('collector_day').then((d) => { setDay(d); setRid((r) => r || d.routes[0]?.id || ''); }).catch(() => undefined);
     rpc<Split>('collector_info').then((s) => {
       setSplit(s);

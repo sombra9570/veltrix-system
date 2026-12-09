@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
+import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
@@ -34,11 +35,10 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
   const { t, lang } = useT();
   const [notices, setNotices] = useState<Notice[] | null>(null);
   const [liqs, setLiqs] = useState<Liq[] | null>(null);
-  const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [note, setNote] = useState(payQrNote ?? '');
   const [busy, setBusy] = useState(false);
   const [qrMsg, setQrMsg] = useNotice();
-  useEffect(() => { setNote(payQrNote ?? ''); }, [payQrNote]);
+  useAlCambiar([payQrNote], () => setNote(payQrNote ?? '')); // llegó otro texto guardado
 
   // El cobrador sube su propio QR (imagen) y un texto opcional; se usa para enviarlo por WhatsApp
   const saveQr = async (file: File | null) => {
@@ -80,10 +80,8 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId]);
 
-  useEffect(() => {
-    if (!payQr || !online) { setQrUrl(null); return; }
-    payQrUrl(payQr, 3600).then(setQrUrl).catch(() => setQrUrl(null));
-  }, [payQr, online]);
+  // Sin señal no se pide el enlace del QR
+  const qrUrl = useDatoPorClave(online ? payQr : null, (path) => payQrUrl(path, 3600));
 
   const [openLiq, setOpenLiq] = useState<string | null>(null);
   const loadLiqs = async () => {

@@ -9,6 +9,7 @@ import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
 import { BrandingCard } from './branding';
 import { NoticeBox } from '../interfaz/aviso';
+import { useDatoPorClave } from '../../../../lib/hooks';
 
 type Me = { name: string | null; phone: string | null; email: string | null; pay_qr: string | null; pay_qr_note: string | null; org_id: string | null; branch_id: string | null };
 
@@ -20,7 +21,6 @@ export function StaffSettings() {
   const [phone, setPhone] = useState('');
   const [note, setNote] = useState('');
   const [qr, setQr] = useState<string | null>(null);
-  const [qrUrl, setQrUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useNotice();
   // El gerente también puede poner el logo y el nombre de la empresa (si el dueño no se lo quitó)
@@ -30,11 +30,8 @@ export function StaffSettings() {
   useEffect(() => {
     rpc<Me>('my_settings').then((m) => { setMe(m); setName(m.name ?? ''); setPhone(m.phone ?? ''); setNote(m.pay_qr_note ?? ''); setQr(m.pay_qr); })
       .catch((e) => setMsg({ ok: false, text: (e as Error).message }));
-  }, []);
-  useEffect(() => {
-    if (!qr) { setQrUrl(null); return; }
-    supabase.storage.from('sale-files').createSignedUrl(qr, 3600).then(({ data }) => setQrUrl(data?.signedUrl ?? null));
-  }, [qr]);
+  }, [setMsg]);
+  const qrUrl = useDatoPorClave(qr, async (path) => (await supabase.storage.from('sale-files').createSignedUrl(path, 3600)).data?.signedUrl ?? null);
 
   const save = async (path: string | null) => {
     setBusy(true); setMsg(null);

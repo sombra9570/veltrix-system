@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useVeltrixAuth } from '../../../auth-system';
@@ -12,6 +12,7 @@ import { StreetRequests } from '../street-requests';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useDelNavegador, useAlCambiar } from '../../../../lib/hooks';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -38,8 +39,10 @@ export default function SupportPage() {
   const router = useRouter();
   const { loaded, session, logout } = useVeltrixAuth();
   const isAdmin = session?.role === 'superadmin';
-  const [tab, setTab] = useState<'tickets' | 'leads' | 'team' | 'chat'>('tickets');
-  useEffect(() => { try { if (new URLSearchParams(window.location.search).get('tab') === 'leads') setTab('leads'); } catch { /* */ } }, []);
+  // Pestaña: la elegida, o la del enlace (?tab=leads) al entrar
+  const [tabPicked, setTab] = useState<'tickets' | 'leads' | 'team' | 'chat' | null>(null);
+  const tabFromLink = useDelNavegador(() => (new URLSearchParams(window.location.search).get('tab') === 'leads' ? 'leads' : 'tickets'), 'tickets');
+  const tab = tabPicked ?? tabFromLink;
 
   useEffect(() => {
     if (loaded && (!session || (session.role !== 'superadmin' && session.role !== 'support'))) router.replace('/');
@@ -210,7 +213,7 @@ function Team() {
 
   const load = useCallback(async () => {
     try { setList((await rpc<Staff[]>('staff_list')) ?? []); } catch (e) { setMsg({ ok: false, text: err(e) }); }
-  }, []);
+  }, [setMsg]);
   useLoadOnOpen(load);
 
   const create = async () => {
@@ -236,10 +239,6 @@ function Team() {
       await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
   };
-
-  const Chk = ({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) => (
-    <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /> {label}</label>
-  );
 
   return (
     <div className="space-y-4">
@@ -295,10 +294,17 @@ function Team() {
   );
 }
 
+/** Casilla de un permiso del equipo de atención */
+function Chk({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
+  return <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /> {label}</label>;
+}
+
 function ChatTab() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [who, setWho] = useState<string>('');
-  const [list, setList] = useState<Chat[]>([]);
+  // Mensajes con el contacto al que pertenecen: si llega tarde la respuesta de otro contacto, no se mezcla
+  const [chat, setChat] = useState<{ who: string; list: Chat[] }>({ who: '', list: [] });
+  const list = chat.who === who ? chat.list : [];
   const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -309,12 +315,12 @@ function ChatTab() {
     if (!who) return;
     try {
       const r = (await rpc<Chat[]>('platform_chat_list', { p_with: who })) ?? [];
-      if (whoRef.current === who) setList(r);
+      setChat({ who, list: r });
     } catch (e) { setMsg(err(e)); }
   }, [who]);
-  // Al cambiar de contacto se limpia lo del anterior antes de cargar el nuevo
-  const whoRef = useRef(who);
-  useEffect(() => { whoRef.current = who; setList([]); setText(''); setMsg(''); load(); }, [load, who]);
+  // Al cambiar de contacto se limpia lo escrito y los avisos del anterior
+  useAlCambiar([who], () => { setText(''); setMsg(''); });
+  useLoadOnOpen(load);
   const [uid, setUid] = useState<string | null>(null);
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setUid(data.session?.user.id ?? null)); }, []);
   useLiveTopic(uid ? `plat:${uid}` : null, load);

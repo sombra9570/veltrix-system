@@ -21,6 +21,7 @@ import { DemoPanel } from './demo-panel';
 import { IconClose } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { parseAmount } from '../_nucleo/datos/format';
+import { useLoadOnOpen } from '../../../lib/hooks';
 
 // Lo que devuelve la función platform_metrics() de la base de datos
 type Stage = 'trial' | 'paying' | 'grace' | 'suspended';
@@ -99,6 +100,7 @@ export default function GlobalCoreAdminPage() {
   const { lang, formatMoney } = useLanguage();
   const t = translations[lang] || translations.es;
   const { loaded, session, logout } = useVeltrixAuth();
+  const isSuper = loaded && session?.role === 'superadmin'; // los datos de la plataforma se piden solo con la sesión del superadmin
   const [m, setM] = useState<Metrics | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -112,7 +114,7 @@ export default function GlobalCoreAdminPage() {
   const [ai, setAi] = useState<{ org_id: string; name: string; quota: number; used: number; tokens_in: number; tokens_out: number }[]>([]);
   const [aiEdit, setAiEdit] = useState<Record<string, string>>({});
   const loadAi = useCallback(async () => { try { setAi(await rpc('ai_admin_overview') ?? []); } catch { /* */ } }, []);
-  useEffect(() => { if (loaded && session?.role === 'superadmin') loadAi(); }, [loaded, session, loadAi]);
+  useLoadOnOpen(loadAi, isSuper);
   const saveQuota = async (org: string) => {
     const n = parseInt(aiEdit[org] ?? '', 10);
     if (Number.isNaN(n) || n < 0) return;
@@ -126,7 +128,7 @@ export default function GlobalCoreAdminPage() {
   const [pForm, setPForm] = useState<{ org: string; kind: 'pilot' | 'pay'; a: string; b: string; c: string } | null>(null);
   const [pMsg, setPMsg] = useState('');
   const loadPilots = useCallback(async () => { try { setPilots(await rpc<Pilot[]>('admin_pilots') ?? []); } catch { /* */ } }, []);
-  useEffect(() => { if (loaded && session?.role === 'superadmin') loadPilots(); }, [loaded, session, loadPilots]);
+  useLoadOnOpen(loadPilots, isSuper);
   const savePilot = async () => {
     if (!pForm) return;
     setPMsg('');
@@ -156,7 +158,7 @@ export default function GlobalCoreAdminPage() {
   const [planEdit, setPlanEdit] = useState<Record<string, Record<string, string>>>({});
   const [planMsg, setPlanMsg] = useState('');
   const loadPlans = useCallback(async () => { try { setPlans(await rpc<AdminPlan[]>('admin_plans') ?? []); } catch { /* */ } }, []);
-  useEffect(() => { if (loaded && session?.role === 'superadmin') loadPlans(); }, [loaded, session, loadPlans]);
+  useLoadOnOpen(loadPlans, isSuper);
   const PLAN_FIELDS: [keyof AdminPlan, string][] = [
     ['price_usd', 'Precio Latam (USD)'], ['price_global_usd', 'Precio resto del mundo (USD)'], ['max_companies', 'Empresas'],
     ['max_branches', 'Sucursales'], ['max_users', 'Usuarios'], ['max_storage_mb', 'Almacenamiento (MB)'],
@@ -185,7 +187,7 @@ export default function GlobalCoreAdminPage() {
   const [street, setStreet] = useState<StreetCfg | null>(null);
   const [stEdit, setStEdit] = useState<Record<string, string>>({});
   const loadStreet = useCallback(async () => { try { setStreet(await rpc<StreetCfg>('public_street_plan')); } catch { /* */ } }, []);
-  useEffect(() => { if (loaded && session?.role === 'superadmin') loadStreet(); }, [loaded, session, loadStreet]);
+  useLoadOnOpen(loadStreet, isSuper);
   const stVal = (k: keyof StreetCfg) => stEdit[k] ?? String(street?.[k] ?? '');
   const saveStreet = async () => {
     const n = (k: keyof StreetCfg) => Number(stVal(k).replace(',', '.'));
@@ -203,7 +205,7 @@ export default function GlobalCoreAdminPage() {
   const [addons, setAddons] = useState<AdminAddon[]>([]);
   const [adEdit, setAdEdit] = useState<Record<string, Record<string, string>>>({});
   const loadAddons = useCallback(async () => { try { setAddons(await rpc<AdminAddon[]>('admin_addons') ?? []); } catch { /* */ } }, []);
-  useEffect(() => { if (loaded && session?.role === 'superadmin') loadAddons(); }, [loaded, session, loadAddons]);
+  useLoadOnOpen(loadAddons, isSuper);
   const ADDON_NAME: Record<string, string> = { user: '👤 Usuario adicional', branch: '🏪 Sucursal adicional', storage: '💾 Almacenamiento adicional' };
   const adVal = (a: AdminAddon, k: keyof AdminAddon) => adEdit[a.code]?.[k as string] ?? String(a[k]);
   const saveAddon = async (a: AdminAddon) => {
@@ -270,9 +272,8 @@ export default function GlobalCoreAdminPage() {
     }
   }, []);
 
-  useEffect(() => {
-    if (loaded && session?.role === 'superadmin') { refresh(); loadOv(); }
-  }, [loaded, session, refresh, loadOv]);
+  useLoadOnOpen(refresh, isSuper);
+  useLoadOnOpen(loadOv, isSuper);
 
   if (!loaded || !session || session.role !== 'superadmin') {
     return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
@@ -497,7 +498,7 @@ export default function GlobalCoreAdminPage() {
         <section className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
           <div>
             <h2 className="text-sm font-bold">💲 Planes y precios</h2>
-            <p className="text-[11px] text-slate-500">Modifique precios y límites en cualquier momento. Se aplican de inmediato en la portada, en "Mi plan" y en los límites de cada empresa. Si modifica un precio, actualícelo también en Paddle (Catálogo → Precios).</p>
+            <p className="text-[11px] text-slate-500">Modifique precios y límites en cualquier momento. Se aplican de inmediato en la portada, en &quot;Mi plan&quot; y en los límites de cada empresa. Si modifica un precio, actualícelo también en Paddle (Catálogo → Precios).</p>
           </div>
           {planMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{planMsg}</p>}
           <div className="grid gap-3 desk:grid-cols-3">

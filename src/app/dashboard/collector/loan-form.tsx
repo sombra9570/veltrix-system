@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useEffectEvent } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -7,6 +7,7 @@ import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../_nucleo/datos/format';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import type { LoanOp } from './credit-ops';
+import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
  * Préstamo en calle: el cobrador elige (o registra) al cliente, el monto, las cuotas y la frecuencia.
@@ -28,6 +29,10 @@ export const RATING_DOT: Record<string, string> = {
 const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
 const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
+/** Primer vencimiento sugerido: mensual de una sola cuota → al mes; si no, `every` días después del préstamo */
+const firstDue = (every: number, loanDate: string, count: string) =>
+  (every === 30 && parseInt(count, 10) === 1 ? addMonth(loanDate) : addDays(loanDate, every));
+
 export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer, createFn = 'create_street_loan_v2', canBackdate = false }: {
   routeId: string; today: string; policy: LoanPolicy; canInterest: boolean; canCustomers: boolean;
   fmt: (n: number) => string; onDone: (text: string, ok: boolean, customerId?: string) => void;
@@ -47,13 +52,19 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   const [count, setCount] = useState('24');
   const [every, setEvery] = useState(1);
   const [loanDate, setLoanDate] = useState(today);
-  const [first, setFirst] = useState(addDays(today, 1));
+  const [first, setFirst] = useState(() => firstDue(every, loanDate, count));
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  useEffect(() => { if (navigator.onLine) rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(localCustomers)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [routeId, online]);
-  useEffect(() => { setFirst(every === 30 && parseInt(count, 10) === 1 ? addMonth(loanDate) : addDays(loanDate, every)); }, [every, loanDate, count]);
+  // Clientes de la ruta: con señal, los del servidor (de nuevo al volver la señal); si falla, los guardados en el teléfono
+  const saved = useEffectEvent(() => localCustomers);
+  useEffect(() => {
+    if (!navigator.onLine) return;
+    rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(saved()));
+  }, [routeId, online]);
+  // Primer vencimiento sugerido: al cambiar frecuencia, fecha o cuotas vuelve a la sugerencia (se puede elegir otro día)
+  useAlCambiar([every, loanDate, count], () => setFirst(firstDue(every, loanDate, count)));
 
   const p = parseAmount(amount);
   const i = canInterest ? parseAmount(interest) : Number(policy.interest_default);

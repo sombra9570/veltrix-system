@@ -104,7 +104,7 @@ export function TransferAdmin() {
     <section className={box}>
       <div>
         <h2 className="text-sm font-bold">🏦 Pagos por transferencia o QR ({proofs.length} por revisar)</h2>
-        <p className="text-[11px] text-slate-500">Los clientes ven estos datos en "Mi plan", pagan desde su banco y suben la foto del comprobante. Al aprobar, la suscripción se extiende sola por los meses pagados.</p>
+        <p className="text-[11px] text-slate-500">Los clientes ven estos datos en &quot;Mi plan&quot;, pagan desde su banco y suben la foto del comprobante. Al aprobar, la suscripción se extiende sola por los meses pagados.</p>
       </div>
       {msg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{msg}</p>}
 

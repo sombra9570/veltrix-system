@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 
 /**
  * Ajusta estado propio cuando cambian ciertos valores (otro cliente, otra ruta, otra sucursal…).
@@ -45,4 +45,21 @@ export function useLoadOnOpen(load: () => unknown, activo = true, otraVezCon?: u
 export function useAhora(): number {
   const [ahora] = useState(() => Date.now());
   return ahora;
+}
+
+/**
+ * Dato que se pide al servidor para una clave (una foto, un QR, una lista de imágenes…).
+ * Sin clave, o mientras llega, vale null; si cambia la clave nunca se muestra el dato de la anterior
+ * (aunque su respuesta llegue tarde). Si el pedido falla, también vale null.
+ */
+export function useDatoPorClave<T>(clave: string | null, pedir: (clave: string) => Promise<T | null>): T | null {
+  const [r, setR] = useState<{ clave: string; v: T | null } | null>(null);
+  const pedirAhora = useEffectEvent(pedir);
+  useEffect(() => {
+    if (!clave) return;
+    let vivo = true;
+    pedirAhora(clave).then((v) => { if (vivo) setR({ clave, v }); }).catch(() => { if (vivo) setR({ clave, v: null }); });
+    return () => { vivo = false; };
+  }, [clave]);
+  return clave && r?.clave === clave ? r.v : null;
 }

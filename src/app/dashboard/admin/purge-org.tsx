@@ -73,7 +73,7 @@ export function PurgeOrg({ orgId, name, onDone }: { orgId: string; name: string;
     <div className="mt-2 max-w-xs space-y-2 text-left">
       {phase === 'confirm' && sum && (<>
         <p className="text-[11px] text-red-300">
-          Se borrará PARA SIEMPRE "{sum.name}": {sum.users} usuarios, {sum.branches} sucursales, {sum.customers} clientes, {sum.orders} pedidos y {sum.files} archivos, además de las cuentas de acceso del personal.
+          Se borrará PARA SIEMPRE &quot;{sum.name}&quot;: {sum.users} usuarios, {sum.branches} sucursales, {sum.customers} clientes, {sum.orders} pedidos y {sum.files} archivos, además de las cuentas de acceso del personal.
         </p>
         <label className="block text-[11px] text-slate-700 dark:text-slate-300">1) Nombre exacto de la empresa
           <input value={typed} onChange={(e) => setTyped(e.target.value)} className={field} autoComplete="off" />
