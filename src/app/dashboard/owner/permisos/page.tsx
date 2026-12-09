@@ -62,7 +62,7 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 
 export default function PermissionsPage() {
   const { t } = useT();
-  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles, overview } = useOwner();
+  const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles, overview, categories } = useOwner();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
@@ -190,7 +190,7 @@ export default function PermissionsPage() {
               <p className={`text-xs ${ui.muted}`}>{t('svc.hint')}</p>
             </div>
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-              {SERVICE_KEYS.map((k) => (
+              {SERVICE_KEYS.filter((k) => k !== 'room_service' || categories.includes('lodging')).map((k) => (
                 <li key={k} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 text-sm font-semibold">{t(`svc.${k}` as DictKey)}</span>
                   <Toggle on={services[k]} disabled={busy} label={t(`svc.${k}` as DictKey)} onChange={(v) => setService(k, v)} />

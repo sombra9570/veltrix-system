@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwnerOptional } from '../../owner/owner-context';
+import { useOrgServices } from '../organizacion/org-services';
 
 type Tab = { href: string; icon: string; label: DictKey; module?: string; delivery?: boolean };
 
@@ -34,6 +35,7 @@ export function PosTabs() {
   const { t } = useT();
   const pathname = usePathname() ?? '';
   const owner = useOwnerOptional();
+  const svc = useOrgServices();
   const modules: string[] = owner?.modules ?? [];
   let tabs: Tab[] = [];
   if (OWNER_POS_TABS.some((x) => x.href === pathname)) {
@@ -50,7 +52,7 @@ export function PosTabs() {
         return (
           <Link key={x.href} href={x.href} aria-current={on ? 'page' : undefined}
             className={`grow whitespace-nowrap rounded-xl px-3 py-2 text-center text-xs font-bold sm:grow-0 sm:px-4 sm:text-sm ${on ? 'bg-blue-600 text-white' : 'border border-slate-300 hover:border-blue-400 dark:border-slate-700'}`}>
-            {x.icon} {t(x.label)}
+            {x.delivery && svc?.room_service ? `🛎️ ${t('rs.nav')}` : `${x.icon} ${t(x.label)}`}
           </Link>
         );
       })}

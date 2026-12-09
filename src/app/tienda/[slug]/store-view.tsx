@@ -15,7 +15,7 @@ import { IconClose } from '../../icons';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
-type Store = { slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
+type Store = { room_service?: boolean; slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
 type Zone = { id: string; name: string; fee: number; free_over: number | null; eta_min: number | null };
 type Line = { p: Product; qty: number };
 type DStatus = { status: 'pending' | 'accepted' | 'rejected'; reject_reason: string | null; subtotal: number; fee: number; total: number; eta_min: number | null; zone: string | null; delivery_status: 'pending' | 'dispatched' | 'delivered' | 'failed' | null };
@@ -95,8 +95,9 @@ export function StoreView({ slug }: { slug: string }) {
   const zones = store?.zones ?? [];
   const zone = zones.find((z) => z.id === zoneId) ?? null;
   const isDelivery = !!store?.delivery && method === 'delivery';
+  const room = !!store?.room_service; // hotel con servicio a la habitación: en vez de dirección, el número de habitación
   const fee = isDelivery && zone ? (zone.free_over != null && total >= Number(zone.free_over) ? 0 : Number(zone.fee)) : 0;
-  const needZone = isDelivery && zones.length > 0 && !zone;
+  const needZone = isDelivery && !room && zones.length > 0 && !zone;
   const units = cart.reduce((s, l) => s + l.qty, 0);
 
   const useMyLocation = () => {
@@ -112,8 +113,8 @@ export function StoreView({ slug }: { slug: string }) {
     setDBusy(true); setDErr('');
     const { data, error } = await supabase.rpc('public_store_pickup', {
       p_slug: slug, p_items: cart.map((l) => ({ product_id: l.p.id, qty: l.qty })), p_name: name, p_phone: phone, p_notes: note, p_pay: pay,
-      p_kind: store.delivery ? method : 'pickup', p_address: address, p_reference: reference, p_lat: method === 'delivery' ? coords?.lat ?? null : null, p_lng: method === 'delivery' ? coords?.lng ?? null : null,
-      p_zone: isDelivery ? zone?.id ?? null : null,
+      p_kind: store.delivery ? method : 'pickup', p_address: room && method === 'delivery' ? `${t('rs.roomLabel')} #${address.trim().replace(/^#/, '')}` : address, p_reference: room ? '' : reference, p_lat: method === 'delivery' && !room ? coords?.lat ?? null : null, p_lng: method === 'delivery' && !room ? coords?.lng ?? null : null,
+      p_zone: isDelivery && !room ? zone?.id ?? null : null,
     });
     setDBusy(false);
     if (error) {
@@ -358,7 +359,7 @@ export function StoreView({ slug }: { slug: string }) {
               <div className="grid grid-cols-2 gap-2">
                 {(['pickup', 'delivery'] as const).map((m) => (
                   <button key={m} type="button" onClick={() => setMethod(m)} className={`rounded-xl border-2 py-2.5 text-sm font-bold cursor-pointer ${method === m ? 'border-blue-600 bg-blue-50 dark:bg-blue-500/10' : 'border-slate-300 dark:border-slate-700'}`}>
-                    {m === 'pickup' ? `🏬 ${t('pk.pickup')}` : `🛵 ${t('pk.delivery')}`}
+                    {m === 'pickup' ? `🏬 ${t('pk.pickup')}` : room ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('pk.delivery')}`}
                   </button>
                 ))}
               </div>
@@ -368,6 +369,8 @@ export function StoreView({ slug }: { slug: string }) {
                 <p className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-800">📍 {store.address}{' '}
                   {store.map_url && <a href={store.map_url} target="_blank" rel="noopener noreferrer" className="font-bold text-blue-600 underline dark:text-blue-400">{t('pk.openMap')}</a>}</p>
               )
+            ) : room ? (
+              <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={20} placeholder={t('rs.room')} aria-label={t('rs.room')} className={ui.input} />
             ) : (
               <div className="space-y-2">
                 <p className={`text-xs ${ui.muted}`}>{t('pk.deliveryHint')}</p>
@@ -398,7 +401,7 @@ export function StoreView({ slug }: { slug: string }) {
               </div>
             </div>
             {dErr && <p className="rounded-xl border border-red-300 bg-red-50 p-2 text-sm font-semibold text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">{dErr}</p>}
-            <button type="button" disabled={dBusy || needZone || name.trim().length < 2 || phone.trim().length < 6 || (method === 'delivery' && address.trim().length < 5 && !coords)} onClick={sendOrder}
+            <button type="button" disabled={dBusy || needZone || name.trim().length < 2 || phone.trim().length < 6 || (method === 'delivery' && (room ? address.trim().length < 1 : address.trim().length < 5 && !coords))} onClick={sendOrder}
               className={`${ui.btnPrimary} w-full py-3 text-base`}>
               ✅ {dBusy ? t('common.wait') : t('pk.sendOrder')}
             </button>

@@ -14,6 +14,7 @@ import { PhotoPicker } from '../../_nucleo/interfaz/photo-picker';
 import { QrRequests } from '../restaurante/table-qr';
 import Link from 'next/link';
 import { useLive } from '../../_nucleo/datos/live';
+import { useOrgServices } from '../../_nucleo/organizacion/org-services';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
@@ -582,6 +583,7 @@ type PBr = { id: string; name: string; company: string; currency: string; org_id
  *  Lo ve el administrador y quien él autorice (cada acción con su permiso). */
 export function DeliveryPanel() {
   const { t } = useT();
+  const svcRoom = useOrgServices();
   const [branches, setBranches] = useState<PBr[] | null>(null);
   const [branchId, setBranchId] = useState('');
   const [msg, , flash] = useNotice();
@@ -595,7 +597,7 @@ export function DeliveryPanel() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold sm:text-2xl">🛵 {t('nav.delivery')}</h1>
+        <h1 className="text-xl font-extrabold sm:text-2xl">{svcRoom?.room_service ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('nav.delivery')}`}</h1>
         <p className={`text-sm ${ui.muted}`}>{t('dl.panelSub')}</p>
       </div>
       {branches.length > 1 && (

@@ -140,7 +140,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [storeEnabled, setStoreEnabled] = useState(false);
   const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
   // Al encender o apagar el servicio Delivery en Permisos se vuelve a mirar (aparece o se va el rol Repartidor)
-  const svcDelivery = useOrgServices()?.delivery;
+  const orgSvc = useOrgServices();
+  const svcDelivery = orgSvc?.delivery;
   // Clientes y créditos: solo si el negocio vende a crédito (se enciende en Permisos)
   const usesCredit = useOrgCredit();
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
@@ -330,6 +331,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))
           // Negocio solo de comida: el inventario son los insumos de la cocina
           .map((n) => (n.href.endsWith('/inventario') && ((modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m))) || allFoodCategories(categories)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
+          .map((n) => (n.href.endsWith('/entregas') && orgSvc?.room_service ? { ...n, icon: '🛎️', label: 'rs.nav' as const } : n))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
           , ownRoles)}
         orgName={o?.name ?? ''}
