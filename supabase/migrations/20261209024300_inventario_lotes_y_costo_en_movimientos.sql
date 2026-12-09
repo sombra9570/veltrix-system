@@ -1,5 +1,3 @@
--- Inventario: cada movimiento de stock mantiene los lotes de la empresa (si usa PEPS o control por lote)
--- y fija el costo de las salidas según el método elegido (avg = sin cambios, fifo = costo de los lotes consumidos, last = último costo de compra).
 create or replace function public.stock_lots_apply()
 returns trigger language plpgsql security definer set search_path = public as $f$
 declare c record; v_use boolean; v_left numeric; l record; v_take numeric; v_cost numeric := 0; v_took numeric := 0;

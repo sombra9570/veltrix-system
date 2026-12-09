@@ -373,25 +373,31 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `default_warehouse(uuid)`
 - function `ensure_default_warehouse(uuid)`
 - function `inv_adjust(uuid, uuid, numeric, text)`
+- function `inv_count(uuid, jsonb, text)`
 - function `inv_evidence_add(uuid, text, text, text, text, text)`
 - function `inv_evidence_list(uuid)`
+- function `inv_lots_list(uuid)`
 - function `inv_movements(uuid, uuid)`
 - function `inv_out(uuid, uuid, numeric, text, text)`
 - function `inv_overview(uuid)`
 - function `inv_purchases(uuid)`
 - function `inv_receive(uuid, uuid, jsonb, text, integer)`
 - function `inv_set_min(uuid, numeric)`
+- function `inv_settings(uuid)`
+- function `inv_settings_set(uuid, text, boolean)`
 - function `inv_transfer(uuid, uuid, jsonb, text)`
 - function `inv_transfer_targets(uuid)`
 - function `pay_supplier(uuid, uuid, numeric)`
 - function `post_stock(uuid, uuid, uuid, numeric, public.stock_movement_type, numeric, text, uuid, text)`
 - function `receive_purchase(uuid)`
 - function `save_supplier(uuid, uuid, text, text, text, text, integer)`
+- function `stock_lots_apply()`
 - function `transfer_stock(uuid, uuid, uuid, numeric, text)`
 - table `inventory_evidence`
 - table `purchase_items`
 - table `purchases`
 - table `stock_levels`
+- table `stock_lots`
 - table `stock_movements`
 - table `supplier_payments`
 - table `suppliers`
