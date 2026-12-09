@@ -11,6 +11,7 @@ import { Sheet, BranchOpt, isoDay } from '../../_nucleo/interfaz/sheet';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
+import { ReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import { PosTabs } from '../../_nucleo/ventas/pos-tabs';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
@@ -239,6 +240,7 @@ export default function SalesPage() {
               <h2 className="text-lg font-extrabold">{detail.customer ?? t('sales.walkIn')}</h2>
               <p className={`text-sm ${ui.muted}`}>{t('cash.soldBy', { name: detail.vendor ?? '—' })} · {detail.condition === 'credit' ? t('sales.creditTag') : t('sales.cashTag')}</p>
               <span className={`mt-2 inline-block rounded-md px-2 py-0.5 text-xs font-bold ${state(detail).cls}`}>{state(detail).label}</span>
+              {detail.status !== 'cancelled' && <div className="mt-2"><ReceiptButtons orderId={detail.id} /></div>}
             </div>
 
             <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">

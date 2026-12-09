@@ -444,7 +444,7 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
             </div>
           )}
           {pct > 0 && <p className={`text-right text-xs ${ui.muted}`}>{t('pos.discountSaved', { amount: fmt(total - net) })}</p>}
-          <p className="text-sm font-semibold">{t('rest.billTotal', { amount: fmt(net + (Number.isNaN(tipN) ? 0 : tipN)) })}</p>
+          {svc?.tips && <p className="text-sm font-semibold">{t('rest.billTotal', { amount: fmt(net + (Number.isNaN(tipN) ? 0 : tipN)) })}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setClosing(false)} className={ui.btnGhost}>{t('prod.cancel')}</button>
             <button type="button" disabled={busy} onClick={close} className={ui.btnPrimary}>{t('rest.closeBill')}</button>

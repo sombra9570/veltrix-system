@@ -11,7 +11,8 @@ import { money, parseAmount } from '../datos/format';
 import { useOrgCredit } from '../organizacion/org-credit';
 import { compressImage, extFor } from '../datos/image';
 import { PhotoPicker } from '../interfaz/photo-picker';
-import { useVeltrixAuth } from '../../../auth-system';
+import { useVeltrixAuth, homeForRole } from '../../../auth-system';
+import { useRouter } from 'next/navigation';
 import { IconClose } from '../../../icons';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
@@ -58,7 +59,10 @@ export function CustomersScreen() {
   const { session } = useVeltrixAuth();
   const readOnly = ['accountant', 'director', 'secretary'].includes(session?.role ?? ''); // el contador consulta saldos y mora, no edita clientes
   const { t, lang } = useT();
-  const usesCredit = useOrgCredit() === true; // sin ventas a crédito no se muestra nada de crédito
+  const credit = useOrgCredit();
+  const usesCredit = credit === true; // sin ventas a crédito no se muestra nada de crédito
+  const router = useRouter();
+  useEffect(() => { if (credit === false && session) router.replace(homeForRole(session.role, session.userId)); }, [credit, session, router]); // sin crédito, esta pantalla no existe
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [branchId, setBranchId] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
