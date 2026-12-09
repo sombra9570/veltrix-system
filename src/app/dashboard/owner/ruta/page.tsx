@@ -24,6 +24,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
@@ -60,13 +61,13 @@ function RouteScreen() {
   const [sel, setSel] = useState<Cust | null>(null);
   const [sheetTab, setSheetTab] = useState<ProfTab>('info');
   const [sheetAcct, setSheetAcct] = useState<string | null>(null);
-  useEffect(() => { setSheetTab('info'); setSheetAcct(null); }, [sel?.id]);
+  useAlCambiar([sel?.id], () => { setSheetTab('info'); setSheetAcct(null); }); // otro cliente: su ficha desde el inicio
   const [q, setQ] = useState('');
   const [freq, setFreq] = useState<FreqFilter>('all');
   const [capIn, setCapIn] = useState('');
   const [edit, setEdit] = useState<{ name: string; phone: string; address: string; tax_id: string } | null>(null);
-  useEffect(() => { setEdit(null); }, [sel?.id]);
-  useEffect(() => { setCapIn(sel?.credit_cap != null ? String(sel.credit_cap) : ''); }, [sel]);
+  useAlCambiar([sel?.id], () => setEdit(null));
+  useAlCambiar([sel], () => setCapIn(sel?.credit_cap != null ? String(sel.credit_cap) : ''));
   const [msg, setMsg] = useNotice();
   const [perms, setPerms] = useState<Record<string, boolean | number>>({});
   const [busy, setBusy] = useState(false);
@@ -84,10 +85,10 @@ function RouteScreen() {
       const funds = await rpc<Fund[]>('route_funds_admin', { p_org: orgId });
       setFund((funds ?? []).find((f) => f.id === rid) ?? null);
     } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [orgId, rid, t]);
+  }, [orgId, rid, t, setMsg]);
 
   // La ficha abierta se actualiza con lo que devuelve el servidor tras cada movimiento
-  useEffect(() => { setSel((cur) => (cur ? custs.find((x) => x.id === cur.id) ?? null : cur)); }, [custs]);
+  useAlCambiar([custs], () => setSel((cur) => (cur ? custs.find((x) => x.id === cur.id) ?? null : cur)));
   const pay = async (order: string, amount: number, method: Method, kind: 'installment' | 'partial' = 'installment') => {
     if (!sel || !rid) return;
     setMsg(null);
@@ -107,7 +108,9 @@ function RouteScreen() {
     const funds = await rpc<Fund[]>('route_funds_admin', { p_org: orgId });
     setFund((funds ?? []).find((f) => f.id === rid) ?? null);
   }, [orgId, rid]);
-  useEffect(() => { setScreen('home'); setSel(null); setMv(null); setRoute(undefined); load(); }, [load]);
+  // Otra ruta: se empieza desde su pantalla principal
+  useAlCambiar([orgId, rid], () => { setScreen('home'); setSel(null); setMv(null); setRoute(undefined); });
+  useLoadOnOpen(load);
 
   const back = () => {
     if (sel && sheetTab === 'acc' && sheetAcct) setSheetAcct(null);

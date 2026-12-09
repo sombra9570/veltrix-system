@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -27,8 +27,8 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { o
   const [qr, setQr] = useState<string | null>(null);
   const [proofs, setProofs] = useState<Proof[]>([]);
   const [months, setMonths] = useState(1);
-  const [amount, setAmount] = useState('');
-  const [edited, setEdited] = useState(false);
+  const [typed, setAmount] = useState('');
+  const [edited, setEdited] = useState(false); // si el cliente escribió otro monto, se respeta el suyo
   const [ref, setRef] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,9 +52,8 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { o
   const isBob = info?.currency === 'BOB';
   const localMonthly: number | null = monthlyBs != null ? monthlyBs
     : isBob && country.currency === 'BOB' && activeRate > 0 ? Math.round(grossUp(monthly, 'BO') * activeRate * 100) / 100 : null;
-  useEffect(() => {
-    if (localMonthly != null && !edited) setAmount(String(Math.round(localMonthly * months * 100) / 100));
-  }, [localMonthly, months, edited]);
+  // Sin tocar: el monto sugerido para los meses elegidos
+  const amount = edited ? typed : localMonthly != null ? String(Math.round(localMonthly * months * 100) / 100) : '';
 
   if (!info || (!info.account && !info.qr_path)) return null;
 

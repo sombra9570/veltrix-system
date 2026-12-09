@@ -29,7 +29,10 @@ import { friendlyError, PHOTO_ERRORS, type ErrorRule, type Translate } from '../
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useModoEntrega } from '../../_rubros/delivery/modo-entrega';
 import { RoomQrs } from './room-qrs';
+import { useDelNavegador } from '../../../../lib/hooks';
 const BUCKET = 'store-images';
+/** Ruta nueva de una imagen de la tienda (organización / empresa / nombre-hora.ext): nunca pisa la anterior */
+const imagePath = (orgId: string, companyId: string, name: string, ext: string) => `${orgId}/${companyId}/${name}-${Date.now()}.${ext}`;
 
 /** Errores de la tienda virtual (además de fotos y comunes) */
 const STORE_ERRORS: ErrorRule[] = [
@@ -51,7 +54,7 @@ export default function StoreAdminPage() {
   const [form, setForm] = useState<Store | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, , flash] = useNotice();
-  const [origin, setOrigin] = useState('');
+  const origin = useDelNavegador(() => publicUrl(''), publicUrl('')); // dominio público de la tienda
   const [editing, setEditing] = useState(false);
   // La tienda se maneja en dos partes: Ajustes (datos, colores, secciones de la carta, horarios) y Productos
   const [view, setView] = useState<'settings' | 'products' | null>(null);
@@ -67,7 +70,6 @@ export default function StoreAdminPage() {
   const headings = useStoreHeadings(companyId);
 
   useEffect(() => {
-    setOrigin(publicUrl(''));
     supabase.from('companies').select('id, legal_name, org_id').is('deleted_at', null).order('created_at')
       .then(({ data: c }) => {
         setCompanies((c ?? []) as Company[]);
@@ -106,7 +108,7 @@ export default function StoreAdminPage() {
 
   const upload = async (file: File, name: string, maxSide: number) => {
     const blob = await compressImage(file, maxSide, 0.75);
-    const path = `${orgId}/${companyId}/${name}-${Date.now()}.${extFor(blob)}`;
+    const path = imagePath(orgId, companyId, name, extFor(blob));
     const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
     if (error) throw new Error(error.message);
     return path;
@@ -158,7 +160,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
     try {
       // El logo se ajusta solo: recorta bordes vacíos, lo achica y conserva la transparencia
       const lg = await prepareLogo(file);
-      const path = `${orgId}/${companyId}/logo-${Date.now()}.${lg.ext}`;
+      const path = imagePath(orgId, companyId, 'logo', lg.ext);
       const { error } = await supabase.storage.from(BUCKET).upload(path, lg.blob, { contentType: lg.blob.type, cacheControl: '31536000', upsert: false });
       if (error) throw new Error(error.message);
       await rpc('set_store_logo', { p_company: companyId, p_path: path });

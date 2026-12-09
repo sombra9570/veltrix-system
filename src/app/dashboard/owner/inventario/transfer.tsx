@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -8,6 +8,7 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 type Target = { id: string; name: string; company: string };
 type StockItem = { id: string; name: string; unit: string; qty: number };
@@ -25,12 +26,12 @@ export function TransferForm({ branchId, items, flash, onDone }: {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setTargets(null); setTo('');
-    rpc<Target[]>('inv_transfer_targets', { p_branch: branchId })
-      .then((r) => { setTargets(r ?? []); if (r?.length === 1) setTo(r[0].id); })
-      .catch(() => setTargets([]));
-  }, [branchId]);
+  // Destinos posibles de la sucursal (con uno solo, ya queda elegido); otra sucursal: se empieza de nuevo
+  useAlCambiar([branchId], () => { setTargets(null); setTo(''); });
+  const loadTargets = useCallback(() => rpc<Target[]>('inv_transfer_targets', { p_branch: branchId })
+    .then((r) => { setTargets(r ?? []); if (r?.length === 1) setTo(r[0].id); })
+    .catch(() => setTargets([])), [branchId]);
+  useLoadOnOpen(loadTargets);
 
   const stock = items.filter((i) => Number(i.qty) > 0).sort((a, b) => a.name.localeCompare(b.name));
   const qtyFmt = (n: number) => Number(n).toLocaleString(lang, { maximumFractionDigits: 3 });

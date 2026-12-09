@@ -8,6 +8,7 @@ import { useT, type TFunction } from '../../i18n';
 
 type DictKey = Parameters<TFunction>[0];
 import { useOwner } from './owner-context';
+import { useAlCambiar } from '../../../lib/hooks';
 
 type Row = { d: string; sales: number; orders: number; collected: number; expenses: number; lent: number };
 type Cur = { currency: string; rows: Row[] };
@@ -35,11 +36,11 @@ export function GrowthCurves() {
   const [pick, setPick] = useState<number | null>(null);
   // Al cambiar día/periodo/mes se queda la curva anterior (atenuada) hasta que llega la nueva: la tarjeta no se encoge ni salta
   const [busy, setBusy] = useState(false);
+  useAlCambiar([orgId, gran, cobranza], () => { setPick(null); if (orgId) setBusy(true); });
 
   useEffect(() => {
     if (!orgId) return;
     let live = true;
-    setPick(null); setBusy(true);
     // Cobranza: la "semana" es el periodo de liquidación a liquidación (desde que abre la ruta hasta la primera liquidación y así sucesivamente)
     if (cobranza && gran === 'week') {
       type P = { id: string; currency: string; periods: { at: string | null; collected: number; lent: number; expenses: number }[] };

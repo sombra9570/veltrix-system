@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -9,6 +9,7 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 export type Account = { id: string; name: string; type: 'cash' | 'bank' | 'wallet'; currency: string; active: boolean; paid: number };
 const TYPES = ['cash', 'bank', 'wallet'] as const;
@@ -21,7 +22,8 @@ export function useAccounts(companyId: string | undefined) {
     if (!companyId) return;
     try { setAccounts(await rpc<Account[]>('fin_accounts', { p_company: companyId })); } catch { setAccounts([]); }
   }, [companyId]);
-  useEffect(() => { setAccounts(null); reload(); }, [reload]);
+  useAlCambiar([companyId], () => setAccounts(null)); // otra empresa: se vacía mientras carga
+  useLoadOnOpen(reload);
   return { accounts, reload };
 }
 

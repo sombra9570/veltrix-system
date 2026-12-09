@@ -24,6 +24,7 @@ import { friendlyError } from '../../_nucleo/datos/errores';
 import { FormatoInventario, useInvSettings } from './formato';
 import { LotesTab } from './lotes';
 import { ConteoTab } from './conteo';
+import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -105,8 +106,10 @@ export default function InventoryPage() {
     if (!branchId) return;
     try { setData(await rpc<Overview>('inv_overview', { p_branch: branchId })); }
     catch (e) { flash(false, friendlyError((e as Error).message, t)); }
-  }, [branchId, t]);
-  useEffect(() => { setData(null); setMoves(null); setPurchases(null); load(); }, [load]);
+  }, [branchId, t, flash]);
+  // Otra sucursal: se vacía lo de la anterior mientras carga la nueva
+  useAlCambiar([branchId], () => { setData(null); setMoves(null); setPurchases(null); });
+  useLoadOnOpen(load);
 
   useEffect(() => {
     if (!branchId) return;

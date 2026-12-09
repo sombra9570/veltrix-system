@@ -31,6 +31,11 @@ function Spark({ values, up }: { values: number[]; up: boolean | null }) {
   );
 }
 
+/** Moneda local del país (USD si no se conoce) */
+const currencyOf = (country: string) => COUNTRIES.find((x) => x.code === country)?.currency ?? 'USD';
+/** Monedas que se siguen en el tablero: las de la región, sin la local (hasta 7) */
+const watchFor = (country: string) => (LATAM.has(country) ? WATCH_LATAM : WATCH_WORLD).filter((c) => c !== currencyOf(country)).slice(0, 7);
+
 export default function IndicatorsPage() {
   const { orgId } = useOwner();
   const { t, lang } = useT();
@@ -57,8 +62,8 @@ export default function IndicatorsPage() {
   }, [orgId]);
 
   const cfg = COUNTRIES.find((x) => x.code === country);
-  const local = cfg?.currency ?? 'USD';
-  const watch = useMemo(() => (LATAM.has(country) ? WATCH_LATAM : WATCH_WORLD).filter((c) => c !== local).slice(0, 7), [country, local]);
+  const local = currencyOf(country);
+  const watch = useMemo(() => watchFor(country), [country]);
 
   const load = useCallback(async () => {
     if (!country) return;

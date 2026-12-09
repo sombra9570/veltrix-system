@@ -15,6 +15,7 @@ import { useT } from '../../i18n';
 import { GrowthCurves } from './growth';
 import { FitText, Skel, Loading } from '../_nucleo/interfaz/fit';
 import { BrandingCard } from '../_nucleo/organizacion/branding';
+import { useAhora } from '../../../lib/hooks';
 
 function money(amount: number, currency: string, lang: string) {
   try {
@@ -52,6 +53,7 @@ function GrowthCard() {
   const [gran, setGran] = useState<'day' | 'week'>('week');
   const [scope, setScope] = useState('all');
   const [per, setPer] = useState<GPeriods[]>([]);
+  const ahora = useAhora();
   useEffect(() => { if (orgId) rpc<GPeriods[]>('route_growth_periods', { p_org: orgId, p_n: 3 }).then((r) => setPer(r ?? [])).catch(() => setPer([])); }, [orgId]);
   useEffect(() => { if (orgId) rpc<GRoute[]>('route_growth', { p_org: orgId }).then((r) => setData(r ?? [])).catch(() => setData([])); }, [orgId]);
   if (!data) return <Card className="space-y-4"><Skel className="h-8 w-40" /><Skel className="h-10" /><Skel className="h-4 w-32" /><Skel className="h-28" /></Card>;
@@ -81,7 +83,7 @@ function GrowthCard() {
     return out;
   };
   const labels = gran === 'day'
-    ? Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() - (13 - i) * 86_400_000); return String(d.getDate()); })
+    ? Array.from({ length: 14 }, (_, i) => { const d = new Date(ahora - (13 - i) * 86_400_000); return String(d.getDate()); })
     : [2, 1, 0].map((k) => { const at = per.flatMap((x) => x.periods).filter((p) => p.at).map((p) => p.at as string).sort(); return k === 0 ? t('day.sinceLiqShort') : (at[at.length - k] ? new Date(at[at.length - k]).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' }) : '—'); });
   const color = metric === 'collect' ? 'bg-emerald-500' : 'bg-violet-500';
   const delta = (v: number[]) => {

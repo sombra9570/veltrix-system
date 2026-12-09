@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useOwner } from '../owner-context';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Skel } from '../../_nucleo/interfaz/fit';
@@ -45,7 +45,10 @@ export default function TeamPage() {
   // Primera carga completa: hasta entonces se muestran huecos del mismo tamaño (al recargar después de guardar, la lista se queda)
   const [ready, setReady] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'cashier', branchId: '' });
+  const [formRaw, setForm] = useState({ name: '', email: '', password: '', role: 'cashier', branchId: '' });
+  // El cargo por defecto ('cashier') puede no existir en este rubro: se usa el primero disponible (lo que muestra el selector es lo que se envía)
+  const roleOk = formRaw.role.startsWith('custom:') || roles.length === 0 || (roles as readonly string[]).includes(formRaw.role);
+  const form = roleOk ? formRaw : { ...formRaw, role: roles[0] };
   const [ownerRoles, setOwnerRoles] = useState<string[]>([]);
   const [customRoles, setCustomRoles] = useState<{ id: string; name: string; base_role: string; also_roles: string[] }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -119,8 +122,6 @@ export default function TeamPage() {
   }, [orgId]);
 
   useLoadOnOpen(load);
-  // El cargo por defecto ('cashier') puede no existir en este rubro: el selector mostraba otro pero se enviaba el oculto
-  useEffect(() => { if (roles.length > 0 && !form.role.startsWith('custom:') && !(roles as readonly string[]).includes(form.role)) setForm((f) => ({ ...f, role: roles[0] })); }, [roles, form.role]);
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();

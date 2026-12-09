@@ -52,8 +52,8 @@ export default function SalesPage() {
   const [branches, setBranches] = useState<BranchOpt[]>([]);
   const [branchId, setBranchId] = useState('');
   const [period, setPeriod] = useState<Period>('today');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(() => range('today')[0]); // el período se calcula al abrir, en el navegador
+  const [to, setTo] = useState(() => range('today')[1]);
   const [query, setQuery] = useState('');
   const [data, setData] = useState<List | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -62,8 +62,6 @@ export default function SalesPage() {
   const [msg, setMsg] = useNotice();
 
   useEffect(() => {
-    const [f, tt] = range('today');
-    setFrom(f); setTo(tt);
     rpc<BranchOpt[]>('reader_branches').catch(() => rpc<BranchOpt[]>('seller_branches')).then((b) => {
       setBranches(b ?? []);
       if (b?.length) setBranchId(b[0].id);
@@ -82,7 +80,7 @@ export default function SalesPage() {
     } catch (e) {
       setMsg({ ok: false, text: friendlyError((e as Error).message, t) });
     }
-  }, [branchId, from, to, query, t]);
+  }, [branchId, from, to, query, t, setMsg]);
 
   useEffect(() => {
     const h = setTimeout(load, query ? 350 : 0);

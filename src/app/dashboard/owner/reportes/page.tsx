@@ -71,16 +71,14 @@ function SalesReports() {
   const [branches, setBranches] = useState<MBranch[]>([]);
   const [scope, setScope] = useState('');       // "company:<id>" o "branch:<id>"
   const [period, setPeriod] = useState<Period>('month');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [from, setFrom] = useState(() => range('month')[0]); // el período se calcula al abrir, en el navegador
+  const [to, setTo] = useState(() => range('month')[1]);
   const [r, setR] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [canExport, setCanExport] = useState(true);
 
   useEffect(() => {
-    const [f, tt] = range('month');
-    setFrom(f); setTo(tt);
     rpc<MBranch[]>('reader_branches').catch(() => rpc<MBranch[]>('manager_branches')).then((b) => {
       const list = b ?? [];
       setBranches(list);

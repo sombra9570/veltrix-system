@@ -1,5 +1,5 @@
 'use client';
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
 import { Card, useHeaderSlot } from '../../_nucleo/interfaz/shell';
@@ -13,6 +13,7 @@ import { ReportsHub } from '../../_nucleo/reportes/reports-view';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 /* Panel de un supervisor visto desde el administrador: permisos, rutas que supervisa, reportes y obligaciones */
 type Screen = 'home' | 'perms' | 'routes' | 'reports' | 'duties';
@@ -43,8 +44,10 @@ function SupervisorScreen() {
       setRoutes(((await rpc<{ id: string; name: string }[]>('owner_routes', { p_org: orgId })) ?? []).map((r) => ({ id: r.id, name: r.name })));
       if (me && mgrCan('reports.supervisors')) setReps(((await rpc<Rep[]>('supervisor_reports_admin', { p_org: orgId })) ?? []).filter((r) => r.author_id === me.user_id));
     } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [orgId, sid, t, mgrCan]);
-  useEffect(() => { setScreen('home'); setSup(undefined); load(); }, [load]);
+  }, [orgId, sid, t, mgrCan, setMsg]);
+  // Otro supervisor: se empieza desde su pantalla principal
+  useAlCambiar([orgId, sid], () => { setScreen('home'); setSup(undefined); });
+  useLoadOnOpen(load);
 
   const back = () => { if (screen !== 'home') setScreen('home'); else router.push('/dashboard/owner/supervisores'); };
   const names: Record<string, string> = { perms: 'sv.permissions', routes: 'sv.routes', reports: 'rep.supTitle', duties: 'sv.duties' };

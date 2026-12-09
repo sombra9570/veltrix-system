@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useAlCambiar } from '../../../../lib/hooks';
 
 // Platos disponibles (restaurante): por día o por horario de atención (desayuno, almuerzo, cena).
 // Todas las ventas descuentan del mismo cupo; al llegar a 0 el plato sale agotado.
@@ -49,7 +50,8 @@ export function MealWindowsCard({ companyId, data, onSaved, flash }: {
   const { t } = useT();
   const [w, setW] = useState<Record<Meal, Win>>(() => ({ ...DEFAULTS, ...(data.windows ?? {}) } as Record<Meal, Win>));
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setW({ ...DEFAULTS, ...(data.windows ?? {}) } as Record<Meal, Win>); }, [data.windows]);
+  // Llegan horarios nuevos del servidor (p. ej. tras guardar): se muestran esos
+  useAlCambiar([data.windows], () => setW({ ...DEFAULTS, ...(data.windows ?? {}) } as Record<Meal, Win>));
   const dirty = JSON.stringify(w) !== JSON.stringify({ ...DEFAULTS, ...(data.windows ?? {}) });
   const save = async () => {
     setBusy(true);

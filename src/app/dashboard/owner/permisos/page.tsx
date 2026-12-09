@@ -66,9 +66,8 @@ export default function PermissionsPage() {
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
-  const credit0 = useOrgCredit();
-  const [credit, setCredit] = useState<boolean | null>(null);
-  useEffect(() => { setCredit(credit0); }, [credit0]);
+  const credit = useOrgCredit(); // al cambiarlo aquí se publica y todas las pantallas se enteran
+  const services = useOrgServices();
   const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
     && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (x !== 'tables.qr_alert' || !!services?.qr_menu)
     // Fotos del documento del cliente: solo donde se vende a crédito o se cobra en calle
@@ -109,7 +108,6 @@ export default function PermissionsPage() {
     if (orgId && !manager) rpc<{ roles: Record<string, Record<string, number>> }>('limits_admin', { p_org: orgId }).then((r) => setLimits(r?.roles ?? {})).catch(() => undefined);
   }, [orgId, manager]);
   // Servicios del restaurante (encendidos o apagados por el administrador)
-  const services = useOrgServices();
   const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null; used: string[] | null } | null>(null); // el plan no deja activar Repartidor
   // Info de permisos: cada rubro con sus propias medidas y reglas (cobranza en calle, restaurante)
   const street = cobranza || modules.includes('field_collection');
@@ -139,7 +137,7 @@ export default function PermissionsPage() {
   };
   const setOrgCredit = async (v: boolean) => {
     setBusy(true); setErr('');
-    try { const on = await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v }); setCredit(on); publishCredit(on); }
+    try { const on = await rpc<boolean>('set_org_credit', { p_org: orgId, p_on: v }); publishCredit(on); }
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };

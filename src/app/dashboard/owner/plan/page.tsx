@@ -14,6 +14,7 @@ import { ExportData } from './export-data';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useAhora } from '../../../../lib/hooks';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -42,6 +43,7 @@ export default function PlanPage() {
   const isStreet = !!overview?.street; // cobranza en calle y microfinanzas: no se muestran planes, solo cobradores y supervisores contratados
   const [streetBs, setStreetBs] = useState<number | null>(null);
   const [b, setB] = useState<Billing | null>(null);
+  const ahora = useAhora();
   const [methods, setMethods] = useState<Methods | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useNotice();
@@ -91,7 +93,7 @@ export default function PlanPage() {
     setMsg({ ok: true, text: t('bill.thanks') });
     const h = setTimeout(() => { load(); reload(); }, 6000);
     return () => clearTimeout(h);
-  }, [load, reload, t]);
+  }, [load, reload, t, setMsg]);
 
   // Durante la prueba gratuita se cambia de plan sin pagar (si lo que ya usa entra en el plan nuevo)
   const trialPlan = async (plan: string) => {
@@ -127,7 +129,7 @@ export default function PlanPage() {
   if (!b) return <div className="space-y-5"><Skel className="h-12 w-64" /><Skel className="h-72 rounded-2xl" /><Skel className="h-56 rounded-2xl" /></div>;
 
   const current = b.plans.find((p) => p.code === b.plan_code);
-  const trialLeft = b.trial_ends_at ? Math.ceil((new Date(b.trial_ends_at).getTime() - Date.now()) / 86_400_000) : 0;
+  const trialLeft = b.trial_ends_at ? Math.ceil((new Date(b.trial_ends_at).getTime() - ahora) / 86_400_000) : 0;
   const inTrial = !b.subscribed && trialLeft > 0 && b.status === 'active';
   const status = b.status === 'suspended' ? { label: t('bill.st.suspended'), cls: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' }
     : b.status === 'past_due_grace' ? { label: t('bill.st.grace', { date: day(b.grace_ends_at) }), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
