@@ -1,4 +1,3 @@
--- Cobranza en calle: el administrador no puede desactivar su rol Cobrador mientras tenga una ruta activa a su nombre (debe entregarla antes a otro cobrador).
 create or replace function public.set_owner_roles(p_org uuid, p_roles app_role[])
 returns void language plpgsql security definer set search_path = public as $function$
 declare tot int; r app_role[];
