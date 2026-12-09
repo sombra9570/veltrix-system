@@ -179,10 +179,10 @@ export function HomeShowcase() {
           ))}
         </div>
         {/* Pantallas del grupo: cada una es la ventana de un rol */}
-        <div className="flex overflow-x-auto border-b border-slate-200 bg-white px-1 pt-1 sm:px-2 sm:pt-2 dark:border-slate-800 dark:bg-slate-900" role="tablist">
+        <div className="flex flex-wrap border-b border-slate-200 bg-white px-1 pt-1 sm:px-2 sm:pt-2 dark:border-slate-800 dark:bg-slate-900" role="tablist">
           {VIEWS[niche].map((x) => (
             <button key={x} type="button" role="tab" aria-selected={view === x} onClick={() => pickView(x)}
-              className={`min-w-0 shrink-0 cursor-pointer whitespace-nowrap rounded-t-lg px-2.5 py-1.5 text-[11px] font-bold sm:px-3 sm:text-xs ${view === x ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>
+              className={`min-w-0 cursor-pointer whitespace-nowrap rounded-t-lg px-2.5 py-1.5 text-[11px] font-bold sm:px-3 sm:text-xs ${view === x ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}`}>
               {t(VIEW_LABEL[x])}
             </button>
           ))}

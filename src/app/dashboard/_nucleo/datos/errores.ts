@@ -24,6 +24,7 @@ export type ErrorRule = {
 export const COMMON_ERRORS: ErrorRule[] = [
   { match: 'CREDIT_OFF', key: 'err.creditOff' },
   { match: 'SERVICE_OFF', key: 'err.serviceOff' },
+  { match: 'DELIVERY_OFF', key: 'err.serviceOff' },
   { match: 'CARD_OFF', key: 'cash.cardOff' },
   { match: 'PERM_DENIED', key: 'err.permDenied' },
   { match: /DISCOUNT_OVER_LIMIT:([\d.]+)/, key: 'pos.discountOver', vars: (m) => ({ n: Number(m[1]) }) },
