@@ -1306,6 +1306,9 @@ CREATE TRIGGER branches_updated_at BEFORE UPDATE ON public.branches FOR EACH ROW
 -- TRIGGER: companies companies_audit
 CREATE TRIGGER companies_audit AFTER INSERT OR DELETE OR UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
+-- TRIGGER: companies companies_inv_format_trg
+CREATE TRIGGER companies_inv_format_trg BEFORE INSERT OR UPDATE OF business_categories ON public.companies FOR EACH ROW EXECUTE FUNCTION public.companies_inv_format();
+
 -- TRIGGER: companies companies_plan
 CREATE TRIGGER companies_plan BEFORE INSERT ON public.companies FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
 

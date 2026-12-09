@@ -1,5 +1,9 @@
 create or replace function public.stock_lots_apply()
-returns trigger language plpgsql security definer set search_path = public as $f$
+ returns trigger
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
 declare c record; v_use boolean; v_left numeric; l record; v_take numeric; v_cost numeric := 0; v_took numeric := 0;
         v_exp date; v_next numeric; v_xfer jsonb; v_el jsonb; v_trail jsonb := '[]'::jsonb; v_q numeric;
 begin
@@ -60,5 +64,4 @@ begin
     if found then update products set cost = v_next where id = new.product_id; end if;
   end if;
   return new;
-end $f$;
-
+end $function$;
