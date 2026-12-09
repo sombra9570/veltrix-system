@@ -831,6 +831,7 @@ GRANT ALL ON FUNCTION public.org_add_team_role(p_org uuid, p_role text) TO authe
 GRANT ALL ON FUNCTION public.org_add_team_role(p_org uuid, p_role text) TO service_role;
 
 -- ACL: FUNCTION org_delegate_can(p_org uuid, p_key text)
+REVOKE ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) TO authenticated;
 GRANT ALL ON FUNCTION public.org_delegate_can(p_org uuid, p_key text) TO service_role;
 
@@ -879,6 +880,7 @@ GRANT ALL ON FUNCTION public.role_default_keys(p_role text) TO authenticated;
 GRANT ALL ON FUNCTION public.role_default_keys(p_role text) TO service_role;
 
 -- ACL: FUNCTION role_in_org_rubros(p_org uuid, p_role text)
+REVOKE ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) TO authenticated;
 GRANT ALL ON FUNCTION public.role_in_org_rubros(p_org uuid, p_role text) TO service_role;
 

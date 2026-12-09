@@ -2448,6 +2448,7 @@ GRANT ALL ON FUNCTION public.kitchen_products(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.kitchen_products(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION log_order_item_event()
+REVOKE ALL ON FUNCTION public.log_order_item_event() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.log_order_item_event() TO authenticated;
 GRANT ALL ON FUNCTION public.log_order_item_event() TO service_role;
 

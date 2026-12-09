@@ -2599,6 +2599,7 @@ GRANT ALL ON FUNCTION public.admin_org_usage() TO authenticated;
 GRANT ALL ON FUNCTION public.admin_org_usage() TO service_role;
 
 -- ACL: FUNCTION admin_payment_methods()
+REVOKE ALL ON FUNCTION public.admin_payment_methods() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_payment_methods() TO authenticated;
 GRANT ALL ON FUNCTION public.admin_payment_methods() TO service_role;
 
@@ -2682,6 +2683,7 @@ REVOKE ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org
 GRANT ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) TO service_role;
 
 -- ACL: FUNCTION billing_payment_methods()
+REVOKE ALL ON FUNCTION public.billing_payment_methods() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.billing_payment_methods() TO authenticated;
 GRANT ALL ON FUNCTION public.billing_payment_methods() TO service_role;
 
@@ -2906,6 +2908,7 @@ GRANT ALL ON FUNCTION public.storage_has_room(p_name text) TO authenticated;
 GRANT ALL ON FUNCTION public.storage_has_room(p_name text) TO service_role;
 
 -- ACL: FUNCTION submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text)
+REVOKE ALL ON FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text) TO authenticated;
 GRANT ALL ON FUNCTION public.submit_payment_proof(p_org uuid, p_months integer, p_amount numeric, p_currency text, p_reference text, p_path text, p_method text) TO service_role;
 

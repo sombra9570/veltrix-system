@@ -805,6 +805,7 @@ GRANT ALL ON FUNCTION public.credit_approvals() TO authenticated;
 GRANT ALL ON FUNCTION public.credit_approvals() TO service_role;
 
 -- ACL: FUNCTION cust_name(p uuid)
+REVOKE ALL ON FUNCTION public.cust_name(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.cust_name(p uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.cust_name(p uuid) TO service_role;
 

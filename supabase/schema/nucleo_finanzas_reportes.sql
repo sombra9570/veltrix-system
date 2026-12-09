@@ -617,6 +617,7 @@ end $$;
 -- FUNCTION: money_txt(numeric)
 CREATE FUNCTION public.money_txt(p numeric) RETURNS text
     LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
     AS $$ select trim(trailing '.' from trim(trailing '0' from round(p, 2)::text)) $$;
 
 -- FUNCTION: owner_overview(uuid)

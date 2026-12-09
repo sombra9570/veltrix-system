@@ -1527,6 +1527,7 @@ GRANT ALL ON FUNCTION public.can_brand(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_brand(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION can_write_org_logo(p_name text)
+REVOKE ALL ON FUNCTION public.can_write_org_logo(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_write_org_logo(p_name text) TO authenticated;
 GRANT ALL ON FUNCTION public.can_write_org_logo(p_name text) TO service_role;
 
@@ -1632,6 +1633,7 @@ GRANT ALL ON FUNCTION public.is_company_member(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.is_company_member(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION is_org_manager(p_org uuid)
+REVOKE ALL ON FUNCTION public.is_org_manager(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.is_org_manager(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.is_org_manager(p_org uuid) TO service_role;
 
@@ -1700,6 +1702,7 @@ REVOKE ALL ON FUNCTION public.org_addons_usd(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_addons_usd(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION org_branding(p_org uuid)
+REVOKE ALL ON FUNCTION public.org_branding(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_branding(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.org_branding(p_org uuid) TO service_role;
 
@@ -1789,6 +1792,7 @@ GRANT ALL ON FUNCTION public.set_my_settings(p_name text, p_phone text, p_qr_pat
 GRANT ALL ON FUNCTION public.set_my_settings(p_name text, p_phone text, p_qr_path text, p_qr_note text) TO service_role;
 
 -- ACL: FUNCTION set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean)
+REVOKE ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) TO service_role;
 

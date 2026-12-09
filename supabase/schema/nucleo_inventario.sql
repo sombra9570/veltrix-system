@@ -1294,6 +1294,7 @@ GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted
 GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
 
 -- ACL: FUNCTION inv_count(p_branch uuid, p_items jsonb, p_note text)
+REVOKE ALL ON FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) TO service_role;
 
@@ -1308,6 +1309,7 @@ GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION inv_lots_list(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_lots_list(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_lots_list(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_lots_list(p_branch uuid) TO service_role;
 
@@ -1346,10 +1348,12 @@ GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO authe
 GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO service_role;
 
 -- ACL: FUNCTION inv_settings(p_branch uuid)
+REVOKE ALL ON FUNCTION public.inv_settings(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_settings(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_settings(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION inv_settings_set(p_branch uuid, p_costing text, p_lots boolean)
+REVOKE ALL ON FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) TO service_role;
 
@@ -1383,6 +1387,7 @@ GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name tex
 GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) TO service_role;
 
 -- ACL: FUNCTION stock_lots_apply()
+REVOKE ALL ON FUNCTION public.stock_lots_apply() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.stock_lots_apply() TO authenticated;
 GRANT ALL ON FUNCTION public.stock_lots_apply() TO service_role;
 
