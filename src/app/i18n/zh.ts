@@ -1924,6 +1924,7 @@ const zh: Record<DictKey, string> = {
   'street.mine.error': '无法发送申请。',
   'err.streetCollectors': '已达到已签约路线上限。请在“我的方案”中申请增加。',
   'err.ownerRouteActive': "请先把您的路线交给其他收款员，再关闭收款员角色。",
+  'err.ownerSupervisionActive': "请先将您的路线转交给其他主管，再关闭主管角色。",
   'err.streetSupervisors': '已达到已签约路线对应的主管上限。',
   'err.routeLocked': "该客户已有路线，不能更换到其他路线。",
   'err.streetSupNeedsWorker': "该分支机构暂时不能设置主管：除管理员外，至少需要一名收款员。",

@@ -1933,6 +1933,7 @@ const es = {
   'street.mine.error': 'No se pudo enviar la solicitud.',
   'err.streetCollectors': 'Alcanzó el máximo de rutas contratadas. Solicite rutas adicionales en Mi plan.',
   'err.ownerRouteActive': "Entregue su ruta a otro cobrador antes de desactivar el rol Cobrador.",
+  'err.ownerSupervisionActive': "Pase sus rutas a otro supervisor antes de desactivar el rol Supervisor.",
   'err.streetSupervisors': 'Alcanzó el máximo de supervisores disponibles según las rutas contratadas.',
   'err.routeLocked': "El cliente ya tiene ruta y no se cambia a otra.",
   'err.streetSupNeedsWorker': "Esta sucursal aún no puede tener supervisor: primero necesita al menos un cobrador además del administrador.",

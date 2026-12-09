@@ -1924,6 +1924,7 @@ const ja: Record<DictKey, string> = {
   'street.mine.error': '申請を送信できませんでした。',
   'err.streetCollectors': '契約済みルートの上限に達しました。「マイプラン」で追加を申請してください。',
   'err.ownerRouteActive': "集金員の役割をオフにする前に、ルートを別の集金員に引き継いでください。",
+  'err.ownerSupervisionActive': "スーパーバイザーの役割をオフにする前に、ルートを別のスーパーバイザーに引き継いでください。",
   'err.streetSupervisors': '契約済みルートに対するスーパーバイザーの上限に達しました。',
   'err.routeLocked': "このお客様にはすでにルートがあり、他のルートへ移せません。",
   'err.streetSupNeedsWorker': "この支店にはまだスーパーバイザーを置けません。管理者のほかに集金担当が最低1人必要です。",

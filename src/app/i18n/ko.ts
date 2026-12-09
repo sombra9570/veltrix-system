@@ -1924,6 +1924,7 @@ const ko: Record<DictKey, string> = {
   'street.mine.error': '요청을 보내지 못했습니다.',
   'err.streetCollectors': '계약된 경로 최대 수에 도달했습니다. 내 요금제에서 추가를 요청하세요.',
   'err.ownerRouteActive': "수금원 역할을 끄기 전에 경로를 다른 수금원에게 넘겨 주세요.",
+  'err.ownerSupervisionActive': "감독자 역할을 끄기 전에 담당 경로를 다른 감독자에게 넘기세요.",
   'err.streetSupervisors': '계약된 경로에 따른 수퍼바이저 최대 인원에 도달했습니다.',
   'err.routeLocked': "이 고객은 이미 경로가 있어 다른 경로로 옮길 수 없습니다.",
   'err.streetSupNeedsWorker': "이 지점에는 아직 감독자를 둘 수 없습니다. 관리자 외에 수금원이 최소 1명 필요합니다.",

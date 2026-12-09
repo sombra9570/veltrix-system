@@ -1924,6 +1924,7 @@ const it: Record<DictKey, string> = {
   'street.mine.error': 'Impossibile inviare la richiesta.',
   'err.streetCollectors': 'Hai raggiunto il massimo di percorsi contrattati. Richiedine altri in Il mio piano.',
   'err.ownerRouteActive': "Affidi il tuo giro a un altro collettore prima di disattivare il ruolo Collettore.",
+  'err.ownerSupervisionActive': "Passa i tuoi percorsi a un altro supervisore prima di disattivare il ruolo Supervisore.",
   'err.streetSupervisors': 'Hai raggiunto il massimo di supervisori disponibili per i percorsi contrattati.',
   'err.routeLocked': "Il cliente ha già un percorso e non può essere spostato in un altro.",
   'err.streetSupNeedsWorker': "Questa filiale non può ancora avere un supervisore: serve prima almeno un collettore oltre all'amministratore.",
