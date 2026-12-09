@@ -136,7 +136,7 @@ export default function StoreAdminPage() {
   };
   // Hoja imprimible: logo, nombre, QR grande y llamado a escanear (para mesas, mostrador o vitrina)
   const printCard = (qrSrc: string) => {
-    const w = window.open('', '_blank', 'noopener,width=600,height=800');
+    const w = window.open('', '_blank', 'width=600,height=800');
     if (!w || !form) return;
     const logo = data?.store.logo_path ? storeImageUrl(data.store.logo_path) : '';
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));

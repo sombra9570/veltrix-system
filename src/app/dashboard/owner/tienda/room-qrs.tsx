@@ -27,7 +27,7 @@ export function RoomQrs({ link, storeName }: { link: string; storeName: string }
   const url = (n: string) => `${link}?hab=${encodeURIComponent(n)}`;
 
   const print = async () => {
-    const w = window.open('', '_blank', 'noopener,width=800,height=900');
+    const w = window.open('', '_blank', 'width=800,height=900');
     if (!w || rooms.length === 0) return;
     const Q = await import('qrcode');
     const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
