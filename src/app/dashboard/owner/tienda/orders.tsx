@@ -5,6 +5,7 @@ import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
+import { useOrgServices } from '../../_nucleo/organizacion/org-services';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { useLive } from '../../_nucleo/datos/live';
 import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
@@ -71,6 +72,7 @@ function OrderThread({ o, active, onSent }: { o: Order; active: boolean; onSent:
 /** Bandeja de pedidos que llegan de la tienda virtual: el administrador los acepta o rechaza y los delega a un trabajador. */
 export function StoreOrders({ companyId, currency, flash }: { companyId: string; currency: string; flash: (ok: boolean, text: string) => void }) {
   const { t, lang } = useT();
+  const svcRoom = useOrgServices();
   const [d, setD] = useState<Data | null>(null);
   const [busy, setBusy] = useState('');
   const fmt = (n: number) => money(Number(n), currency, lang);
@@ -110,7 +112,7 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
         <p className="font-extrabold">{o.customer} <a href={`tel:${o.phone}`} className="font-normal text-blue-600 dark:text-blue-400">· {o.phone}</a></p>
         <p className="font-extrabold">{fmt(o.subtotal)}</p>
       </div>
-      <p className="text-sm font-semibold">{o.kind === 'pickup' ? `🏬 ${t('pk.pickup')}` : `🛵 ${t('pk.delivery')}`} · {o.pay_pref === 'qr' ? `📲 ${t('tq.payQr')}` : `💵 ${t('tq.payCash')}`}</p>
+      <p className="text-sm font-semibold">{o.kind === 'pickup' ? `🏬 ${t('pk.pickup')}` : svcRoom?.room_service ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('pk.delivery')}`} · {o.pay_pref === 'qr' ? `📲 ${t('tq.payQr')}` : `💵 ${t('tq.payCash')}`}</p>
       {o.kind === 'delivery' && (
         <p className="text-sm">📍 {o.address}{o.lat != null && o.lng != null && <> <a href={`https://maps.google.com/?q=${o.lat},${o.lng}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-blue-600 dark:text-blue-400">· {t('dl.map')}</a></>}</p>
       )}
