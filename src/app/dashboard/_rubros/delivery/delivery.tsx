@@ -42,6 +42,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
   branchId: string; currency: string; onChanged?: () => Promise<void> | void; flash: Flash;
 }) {
   const { t, lang } = useT();
+  const room = !!useOrgServices()?.room_service;
   const [list, setList] = useState<Req[]>([]);
   const [busy, setBusy] = useState('');
   const fmt = (n: number) => money(Number(n), currency, lang);
@@ -76,7 +77,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
   if (list.length === 0) return null;
   return (
     <Card className="space-y-3 border-2 !border-amber-400">
-      <h2 className="font-bold">🛵 {t('dl.pending')} · {list.length}</h2>
+      <h2 className="font-bold">{room ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('dl.pending')}`} · {list.length}</h2>
       <ul className="space-y-3">
         {list.map((r) => {
           const map = mapsLink(r.lat, r.lng);
@@ -87,7 +88,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
                 <p className="font-extrabold">{fmt(r.subtotal + r.fee)}</p>
               </div>
               <p className="text-sm">📍 {r.address}{r.reference ? ` (${r.reference})` : ''} {map && <a href={map} target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400">· {t('dl.map')}</a>}</p>
-              <p className={`text-xs ${ui.muted}`}>{r.zone} · {r.fee > 0 ? `${t('dl.fee')} ${fmt(r.fee)}` : t('dl.free')}{r.eta_min ? ` · ~${r.eta_min} min` : ''}</p>
+              {!room && <p className={`text-xs ${ui.muted}`}>{r.zone} · {r.fee > 0 ? `${t('dl.fee')} ${fmt(r.fee)}` : t('dl.free')}{r.eta_min ? ` · ~${r.eta_min} min` : ''}</p>}
               <ul className="mt-1 text-sm">{r.items.map((i, k) => <li key={k}>{i.qty} × {i.name}<SkuTag sku={i.sku} />{i.notes ? <span className={ui.muted}> — {i.notes}</span> : null}</li>)}</ul>
               {r.notes && <p className={`mt-1 text-sm ${ui.muted}`}>📝 {r.notes}</p>}
               <p className={`mt-1 text-xs ${ui.muted}`}>{r.pay_pref === 'qr' ? `📲 ${t('tq.prefQr')}` : `💵 ${t('tq.prefCash')}`}</p>
