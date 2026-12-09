@@ -1,4 +1,3 @@
--- Lotes con saldo de una sucursal, los que vencen primero arriba; el costo solo se ve con el permiso de ver costos.
 create or replace function public.inv_lots_list(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $f$
 declare b branches%rowtype; v_cost boolean;

@@ -1,4 +1,3 @@
--- Inventario: formato elegible por empresa (método de costo y control por lote/vencimiento) y tabla de lotes.
 alter table public.companies
   add column if not exists inv_costing text not null default 'avg' check (inv_costing in ('avg', 'fifo', 'last')),
   add column if not exists inv_lots boolean not null default false;

@@ -1,4 +1,3 @@
--- Formato de inventario por empresa: leer y cambiar (solo el dueño/administrador). Al activar lotes o PEPS se abren lotes con el stock actual; al desactivarlos se quitan.
 create or replace function public.inv_settings(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $f$
 declare b branches%rowtype; c companies%rowtype;

@@ -1,4 +1,3 @@
--- Conteo físico: se envía lo contado de varios productos y se ajusta solo lo que difiere, con un único motivo.
 create or replace function public.inv_count(p_branch uuid, p_items jsonb, p_note text)
 returns integer language plpgsql security definer set search_path = public as $f$
 declare b branches%rowtype; it jsonb; v_wh uuid; v_have numeric; v_new numeric; v_pid uuid; n int := 0;

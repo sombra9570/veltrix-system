@@ -90,6 +90,24 @@ CREATE TABLE public.stock_levels (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+-- TABLE: stock_lots
+CREATE TABLE public.stock_lots (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    qty_in numeric NOT NULL,
+    qty_left numeric NOT NULL,
+    unit_cost numeric DEFAULT 0 NOT NULL,
+    expires_on date,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT stock_lots_qty_in_check CHECK ((qty_in > (0)::numeric)),
+    CONSTRAINT stock_lots_qty_left_check CHECK ((qty_left >= (0)::numeric)),
+    CONSTRAINT stock_lots_unit_cost_check CHECK ((unit_cost >= (0)::numeric))
+);
+
 -- TABLE: stock_movements
 CREATE TABLE public.stock_movements (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -213,6 +231,10 @@ ALTER TABLE ONLY public.purchases
 ALTER TABLE ONLY public.stock_levels
     ADD CONSTRAINT stock_levels_pkey PRIMARY KEY (warehouse_id, product_id);
 
+-- CONSTRAINT: stock_lots stock_lots_pkey
+ALTER TABLE ONLY public.stock_lots
+    ADD CONSTRAINT stock_lots_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: stock_movements stock_movements_pkey
 ALTER TABLE ONLY public.stock_movements
     ADD CONSTRAINT stock_movements_pkey PRIMARY KEY (id);
@@ -278,6 +300,12 @@ CREATE INDEX purchase_items_purchase_idx ON public.purchase_items USING btree (p
 -- INDEX: stock_levels_product_idx
 CREATE INDEX stock_levels_product_idx ON public.stock_levels USING btree (product_id);
 
+-- INDEX: stock_lots_company
+CREATE INDEX stock_lots_company ON public.stock_lots USING btree (company_id);
+
+-- INDEX: stock_lots_pick
+CREATE INDEX stock_lots_pick ON public.stock_lots USING btree (warehouse_id, product_id, expires_on, received_at) WHERE (qty_left > (0)::numeric);
+
 -- INDEX: stock_mov_wh_idx
 CREATE INDEX stock_mov_wh_idx ON public.stock_movements USING btree (org_id, branch_id, warehouse_id);
 
@@ -322,6 +350,10 @@ ALTER TABLE ONLY public.stock_levels
 -- FK CONSTRAINT: stock_levels stock_levels_warehouse_id_fkey
 ALTER TABLE ONLY public.stock_levels
     ADD CONSTRAINT stock_levels_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id);
+
+-- FK CONSTRAINT: stock_lots stock_lots_product_id_fkey
+ALTER TABLE ONLY public.stock_lots
+    ADD CONSTRAINT stock_lots_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
 
 -- FK CONSTRAINT: stock_movements stock_movements_org_id_branch_id_warehouse_id_fkey
 ALTER TABLE ONLY public.stock_movements
@@ -545,6 +577,36 @@ begin
   return adjust_stock(ensure_default_warehouse(b.id), p_product, p_counted, left(trim(coalesce(p_note, '')), 200));
 end $$;
 
+-- FUNCTION: inv_count(uuid, jsonb, text)
+CREATE FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; it jsonb; v_wh uuid; v_have numeric; v_new numeric; v_pid uuid; n int := 0;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if;
+  if not has_perm('inv.adjust', b.id) then raise exception 'PERM_DENIED'; end if;
+  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if coalesce(trim(p_note), '') = '' then raise exception 'Indique el motivo del ajuste'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Agregue productos'; end if;
+  if jsonb_array_length(p_items) > 500 then raise exception 'Demasiados ítems'; end if;
+  v_wh := ensure_default_warehouse(b.id);
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_pid := (it->>'product_id')::uuid; v_new := (it->>'counted')::numeric;
+    if v_new is null or v_new < 0 then raise exception 'Cantidad inválida'; end if;
+    if not exists (select 1 from products where id = v_pid and company_id = b.company_id and track_stock and deleted_at is null) then
+      raise exception 'Este producto no controla stock';
+    end if;
+    select coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = v_pid), 0) into v_have;
+    if v_new <> v_have then
+      perform adjust_stock(v_wh, v_pid, v_new, left(trim(p_note), 200));
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $$;
+
 -- FUNCTION: inv_evidence_add(uuid, text, text, text, text, text)
 CREATE FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
@@ -573,6 +635,28 @@ begin
            'summary', e.summary, 'note', e.note, 'photo', e.photo_path, 'by', p.full_name) order by e.created_at desc)
     from (select * from inventory_evidence where branch_id = p_branch order by created_at desc limit 100) e
     left join profiles p on p.id = e.created_by), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: inv_lots_list(uuid)
+CREATE FUNCTION public.inv_lots_list(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_cost boolean;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if;
+  v_cost := has_perm('inv.see_cost', b.id);
+  return coalesce((
+    select jsonb_agg(x order by (x->>'expires_on') nulls last, x->>'received_at')
+      from (
+        select jsonb_build_object('id', l.id, 'product', p.name, 'unit', p.unit, 'qty', l.qty_left,
+                 'cost', case when v_cost then l.unit_cost end, 'expires_on', l.expires_on, 'received_at', l.received_at) x
+          from stock_lots l join products p on p.id = l.product_id
+         where l.branch_id = b.id and l.qty_left > 0
+         limit 500
+      ) s
+  ), '[]'::jsonb);
 end $$;
 
 -- FUNCTION: inv_movements(uuid, uuid)
@@ -705,8 +789,10 @@ begin
        set cost = case when v_cost > 0 then round((v_onhand * v_old + v_qty * v_cost) / (v_onhand + v_qty), 4) else cost end,
            track_stock = true, updated_at = now()
      where id = v_pid;
+    perform set_config('veltrix.lot_expiry', coalesce(nullif(trim(it->>'expires'), ''), ''), true);
     perform post_stock(b.id, v_wh, v_pid, v_qty, 'purchase', v_cost, 'manual_entry', v_ref,
                        nullif(left(trim(coalesce(p_doc_ref, '')), 120), ''));
+    perform set_config('veltrix.lot_expiry', '', true);
     v_total := v_total + round(v_qty * v_cost, 2);
   end loop;
   return v_total;
@@ -723,6 +809,47 @@ begin
   if v_company is null or not can_manage_catalog(v_company) then raise exception 'Sin permiso'; end if;
   if p_min is null or p_min < 0 then raise exception 'Cantidad inválida'; end if;
   update products set min_stock = p_min, updated_at = now() where id = p_product;
+end $$;
+
+-- FUNCTION: inv_settings(uuid)
+CREATE FUNCTION public.inv_settings(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; c companies%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if;
+  select * into c from companies where id = b.company_id;
+  return jsonb_build_object('costing', c.inv_costing, 'lots', c.inv_lots, 'can_edit', is_org_owner(b.org_id));
+end $$;
+
+-- FUNCTION: inv_settings_set(uuid, text, boolean)
+CREATE FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; c companies%rowtype; v_old boolean; v_new boolean;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not is_org_owner(b.org_id) then raise exception 'PERM_DENIED'; end if;
+  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
+  if p_costing not in ('avg', 'fifo', 'last') or p_lots is null then raise exception 'Formato inválido'; end if;
+  select * into c from companies where id = b.company_id for update;
+  v_old := c.inv_costing = 'fifo' or c.inv_lots;
+  v_new := p_costing = 'fifo' or p_lots;
+  update companies set inv_costing = p_costing, inv_lots = p_lots, updated_at = now() where id = c.id;
+  if v_new and not v_old then
+    insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost)
+    select sl.org_id, c.id, sl.branch_id, sl.warehouse_id, sl.product_id, sl.qty, sl.qty, coalesce(p.cost, 0)
+      from stock_levels sl
+      join warehouses w on w.id = sl.warehouse_id and w.company_id = c.id
+      join products p on p.id = sl.product_id
+     where sl.qty > 0;
+  elsif v_old and not v_new then
+    delete from stock_lots where company_id = c.id;
+  end if;
+  return jsonb_build_object('costing', p_costing, 'lots', p_lots, 'can_edit', true);
 end $$;
 
 -- FUNCTION: inv_transfer(uuid, uuid, jsonb, text)
@@ -866,6 +993,71 @@ begin
   return v_id;
 end $$;
 
+-- FUNCTION: stock_lots_apply()
+CREATE FUNCTION public.stock_lots_apply() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare c record; v_use boolean; v_left numeric; l record; v_take numeric; v_cost numeric := 0; v_took numeric := 0;
+        v_exp date; v_next numeric; v_xfer jsonb; v_el jsonb; v_trail jsonb := '[]'::jsonb; v_q numeric;
+begin
+  select inv_costing, inv_lots into c from companies where id = new.company_id;
+  if not found then return new; end if;
+  if c.inv_costing = 'last' and new.qty > 0 and new.unit_cost > 0 and new.movement_type = 'purchase' then
+    update products set cost = new.unit_cost where id = new.product_id;
+  end if;
+  v_use := c.inv_costing = 'fifo' or c.inv_lots;
+  if not v_use then return new; end if;
+
+  if new.qty > 0 then
+    v_exp := nullif(current_setting('veltrix.lot_expiry', true), '')::date;
+    v_left := new.qty;
+    if new.movement_type = 'transfer_in' then
+      v_xfer := nullif(current_setting('veltrix.xfer', true), '')::jsonb;
+      if v_xfer is not null then
+        for v_el in select * from jsonb_array_elements(v_xfer) loop
+          exit when v_left <= 0;
+          v_q := least((v_el->>'q')::numeric, v_left);
+          insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on, received_at)
+          values (new.org_id, new.company_id, new.branch_id, new.warehouse_id, new.product_id, v_q, v_q, (v_el->>'c')::numeric,
+                  nullif(v_el->>'e', '')::date, coalesce(nullif(v_el->>'r', '')::timestamptz, now()));
+          v_left := v_left - v_q;
+        end loop;
+        perform set_config('veltrix.xfer', '', true);
+      end if;
+    end if;
+    if v_left > 0 then
+      insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on)
+      values (new.org_id, new.company_id, new.branch_id, new.warehouse_id, new.product_id, v_left, v_left, new.unit_cost, v_exp);
+    end if;
+  else
+    v_left := -new.qty;
+    for l in select id, qty_left, unit_cost, expires_on, received_at from stock_lots
+              where warehouse_id = new.warehouse_id and product_id = new.product_id and qty_left > 0
+              order by (case when c.inv_lots then expires_on end) nulls last, received_at, id for update loop
+      exit when v_left <= 0;
+      v_take := least(l.qty_left, v_left);
+      update stock_lots set qty_left = qty_left - v_take where id = l.id;
+      v_cost := v_cost + v_take * l.unit_cost; v_took := v_took + v_take; v_left := v_left - v_take;
+      v_trail := v_trail || jsonb_build_object('q', v_take, 'c', l.unit_cost, 'e', l.expires_on, 'r', l.received_at);
+    end loop;
+    if new.movement_type = 'transfer_out' then
+      perform set_config('veltrix.xfer', v_trail::text, true);
+    end if;
+    if c.inv_costing = 'fifo' and v_took > 0 then
+      new.unit_cost := round((v_cost + v_left * new.unit_cost) / (v_took + v_left), 4);
+    end if;
+  end if;
+
+  if c.inv_costing = 'fifo' then
+    select unit_cost into v_next from stock_lots
+     where company_id = new.company_id and product_id = new.product_id and qty_left > 0
+     order by received_at, id limit 1;
+    if found then update products set cost = v_next where id = new.product_id; end if;
+  end if;
+  return new;
+end $$;
+
 -- FUNCTION: transfer_stock(uuid, uuid, uuid, numeric, text)
 CREATE FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -914,6 +1106,9 @@ CREATE TRIGGER stock_movements_level AFTER INSERT ON public.stock_movements FOR 
 
 -- TRIGGER: stock_movements stock_movements_scope
 CREATE TRIGGER stock_movements_scope BEFORE INSERT OR UPDATE OF branch_id ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: stock_movements stock_movements_zlots
+CREATE TRIGGER stock_movements_zlots BEFORE INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.stock_lots_apply();
 
 -- TRIGGER: supplier_payments supplier_payments_audit
 CREATE TRIGGER supplier_payments_audit AFTER INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.audit_row();
@@ -993,6 +1188,12 @@ CREATE POLICY spay_read ON public.supplier_payments FOR SELECT TO authenticated 
 
 -- ROW SECURITY: stock_levels
 ALTER TABLE public.stock_levels ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: stock_lots
+ALTER TABLE public.stock_lots ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: stock_lots stock_lots_read
+CREATE POLICY stock_lots_read ON public.stock_lots FOR SELECT USING ((public.org_reader(org_id) OR public.is_branch_member(branch_id)));
 
 -- ROW SECURITY: stock_movements
 ALTER TABLE public.stock_movements ENABLE ROW LEVEL SECURITY;
@@ -1076,6 +1277,10 @@ REVOKE ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counte
 GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_adjust(p_branch uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
 
+-- ACL: FUNCTION inv_count(p_branch uuid, p_items jsonb, p_note text)
+GRANT ALL ON FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_count(p_branch uuid, p_items jsonb, p_note text) TO service_role;
+
 -- ACL: FUNCTION inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text)
 REVOKE ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_condition text, p_summary text, p_note text, p_photo text) TO authenticated;
@@ -1085,6 +1290,10 @@ GRANT ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_cond
 REVOKE ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_lots_list(p_branch uuid)
+GRANT ALL ON FUNCTION public.inv_lots_list(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_lots_list(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION inv_movements(p_branch uuid, p_product uuid)
 REVOKE ALL ON FUNCTION public.inv_movements(p_branch uuid, p_product uuid) FROM PUBLIC;
@@ -1116,6 +1325,14 @@ REVOKE ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) FROM PU
 GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_set_min(p_product uuid, p_min numeric) TO service_role;
 
+-- ACL: FUNCTION inv_settings(p_branch uuid)
+GRANT ALL ON FUNCTION public.inv_settings(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_settings(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_settings_set(p_branch uuid, p_costing text, p_lots boolean)
+GRANT ALL ON FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_settings_set(p_branch uuid, p_costing text, p_lots boolean) TO service_role;
+
 -- ACL: FUNCTION inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text)
 REVOKE ALL ON FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_transfer(p_from_branch uuid, p_to_branch uuid, p_items jsonb, p_note text) TO authenticated;
@@ -1145,6 +1362,10 @@ REVOKE ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name te
 GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) TO authenticated;
 GRANT ALL ON FUNCTION public.save_supplier(p_id uuid, p_company uuid, p_name text, p_phone text, p_email text, p_tax_id text, p_terms integer) TO service_role;
 
+-- ACL: FUNCTION stock_lots_apply()
+GRANT ALL ON FUNCTION public.stock_lots_apply() TO authenticated;
+GRANT ALL ON FUNCTION public.stock_lots_apply() TO service_role;
+
 -- ACL: FUNCTION transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text)
 REVOKE ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.transfer_stock(p_from uuid, p_to uuid, p_product uuid, p_qty numeric, p_note text) TO authenticated;
@@ -1164,6 +1385,10 @@ GRANT ALL ON TABLE public.purchases TO service_role;
 -- ACL: TABLE stock_levels
 GRANT ALL ON TABLE public.stock_levels TO authenticated;
 GRANT ALL ON TABLE public.stock_levels TO service_role;
+
+-- ACL: TABLE stock_lots
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.stock_lots TO authenticated;
+GRANT ALL ON TABLE public.stock_lots TO service_role;
 
 -- ACL: TABLE stock_movements
 GRANT ALL ON TABLE public.stock_movements TO authenticated;

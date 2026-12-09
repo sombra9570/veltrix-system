@@ -76,7 +76,10 @@ CREATE TABLE public.companies (
     business_sector text DEFAULT 'standard'::text NOT NULL,
     business_categories text[] DEFAULT '{}'::text[] NOT NULL,
     meal_windows jsonb DEFAULT '{}'::jsonb NOT NULL,
+    inv_costing text DEFAULT 'avg'::text NOT NULL,
+    inv_lots boolean DEFAULT false NOT NULL,
     CONSTRAINT companies_business_sector_check CHECK ((business_sector = ANY (ARRAY['standard'::text, 'essential'::text, 'special'::text]))),
+    CONSTRAINT companies_inv_costing_check CHECK ((inv_costing = ANY (ARRAY['avg'::text, 'fifo'::text, 'last'::text]))),
     CONSTRAINT companies_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric)))
 );
 

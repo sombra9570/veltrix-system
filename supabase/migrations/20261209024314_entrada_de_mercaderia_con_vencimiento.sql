@@ -1,4 +1,3 @@
--- Entrada de mercadería: cada línea puede traer fecha de vencimiento ('expires'); se pasa al lote que crea el movimiento.
 create or replace function public.inv_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text default null, p_due_days integer default null)
 returns numeric language plpgsql security definer set search_path = public as $function$
 declare b branches%rowtype; v_wh uuid; v_cur char(3); it jsonb; v_pid uuid; v_qty numeric; v_cost numeric;
