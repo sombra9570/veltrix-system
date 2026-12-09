@@ -131,6 +131,8 @@ export default function PermissionsPage() {
     setBusy(true); setErr('');
     try {
       publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v }));
+      // Hotel: el servicio a la habitación usa el camino del delivery, que se enciende y apaga junto con él
+      if (k === 'room_service') publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: 'delivery', p_on: v }));
       // Al encender Delivery se activa el rol Repartidor (si el plan lo permite) y aparecen sus permisos
       if (k === 'delivery' && v && teamRoles.length > 0 && !teamRoles.includes('delivery')) await activateDriver();
     }
@@ -190,7 +192,7 @@ export default function PermissionsPage() {
               <p className={`text-xs ${ui.muted}`}>{t('svc.hint')}</p>
             </div>
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-              {SERVICE_KEYS.filter((k) => k !== 'room_service' || categories.includes('lodging')).map((k) => (
+              {SERVICE_KEYS.filter((k) => (categories.includes('lodging') ? k !== 'delivery' : k !== 'room_service')).map((k) => (
                 <li key={k} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 text-sm font-semibold">{t(`svc.${k}` as DictKey)}</span>
                   <Toggle on={services[k]} disabled={busy} label={t(`svc.${k}` as DictKey)} onChange={(v) => setService(k, v)} />
