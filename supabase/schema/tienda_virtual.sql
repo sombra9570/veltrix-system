@@ -296,6 +296,7 @@ begin
     'logo', s.logo_path, 'theme', s.theme, 'page_bg', s.page_bg, 'carta_mode', s.carta_mode, 'address', s.address, 'map_url', s.map_url, 'currency', v_cur,
     'country', (select country_code from companies where id = s.company_id),
     'delivery', coalesce((select delivery_enabled from branches where id = s.branch_id), false),
+    'room_service', coalesce(org_service(s.org_id, 'room_service'), false),
     'zones', case when coalesce((select delivery_enabled from branches where id = s.branch_id), false) then
                (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'fee', z.fee, 'free_over', z.free_over, 'eta_min', z.eta_min) order by z.fee, z.name), '[]'::jsonb)
                   from delivery_zones z where z.branch_id = s.branch_id and z.is_active) else '[]'::jsonb end,
