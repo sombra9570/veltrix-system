@@ -73,45 +73,36 @@ export function ModelStock({ model, items, branchId, canReceive, canPhoto, onCha
       {open && (
         <div className="space-y-3 border-t border-slate-200 p-3 dark:border-slate-800">
           {canPhoto && items[0] && <ProductPhotoEditor item={items[0]} onChanged={onChanged} flash={flash} />}
-          <div className="overflow-x-auto">
-            <table className="w-full text-center text-sm">
-              <thead>
-                <tr className="border-b-2 border-blue-200 font-bold text-blue-600 dark:text-blue-400 dark:border-blue-500/30">
-                  <th className="p-2 text-start font-semibold">{t('mod.color')} \ {t('mod.size')}</th>
-                  {sizes.map((s) => <th key={s} className="p-2 font-semibold">{sizeLabel(s)}</th>)}
-                  <th className="p-2 font-semibold">{t('mod.totalLabel')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {colors.map((c) => (
-                  <tr key={c} className="border-t border-blue-100 dark:border-blue-500/15">
-                    <td className="p-2 text-start font-semibold text-blue-700 dark:text-blue-300">{colorLabel(c)}</td>
-                    {sizes.map((s) => {
-                      const it = cell.get(`${s}|${c}`);
-                      if (!it) return <td key={s} className={`p-2 ${ui.muted}`}>—</td>;
-                      const q = Number(it.qty);
-                      return (
-                        <td key={s} className="p-1">
-                          {adding
-                            ? <input inputMode="numeric" value={add[it.id] ?? ''} onChange={(e) => setAdd({ ...add, [it.id]: e.target.value.replace(/\D/g, '') })} placeholder={String(q)} className={`${ui.input} !px-1 !py-1 text-center`} />
-                            : q <= 0 && canReceive
-                              ? <span className="inline-flex items-center gap-1"><span className="font-bold text-red-600 dark:text-red-400">0</span>
-                                  <button type="button" disabled={busy} onClick={() => del(it)} aria-label={t('prod.delete')} title={t('prod.delete')} className="cursor-pointer rounded px-1 text-xs hover:bg-red-50 dark:hover:bg-red-500/10">🗑️</button></span>
-                              : <span className={q <= 0 ? 'font-bold text-red-600 dark:text-red-400' : q <= Number(it.min) ? 'font-bold text-amber-600 dark:text-amber-400' : 'font-bold'}>{q}</span>}
-                          {!adding && it.sku && <span className={`block font-mono text-[10px] font-semibold ${ui.muted}`}>{it.sku}</span>}
-                        </td>
-                      );
-                    })}
-                    <td className="p-2 font-extrabold">{sizes.reduce((a, s) => a + Number(cell.get(`${s}|${c}`)?.qty ?? 0), 0)}</td>
-                  </tr>
-                ))}
-                <tr className="border-t-2 border-slate-200 dark:border-slate-700">
-                  <td className="p-2 text-start font-extrabold">{t('mod.totalLabel')}</td>
-                  {sizes.map((s) => <td key={s} className="p-2 font-extrabold">{colors.reduce((a, c) => a + Number(cell.get(`${s}|${c}`)?.qty ?? 0), 0)}</td>)}
-                  <td className="p-2 font-extrabold">{total}</td>
-                </tr>
-              </tbody>
-            </table>
+          {/* Una tarjeta por color; las tallas se acomodan en varias filas según el ancho */}
+          <div className="space-y-2">
+            {colors.map((c) => (
+              <div key={c} className="rounded-xl border border-blue-100 p-2 dark:border-blue-500/15">
+                <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
+                  <p className="font-semibold text-blue-700 dark:text-blue-300">{colorLabel(c)}</p>
+                  <p className="font-extrabold">{t('mod.totalLabel')}: {sizes.reduce((a, s) => a + Number(cell.get(`${s}|${c}`)?.qty ?? 0), 0)}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {sizes.map((s) => {
+                    const it = cell.get(`${s}|${c}`);
+                    if (!it) return null;
+                    const q = Number(it.qty);
+                    return (
+                      <div key={s} className="flex w-16 flex-col items-center gap-0.5 text-center">
+                        <span className="text-xs font-bold text-blue-600 dark:text-blue-400">{sizeLabel(s)}</span>
+                        {adding
+                          ? <input inputMode="numeric" value={add[it.id] ?? ''} onChange={(e) => setAdd({ ...add, [it.id]: e.target.value.replace(/\D/g, '') })} placeholder={String(q)} className={`${ui.input} !px-1 !py-1 text-center`} />
+                          : q <= 0 && canReceive
+                            ? <span className="inline-flex items-center gap-1"><span className="font-bold text-red-600 dark:text-red-400">0</span>
+                                <button type="button" disabled={busy} onClick={() => del(it)} aria-label={t('prod.delete')} title={t('prod.delete')} className="cursor-pointer rounded px-1 text-xs hover:bg-red-50 dark:hover:bg-red-500/10">🗑️</button></span>
+                            : <span className={q <= 0 ? 'font-bold text-red-600 dark:text-red-400' : q <= Number(it.min) ? 'font-bold text-amber-600 dark:text-amber-400' : 'font-bold'}>{q}</span>}
+                        {!adding && it.sku && <span className={`break-all font-mono text-[10px] font-semibold ${ui.muted}`}>{it.sku}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <p className="text-end text-sm font-extrabold">{t('mod.totalLabel')}: {total}</p>
           </div>
           {canReceive && (
             <div className="flex flex-wrap justify-end gap-2">

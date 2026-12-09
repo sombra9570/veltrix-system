@@ -8,7 +8,7 @@ export function DaysTable({ days, fmt }: { days: DayRow[]; fmt: (n: number) => s
   const { t, lang } = useT();
   const tot = days.reduce((a, d) => ({ cash: a.cash + Number(d.cash), lent: a.lent + Number(d.lent), exp: a.exp + Number(d.expenses) }), { cash: 0, lent: 0, exp: 0 });
   return (
-    <div className="overflow-x-auto">
+    <div>
       <table className="w-full text-sm">
         <thead><tr className="border-b-2 border-blue-200 text-left text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 dark:border-blue-500/30">
           <th className="py-1">{t('day.date')}</th><th className="py-1 text-end">{t('col.cash')}</th><th className="py-1 text-end">{t('loan.lent')}</th><th className="py-1 text-end">{t('col.expenses')}</th>

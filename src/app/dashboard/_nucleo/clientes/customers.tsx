@@ -372,8 +372,8 @@ export function CustomersScreen() {
                     {c.approval === 'pending_supervisor' && <span className={`${pill} bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300`}>{t('cust.pendingApproval')}</span>}
                     {c.approval === 'rejected' && <span className={`${pill} bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300`}>{t('cust.rejected')}</span>}
                   </div>
-                  <div className="mt-2 overflow-x-auto">
-                    <table className="w-full min-w-[22rem] text-sm">
+                  <div className="mt-2">
+                    <table className="w-full text-sm">
                       <thead className="text-left text-xs font-bold text-blue-600 dark:text-blue-400">
                         <tr className="border-b-2 border-blue-200 dark:border-blue-500/30"><th className="py-1">#</th><th>{t('cust.due')}</th><th className="text-right">{t('cash.amount')}</th><th className="text-right">{t('cust.paid')}</th></tr>
                       </thead>
