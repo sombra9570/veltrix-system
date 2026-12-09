@@ -19,6 +19,9 @@ import { SupplyForm, useFoodOnly } from '../../_rubros/restaurante/supplies';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { FormatoInventario, useInvSettings } from './formato';
+import { LotesTab } from './lotes';
+import { ConteoTab } from './conteo';
 
 type MBranch = { id: string; name: string; company_id: string; company: string; currency: string; company_wide: boolean };
 type Item = { id: string; name: string; sku: string; unit: string; type: string; qty: number; min: number; cost: number; price: number; value: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
@@ -30,11 +33,11 @@ type Overview = {
 };
 type Movement = { at: string; product: string; unit: string; type: string; qty: number; cost: number; by: string | null; note: string | null };
 type Purchase = { id: string; at: string; supplier: string; total: number; doc: string | null; due: string | null; status: string; items: number; paid: number };
-type Tab = 'stock' | 'entry' | 'out' | 'transfer' | 'log' | 'moves' | 'suppliers';
-type Line = { product_id: string; qty: string; cost: string };
+type Tab = 'stock' | 'entry' | 'out' | 'transfer' | 'log' | 'moves' | 'suppliers' | 'lots' | 'count' | 'format';
+type Line = { product_id: string; qty: string; cost: string; expires: string };
 
 /** Número escrito por el usuario, o null si está vacío o no es válido */
-const emptyLine = (): Line => ({ product_id: '', qty: '', cost: '' });
+const emptyLine = (): Line => ({ product_id: '', qty: '', cost: '', expires: '' });
 
 export default function InventoryPage() {
   const { t, lang } = useT();
@@ -81,6 +84,7 @@ export default function InventoryPage() {
   const branch = branches.find((b) => b.id === branchId);
   // Traspasar solo aparece si hay otra sucursal a la que mandar mercadería
   const [canTransfer, setCanTransfer] = useState(false);
+  const [fmtSettings, setFmtSettings] = useInvSettings(branchId);
   useEffect(() => {
     if (!branchId) return;
     rpc<unknown[]>('inv_transfer_targets', { p_branch: branchId }).then((r) => setCanTransfer((r ?? []).length > 0)).catch(() => setCanTransfer(false));
@@ -149,7 +153,7 @@ export default function InventoryPage() {
       await rpc('inv_receive', {
         p_branch: branchId,
         p_supplier: entry.supplier || null,
-        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: parseOptionalAmount(l.qty), cost: parseOptionalAmount(l.cost) ?? 0 })),
+        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: parseOptionalAmount(l.qty), cost: parseOptionalAmount(l.cost) ?? 0, expires: fmtSettings?.lots ? l.expires : '' })),
         p_doc_ref: entry.doc.trim() || null,
         p_due_days: entry.supplier && entry.due ? parseInt(entry.due, 10) : null,
       });
@@ -184,10 +188,11 @@ export default function InventoryPage() {
   };
 
   const s = data?.summary;
-  const allTabs: [Tab, string][] = [['stock', t('inv.tabStock')], ['entry', t('inv.tabEntry')], ['out', t('ev.tabOut')], ['transfer', t('tr.tab')], ['log', t('ev.tabLog')], ['moves', t('inv.tabMoves')], ['suppliers', t('inv.tabSuppliers')]];
+  const allTabs: [Tab, string][] = [['stock', t('inv.tabStock')], ['entry', t('inv.tabEntry')], ['out', t('ev.tabOut')], ['transfer', t('tr.tab')], ['log', t('ev.tabLog')], ['moves', t('inv.tabMoves')], ['suppliers', t('inv.tabSuppliers')], ['lots', t('inv.lots.tab')], ['count', t('inv.count.tab')], ['format', t('inv.fmt.tab')]];
   // Solo las pestañas que este negocio usa
-  const tabs = allTabs.filter(([k]) => (k !== 'transfer' || canTransfer) && (k !== 'suppliers' || !!data?.purchasing));
-  const shownTabs = readOnly ? tabs.filter(([k]) => k === 'stock' || k === 'moves') : tabs;
+  const tabs = allTabs.filter(([k]) => (k !== 'transfer' || canTransfer) && (k !== 'suppliers' || !!data?.purchasing) && (k !== 'lots' || !!fmtSettings?.lots) && (k !== 'format' || !!fmtSettings?.can_edit));
+  const shownTabs = readOnly ? tabs.filter(([k]) => k === 'stock' || k === 'moves' || k === 'lots') : tabs;
+  const entryCols = fmtSettings?.lots ? 'sm:grid-cols-[1fr_7rem_8rem_9rem_2.5rem]' : 'sm:grid-cols-[1fr_7rem_8rem_2.5rem]';
   const typeLabel = (k: string) => t(`inv.mt.${k}` as 'inv.mt.sale');
 
   return (
@@ -320,11 +325,11 @@ export default function InventoryPage() {
             <p className={`text-sm ${ui.muted}`}>{t('inv.noProducts')}</p>
           ) : (
             <div className="space-y-2">
-              <div className={`hidden grid-cols-[1fr_7rem_8rem_2.5rem] gap-2 text-xs font-semibold sm:grid ${ui.muted}`}>
-                <span>{t('inv.product')}</span><span>{t('inv.qty')}</span><span>{t('inv.unitCost')}</span><span />
+              <div className={`hidden gap-2 text-xs font-semibold sm:grid ${entryCols} ${ui.muted}`}>
+                <span>{t('inv.product')}</span><span>{t('inv.qty')}</span><span>{t('inv.unitCost')}</span>{fmtSettings?.lots && <span>{t('inv.entry.expires')}</span>}<span />
               </div>
               {lines.map((l, k) => (
-                <div key={k} className="grid grid-cols-[1fr_1fr_2.5rem] gap-2 rounded-xl border border-slate-200 p-2 sm:grid-cols-[1fr_7rem_8rem_2.5rem] sm:border-0 sm:p-0 dark:border-slate-800">
+                <div key={k} className={`grid grid-cols-[1fr_1fr_2.5rem] gap-2 rounded-xl border border-slate-200 p-2 sm:border-0 sm:p-0 dark:border-slate-800 ${entryCols}`}>
                   <select value={l.product_id} aria-label={t('inv.product')}
                     onChange={(e) => {
                       const p = allProducts.find((x) => x.id === e.target.value);
@@ -338,6 +343,10 @@ export default function InventoryPage() {
                     onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, qty: e.target.value } : x))} className={ui.input} />
                   <input inputMode="decimal" value={l.cost} placeholder={t('inv.unitCost')} aria-label={t('inv.unitCost')}
                     onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, cost: e.target.value } : x))} className={ui.input} />
+                  {fmtSettings?.lots && (
+                    <input type="date" value={l.expires} aria-label={t('inv.entry.expires')}
+                      onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, expires: e.target.value } : x))} className={`${ui.input} col-span-2 sm:col-span-1`} />
+                  )}
                   <button type="button" onClick={() => setLines(lines.length > 1 ? lines.filter((_, j) => j !== k) : [emptyLine()])}
                     aria-label={t('inv.removeLine')} className="grid h-full min-h-10 place-items-center rounded-xl border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
                 </div>
@@ -390,6 +399,13 @@ export default function InventoryPage() {
       )}
 
       {/* PROVEEDORES */}
+      {tab === 'lots' && branchId && <LotesTab branchId={branchId} currency={data?.currency ?? branch?.currency ?? 'USD'} />}
+      {tab === 'count' && branchId && (
+        <ConteoTab branchId={branchId} notify={flash} items={(data?.items ?? []).map((i) => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty }))}
+          onDone={() => { setMoves(null); load(); }} />
+      )}
+      {tab === 'format' && branchId && fmtSettings?.can_edit && <FormatoInventario branchId={branchId} settings={fmtSettings} onChange={setFmtSettings} notify={flash} />}
+
       {tab === 'suppliers' && (
         <div className="space-y-4">
           {!data?.purchasing && <p className={`rounded-xl border p-3 text-sm ${TONE.error}`}>{t('inv.needPurchasing')}</p>}
