@@ -212,8 +212,8 @@ function SalesReports() {
                 <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />{t('rep.kCollected')}</span>
               </div>
             </div>
-            <div className="overflow-x-auto overscroll-x-contain">
-              <div className="flex h-44 items-end gap-1" style={{ minWidth: r.daily.length > 62 ? `${r.daily.length * 6}px` : undefined }}>
+            <div>
+              <div className={`flex h-44 items-end ${r.daily.length > 31 ? 'gap-px' : 'gap-1'}`}>
                 {r.daily.map((d) => (
                   <div key={d.day} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.day} · ${fmt(d.sales)} / ${fmt(d.collected)}`}>
                     <div className="flex h-full items-end gap-px">
