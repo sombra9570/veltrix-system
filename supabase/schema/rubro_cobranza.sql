@@ -1921,11 +1921,13 @@ CREATE FUNCTION public.owner_supervisors(p_org uuid) RETURNS jsonb
     AS $$
   select case when is_org_owner(p_org) or (is_org_manager(p_org) and street_org(p_org)) then coalesce((
     select jsonb_agg(jsonb_build_object('membership_id', m.id, 'user_id', m.user_id, 'name', coalesce(p.full_name, '—'),
-      'branch_id', m.branch_id, 'permissions', m.permissions,
+      'branch_id', m.branch_id, 'permissions', m.permissions, 'is_owner', m.role = 'owner',
       'routes', coalesce((select jsonb_agg(r.id) from collection_routes r where r.supervisor_id = m.user_id and r.org_id = p_org and r.deleted_at is null), '[]'::jsonb))
       order by p.full_name)
       from memberships m left join profiles p on p.id = m.user_id
-     where m.org_id = p_org and m.role = 'supervisor' and m.is_active and m.deleted_at is null), '[]'::jsonb) else '[]'::jsonb end;
+     -- Supervisores del equipo y el administrador que activó el rol Supervisor en "Mis roles"
+     where m.org_id = p_org and m.is_active and m.deleted_at is null
+       and (m.role = 'supervisor' or (m.role = 'owner' and 'supervisor' = any(m.extra_roles)))), '[]'::jsonb) else '[]'::jsonb end;
 $$;
 
 -- FUNCTION: public_street_plan()
@@ -3105,7 +3107,10 @@ CREATE FUNCTION public.supervisor_set_routes(p_membership uuid, p_routes uuid[])
     AS $$
 declare m memberships%rowtype;
 begin
-  select * into m from memberships where id = p_membership and role = 'supervisor' and deleted_at is null;
+  -- Un supervisor del equipo o el administrador con el rol Supervisor activado
+  select * into m from memberships
+   where id = p_membership and deleted_at is null
+     and (role = 'supervisor' or (role = 'owner' and 'supervisor' = any(extra_roles)));
   if not found or not org_delegate_can(m.org_id, 'routes.assign') then raise exception 'PERM_DENIED'; end if;
   update collection_routes set supervisor_id = null, updated_at = now()
    where org_id = m.org_id and supervisor_id = m.user_id and not (id = any(coalesce(p_routes, '{}')));
