@@ -7,12 +7,13 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwnerOptional } from '../../owner/owner-context';
 
-type Tab = { href: string; icon: string; label: DictKey; module?: string };
+type Tab = { href: string; icon: string; label: DictKey; module?: string; delivery?: boolean };
 
 const O = '/dashboard/owner';
 export const OWNER_POS_TABS: Tab[] = [
   { href: `${O}/vender`, icon: '🛒', label: 'pos.tabSell' },
   { href: `${O}/mesas`, icon: '🍽️', label: 'nav.tables', module: 'restaurant' },
+  { href: `${O}/entregas`, icon: '🛵', label: 'nav.delivery', module: 'restaurant', delivery: true },
   { href: `${O}/mi-caja`, icon: '🧮', label: 'nav.myCash' },
   { href: `${O}/caja`, icon: '💵', label: 'nav.cash' },
   { href: `${O}/ventas`, icon: '🧾', label: 'nav.sales' },
@@ -37,7 +38,7 @@ export function PosTabs() {
   let tabs: Tab[] = [];
   if (OWNER_POS_TABS.some((x) => x.href === pathname)) {
     if (owner?.manager || !modules.some((m) => POS_MODULES.includes(m))) return null;
-    tabs = OWNER_POS_TABS.filter((x) => !x.module || modules.includes(x.module));
+    tabs = OWNER_POS_TABS.filter((x) => (!x.module || modules.includes(x.module)) && (!x.delivery || owner?.deliveryOn));
   } else if (CASHIER_TABS.some((x) => x.href === pathname)) tabs = CASHIER_TABS;
   else if (VENDOR_TABS.some((x) => x.href === pathname)) tabs = VENDOR_TABS;
   if (tabs.length < 2) return null;
