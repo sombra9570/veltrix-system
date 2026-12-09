@@ -1,4 +1,3 @@
--- Rutas: el administrador que activó el rol Cobrador en "Mis roles" figura entre los cobradores asignables (antes la pantalla pedía crear otra cuenta).
 create or replace function public.routes_admin(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $function$
 begin
