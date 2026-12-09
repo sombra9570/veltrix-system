@@ -201,6 +201,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_customer_route(uuid, uuid)`
 - function `set_loan_policy(uuid, jsonb)`
 - function `street_decide_request(uuid, boolean, text)`
+- function `street_first_route(uuid)`
+- function `street_first_route_trg()`
 - function `street_org(uuid)`
 - function `street_reconcile_supervisors(uuid)`
 - function `street_request_collectors(uuid, integer)`
