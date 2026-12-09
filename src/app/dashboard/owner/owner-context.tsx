@@ -104,14 +104,13 @@ const DAY = 86_400_000;
 const POS_INSIDE = ['/dashboard/owner/mesas', '/dashboard/owner/mi-caja', '/dashboard/owner/caja', '/dashboard/owner/ventas'];
 
 
-/** Pega los perfiles propios del administrador junto a Rutas y Supervisión, en su mismo grupo del menú:
- *  así se ven como parte de ese trabajo y no se confunden con los de sus trabajadores. */
+/** Pega los perfiles propios del administrador justo antes de Rutas, en su mismo grupo del menú:
+ *  primero lo suyo (Mi ruta, Supervisión) y después la gestión de sus trabajadores. */
 function withOwnRoles(items: NavItem[], own: NavItem[]): NavItem[] {
-  let at = -1;
-  items.forEach((n, i) => { if (n.href.endsWith('/rutas') || n.href.endsWith('/supervisores')) at = i; });
+  const at = items.findIndex((n) => n.href.endsWith('/rutas') || n.href.endsWith('/supervisores'));
   if (!own.length || at < 0) return [...items, ...own];
   const group = items[at].group;
-  return [...items.slice(0, at + 1), ...own.map((n) => ({ ...n, group })), ...items.slice(at + 1)];
+  return [...items.slice(0, at), ...own.map((n) => ({ ...n, group })), ...items.slice(at)];
 }
 
 /** Menú del gerente: sus rutas (panel de supervisión) + la gestión que el administrador le permitió */
