@@ -15,6 +15,8 @@ import { AccountsCard, PaySheet, useAccounts } from './payments';
 import { ModelStock } from './model-stock';
 import { IconClose } from '../../../icons';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { useOwner } from '../owner-context';
+import { allFoodCategories } from '../../_nucleo/organizacion/rubro-comida';
 import { SupplyForm, useFoodOnly } from '../../_rubros/restaurante/supplies';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../../_nucleo/interfaz/aviso';
@@ -61,7 +63,9 @@ export default function InventoryPage() {
   const [paying, setPaying] = useState<Purchase | null>(null);
   const [msg, , flash] = useNotice();
   // Negocio solo de comida: esta pantalla son los Insumos y desde aquí se agregan
-  const foodOnly = useFoodOnly();
+  const { categories } = useOwner();
+  const restaurantOnly = useFoodOnly();
+  const foodOnly = restaurantOnly === null ? null : restaurantOnly || allFoodCategories(categories);
   // Restaurante: Insumos muestra solo los insumos (lo que se compra). Los platos y productos de venta no tienen stock propio:
   // se preparan con sus recetas, que descuentan los insumos.
   const data = useMemo<Overview | null>(() => {

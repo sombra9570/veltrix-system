@@ -8,6 +8,7 @@ import { supabase, rpc } from '../../../lib/supabase';
 import { AppShell, NavItem, navHas } from '../_nucleo/interfaz/shell';
 import { useT } from '../../i18n';
 import { Spinner } from '../../spinner';
+import { allFoodCategories } from '../_nucleo/organizacion/rubro-comida';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
 
@@ -328,7 +329,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
             : n.href.endsWith('/supervisores') ? { ...n, children: sups.map((x) => ({ href: `/dashboard/owner/supervisor?s=${x.membership_id}`, label: x.name })) } : n))
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))
           // Negocio solo de comida: el inventario son los insumos de la cocina
-          .map((n) => (n.href.endsWith('/inventario') && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
+          .map((n) => (n.href.endsWith('/inventario') && ((modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m))) || allFoodCategories(categories)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
           , ownRoles)}
         orgName={o?.name ?? ''}

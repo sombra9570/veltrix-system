@@ -7,6 +7,7 @@ import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
 import { money, parseAmount } from '../../_nucleo/datos/format';
 import { useOwner } from '../owner-context';
+import { allFoodCategories } from '../../_nucleo/organizacion/rubro-comida';
 import { ModelForm } from './model-form';
 import { uploadNewPhoto, useCanPhoto } from './new-photo';
 import { PhotoSlot, photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
@@ -46,7 +47,7 @@ export default function ProductsPage() {
   // Opciones de los platos (término, tamaño, extras): restaurante, comida rápida, cafetería y panadería
   const food = modules.includes('restaurant') || categories.includes('bakery');
   // Restaurante: los insumos se crean y se ven en Insumos; aquí solo los platos y lo que se vende
-  const suppliesApart = modules.includes('restaurant');
+  const suppliesApart = modules.includes('restaurant') || allFoodCategories(categories);
   const [modsOpen, setModsOpen] = useState(false);
   const svc = useOrgServices(); // "Opciones de los platos" lo enciende el administrador
   // Receta del plato (insumos que descuenta al venderse)
