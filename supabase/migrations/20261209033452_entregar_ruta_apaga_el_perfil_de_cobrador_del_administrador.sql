@@ -1,4 +1,3 @@
--- Al entregar su única ruta a otro cobrador, el perfil de Cobrador del administrador queda apagado.
 create or replace function public.save_route(p_id uuid, p_branch uuid, p_name text, p_collector uuid, p_active boolean default true)
 returns uuid language plpgsql security definer set search_path = public as $function$
 declare v_id uuid; b branches%rowtype; v_old uuid;

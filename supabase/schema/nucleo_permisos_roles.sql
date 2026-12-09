@@ -601,6 +601,11 @@ begin
   if not role_module_ok(p_org, r) then raise exception 'ROLE_NOT_IN_NICHE'; end if;
   select p.max_total_roles into tot from organizations o join plans p on p.id = o.plan_id where o.id = p_org;
   if tot is not null and org_roles_used(p_org, null, '{}', r) + 1 > tot then raise exception 'PLAN_TOTAL_ROLES_LIMIT:%', tot; end if;
+  -- Cobranza en calle: no se deja el rol Cobrador mientras haya una ruta a nombre del administrador (se entrega antes a otro cobrador)
+  if street_org(p_org) and not ('collector' = any(r))
+     and exists (select 1 from collection_routes x where x.org_id = p_org and x.collector_id = auth.uid() and x.deleted_at is null and x.is_active) then
+    raise exception 'OWNER_ROUTE_ACTIVE';
+  end if;
   update memberships set extra_roles = r where org_id = p_org and role = 'owner' and user_id = auth.uid();
   if street_org(p_org) and 'collector' = any(r)
      and not exists (select 1 from collection_routes x where x.org_id = p_org and x.collector_id = auth.uid() and x.deleted_at is null) then
