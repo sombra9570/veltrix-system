@@ -868,7 +868,7 @@ CREATE FUNCTION public.admin_demo_seed_comida(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare o organizations%rowtype; v_company uuid; v_branch uuid; v_wh uuid; v_cat uuid; r record; v_pid uuid; v_g uuid; v_n int := 0; blob text; rec text;
+declare o organizations%rowtype; v_company uuid; v_branch uuid; v_wh uuid; r record; v_pid uuid; v_g uuid; v_n int := 0; blob text; rec text;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
   select * into o from organizations where id = p_org and is_demo;
@@ -878,7 +878,6 @@ begin
   select id into v_company from companies where org_id = p_org and deleted_at is null order by created_at limit 1;
   select id into v_branch from branches where org_id = p_org and deleted_at is null order by created_at limit 1;
   select id into v_wh from warehouses where branch_id = v_branch and deleted_at is null order by is_default desc limit 1;
-  select id into v_cat from product_categories where org_id = p_org and company_id = v_company order by position limit 1;
 
   blob := case o.demo_niche
     when 'restaurant' then $b$Carne de res|kg|55
@@ -901,7 +900,7 @@ Gaseosa botella|unidad|6$b$ end;
              from regexp_split_to_table(blob, E'\n') l loop
     v_n := v_n + 1;
     insert into products (org_id, company_id, sku, name, unit_price, currency, category_id, product_type, track_stock, unit, cost, is_sellable, min_stock)
-    values (p_org, v_company, 'DEMO-I' || lpad(v_n::text, 2, '0'), r.nm, 0, 'BOB', v_cat, 'ingredient', v_wh is not null, r.un, r.cost, false, 5)
+    values (p_org, v_company, 'DEMO-I' || lpad(v_n::text, 2, '0'), r.nm, 0, 'BOB', null, 'ingredient', v_wh is not null, r.un, r.cost, false, 5)
     returning id into v_pid;
     if v_wh is not null then
       insert into stock_movements (org_id, company_id, branch_id, warehouse_id, product_id, movement_type, qty, unit_cost, note)
