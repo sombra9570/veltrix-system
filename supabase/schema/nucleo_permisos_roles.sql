@@ -606,6 +606,11 @@ begin
      and exists (select 1 from collection_routes x where x.org_id = p_org and x.collector_id = auth.uid() and x.deleted_at is null and x.is_active) then
     raise exception 'OWNER_ROUTE_ACTIVE';
   end if;
+  -- Cobranza en calle: no se deja el rol Supervisor mientras tenga rutas a su cargo (se pasan antes a otro supervisor)
+  if street_org(p_org) and not ('supervisor' = any(r))
+     and exists (select 1 from collection_routes x where x.org_id = p_org and x.supervisor_id = auth.uid() and x.deleted_at is null) then
+    raise exception 'OWNER_SUPERVISION_ACTIVE';
+  end if;
   update memberships set extra_roles = r where org_id = p_org and role = 'owner' and user_id = auth.uid();
   if street_org(p_org) and 'collector' = any(r)
      and not exists (select 1 from collection_routes x where x.org_id = p_org and x.collector_id = auth.uid() and x.deleted_at is null) then
