@@ -362,7 +362,7 @@ begin
      and items = v_clean and created_at > now() - interval '3 minutes' order by created_at desc limit 1;
   if v_id is not null then return v_id; end if;
   insert into delivery_requests (org_id, branch_id, kind, zone_id, zone_name, items, customer_name, phone, address, reference, lat, lng, notes, pay_pref, subtotal, fee, eta_min)
-  values (s.org_id, s.branch_id, v_kind, z.id, case when v_kind = 'pickup' then 'Recojo en tienda' else coalesce(z.name, 'Delivery') end, v_clean,
+  values (s.org_id, s.branch_id, v_kind, z.id, case when v_kind = 'pickup' then 'Recojo en tienda' else coalesce(z.name, case when org_service(s.org_id, 'room_service') then 'Servicio a la habitación' else 'Delivery' end) end, v_clean,
           left(trim(p_name), 60), v_phone,
           case when v_kind = 'pickup' then 'Recojo en tienda' else coalesce(nullif(left(trim(coalesce(p_address, '')), 200), ''), 'Ubicación en el mapa') end,
           nullif(left(trim(coalesce(p_reference, '')), 150), ''),
