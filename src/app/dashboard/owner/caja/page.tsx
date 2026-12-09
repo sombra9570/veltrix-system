@@ -39,7 +39,7 @@ export default function CashPage() {
   const [shift, setShift] = useState<Shift | null>(null);
   const [edit, setEdit] = useState<{ id: string | null; name: string; active: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg, flash] = useNotice();
+  const [msg, , flash] = useNotice();
 
   useEffect(() => {
     rpc<BranchOpt[]>('seller_branches').then((b) => {

@@ -31,13 +31,14 @@ export function HelpButton({ scope = {} }: { scope?: HelpScope } = {}) {
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
+  const { cobranza, field, store } = scope;
   const items = useMemo(() => {
-    const all = Array.from({ length: N }, (_, i) => i).filter((i) => helpApplies(i, scope)).map((i, pos) => ({
+    const all = Array.from({ length: N }, (_, i) => i).filter((i) => helpApplies(i, { cobranza, field, store })).map((i, pos) => ({
       i, pos, q: t(`help.q${i + 1}` as DictKey), a: t(`help.a${i + 1}` as DictKey),
     }));
     const s = q.trim().toLowerCase();
     return s ? all.filter((x) => x.q.toLowerCase().includes(s) || x.a.toLowerCase().includes(s)) : all;
-  }, [q, t, scope.cobranza, scope.field, scope.store]);
+  }, [q, t, cobranza, field, store]);
 
   return (
     <>

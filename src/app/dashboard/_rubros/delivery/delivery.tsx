@@ -125,7 +125,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
   useEffect(() => {
     if (!branchId || readOnly) return;
     rpc<{ id: string; name: string }[]>('delivery_drivers', { p_branch: branchId }).then((d) => setDrivers(d ?? [])).catch(() => setDrivers(null));
-  }, [branchId]);
+  }, [branchId, readOnly]);
   useSync(load, 0);
   useLive('delivery', load);
 

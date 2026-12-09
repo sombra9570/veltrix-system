@@ -66,7 +66,7 @@ export default function LoansPage() {
   }, [orgId]);
   const load = useCallback(async () => {
     try { await loadLoans(); await loadFunds(); } catch (e) { setMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
-  }, [loadLoans, loadFunds, t]);
+  }, [loadLoans, loadFunds, t, setMsg]);
   useLoadOnOpen(load);
 
   const val = (k: string) => edit[k] ?? String(policy?.[k] ?? '');

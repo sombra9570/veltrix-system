@@ -39,7 +39,7 @@ export function DispatchScreen() {
     if (!branchId) return;
     try { setQ(await rpc<Queue>('dispatch_queue', { p_branch: branchId, p_done: done })); }
     catch { setQ({ enabled: false, manager: false, orders: [] }); flash(false, t('err.generic')); }
-  }, [branchId, done, t]);
+  }, [branchId, done, t, flash]);
   useLoadOnOpen(load);
   // Las ventas nuevas aparecen por aviso en vivo, sin consultar por reloj
   useLive('dispatch', load, !done);

@@ -420,6 +420,7 @@ export default function ProductsPage() {
                 const photo = it.find((x) => x.photo)?.photo ?? null;
                 return (
                   <li key={`m-${r.model}`} className="flex flex-wrap items-center gap-3 p-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- foto ya comprimida al subirla (AGENTS.md) */}
                     {photo ? <img src={storeThumbUrl(photo) ?? ''} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-slate-100 text-lg dark:bg-slate-800">👕</span>}
                     <div className="min-w-0 flex-1 basis-48">
                       <p className="truncate font-semibold">{r.model}</p>
@@ -442,6 +443,7 @@ export default function ProductsPage() {
               const qty = p.stock?.[branchId] ?? 0;
               return (
                 <li key={p.id} className={`flex flex-wrap items-center gap-3 p-4 ${p.active ? '' : 'opacity-60'}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- foto ya comprimida al subirla (AGENTS.md) */}
                   {p.photo ? <img src={storeThumbUrl(p.photo) ?? ''} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : null}
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="truncate font-semibold">{p.photo ? '' : `${p.type === 'service' ? '🛠️' : p.type === 'ingredient' ? '🧂' : p.type === 'combo' ? '🍔' : '📦'} `}{p.name}</p>

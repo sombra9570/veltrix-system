@@ -128,7 +128,7 @@ export function SuppliesScreen() {
     if (!branchId) return;
     try { setData(await rpc<SData>('supplies_list', { p_branch: branchId })); }
     catch (e) { setMsg({ ok: false, text: supplyError((e as Error).message, t) }); }
-  }, [branchId, t]);
+  }, [branchId, t, setMsg]);
   useLoadOnOpen(load);
 
   const list = useMemo(() => {

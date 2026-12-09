@@ -90,7 +90,7 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
     if (!orgId) return;
     try { setList((await rpc<Report[]>('reports_list', { p_org: orgId })) ?? []); } catch (e) { setMsg({ ok: false, text: friendlyError(e instanceof Error ? e.message : '', t) }); }
     setLoading(false);
-  }, [orgId, t]);
+  }, [orgId, t, setMsg]);
   useLoadOnOpen(load);
 
   const today = isoDay(new Date());

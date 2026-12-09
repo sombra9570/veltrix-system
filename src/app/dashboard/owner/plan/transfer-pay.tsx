@@ -94,6 +94,7 @@ export function TransferPay({ orgId, monthly, currency, monthlyBs, method }: { o
           {info.note && <p className={`pt-1 text-xs ${ui.muted}`}>{info.note}</p>}
           <p className="pt-2 text-xs font-semibold">{t('tp.monthly', { amount: localMonthly != null ? fmt(localMonthly, 'Bs') : fmt(isBob ? grossUp(monthly, 'BO') : monthly, 'US$') })}{isBob && monthlyBs == null ? ` · ${t('home.taxIncluded')}` : ''}</p>
         </dl>
+        {/* eslint-disable-next-line @next/next/no-img-element -- foto ya comprimida al subirla (AGENTS.md) */}
         {qr && <img src={qr} alt="QR" className="h-40 w-40 rounded-xl border border-slate-200 bg-white object-contain p-1 dark:border-slate-700" />}
       </div>
 

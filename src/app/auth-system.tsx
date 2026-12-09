@@ -12,6 +12,7 @@ import { suggestedModules } from './business-catalog';
 import { useEffect, useSyncExternalStore } from 'react';
 import { supabase, rpc } from '../lib/supabase';
 import { COUNTRIES, CountryCode, TaxRegimeId, BusinessSectorId } from './language-selector';
+import { recargarEn } from '../lib/hooks';
 
 export type UserRole = 'superadmin' | 'owner' | 'cashier' | 'vendor' | 'collector' | 'supervisor' | 'manager' | 'waiter' | 'kitchen' | 'technician'
   | 'storekeeper' | 'accountant' | 'director' | 'secretary' | 'reception' | 'delivery' | 'support' | 'none'; // none: sin acceso activo (usuario desactivado o empresa sin terminar)
@@ -240,7 +241,7 @@ async function checkThisDevice() {
 async function endSessionForDevice() {
   try { sessionStorage.setItem('vx_device_msg', '1'); } catch { /* */ }
   await supabase.auth.signOut();
-  if (typeof window !== 'undefined') window.location.href = '/ingresar';
+  if (typeof window !== 'undefined') recargarEn('/ingresar');
 }
 function startDeviceWatch() {
   if (typeof window === 'undefined') return;
@@ -452,7 +453,7 @@ export function useVeltrixAuth() {
     await supabase.auth.signOut();
     try { sessionStorage.removeItem('vx-mgr-home'); } catch { /* */ }
     setSession(null);
-    if (typeof window !== 'undefined') window.location.href = '/';
+    if (typeof window !== 'undefined') recargarEn('/');
   };
 
   async function registerCompany(newComp: NewCompany): Promise<boolean> {

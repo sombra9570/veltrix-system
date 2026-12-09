@@ -144,7 +144,8 @@ export function TableMenu({ token }: { token: string }) {
                 status.has_qr ? (
                   <div className="space-y-2">
                     <p className="text-sm font-semibold">{t('tq.payQrTitle')}</p>
-                    {qrUrl ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={qrUrl} alt="QR" className="mx-auto w-56 rounded-xl border border-slate-200" /> : <Spinner />}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- QR firmado del negocio, ya liviano */}
+                    {qrUrl ? <img src={qrUrl} alt="QR" className="mx-auto w-56 rounded-xl border border-slate-200" /> : <Spinner />}
                     {status.qr_note && <p className={`text-xs ${ui.muted}`}>{status.qr_note}</p>}
                   </div>
                 ) : <p className="text-sm font-semibold">{t('tq.noQr')}</p>

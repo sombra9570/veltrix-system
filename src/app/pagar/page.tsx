@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { SiteHeader, SiteFooter, ui } from '../site-header';
 import { useT } from '../i18n';
+import { recargarEn } from '../../lib/hooks';
 
 // Página de pago de Paddle ("default payment link"): Paddle.js abre el pago solo
 // cuando la URL trae ?_ptxn=… (la transacción que creó /api/billing/checkout).
@@ -28,8 +29,8 @@ export default function PayPage() {
       P.Initialize({
         token,
         eventCallback: (e) => {
-          if (e.name === 'checkout.completed') window.location.href = '/dashboard/owner/plan?pagado=1';
-          if (e.name === 'checkout.closed') window.location.href = '/dashboard/owner/plan';
+          if (e.name === 'checkout.completed') recargarEn('/dashboard/owner/plan?pagado=1');
+          if (e.name === 'checkout.closed') recargarEn('/dashboard/owner/plan');
         },
       });
       setState('open');

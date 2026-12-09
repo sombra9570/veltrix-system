@@ -78,7 +78,7 @@ export function CustomersScreen() {
     rpc<Branch[]>(readOnly ? 'reader_branches' : 'seller_branches')
       .then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); })
       .catch(() => setBranches([]));
-  }, []);
+  }, [readOnly]);
 
   const branch = branches?.find((b) => b.id === branchId);
   const fmt = (n: number, cur?: string) => money(Number(n), cur ?? branch?.currency ?? 'USD', lang);

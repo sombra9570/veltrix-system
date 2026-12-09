@@ -41,10 +41,14 @@ export function useLoadOnOpen(load: () => unknown, activo = true, otraVezCon?: u
   useEffect(() => { if (activo) load(); }, [load, activo, otraVezCon]);
 }
 
-/** La hora al abrir la pantalla (ms). Para cuentas en días (prueba, vencimientos) que no deben cambiar en cada dibujo. */
+let abiertaEn = 0;
+const horaDeApertura = () => (abiertaEn ||= Date.now());
+/**
+ * La hora en que se abrió la app en este navegador (ms), fija: para cuentas en días (prueba, vencimientos)
+ * que no deben cambiar en cada dibujo. En el servidor vale 0: allí no se lee la hora (Next la prohíbe al prerenderizar).
+ */
 export function useAhora(): number {
-  const [ahora] = useState(() => Date.now());
-  return ahora;
+  return useSyncExternalStore(sinAvisos, horaDeApertura, () => 0);
 }
 
 /**
@@ -69,4 +73,12 @@ export function useUrlDeArchivo(archivo: Blob | null): string | null {
   const url = useMemo(() => (archivo ? URL.createObjectURL(archivo) : null), [archivo]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
   return url;
+}
+
+/**
+ * Ir a otra página recargando todo: tras cerrar sesión, salir del modo prueba o volver de la pasarela de pago.
+ * La recarga vacía los datos que quedaron en memoria de la sesión anterior (con navegación interna seguirían ahí).
+ */
+export function recargarEn(ruta: string) {
+  window.location.assign(ruta);
 }

@@ -61,6 +61,7 @@ export function ProductGrid({ groups, compact, inCart, onAdd, onChange, fmt }: {
                     {qty > 0 && (
                       <span className="absolute end-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-blue-600 px-1.5 text-xs font-bold text-white">{qty}</span>
                     )}
+                    {/* eslint-disable-next-line @next/next/no-img-element -- foto ya comprimida al subirla (AGENTS.md) */}
                     {p.photo && <img src={storeThumbUrl(p.photo) ?? ''} alt="" loading="lazy" className="-mx-2 -mt-2 mb-1.5 aspect-[4/3] w-[calc(100%+1rem)] max-w-none object-cover" />}
                     <span className="line-clamp-2 pe-5 text-xs font-semibold leading-tight">{p.name}</span>
                     <span>
