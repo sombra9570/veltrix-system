@@ -766,6 +766,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_demo_exit()`
 - function `admin_demo_seed(uuid)`
 - function `admin_demo_seed_comida(uuid)`
+- function `admin_demo_seed_comida_datos(uuid)`
 - function `admin_demo_state()`
 - function `admin_org_overview()`
 - function `admin_org_usage()`

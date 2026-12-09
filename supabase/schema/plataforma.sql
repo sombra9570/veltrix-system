@@ -867,6 +867,24 @@ end $_$;
 CREATE FUNCTION public.admin_demo_seed_comida(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select * into o from organizations where id = p_org and is_demo;
+  if not found then raise exception 'Solo los negocios de demostración'; end if;
+  if o.demo_niche not in ('restaurant', 'fast_food') then return; end if;
+  update organizations
+     set services = services || jsonb_build_object('tips', true, 'reservations', true, 'split', true, 'mods', true, 'delivery', true)
+   where id = p_org;
+  update branches set delivery_enabled = true where org_id = p_org and deleted_at is null and is_active;
+  perform admin_demo_seed_comida_datos(p_org);
+end $$;
+
+-- FUNCTION: admin_demo_seed_comida_datos(uuid)
+CREATE FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
     AS $_$
 declare o organizations%rowtype; v_company uuid; v_branch uuid; v_wh uuid; r record; v_pid uuid; v_g uuid; v_n int := 0; blob text; rec text;
 begin
@@ -2559,6 +2577,11 @@ GRANT ALL ON FUNCTION public.admin_demo_seed(p_org uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_demo_seed_comida(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION admin_demo_seed_comida_datos(p_org uuid)
+REVOKE ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_demo_seed_comida_datos(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION admin_demo_state()
 REVOKE ALL ON FUNCTION public.admin_demo_state() FROM PUBLIC;
