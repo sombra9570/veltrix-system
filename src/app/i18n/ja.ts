@@ -2764,6 +2764,7 @@ const ja: Record<DictKey, string> = {
   "svc.delivery": "デリバリー（宅配）",
   "svc.room_service": "ルームサービス",
   "rs.nav": "ルームサービス",
+  "rs.panelSub": "客室からのご注文とそのお届け。",
   "rs.room": "部屋番号",
   "rs.roomLabel": "部屋",
   "rs.qrTitle": "部屋ごとのQR",

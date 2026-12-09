@@ -2773,6 +2773,7 @@ const es = {
   "svc.delivery": "Delivery (envíos a domicilio)",
   "svc.room_service": "Servicio a la habitación",
   "rs.nav": "Servicio a la habitación",
+  "rs.panelSub": "Pedidos de los huéspedes desde su habitación y su entrega.",
   "rs.room": "Número de habitación",
   "rs.roomLabel": "Habitación",
   "rs.qrTitle": "QR por habitación",

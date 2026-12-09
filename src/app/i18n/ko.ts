@@ -2764,6 +2764,7 @@ const ko: Record<DictKey, string> = {
   "svc.delivery": "배달",
   "svc.room_service": "룸서비스",
   "rs.nav": "룸서비스",
+  "rs.panelSub": "객실에서 들어온 투숙객 주문과 전달.",
   "rs.room": "객실 번호",
   "rs.roomLabel": "객실",
   "rs.qrTitle": "객실별 QR",

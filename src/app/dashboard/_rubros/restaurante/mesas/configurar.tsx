@@ -92,7 +92,7 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
         </ul>
       </Card>
       {/* Delivery: solo si el administrador lo encendió en Permisos → Servicios */}
-      {svc?.delivery && <DeliverySetup branchId={branchId} flash={flash} />}
+      {svc?.delivery && !svc?.room_service && <DeliverySetup branchId={branchId} flash={flash} />}
       {svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
     </div>
   );

@@ -107,6 +107,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
 /** Entregas en curso: el repartidor toma un pedido, lo entrega y ve cuánto debe cobrar. */
 export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, driver = false, readOnly = false }: { branchId: string; currency: string; flash: Flash; showEmpty?: boolean; driver?: boolean; readOnly?: boolean }) {
   const { t, lang } = useT();
+  const ic = useOrgServices()?.room_service ? '🛎️' : '🛵';
   const [tab, setTab] = useState<'live' | 'done'>('live');
   const [list, setList] = useState<Del[]>([]);
   const [busy, setBusy] = useState('');
@@ -202,7 +203,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
               ) : (
                 <p className="mt-1 text-sm font-extrabold">{due > 0 ? `💵 ${t('dl.collect')}: ${fmt(due)}` : o.cash_mode !== 'none' && Number(o.total) - Number(o.paid) <= 0 ? `✅ ${t('dl.paid')}` : ''}</p>
               )}
-              <p className={`text-xs ${ui.muted}`}>{shortTime(o.at, lang)}{o.eta_min ? ` · ~${o.eta_min} min` : ''}{o.driver ? ` · 🛵 ${o.driver}` : ''}</p>
+              <p className={`text-xs ${ui.muted}`}>{shortTime(o.at, lang)}{o.eta_min ? ` · ~${o.eta_min} min` : ''}{o.driver ? ` · ${ic} ${o.driver}` : ''}</p>
               {!readOnly && o.status === 'pending' && drivers && drivers.length > 0 && (
                 <select defaultValue="" disabled={busy === o.id} onChange={(e) => { if (e.target.value) assign(o, e.target.value); }} className={`${ui.input} mt-2 !py-2 text-sm`}>
                   <option value="">{t('dl.assignTo')}</option>
@@ -210,7 +211,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
                 </select>
               )}
               {!readOnly && o.status === 'pending' && (
-                <button type="button" disabled={busy === o.id} onClick={() => setStatus(o, 'dispatched')} className={`${ui.btnPrimary} mt-2 w-full !py-2 text-sm`}>🛵 {t('dl.take')}</button>
+                <button type="button" disabled={busy === o.id} onClick={() => setStatus(o, 'dispatched')} className={`${ui.btnPrimary} mt-2 w-full !py-2 text-sm`}>{ic} {t('dl.take')}</button>
               )}
               {!readOnly && o.status === 'dispatched' && (
                 <div className="mt-2 grid grid-cols-2 gap-2">
@@ -599,7 +600,7 @@ export function DeliveryPanel() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-extrabold sm:text-2xl">{svcRoom?.room_service ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('nav.delivery')}`}</h1>
-        <p className={`text-sm ${ui.muted}`}>{t('dl.panelSub')}</p>
+        <p className={`text-sm ${ui.muted}`}>{t(svcRoom?.room_service ? 'rs.panelSub' : 'dl.panelSub')}</p>
       </div>
       {branches.length > 1 && (
         <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${ui.input} max-w-sm`} aria-label={t('nav.branches')}>
@@ -611,9 +612,10 @@ export function DeliveryPanel() {
         <div key={br.id} className="space-y-4">
           {br.can.accept && <DeliveryRequests branchId={br.id} currency={cur} flash={flash} />}
           <DeliveryBoard branchId={br.id} currency={cur} flash={flash} showEmpty readOnly={!br.can.assign} />
-          {br.can.cash && <CashReceive branchId={br.id} currency={cur} flash={flash} />}
-          {br.can.assign && <CourierBoard branchId={br.id} orgId={br.org_id} currency={cur} flash={flash} manager />}
-          {br.can.assign && <DriverReport branchId={br.id} currency={cur} />}
+          {/* Hotel: servicio a la habitación, sin repartidores, encargos ni efectivo de reparto */}
+          {!svcRoom?.room_service && br.can.cash && <CashReceive branchId={br.id} currency={cur} flash={flash} />}
+          {!svcRoom?.room_service && br.can.assign && <CourierBoard branchId={br.id} orgId={br.org_id} currency={cur} flash={flash} manager />}
+          {!svcRoom?.room_service && br.can.assign && <DriverReport branchId={br.id} currency={cur} />}
         </div>
       )}
     </div>

@@ -2764,6 +2764,7 @@ const ru: Record<DictKey, string> = {
   "svc.delivery": "Доставка на дом",
   "svc.room_service": "Обслуживание в номере",
   "rs.nav": "Обслуживание в номере",
+  "rs.panelSub": "Заказы гостей из номера и их доставка.",
   "rs.room": "Номер комнаты",
   "rs.roomLabel": "Номер",
   "rs.qrTitle": "QR для каждой комнаты",

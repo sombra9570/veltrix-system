@@ -2764,6 +2764,7 @@ const zh: Record<DictKey, string> = {
   "svc.delivery": "外卖配送",
   "svc.room_service": "客房送餐服务",
   "rs.nav": "客房送餐服务",
+  "rs.panelSub": "客人从房间下的订单及其送达。",
   "rs.room": "房间号",
   "rs.roomLabel": "房间",
   "rs.qrTitle": "每个房间的二维码",

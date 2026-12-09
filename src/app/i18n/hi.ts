@@ -2764,6 +2764,7 @@ const hi: Record<DictKey, string> = {
   "svc.delivery": "होम डिलीवरी",
   "svc.room_service": "रूम सर्विस",
   "rs.nav": "रूम सर्विस",
+  "rs.panelSub": "मेहमानों के कमरे से ऑर्डर और उनकी डिलीवरी।",
   "rs.room": "कमरा नंबर",
   "rs.roomLabel": "कमरा",
   "rs.qrTitle": "हर कमरे का QR",

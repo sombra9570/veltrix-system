@@ -2764,6 +2764,7 @@ const de: Record<DictKey, string> = {
   "svc.delivery": "Lieferdienst",
   "svc.room_service": "Zimmerservice",
   "rs.nav": "Zimmerservice",
+  "rs.panelSub": "Bestellungen der Gäste aus dem Zimmer und ihre Lieferung.",
   "rs.room": "Zimmernummer",
   "rs.roomLabel": "Zimmer",
   "rs.qrTitle": "QR pro Zimmer",
