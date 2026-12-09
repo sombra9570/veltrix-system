@@ -1176,19 +1176,6 @@ begin
   return v_end;
 end $$;
 
--- FUNCTION: admin_route_notice(uuid, text)
-CREATE FUNCTION public.admin_route_notice(p_route uuid, p_body text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare r collection_routes%rowtype;
-begin
-  select * into r from collection_routes where id = p_route and deleted_at is null;
-  if not found or not (is_org_owner(r.org_id) or is_branch_manager(r.branch_id)) then raise exception 'PERM_DENIED'; end if;
-  if coalesce(trim(p_body), '') = '' then raise exception 'NOTICE_INVALID'; end if;
-  insert into route_notices (org_id, route_id, kind, body, created_by) values (r.org_id, r.id, 'message', left(trim(p_body), 500), auth.uid());
-end $$;
-
 -- FUNCTION: admin_save_addon(text, numeric, numeric, integer)
 CREATE FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1728,18 +1715,6 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('id', id, 'at', created_at, 'months', months, 'amount', amount,
             'currency', currency, 'reference', reference, 'status', status, 'note', note, 'method', method) order by created_at desc)
             from (select * from payment_proofs where org_id = p_org order by created_at desc limit 20) x), '[]'::jsonb);
-end $$;
-
--- FUNCTION: my_plan_usage(uuid)
-CREATE FUNCTION public.my_plan_usage(p_org uuid) RETURNS TABLE(max_companies integer, max_branches integer, max_users integer, max_storage_mb integer, used_companies integer, used_branches integer, used_users integer)
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  if not (is_org_owner(p_org) or is_platform_admin()) then
-    raise exception 'Sin permiso';
-  end if;
-  return query select * from org_limits(p_org);
 end $$;
 
 -- FUNCTION: my_referrals(uuid)
@@ -2624,10 +2599,6 @@ REVOKE ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric,
 GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO service_role;
 
--- ACL: FUNCTION admin_route_notice(p_route uuid, p_body text)
-REVOKE ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_route_notice(p_route uuid, p_body text) TO service_role;
-
 -- ACL: FUNCTION admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer)
 REVOKE ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) TO authenticated;
@@ -2760,10 +2731,6 @@ GRANT ALL ON FUNCTION public.my_billing(p_org uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.my_payment_proofs(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_payment_proofs(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.my_payment_proofs(p_org uuid) TO service_role;
-
--- ACL: FUNCTION my_plan_usage(p_org uuid)
-REVOKE ALL ON FUNCTION public.my_plan_usage(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_plan_usage(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION my_referrals(p_org uuid)
 REVOKE ALL ON FUNCTION public.my_referrals(p_org uuid) FROM PUBLIC;

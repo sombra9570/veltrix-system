@@ -676,24 +676,6 @@ CREATE FUNCTION public.get_kitchen_queue(p_branch uuid, p_station text DEFAULT N
    order by coalesce(oi.fired_at, oi.created_at), o.id, oi.course nulls first, oi.description, oi.id;
 $$;
 
--- FUNCTION: get_open_tables(uuid)
-CREATE FUNCTION public.get_open_tables(p_branch uuid) RETURNS TABLE(table_id uuid, table_name text, area text, order_id uuid, waiter text, guests integer, running_total numeric, opened_at timestamp with time zone)
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select t.id, t.name, a.name, o.id, p.full_name, o.guests,
-         coalesce((select sum(line_total + round(line_total * tax_rate, 2)) from order_items
-                    where order_id = o.id and kitchen_status is distinct from 'cancelled'), 0),
-         o.created_at
-    from dining_tables t
-    left join dining_areas a on a.id = t.area_id
-    left join orders o on o.table_id = t.id and o.status = 'draft'
-    left join profiles p on p.id = o.vendor_id
-   where t.branch_id = p_branch and t.is_active
-     and (is_branch_manager(p_branch) or has_branch_role(p_branch, '{waiter,cashier}'))
-   order by a.name nulls first, t.name;
-$$;
-
 -- FUNCTION: guard_draft_children()
 CREATE FUNCTION public.guard_draft_children() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -2411,10 +2393,6 @@ GRANT ALL ON FUNCTION public.fire_course(p_order uuid, p_course integer) TO serv
 REVOKE ALL ON FUNCTION public.get_kitchen_queue(p_branch uuid, p_station text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.get_kitchen_queue(p_branch uuid, p_station text) TO authenticated;
 GRANT ALL ON FUNCTION public.get_kitchen_queue(p_branch uuid, p_station text) TO service_role;
-
--- ACL: FUNCTION get_open_tables(p_branch uuid)
-REVOKE ALL ON FUNCTION public.get_open_tables(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.get_open_tables(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION guard_draft_children()
 REVOKE ALL ON FUNCTION public.guard_draft_children() FROM PUBLIC;

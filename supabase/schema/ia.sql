@@ -250,18 +250,6 @@ begin
   return v_id;
 end $$;
 
--- FUNCTION: admin_set_ai_user_addon(uuid, uuid, timestamp with time zone)
-CREATE FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  if not is_platform_admin() then raise exception 'Sin permiso'; end if;
-  if not exists (select 1 from memberships where user_id = p_user and org_id = p_org and deleted_at is null) then raise exception 'El usuario no pertenece a la empresa'; end if;
-  insert into ai_user_addon (user_id, org_id, active_until, activated_by) values (p_user, p_org, p_until, auth.uid())
-  on conflict (user_id, org_id) do update set active_until = excluded.active_until, activated_by = auth.uid();
-end $$;
-
 -- FUNCTION: ai_admin_overview()
 CREATE FUNCTION public.ai_admin_overview() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -975,10 +963,6 @@ GRANT ALL ON FUNCTION public.admin_list_ai_knowledge_gaps() TO service_role;
 REVOKE ALL ON FUNCTION public.admin_save_ai_knowledge(p_id uuid, p_kind text, p_country text, p_topic text, p_title text, p_summary text, p_source_name text, p_source_url text, p_license text, p_lang text, p_status text, p_verified_by text, p_area text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_save_ai_knowledge(p_id uuid, p_kind text, p_country text, p_topic text, p_title text, p_summary text, p_source_name text, p_source_url text, p_license text, p_lang text, p_status text, p_verified_by text, p_area text) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_save_ai_knowledge(p_id uuid, p_kind text, p_country text, p_topic text, p_title text, p_summary text, p_source_name text, p_source_url text, p_license text, p_lang text, p_status text, p_verified_by text, p_area text) TO service_role;
-
--- ACL: FUNCTION admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone)
-REVOKE ALL ON FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_set_ai_user_addon(p_user uuid, p_org uuid, p_until timestamp with time zone) TO service_role;
 
 -- ACL: FUNCTION ai_admin_overview()
 REVOKE ALL ON FUNCTION public.ai_admin_overview() FROM PUBLIC;

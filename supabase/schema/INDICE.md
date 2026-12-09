@@ -17,7 +17,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `dispatch_set(uuid, boolean)`
 - function `fire_course(uuid, integer)`
 - function `get_kitchen_queue(uuid, text)`
-- function `get_open_tables(uuid)`
 - function `guard_draft_children()`
 - function `item_options_check(uuid, jsonb)`
 - function `kitchen_item_codes(uuid, uuid[])`
@@ -131,7 +130,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_save_street_plan(numeric, numeric, numeric, numeric, integer, integer, boolean)`
 - function `admin_street_requests()`
 - function `assert_route_open(uuid)`
-- function `audit_settlement(uuid, text)`
 - function `auto_route_day_cuts()`
 - function `cancel_street_loan(uuid, text)`
 - function `close_route(uuid, numeric)`
@@ -147,7 +145,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `collector_info()`
 - function `collector_notices(uuid)`
 - function `collector_notices_read(uuid)`
-- function `collector_products(uuid)`
 - function `collector_products_v2(uuid)`
 - function `collector_route_totals(uuid)`
 - function `collector_sale_mode(uuid)`
@@ -165,7 +162,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `get_pending_settlements()`
 - function `liquidate_route(uuid, numeric, jsonb, text)`
 - function `liquidated(uuid, timestamp with time zone)`
-- function `liquidations_admin(uuid)`
 - function `loan_disburse()`
 - function `loan_policy(uuid)`
 - function `loans_admin(uuid)`
@@ -182,7 +178,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `route_customers(uuid)`
 - function `route_customers_admin(uuid)`
 - function `route_cut_perms(uuid)`
-- function `route_day_cut(uuid)`
 - function `route_days(uuid, integer)`
 - function `route_delete_expense(uuid, uuid)`
 - function `route_expenses(uuid)`
@@ -210,7 +205,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `street_route_limit()`
 - function `street_routes_used(uuid, uuid)`
 - function `street_supervisors_allowed(uuid)`
-- function `street_workers_in_branch(uuid, uuid)`
 - function `sup_collector_rated(uuid)`
 - function `sup_create_loan(uuid, uuid, numeric, numeric, integer, integer, date, text, uuid)`
 - function `sup_delete_credit(uuid, uuid)`
@@ -224,16 +218,13 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `sup_rate_customer(uuid, uuid, text)`
 - function `sup_rating_label(text)`
 - function `sup_register_payment(uuid, uuid, public.payment_method, numeric, text, uuid, uuid)`
-- function `sup_reports()`
 - function `sup_reports_sent_today()`
-- function `sup_reports_team()`
 - function `sup_route_detail(uuid)`
 - function `sup_route_info(uuid)`
 - function `sup_set_lock(uuid, boolean)`
 - function `sup_update_customer(uuid, uuid, text, numeric, numeric)`
 - function `supervisor_board()`
 - function `supervisor_branch_default(uuid, text)`
-- function `supervisor_report(uuid, text)`
 - function `supervisor_reports_admin(uuid)`
 - function `supervisor_set_permission(uuid, text, boolean)`
 - function `supervisor_set_routes(uuid, uuid[])`
@@ -337,7 +328,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `store_order_say(uuid, text)`
 - function `store_orders(uuid)`
 - function `store_perm(text, uuid)`
-- function `store_share(uuid)`
 - function `store_uses_categories(uuid)`
 - table `store_headings`
 - table `store_order_messages`
@@ -461,7 +451,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `cash_overview(uuid)`
 - function `cashier_find_debtors(text)`
 - function `cashier_home()`
-- function `cashier_order_items(uuid)`
 - function `cashier_order_items_v2(uuid)`
 - function `check_order_module()`
 - function `close_shift(uuid, numeric)`
@@ -472,7 +461,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `get_cashier_queue()`
 - function `guard_payment_update()`
 - function `my_sales(uuid, date, date, text)`
-- function `my_sales_today(uuid)`
 - function `open_shift(uuid, numeric)`
 - function `order_every_days(uuid)`
 - function `order_lifecycle()`
@@ -495,7 +483,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_payment_geo(uuid, numeric, numeric)`
 - function `set_ticket_no()`
 - function `shift_detail(uuid)`
-- function `shift_expected_cash(uuid)`
 - function `shift_proofs(uuid)`
 - function `track_allocation()`
 - function `validate_allocation()`
@@ -528,8 +515,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `approvals_summary(uuid, date, date)`
 - function `branch_today(uuid)`
 - function `business_growth(uuid, text, integer)`
-- function `clock_in(uuid, numeric, numeric)`
-- function `clock_out()`
 - function `decide_approval(uuid, boolean, text)`
 - function `fin_accounts(uuid)`
 - function `fin_save_account(uuid, uuid, text, public.financial_account_type, boolean)`
@@ -681,7 +666,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_list_ai_knowledge()`
 - function `admin_list_ai_knowledge_gaps()`
 - function `admin_save_ai_knowledge(uuid, text, text, text, text, text, text, text, text, text, text, text, text)`
-- function `admin_set_ai_user_addon(uuid, uuid, timestamp with time zone)`
 - function `ai_admin_overview()`
 - function `ai_begin()`
 - function `ai_business_snapshot(uuid)`
@@ -776,7 +760,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_plans()`
 - function `admin_purge_org(uuid, text, uuid)`
 - function `admin_record_payment(uuid, numeric, integer, text)`
-- function `admin_route_notice(uuid, text)`
 - function `admin_save_addon(text, numeric, numeric, integer)`
 - function `admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)`
 - function `admin_set_payment_methods(jsonb)`
@@ -806,7 +789,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `my_addons(uuid)`
 - function `my_billing(uuid)`
 - function `my_payment_proofs(uuid)`
-- function `my_plan_usage(uuid)`
 - function `my_referrals(uuid)`
 - function `on_subscription_paid()`
 - function `plan_addon_cap(text, text)`

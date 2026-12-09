@@ -805,20 +805,6 @@ begin
   end if;
 end $$;
 
--- FUNCTION: audit_settlement(uuid, text)
-CREATE FUNCTION public.audit_settlement(p_settlement uuid, p_notes text DEFAULT NULL::text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare st route_settlements%rowtype;
-begin
-  select * into st from route_settlements where id = p_settlement for update;
-  if not found or st.status <> 'received_in_pos' then raise exception 'La rendición aún no fue recibida en caja'; end if;
-  if not is_branch_manager(st.branch_id) then raise exception 'Solo supervisor u owner auditan'; end if;
-  update route_settlements set status = 'audited', audited_by = auth.uid(), audited_at = now(), audit_notes = p_notes
-   where id = st.id;
-end $$;
-
 -- FUNCTION: auto_route_day_cuts()
 CREATE FUNCTION public.auto_route_day_cuts() RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1291,22 +1277,6 @@ CREATE FUNCTION public.collector_notices_read(p_route uuid) RETURNS void
      and exists (select 1 from collection_routes r where r.id = n.route_id and r.collector_id = auth.uid());
 $$;
 
--- FUNCTION: collector_products(uuid)
-CREATE FUNCTION public.collector_products(p_route uuid) RETURNS TABLE(id uuid, name text, unit_price numeric)
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare r collection_routes%rowtype;
-begin
-  select * into r from collection_routes where id = p_route and deleted_at is null and is_active;
-  if not found or not (r.collector_id = auth.uid() or is_branch_manager(r.branch_id) or is_org_owner(r.org_id)) then
-    raise exception 'Esta ruta no está asignada a usted';
-  end if;
-  if not has_perm('sales.credit', r.branch_id) then raise exception 'SALE_NO_PERMISSION'; end if;
-  return query select p.id, p.name::text, p.unit_price from products p
-    where p.company_id = r.company_id and p.is_active and p.is_sellable and p.deleted_at is null order by p.name limit 500;
-end $$;
-
 -- FUNCTION: collector_products_v2(uuid)
 CREATE FUNCTION public.collector_products_v2(p_route uuid) RETURNS TABLE(id uuid, name text, unit_price numeric, sku text)
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1769,20 +1739,6 @@ CREATE FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) R
      and exists (select 1 from route_liquidations rl where rl.route_id = p_route and rl.created_at >= p_at);
 $$;
 
--- FUNCTION: liquidations_admin(uuid)
-CREATE FUNCTION public.liquidations_admin(p_org uuid) RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select case when is_org_owner(p_org) then coalesce((
-    select jsonb_agg(jsonb_build_object('id', l.id, 'route', r.name, 'at', l.created_at, 'opening', l.opening,
-      'collected', l.collected_cash + l.collected_digital, 'lent', l.lent, 'expenses', l.collector_expenses + l.op_expenses,
-      'expected', l.expected, 'counted', l.counted, 'difference', l.difference, 'closing', l.closing,
-      'currency', (select base_currency from companies where id = r.company_id)) order by l.created_at desc)
-      from (select * from route_liquidations where org_id = p_org order by created_at desc limit 100) l
-      join collection_routes r on r.id = l.route_id), '[]'::jsonb) else '[]'::jsonb end;
-$$;
-
 -- FUNCTION: loan_disburse()
 CREATE FUNCTION public.loan_disburse() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -2047,28 +2003,6 @@ CREATE FUNCTION public.route_cut_perms(p_route uuid) RETURNS jsonb
     'pay_out',  coalesce((r.permissions->>'collector.pay_out')::boolean,  has_perm('collector.pay_out',  r.branch_id)))
   from collection_routes r where r.id = p_route and r.deleted_at is null;
 $$;
-
--- FUNCTION: route_day_cut(uuid)
-CREATE FUNCTION public.route_day_cut(p_route uuid) RETURNS jsonb
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare r collection_routes%rowtype; v_today date; d jsonb;
-begin
-  select * into r from collection_routes where id = p_route and deleted_at is null;
-  if not found or not (r.collector_id = auth.uid() or is_org_owner(r.org_id) or is_branch_manager(r.branch_id)) then
-    raise exception 'Esta ruta no está asignada a usted';
-  end if;
-  v_today := branch_today(r.branch_id);
-  select x into d from jsonb_array_elements(route_days(p_route, 62)) x where (x->>'day')::date = v_today;
-  insert into route_day_cuts (org_id, branch_id, route_id, day, collected_cash, collected_digital, lent, expenses, payments_n)
-  values (r.org_id, r.branch_id, r.id, v_today, coalesce((d->>'cash')::numeric, 0), coalesce((d->>'digital')::numeric, 0),
-          coalesce((d->>'lent')::numeric, 0), coalesce((d->>'expenses')::numeric, 0), coalesce((d->>'payments')::int, 0))
-  on conflict (route_id, day) do update
-    set collected_cash = excluded.collected_cash, collected_digital = excluded.collected_digital, lent = excluded.lent,
-        expenses = excluded.expenses, payments_n = excluded.payments_n, cut_by = auth.uid(), cut_at = now();
-  return jsonb_build_object('day', v_today, 'cash', coalesce((d->>'cash')::numeric, 0), 'lent', coalesce((d->>'lent')::numeric, 0));
-end $$;
 
 -- FUNCTION: route_days(uuid, integer)
 CREATE FUNCTION public.route_days(p_route uuid, p_limit integer DEFAULT 14) RETURNS jsonb
@@ -2596,16 +2530,6 @@ CREATE FUNCTION public.street_supervisors_allowed(p_org uuid) RETURNS integer
                     where o.id = p_org and sp.id and o.street_collectors is not null), 0);
 $$;
 
--- FUNCTION: street_workers_in_branch(uuid, uuid)
-CREATE FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) RETURNS integer
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select count(*)::int from memberships m
-   where m.org_id = p_org and m.role = 'collector' and m.is_active and m.deleted_at is null and m.branch_id is not distinct from p_branch
-     and not exists (select 1 from memberships o where o.org_id = p_org and o.user_id = m.user_id and o.role = 'owner' and o.is_active and o.deleted_at is null);
-$$;
-
 -- FUNCTION: sup_collector_rated(uuid)
 CREATE FUNCTION public.sup_collector_rated(p_route uuid) RETURNS boolean
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -2894,22 +2818,6 @@ begin
   return v_id;
 end $$;
 
--- FUNCTION: sup_reports()
-CREATE FUNCTION public.sup_reports() RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select jsonb_build_object(
-    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'at', n.created_at, 'route', r.name, 'body', n.body) order by n.created_at desc)
-                        from (select * from route_notices where kind = 'report' and created_by = auth.uid() order by created_at desc limit 60) n
-                        join collection_routes r on r.id = n.route_id), '[]'::jsonb),
-    'received', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'at', n.created_at, 'route', r.name, 'body', n.body, 'kind', n.kind) order by n.created_at desc)
-                        from (select x.* from route_notices x join collection_routes rr on rr.id = x.route_id
-                               where rr.supervisor_id = auth.uid() and x.kind in ('message', 'report') and x.created_by is distinct from auth.uid()
-                               order by x.created_at desc limit 60) n
-                        join collection_routes r on r.id = n.route_id), '[]'::jsonb));
-$$;
-
 -- FUNCTION: sup_reports_sent_today()
 CREATE FUNCTION public.sup_reports_sent_today() RETURNS uuid[]
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -2920,18 +2828,6 @@ CREATE FUNCTION public.sup_reports_sent_today() RETURNS uuid[]
      and (r.supervisor_id = auth.uid() or is_org_manager(r.org_id) or is_org_owner(r.org_id))
      and exists (select 1 from route_notices n where n.route_id = r.id and n.kind = 'report'
                   and n.created_at >= (branch_today(r.branch_id)::timestamp at time zone coalesce((select timezone from branches where id = r.branch_id), 'UTC')));
-$$;
-
--- FUNCTION: sup_reports_team()
-CREATE FUNCTION public.sup_reports_team() RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'at', n.created_at, 'route', r.name, 'body', n.body,
-           'author', (select full_name from profiles where id = n.created_by)) order by n.created_at desc), '[]'::jsonb)
-    from (select x.* from route_notices x where x.kind = 'report' and org_delegate_can(x.org_id, 'reports.supervisors')
-           order by x.created_at desc limit 100) n
-    join collection_routes r on r.id = n.route_id;
 $$;
 
 -- FUNCTION: sup_route_detail(uuid)
@@ -3108,19 +3004,6 @@ begin
     when p_key like 'inv.%' or (p_key like 'products.%' and p_key <> 'products.see_code') then 'inventory' = any(mods)
     when p_key like 'store.%' then mods && array['retail','restaurant']
     else true end;
-end $$;
-
--- FUNCTION: supervisor_report(uuid, text)
-CREATE FUNCTION public.supervisor_report(p_route uuid, p_body text) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare r collection_routes%rowtype;
-begin
-  select * into r from collection_routes where id = p_route and deleted_at is null;
-  if not found or not (r.supervisor_id = auth.uid() or is_org_owner(r.org_id) or is_branch_manager(r.branch_id)) then raise exception 'PERM_DENIED'; end if;
-  if coalesce(trim(p_body), '') = '' then raise exception 'NOTICE_INVALID'; end if;
-  insert into route_notices (org_id, route_id, kind, body, created_by) values (r.org_id, r.id, 'report', left(trim(p_body), 2000), auth.uid());
 end $$;
 
 -- FUNCTION: supervisor_reports_admin(uuid)
@@ -3569,10 +3452,6 @@ GRANT ALL ON FUNCTION public.admin_street_requests() TO service_role;
 REVOKE ALL ON FUNCTION public.assert_route_open(p_route uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.assert_route_open(p_route uuid) TO service_role;
 
--- ACL: FUNCTION audit_settlement(p_settlement uuid, p_notes text)
-REVOKE ALL ON FUNCTION public.audit_settlement(p_settlement uuid, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.audit_settlement(p_settlement uuid, p_notes text) TO service_role;
-
 -- ACL: FUNCTION auto_route_day_cuts()
 REVOKE ALL ON FUNCTION public.auto_route_day_cuts() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.auto_route_day_cuts() TO service_role;
@@ -3644,10 +3523,6 @@ GRANT ALL ON FUNCTION public.collector_notices(p_route uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.collector_notices_read(p_route uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.collector_notices_read(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.collector_notices_read(p_route uuid) TO service_role;
-
--- ACL: FUNCTION collector_products(p_route uuid)
-REVOKE ALL ON FUNCTION public.collector_products(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.collector_products(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION collector_products_v2(p_route uuid)
 REVOKE ALL ON FUNCTION public.collector_products_v2(p_route uuid) FROM PUBLIC;
@@ -3731,10 +3606,6 @@ GRANT ALL ON FUNCTION public.liquidate_route(p_route uuid, p_counted numeric, p_
 REVOKE ALL ON FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.liquidated(p_route uuid, p_at timestamp with time zone) TO service_role;
 
--- ACL: FUNCTION liquidations_admin(p_org uuid)
-REVOKE ALL ON FUNCTION public.liquidations_admin(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.liquidations_admin(p_org uuid) TO service_role;
-
 -- ACL: FUNCTION loan_disburse()
 REVOKE ALL ON FUNCTION public.loan_disburse() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.loan_disburse() TO service_role;
@@ -3809,10 +3680,6 @@ GRANT ALL ON FUNCTION public.route_customers_admin(p_route uuid) TO service_role
 REVOKE ALL ON FUNCTION public.route_cut_perms(p_route uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.route_cut_perms(p_route uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.route_cut_perms(p_route uuid) TO service_role;
-
--- ACL: FUNCTION route_day_cut(p_route uuid)
-REVOKE ALL ON FUNCTION public.route_day_cut(p_route uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.route_day_cut(p_route uuid) TO service_role;
 
 -- ACL: FUNCTION route_days(p_route uuid, p_limit integer)
 REVOKE ALL ON FUNCTION public.route_days(p_route uuid, p_limit integer) FROM PUBLIC;
@@ -3937,10 +3804,6 @@ GRANT ALL ON FUNCTION public.street_routes_used(p_org uuid, p_except uuid) TO se
 REVOKE ALL ON FUNCTION public.street_supervisors_allowed(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.street_supervisors_allowed(p_org uuid) TO service_role;
 
--- ACL: FUNCTION street_workers_in_branch(p_org uuid, p_branch uuid)
-REVOKE ALL ON FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.street_workers_in_branch(p_org uuid, p_branch uuid) TO service_role;
-
 -- ACL: FUNCTION sup_collector_rated(p_route uuid)
 REVOKE ALL ON FUNCTION public.sup_collector_rated(p_route uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.sup_collector_rated(p_route uuid) TO authenticated;
@@ -4006,18 +3869,10 @@ REVOKE ALL ON FUNCTION public.sup_register_payment(p_route uuid, p_customer uuid
 GRANT ALL ON FUNCTION public.sup_register_payment(p_route uuid, p_customer uuid, p_method public.payment_method, p_amount numeric, p_kind text, p_order uuid, p_offline_uuid uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.sup_register_payment(p_route uuid, p_customer uuid, p_method public.payment_method, p_amount numeric, p_kind text, p_order uuid, p_offline_uuid uuid) TO service_role;
 
--- ACL: FUNCTION sup_reports()
-REVOKE ALL ON FUNCTION public.sup_reports() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.sup_reports() TO service_role;
-
 -- ACL: FUNCTION sup_reports_sent_today()
 REVOKE ALL ON FUNCTION public.sup_reports_sent_today() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.sup_reports_sent_today() TO authenticated;
 GRANT ALL ON FUNCTION public.sup_reports_sent_today() TO service_role;
-
--- ACL: FUNCTION sup_reports_team()
-REVOKE ALL ON FUNCTION public.sup_reports_team() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.sup_reports_team() TO service_role;
 
 -- ACL: FUNCTION sup_route_detail(p_route uuid)
 REVOKE ALL ON FUNCTION public.sup_route_detail(p_route uuid) FROM PUBLIC;
@@ -4047,10 +3902,6 @@ GRANT ALL ON FUNCTION public.supervisor_board() TO service_role;
 -- ACL: FUNCTION supervisor_branch_default(p_branch uuid, p_key text)
 REVOKE ALL ON FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) TO service_role;
-
--- ACL: FUNCTION supervisor_report(p_route uuid, p_body text)
-REVOKE ALL ON FUNCTION public.supervisor_report(p_route uuid, p_body text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.supervisor_report(p_route uuid, p_body text) TO service_role;
 
 -- ACL: FUNCTION supervisor_reports_admin(p_org uuid)
 REVOKE ALL ON FUNCTION public.supervisor_reports_admin(p_org uuid) FROM PUBLIC;

@@ -1006,21 +1006,6 @@ begin
   );
 end $$;
 
--- FUNCTION: cashier_order_items(uuid)
-CREATE FUNCTION public.cashier_order_items(p_order uuid) RETURNS TABLE(description text, qty numeric, unit_price numeric, line_total numeric)
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select i.description, i.qty, i.unit_price, i.line_total
-    from order_items i
-    join orders o on o.id = i.order_id
-   where o.id = p_order
-     and o.status = 'confirmed'
-     and o.branch_id in (select branch_id from register_shifts where cashier_id = auth.uid() and status = 'open')
-     and i.kitchen_status is distinct from 'cancelled'
-   order by i.created_at;
-$$;
-
 -- FUNCTION: cashier_order_items_v2(uuid)
 CREATE FUNCTION public.cashier_order_items_v2(p_order uuid) RETURNS TABLE(description text, qty numeric, unit_price numeric, line_total numeric, sku text)
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1274,21 +1259,6 @@ begin
     and coalesce(o.confirmed_at, o.created_at) >= t0 and coalesce(o.confirmed_at, o.created_at) < t1;
   return jsonb_build_object('summary', s, 'sales', rows);
 end $$;
-
--- FUNCTION: my_sales_today(uuid)
-CREATE FUNCTION public.my_sales_today(p_branch uuid) RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'id', o.id, 'at', o.confirmed_at, 'total', o.total_amount, 'currency', o.currency,
-           'items', (select count(*) from order_items i where i.order_id = o.id),
-           'paid', o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0) <= 0)
-         order by o.confirmed_at desc), '[]'::jsonb)
-    from orders o
-   where o.vendor_id = auth.uid() and o.branch_id = p_branch and o.status = 'confirmed'
-     and o.confirmed_at >= (branch_today(p_branch)::timestamp at time zone (select timezone from branches where id = p_branch));
-$$;
 
 -- FUNCTION: open_shift(uuid, numeric)
 CREATE FUNCTION public.open_shift(p_register uuid, p_opening_cash numeric) RETURNS uuid
@@ -1891,18 +1861,6 @@ begin
   );
 end $$;
 
--- FUNCTION: shift_expected_cash(uuid)
-CREATE FUNCTION public.shift_expected_cash(p_shift uuid) RETURNS numeric
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  if not exists (select 1 from register_shifts s where s.id = p_shift and is_branch_manager(s.branch_id)) then
-    raise exception 'Sin permiso';
-  end if;
-  return _shift_expected_cash(p_shift);
-end $$;
-
 -- FUNCTION: shift_proofs(uuid)
 CREATE FUNCTION public.shift_proofs(p_shift uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -2265,10 +2223,6 @@ REVOKE ALL ON FUNCTION public.cashier_home() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.cashier_home() TO authenticated;
 GRANT ALL ON FUNCTION public.cashier_home() TO service_role;
 
--- ACL: FUNCTION cashier_order_items(p_order uuid)
-REVOKE ALL ON FUNCTION public.cashier_order_items(p_order uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.cashier_order_items(p_order uuid) TO service_role;
-
 -- ACL: FUNCTION cashier_order_items_v2(p_order uuid)
 REVOKE ALL ON FUNCTION public.cashier_order_items_v2(p_order uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.cashier_order_items_v2(p_order uuid) TO authenticated;
@@ -2314,10 +2268,6 @@ GRANT ALL ON FUNCTION public.guard_payment_update() TO service_role;
 REVOKE ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_search text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_search text) TO authenticated;
 GRANT ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_search text) TO service_role;
-
--- ACL: FUNCTION my_sales_today(p_branch uuid)
-REVOKE ALL ON FUNCTION public.my_sales_today(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.my_sales_today(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION open_shift(p_register uuid, p_opening_cash numeric)
 REVOKE ALL ON FUNCTION public.open_shift(p_register uuid, p_opening_cash numeric) FROM PUBLIC;
@@ -2425,10 +2375,6 @@ GRANT ALL ON FUNCTION public.set_ticket_no() TO service_role;
 REVOKE ALL ON FUNCTION public.shift_detail(p_shift uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.shift_detail(p_shift uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.shift_detail(p_shift uuid) TO service_role;
-
--- ACL: FUNCTION shift_expected_cash(p_shift uuid)
-REVOKE ALL ON FUNCTION public.shift_expected_cash(p_shift uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.shift_expected_cash(p_shift uuid) TO service_role;
 
 -- ACL: FUNCTION shift_proofs(p_shift uuid)
 REVOKE ALL ON FUNCTION public.shift_proofs(p_shift uuid) FROM PUBLIC;

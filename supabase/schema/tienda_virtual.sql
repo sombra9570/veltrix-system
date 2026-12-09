@@ -805,18 +805,6 @@ CREATE FUNCTION public.store_perm(p_key text, p_company uuid) RETURNS boolean
      and has_perm_company(p_key, p_company);
 $$;
 
--- FUNCTION: store_share(uuid)
-CREATE FUNCTION public.store_share(p_branch uuid) RETURNS jsonb
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  if not can_sell(p_branch) then raise exception 'Sin permiso'; end if;
-  return (select jsonb_build_object('slug', s.slug, 'name', s.name, 'description', s.description, 'whatsapp', s.whatsapp)
-          from stores s join branches b on b.company_id = s.company_id
-          where b.id = p_branch and s.is_published order by s.created_at limit 1);
-end $$;
-
 -- FUNCTION: store_uses_categories(uuid)
 CREATE FUNCTION public.store_uses_categories(p_company uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1023,10 +1011,6 @@ GRANT ALL ON FUNCTION public.store_orders(p_company uuid) TO service_role;
 -- ACL: FUNCTION store_perm(p_key text, p_company uuid)
 REVOKE ALL ON FUNCTION public.store_perm(p_key text, p_company uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.store_perm(p_key text, p_company uuid) TO service_role;
-
--- ACL: FUNCTION store_share(p_branch uuid)
-REVOKE ALL ON FUNCTION public.store_share(p_branch uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.store_share(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION store_uses_categories(p_company uuid)
 REVOKE ALL ON FUNCTION public.store_uses_categories(p_company uuid) FROM PUBLIC;

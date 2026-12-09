@@ -476,29 +476,6 @@ begin
   return res;
 end $$;
 
--- FUNCTION: clock_in(uuid, numeric, numeric)
-CREATE FUNCTION public.clock_in(p_branch uuid, p_lat numeric DEFAULT NULL::numeric, p_lng numeric DEFAULT NULL::numeric) RETURNS uuid
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare v_id uuid;
-begin
-  if not is_branch_member(p_branch) then raise exception 'No pertenece a esta sucursal'; end if;
-  insert into attendance (branch_id, user_id, gps_lat, gps_lng) values (p_branch, auth.uid(), p_lat, p_lng)
-  returning id into v_id;
-  return v_id;
-end $$;
-
--- FUNCTION: clock_out()
-CREATE FUNCTION public.clock_out() RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  update attendance set check_out = now() where user_id = auth.uid() and check_out is null;
-  if not found then raise exception 'No tiene una entrada abierta'; end if;
-end $$;
-
 -- FUNCTION: decide_approval(uuid, boolean, text)
 CREATE FUNCTION public.decide_approval(p_id uuid, p_approve boolean, p_note text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1032,14 +1009,6 @@ GRANT ALL ON FUNCTION public.branch_today(p_branch uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.business_growth(p_org uuid, p_gran text, p_n integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.business_growth(p_org uuid, p_gran text, p_n integer) TO authenticated;
 GRANT ALL ON FUNCTION public.business_growth(p_org uuid, p_gran text, p_n integer) TO service_role;
-
--- ACL: FUNCTION clock_in(p_branch uuid, p_lat numeric, p_lng numeric)
-REVOKE ALL ON FUNCTION public.clock_in(p_branch uuid, p_lat numeric, p_lng numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.clock_in(p_branch uuid, p_lat numeric, p_lng numeric) TO service_role;
-
--- ACL: FUNCTION clock_out()
-REVOKE ALL ON FUNCTION public.clock_out() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.clock_out() TO service_role;
 
 -- ACL: FUNCTION decide_approval(p_id uuid, p_approve boolean, p_note text)
 REVOKE ALL ON FUNCTION public.decide_approval(p_id uuid, p_approve boolean, p_note text) FROM PUBLIC;
