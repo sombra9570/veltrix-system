@@ -131,8 +131,6 @@ export default function PermissionsPage() {
     setBusy(true); setErr('');
     try {
       publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: k, p_on: v }));
-      // Hotel: el servicio a la habitación usa el camino del delivery, que se enciende y apaga junto con él
-      if (k === 'room_service') publishServices(await rpc<Services>('set_org_service', { p_org: orgId, p_key: 'delivery', p_on: v }));
       // Al encender Delivery se activa el rol Repartidor (si el plan lo permite) y aparecen sus permisos
       if (k === 'delivery' && v && teamRoles.length > 0 && !teamRoles.includes('delivery')) await activateDriver();
     }

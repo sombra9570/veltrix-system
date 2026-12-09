@@ -14,7 +14,7 @@ import { PhotoPicker } from '../../_nucleo/interfaz/photo-picker';
 import { QrRequests } from '../restaurante/table-qr';
 import Link from 'next/link';
 import { useLive } from '../../_nucleo/datos/live';
-import { useOrgServices } from '../../_nucleo/organizacion/org-services';
+import { useModoEntrega } from './modo-entrega';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
@@ -42,7 +42,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
   branchId: string; currency: string; onChanged?: () => Promise<void> | void; flash: Flash;
 }) {
   const { t, lang } = useT();
-  const room = !!useOrgServices()?.room_service;
+  const modo = useModoEntrega();
   const [list, setList] = useState<Req[]>([]);
   const [busy, setBusy] = useState('');
   const fmt = (n: number) => money(Number(n), currency, lang);
@@ -77,7 +77,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
   if (list.length === 0) return null;
   return (
     <Card className="space-y-3 border-2 !border-amber-400">
-      <h2 className="font-bold">{room ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('dl.pending')}`} · {list.length}</h2>
+      <h2 className="font-bold">{modo.icono} {t(modo.pedidos)} · {list.length}</h2>
       <ul className="space-y-3">
         {list.map((r) => {
           const map = mapsLink(r.lat, r.lng);
@@ -88,7 +88,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
                 <p className="font-extrabold">{fmt(r.subtotal + r.fee)}</p>
               </div>
               <p className="text-sm">📍 {r.address}{r.reference ? ` (${r.reference})` : ''} {map && <a href={map} target="_blank" rel="noreferrer" className="font-semibold text-blue-600 dark:text-blue-400">· {t('dl.map')}</a>}</p>
-              {!room && <p className={`text-xs ${ui.muted}`}>{r.zone} · {r.fee > 0 ? `${t('dl.fee')} ${fmt(r.fee)}` : t('dl.free')}{r.eta_min ? ` · ~${r.eta_min} min` : ''}</p>}
+              {modo.reparto && <p className={`text-xs ${ui.muted}`}>{r.zone} · {r.fee > 0 ? `${t('dl.fee')} ${fmt(r.fee)}` : t('dl.free')}{r.eta_min ? ` · ~${r.eta_min} min` : ''}</p>}
               <ul className="mt-1 text-sm">{r.items.map((i, k) => <li key={k}>{i.qty} × {i.name}<SkuTag sku={i.sku} />{i.notes ? <span className={ui.muted}> — {i.notes}</span> : null}</li>)}</ul>
               {r.notes && <p className={`mt-1 text-sm ${ui.muted}`}>📝 {r.notes}</p>}
               <p className={`mt-1 text-xs ${ui.muted}`}>{r.pay_pref === 'qr' ? `📲 ${t('tq.prefQr')}` : `💵 ${t('tq.prefCash')}`}</p>
@@ -107,7 +107,7 @@ export function DeliveryRequests({ branchId, currency, onChanged, flash }: {
 /** Entregas en curso: el repartidor toma un pedido, lo entrega y ve cuánto debe cobrar. */
 export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, driver = false, readOnly = false }: { branchId: string; currency: string; flash: Flash; showEmpty?: boolean; driver?: boolean; readOnly?: boolean }) {
   const { t, lang } = useT();
-  const ic = useOrgServices()?.room_service ? '🛎️' : '🛵';
+  const { icono: ic } = useModoEntrega();
   const [tab, setTab] = useState<'live' | 'done'>('live');
   const [list, setList] = useState<Del[]>([]);
   const [busy, setBusy] = useState('');
@@ -585,7 +585,7 @@ type PBr = { id: string; name: string; company: string; currency: string; org_id
  *  Lo ve el administrador y quien él autorice (cada acción con su permiso). */
 export function DeliveryPanel() {
   const { t } = useT();
-  const svcRoom = useOrgServices();
+  const modo = useModoEntrega();
   const [branches, setBranches] = useState<PBr[] | null>(null);
   const [branchId, setBranchId] = useState('');
   const [msg, , flash] = useNotice();
@@ -599,8 +599,8 @@ export function DeliveryPanel() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-extrabold sm:text-2xl">{svcRoom?.room_service ? `🛎️ ${t('rs.nav')}` : `🛵 ${t('nav.delivery')}`}</h1>
-        <p className={`text-sm ${ui.muted}`}>{t(svcRoom?.room_service ? 'rs.panelSub' : 'dl.panelSub')}</p>
+        <h1 className="text-xl font-extrabold sm:text-2xl">{modo.icono} {t(modo.nombre)}</h1>
+        <p className={`text-sm ${ui.muted}`}>{t(modo.subtitulo)}</p>
       </div>
       {branches.length > 1 && (
         <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={`${ui.input} max-w-sm`} aria-label={t('nav.branches')}>
@@ -612,10 +612,9 @@ export function DeliveryPanel() {
         <div key={br.id} className="space-y-4">
           {br.can.accept && <DeliveryRequests branchId={br.id} currency={cur} flash={flash} />}
           <DeliveryBoard branchId={br.id} currency={cur} flash={flash} showEmpty readOnly={!br.can.assign} />
-          {/* Hotel: servicio a la habitación, sin repartidores, encargos ni efectivo de reparto */}
-          {!svcRoom?.room_service && br.can.cash && <CashReceive branchId={br.id} currency={cur} flash={flash} />}
-          {!svcRoom?.room_service && br.can.assign && <CourierBoard branchId={br.id} orgId={br.org_id} currency={cur} flash={flash} manager />}
-          {!svcRoom?.room_service && br.can.assign && <DriverReport branchId={br.id} currency={cur} />}
+          {modo.reparto && br.can.cash && <CashReceive branchId={br.id} currency={cur} flash={flash} />}
+          {modo.reparto && br.can.assign && <CourierBoard branchId={br.id} orgId={br.org_id} currency={cur} flash={flash} manager />}
+          {modo.reparto && br.can.assign && <DriverReport branchId={br.id} currency={cur} />}
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 'use client';
 import { useOrgServices } from '../_nucleo/organizacion/org-services';
+import { modoEntrega, conModoEntrega } from '../_rubros/delivery/modo-entrega';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -66,7 +67,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner/vender', icon: '🛒', label: 'nav.pos', module: 'retail,restaurant,workshop', group: 'nav.g.sell' },
   { href: '/dashboard/owner/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/owner/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
-  { href: '/dashboard/owner/entregas', icon: '🛵', label: 'nav.delivery', module: 'restaurant', group: 'nav.g.sell' },
+  { href: '/dashboard/owner/entregas', icon: '🛵', label: 'nav.delivery', module: 'restaurant', group: 'nav.g.sell', delivery: true },
   { href: '/dashboard/owner/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
   { href: '/dashboard/owner/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail', group: 'nav.g.sell' },
   { href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', module: 'field_collection', group: 'nav.g.sell' },
@@ -142,6 +143,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   // Al encender o apagar el servicio Delivery en Permisos se vuelve a mirar (aparece o se va el rol Repartidor)
   const orgSvc = useOrgServices();
   const svcDelivery = orgSvc?.delivery;
+  const modo = modoEntrega(orgSvc);
   // Clientes y créditos: solo si el negocio vende a crédito (se enciende en Permisos)
   const usesCredit = useOrgCredit();
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
@@ -321,7 +323,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
             && !(cobranza && ['/clientes', '/prestamos', '/caja'].some((x) => n.href.endsWith(x))))
           .filter((n) => !n.href.endsWith('/supervisores') || cobranza)
           .filter((n) => !n.href.endsWith('/tienda') || storeEnabled)
-          .filter((n) => !n.href.endsWith('/entregas') || deliveryOn)
+          .filter((n) => !n.delivery || deliveryOn)
           .filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
           // Con punto de venta: Mesas, Mi caja, Caja y Ventas van como pestañas dentro de "Punto de venta"
           .filter((n) => !posInside || !POS_INSIDE.includes(n.href))
@@ -331,7 +333,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           .map((n) => (overview?.street && n.href.endsWith('/plan') ? { ...n, label: 'street.nav' as const } : n))
           // Negocio solo de comida: el inventario son los insumos de la cocina
           .map((n) => (n.href.endsWith('/inventario') && ((modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m))) || allFoodCategories(categories)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
-          .map((n) => (n.href.endsWith('/entregas') && orgSvc?.room_service ? { ...n, icon: '🛎️', label: 'rs.nav' as const } : n))
+          .map((n) => conModoEntrega(n, modo))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
           , ownRoles)}
         orgName={o?.name ?? ''}

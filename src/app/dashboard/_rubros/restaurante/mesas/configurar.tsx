@@ -7,6 +7,7 @@ import { useT } from '../../../../i18n';
 import { TableQrCard } from '../table-qr';
 import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { DeliverySetup } from '../../delivery/delivery';
+import { modoEntrega } from '../../delivery/modo-entrega';
 import { Table } from './comun';
 
 /* ---------- Configuración (dueño): mesas y qué productos van a cocina ---------- */
@@ -92,7 +93,7 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
         </ul>
       </Card>
       {/* Delivery: solo si el administrador lo encendió en Permisos → Servicios */}
-      {svc?.delivery && !svc?.room_service && <DeliverySetup branchId={branchId} flash={flash} />}
+      {svc?.delivery && modoEntrega(svc).reparto && <DeliverySetup branchId={branchId} flash={flash} />}
       {svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
     </div>
   );
