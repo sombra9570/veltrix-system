@@ -106,7 +106,8 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
       const r = await rpc<{ approval: string; reasons: string[] }>(createFn, {
         p_route: routeId, p_customer: customer, p_principal: p, p_interest: canInterest ? i : null,
         p_count: n, p_every_days: every, p_first_due: first, p_notes: notes || null, p_offline_uuid: opId,
-        p_loan_date: loanDate === today ? null : loanDate,
+        // Fecha distinta de hoy: solo el cobrador con el permiso de cargar rutas existentes (el supervisor presta con fecha de hoy)
+        ...(loanDate !== today && { p_loan_date: loanDate }),
       });
       onDone(r.approval === 'pending_supervisor'
         ? t('loan.pending', { reasons: r.reasons.map((x) => t(`loan.r.${x}` as DictKey)).join(', ') })
