@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useEffectEvent } from 'react';
 import { rpc, supabase } from '../../../../lib/supabase';
 
 /* ------------------------------------------------------------------
@@ -33,8 +33,7 @@ export function useOrgId(): string | null {
 
 /** Escucha un tema y llama a `onPing` (junta avisos seguidos en uno solo; con `fast` casi al instante y con respaldo cada 6 s, para pantallas críticas). */
 export function useLiveTopic(topic: string | null, onPing: () => void, enabled = true, fast = false) {
-  const ref = useRef(onPing);
-  ref.current = onPing;
+  const ping = useEffectEvent(onPing); // siempre la versión más reciente, sin volver a suscribirse
   useEffect(() => {
     if (!topic || !enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,14 +42,14 @@ export function useLiveTopic(topic: string | null, onPing: () => void, enabled =
       if (document.visibilityState !== 'visible') { dirty = true; return; }
       dirty = false;
       clearTimeout(timer);
-      timer = setTimeout(() => ref.current(), fast ? 100 : 700 + Math.random() * 500);
+      timer = setTimeout(() => ping(), fast ? 100 : 700 + Math.random() * 500);
     };
     // Si hubo avisos con la pantalla oculta, al volver se pide una sola vez
     const vis = () => { if (document.visibilityState === 'visible' && dirty) fire(); };
     const ch = supabase.channel(topic).on('broadcast', { event: 'ping' }, fire).subscribe();
     document.addEventListener('visibilitychange', vis);
     // Pantallas críticas (cocina, caja, mesas, tienda): si la conexión en vivo se duerme, igual se pide cada 6 s con la pantalla visible
-    const safety = fast ? setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) ref.current(); }, 6000) : undefined;
+    const safety = fast ? setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) ping(); }, 6000) : undefined;
     return () => {
       clearInterval(safety);
       clearTimeout(timer);

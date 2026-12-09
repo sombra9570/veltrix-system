@@ -1,9 +1,11 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../lib/supabase';
 import { useLiveTopic } from '../_nucleo/datos/live';
 import { BellPanel } from '../_nucleo/interfaz/bell-panel';
+import { useLoadOnOpen } from '../../../lib/hooks';
+import { useNotificationPermission } from '../../push-client';
 
 type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
 type Inbox = { unread: number; items: Ev[] };
@@ -28,7 +30,7 @@ const ago = (iso: string) => {
 export function PlatformBell() {
   const [inbox, setInbox] = useState<Inbox>({ unread: 0, items: [] });
   const [open, setOpen] = useState(false);
-  const [perm, setPerm] = useState<NotificationPermission | 'none'>('none');
+  const [perm, askPerm] = useNotificationPermission();
   const known = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
@@ -48,10 +50,9 @@ export function PlatformBell() {
     } catch { /* sin conexión: queda lo último */ }
   }, []);
 
-  useEffect(() => { void load(); if (typeof Notification !== 'undefined') setPerm(Notification.permission); }, [load]);
+  useLoadOnOpen(load);
   useLiveTopic('plat:inbox', load);
 
-  const askPerm = async () => { try { setPerm(await Notification.requestPermission()); } catch { /* */ } };
   const readAll = async () => { try { await rpc('platform_events_read'); } catch { /* */ } void load(); };
   const readOne = async (id: string) => { try { await rpc('platform_events_read', { p_id: id }); } catch { /* */ } void load(); };
 

@@ -18,6 +18,7 @@ import { Branch, Order, Table, restError } from './comun';
 import { OrderPanel } from './pedido';
 import { SetupPanel } from './configurar';
 import { NoticeBox } from '../../../_nucleo/interfaz/aviso';
+import { useLoadOnOpen } from '../../../../../lib/hooks';
 
 /** Mesas del restaurante: lo usan el mesero, el cajero y el dueño (que además configura). */
 export function TablesScreen({ manage = false }: { manage?: boolean }) {
@@ -52,9 +53,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
     try { setOrder(await rpc<Order>('table_order', { p_order: id })); } catch { setOrder(null); }
   }, []);
 
-  useEffect(() => {
-    loadBoard();
-  }, [loadBoard]);
+  useLoadOnOpen(loadBoard);
   // Mesas en vivo, pero solo con la pantalla visible
   useSync(() => { loadBoard(); if (order?.id) loadOrder(order.id); }, 0);
   useLive('tables', () => { loadBoard(); if (order?.id) loadOrder(order.id); }, true, true);

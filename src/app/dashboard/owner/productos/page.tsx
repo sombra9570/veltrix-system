@@ -74,7 +74,7 @@ export default function ProductsPage() {
     if (!companyId) return;
     setCats(await rpc<Cat[]>('product_categories_list', { p_company: companyId }).catch(() => []) ?? []);
   }, [companyId]);
-  useEffect(() => { loadCats(); }, [loadCats]);
+  useLoadOnOpen(loadCats);
 
   useEffect(() => {
     supabase.from('companies').select('id, org_id, legal_name, base_currency').is('deleted_at', null).order('created_at')

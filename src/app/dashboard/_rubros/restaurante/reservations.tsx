@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -8,6 +8,7 @@ import type { DictKey } from '../../../i18n/es';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
 import { useLive } from '../../_nucleo/datos/live';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen, useAhora } from '../../../../lib/hooks';
 
 type Res = { id: string; table_id: string | null; table: string | null; name: string; phone: string | null; guests: number; at: string; notes: string | null; status: 'booked' | 'seated' | 'cancelled' | 'no_show' };
 type Form = { id: string | null; name: string; phone: string; guests: string; at: string; table: string; notes: string };
@@ -36,6 +37,7 @@ export function ReservationsPanel({ branchId, tables, onSeat, flash }: {
 }) {
   const { t, lang } = useT();
   const [day, setDay] = useState(() => isoDay(new Date()));
+  const ahora = useAhora();
   const [data, setData] = useState<{ can: boolean; items: Res[] } | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,11 +46,11 @@ export function ReservationsPanel({ branchId, tables, onSeat, flash }: {
     if (!branchId) return;
     try { setData(await rpc<{ can: boolean; items: Res[] }>('reservations_list', { p_branch: branchId, p_day: day })); } catch { setData({ can: false, items: [] }); }
   }, [branchId, day]);
-  useEffect(() => { void load(); }, [load]);
+  useLoadOnOpen(load);
   useLive('tables', load);
 
-  const today = isoDay(new Date());
-  const tomorrow = isoDay(new Date(Date.now() + 86400000));
+  const today = isoDay(new Date(ahora));
+  const tomorrow = isoDay(new Date(ahora + 86400000));
   const time = (iso: string) => new Date(iso).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' });
 
   const startNew = () => {

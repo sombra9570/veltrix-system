@@ -1,0 +1,48 @@
+'use client';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+/**
+ * Ajusta estado propio cuando cambian ciertos valores (otro cliente, otra ruta, otra sucursal…).
+ * Corre durante el dibujo, como recomienda React para "ajustar estado cuando cambia una prop":
+ * el estado nuevo se ve en ese mismo dibujo, sin un efecto ni un dibujo de más.
+ * `alCambiar` solo debe poner estados de este mismo componente.
+ */
+export function useAlCambiar(valores: readonly unknown[], alCambiar: () => void) {
+  const [antes, setAntes] = useState(valores);
+  if (valores.length !== antes.length || valores.some((v, i) => !Object.is(v, antes[i]))) {
+    setAntes(valores);
+    alCambiar();
+  }
+}
+
+const sinAvisos = () => () => {};
+
+/**
+ * Valor que solo existe en el navegador (localStorage, permisos, si la app está instalada…).
+ * En el servidor y al hidratar vale `enServidor`; después, lo que devuelve `leer`. Así no hay desfase al hidratar.
+ * `leer` debe devolver un valor simple (texto, número, sí/no o null) y no fallar.
+ */
+export function useDelNavegador<T extends string | number | boolean | null>(leer: () => T, enServidor: T): T {
+  return useSyncExternalStore(sinAvisos, leer, () => enServidor);
+}
+
+/** Lee una clave de localStorage o sessionStorage sin fallar (modo privado, almacenamiento bloqueado) */
+export function leerAlmacen(clave: string, donde: 'local' | 'session' = 'local'): string | null {
+  try { return (donde === 'local' ? localStorage : sessionStorage).getItem(clave); } catch { return null; }
+}
+
+/**
+ * Carga los datos de la pantalla al abrirla, y de nuevo cuando cambia lo que usa el cargador (p. ej. la sucursal).
+ * - `activo` en false: no carga (p. ej. una lista plegada); al pasar a true, carga.
+ * - `otraVezCon`: vuelve a cargar cuando cambia este valor (p. ej. la cantidad de mensajes de un chat).
+ * El cargador debe ser estable (useCallback) y poner su estado después de pedir los datos.
+ */
+export function useLoadOnOpen(load: () => unknown, activo = true, otraVezCon?: unknown) {
+  useEffect(() => { if (activo) load(); }, [load, activo, otraVezCon]);
+}
+
+/** La hora al abrir la pantalla (ms). Para cuentas en días (prueba, vencimientos) que no deben cambiar en cada dibujo. */
+export function useAhora(): number {
+  const [ahora] = useState(() => Date.now());
+  return ahora;
+}

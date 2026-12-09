@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
@@ -8,9 +8,10 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useLive } from '../../_nucleo/datos/live';
 import { useLanguage } from '../../../language-selector';
-import { usePush } from '../../../push-client';
+import { useNotificationPermission, usePush } from '../../../push-client';
 import { BellPanel } from '../../_nucleo/interfaz/bell-panel';
 import { useAlertHistory, alertLook, alertTarget } from '../restaurante/service-alerts';
+import { useLoadOnOpen } from '../../../../lib/hooks';
 
 type Alert = { eligible: boolean; pending: number; assigned: number; waiting: number; total: number };
 
@@ -36,7 +37,7 @@ function useStoreOrdersAlert() {
       setA(d);
     } catch { /* sin conexión */ }
   }, [t]);
-  useEffect(() => { void load(); }, [load]);
+  useLoadOnOpen(load);
   useLive('delivery', load, true, true);
   return a;
 }
@@ -50,8 +51,7 @@ export function StoreOrdersBell() {
   const svc = useAlertHistory();
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const [perm, setPerm] = useState<NotificationPermission | 'none'>('none');
-  useEffect(() => { if (typeof Notification !== 'undefined') setPerm(Notification.permission); }, []);
+  const [perm, askPerm] = useNotificationPermission();
   const { lang } = useLanguage();
   const push = usePush(lang);
   const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -108,7 +108,7 @@ export function StoreOrdersBell() {
           {push.state === 'denied' && <p className={`text-xs ${ui.muted}`}>{t('sa.pushDenied')}</p>}
           {push.state === 'unsupported' && ios && <p className={`text-xs ${ui.muted}`}>{t('sa.pushIos')}</p>}
           {(push.state === 'unsupported' || push.state === 'unconfigured') && perm !== 'granted' && perm !== 'none' && perm !== 'denied' && (
-            <button type="button" onClick={async () => { try { setPerm(await Notification.requestPermission()); } catch { /* */ } }} className={`${ui.btnGhost} w-full text-xs`}>🔔 {t('sa.enable')}</button>
+            <button type="button" onClick={() => void askPerm()} className={`${ui.btnGhost} w-full text-xs`}>🔔 {t('sa.enable')}</button>
           )}
         </div>
       </BellPanel>

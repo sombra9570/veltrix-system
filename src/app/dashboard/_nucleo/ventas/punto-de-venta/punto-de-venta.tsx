@@ -26,6 +26,7 @@ import { CategoryChips, ProductGrid } from './catalogo';
 import { CartLines, CreditForm, OpenShiftHere, PayHere, ServeKind } from './pedido';
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
+import { useLoadOnOpen } from '../../../../../lib/hooks';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -55,12 +56,13 @@ export function PosScreen() {
   const { session } = useVeltrixAuth();
   const userId = session?.userId ?? '';
   // Venta a crédito
-  const [mode, setMode] = useState<'cash' | 'credit'>('cash');
+  const [modePicked, setMode] = useState<'cash' | 'credit'>('cash');
   const [canCredit, setCanCredit] = useState(true);   // permiso que da el dueño
   const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
   const usesCredit = useOrgCredit();                  // el negocio vende a crédito (registro / Permisos)
   const creditOk = canCredit && usesCredit === true;
-  useEffect(() => { if (!creditOk) setMode('cash'); }, [creditOk]);
+  // Sin permiso de crédito (o el negocio no vende a crédito) la venta es siempre al contado
+  const mode = creditOk ? modePicked : 'cash';
   // El administrador con su caja abierta puede cobrar él mismo la venta (si no, va a "Por cobrar" como siempre)
   const [myShift, setMyShift] = useState<string | null>(null);
   const shiftQr = useShiftQr(myShift ?? '');
@@ -145,9 +147,7 @@ export function PosScreen() {
   const [lastPaid, setLastPaid] = useState<{ id: string; total: number } | null>(null);
   const [received, setReceived] = useState('');
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useLoadOnOpen(load);
   useSync(load);
 
   // Ventas sin internet: se guardan en el equipo y se envían solas al volver la señal
@@ -164,7 +164,7 @@ export function PosScreen() {
     if (!branchId || !kitchenOn) { setReady([]); return; }
     try { setReady((await rpc<{ id: string; no: number | null }[]>('ready_orders', { p_branch: branchId })) ?? []); } catch { /* sin señal */ }
   }, [branchId, kitchenOn]);
-  useEffect(() => { void loadReady(); }, [loadReady]);
+  useLoadOnOpen(loadReady);
   useLive('tables', loadReady, true, true);
   const deliver = async (id: string) => {
     setReady((r) => r.filter((x) => x.id !== id));

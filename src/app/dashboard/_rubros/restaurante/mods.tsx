@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
@@ -9,6 +9,7 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { matchError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
+import { useLoadOnOpen } from '../../../../lib/hooks';
 
 /** Grupo de opciones de un producto (Término, Tamaño, Extras…) */
 export type ModOption = { id: string; name: string; price: number };
@@ -107,11 +108,11 @@ export function ModsManager({ companyId, products, currency, onClose }: {
   const [delAsk, setDelAsk] = useState(false);
   const [pq, setPq] = useState('');
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try { setGroups(await rpc<AdminGroup[]>('modifier_groups_admin', { p_company: companyId }) ?? []); }
     catch (e) { setGroups([]); setMsg({ ok: false, text: modsError((e as Error).message, t) ?? t('err.generic') }); }
-  };
-  useEffect(() => { void load(); }, [companyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [companyId, t, setMsg]);
+  useLoadOnOpen(load);
 
   const prodName = useMemo(() => new Map(products.map((p) => [p.id, p.name])), [products]);
   const shownProducts = useMemo(() => {

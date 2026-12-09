@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useEffectEvent } from 'react';
 
 /**
  * Botón "atrás" del teléfono para pantallas internas que no son páginas (menú → lista → cliente…).
@@ -8,8 +8,7 @@ import { useEffect, useRef } from 'react';
  * En la pantalla principal (depth 0) atrás/salir funciona como siempre: sale de la página o de la app.
  */
 export function useBackButton(depth: number, goBack: () => void) {
-  const fn = useRef(goBack);
-  fn.current = goBack;
+  const back = useEffectEvent(goBack); // siempre la versión más reciente
   const has = useRef(false);
   const skip = useRef(0); // retrocesos pedidos por la propia pantalla: su popstate no debe cerrar nada
 
@@ -18,7 +17,7 @@ export function useBackButton(depth: number, goBack: () => void) {
       if (skip.current > 0) { skip.current -= 1; return; }
       if (!has.current) return;
       has.current = false;
-      fn.current();
+      back();
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);

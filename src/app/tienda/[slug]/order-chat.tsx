@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
+import { useLoadOnOpen } from '../../../lib/hooks';
 
 type Msg = { id: string; mine: boolean; body: string; at: string };
 type Chat = { open: boolean; contact_pref: 'chat' | 'whatsapp'; store_name: string; store_whatsapp: string | null; messages: Msg[] };
@@ -21,7 +22,7 @@ export function OrderChat({ requestId, ping }: { requestId: string; ping: number
     const { data } = await supabase.rpc('public_order_chat', { p_request: requestId });
     setC((data as Chat | null) ?? null);
   }, [requestId]);
-  useEffect(() => { void load(); }, [load, ping]);
+  useLoadOnOpen(load, true, ping); // ping: llegó un aviso del pedido
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [c?.messages.length]);
 
   const pref = async (p: 'chat' | 'whatsapp') => {

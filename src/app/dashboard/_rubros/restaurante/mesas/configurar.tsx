@@ -9,6 +9,7 @@ import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { DeliverySetup } from '../../delivery/delivery';
 import { modoEntrega } from '../../delivery/modo-entrega';
 import { Table } from './comun';
+import { useLoadOnOpen } from '../../../../../lib/hooks';
 
 /* ---------- Configuración (dueño): mesas y qué productos van a cocina ---------- */
 export function SetupPanel({ branchId, tables, onChanged, flash }: {
@@ -30,7 +31,7 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
     if (!companyId) return;
     try { setProducts(await rpc('kitchen_products', { p_company: companyId }) ?? []); } catch { /* */ }
   }, [companyId]);
-  useEffect(() => { loadProducts(); }, [loadProducts]);
+  useLoadOnOpen(loadProducts);
 
   const addTable = async (e: React.FormEvent) => {
     e.preventDefault();

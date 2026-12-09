@@ -1,6 +1,6 @@
 'use client';
 import { useOrgBranding, OrgLogo } from '../organizacion/branding';
-import { Fragment, Suspense, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, Suspense, createContext, useCallback, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -20,6 +20,7 @@ import { AiBubble } from '../ia/ia-bubble';
 import { DemoBar } from './demo-bar';
 import { IconBack, IconMenu } from '../../../icons';
 import { FitText } from './fit';
+import { useLoadOnOpen } from '../../../../lib/hooks';
 
 /** Un ítem del menú puede pedir uno o varios módulos ("a,b" = basta con uno) */
 export const navHas = (modules: string[] | null, need?: string) =>
@@ -54,10 +55,10 @@ export type HeaderSlot = {
 const SlotCtx = createContext<(s: HeaderSlot | null) => void>(() => undefined);
 export function useHeaderSlot(slot: HeaderSlot | null, deps: unknown[]) {
   const set = useContext(SlotCtx);
-  const ref = useRef(slot);
-  ref.current = slot;
+  const publish = useEffectEvent(() => set(slot)); // publica el encabezado actual cuando cambian `deps`
+  // `deps` lo define quien usa el encabezado (como en useEffect); el lint no puede revisarlo desde aquí
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { set(ref.current); return () => set(null); }, [set, ...deps]);
+  useEffect(() => { publish(); return () => set(null); }, [set, ...deps]);
 }
 
 /**
@@ -98,8 +99,8 @@ export function AppShell({
   const shownName = brand?.name ?? orgName;
 
   // Mensajes sin leer del equipo (insignia en "Mensajes")
-  const loadUnread = () => rpc<number>('chat_unread_total').then((n) => setUnread(n ?? 0)).catch(() => {});
-  useEffect(() => { loadUnread(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadUnread = useCallback(() => rpc<number>('chat_unread_total').then((n) => setUnread(n ?? 0)).catch(() => {}), []);
+  useLoadOnOpen(loadUnread, true, pathname); // y de nuevo al cambiar de pantalla
   useSync(loadUnread, 0);
   useLive('chat', loadUnread);
   useSync(loadAuth, 0);

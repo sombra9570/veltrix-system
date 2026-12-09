@@ -1,6 +1,6 @@
 'use client';
 import { pushNotify } from '../../../push-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -29,7 +29,7 @@ function OrderThread({ o, active, onSent }: { o: Order; active: boolean; onSent:
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setMsgs((await rpc<Msg[]>('store_order_chat', { p_request: o.id })) ?? []); } catch { /* */ } }, [o.id]);
-  useEffect(() => { if (open) void load(); }, [open, load, o.chat_n]);
+  useLoadOnOpen(load, open, o.chat_n); // con cada mensaje nuevo se vuelve a leer
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim() || busy) return;

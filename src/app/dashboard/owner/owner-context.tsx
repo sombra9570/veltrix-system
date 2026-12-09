@@ -12,6 +12,7 @@ import { Spinner } from '../../spinner';
 import { allFoodCategories } from '../_nucleo/organizacion/rubro-comida';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
+import { useLoadOnOpen, useAhora } from '../../../lib/hooks';
 
 export type Overview = {
   org: {
@@ -136,7 +137,8 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   // El panel aparece ya con su aviso de suscripción: el contenido no baja después de mostrarse
   const [ovReady, setOvReady] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const ahora = useAhora();
+  const [noAccess, setDenied] = useState(false); // el gerente sin permisos de gestión
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
   const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
@@ -184,7 +186,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
       setCategories(onb?.categories ?? []);
     } catch { setTeamRoles([]); setCategories([]); }
   }, [orgId]);
-  useEffect(() => { refreshTeamRoles(); }, [refreshTeamRoles]);
+  useLoadOnOpen(refreshTeamRoles);
 
   // Rutas de cobro activas: se despliegan debajo de "Rutas de cobro" en el menú
   const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
@@ -203,12 +205,9 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loaded) return;
     if (!session) { router.replace('/ingresar'); return; }
-    if (session.role !== 'owner') {
-      // supervisores y demás: a su propio panel (el de supervisor llega en el siguiente paso)
-      if (session.role === 'supervisor') setDenied(true);
-      else if (session.role === 'manager') return; // entra solo con lo que le permiten (ver más abajo)
-      else router.replace(homeForRole(session.role));
-    }
+    // Los demás roles van a su propio panel; el gerente entra solo con lo que le permiten (ver más abajo).
+    // El supervisor no tiene panel de administración: se le muestra el aviso de acceso denegado.
+    if (session.role !== 'owner' && session.role !== 'manager' && session.role !== 'supervisor') router.replace(homeForRole(session.role));
   }, [loaded, session, router]);
 
   const reload = useCallback(async () => {
@@ -242,7 +241,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
     } finally { setOvReady(true); }
   }, [session, orgId]);
 
-  useEffect(() => { reload(); }, [reload]);
+  useLoadOnOpen(reload);
   // Con internet muy lento no se espera más de 2,5 s: se muestra el panel y el aviso llega después
   useEffect(() => { const h = setTimeout(() => setOvReady(true), 2500); return () => clearTimeout(h); }, []);
 
@@ -255,6 +254,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   }, [isMgr, mgr, mgrAllowed, mgrPages, router]);
 
   // Quien no es el dueño no debe ver ni un instante el menú del administrador: pantalla de carga hasta que lo redirige
+  const denied = noAccess || session?.role === 'supervisor';
   if (!loaded || !session || (session.role === 'owner' && !ovReady) || (session.role !== 'owner' && !denied && !(isMgr && mgr && mgrAllowed))) return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
 
   if (denied) {
@@ -274,7 +274,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   let banner: React.ReactNode = null;
   const o = overview?.org;
   if (o) {
-    const trialDays = o.trial_ends_at ? Math.ceil((new Date(o.trial_ends_at).getTime() - Date.now()) / DAY) : -1;
+    const trialDays = o.trial_ends_at ? Math.ceil((new Date(o.trial_ends_at).getTime() - ahora) / DAY) : -1;
     if (o.status === 'suspended') {
       banner = <div className="bg-red-600 px-4 py-2.5 text-center text-sm font-semibold text-white">{t('owner.suspended')}</div>;
     } else if (o.status === 'past_due_grace') {

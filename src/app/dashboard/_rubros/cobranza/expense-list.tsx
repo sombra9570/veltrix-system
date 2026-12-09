@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
+import { useLoadOnOpen } from '../../../../lib/hooks';
 
 type Item = { id: string; amount: number; description: string | null; at: string; by: string | null };
 
@@ -18,7 +19,7 @@ export function ExpenseList({ routeId, fmt, onChanged, onError }: {
   const load = useCallback(async () => {
     try { setData(await rpc<{ can_delete: boolean; items: Item[] }>('route_expenses', { p_route: routeId })); } catch { setData(null); }
   }, [routeId]);
-  useEffect(() => { void load(); }, [load]);
+  useLoadOnOpen(load);
   if (!data || data.items.length === 0) return null;
   const del = async (id: string) => {
     setBusy(true);

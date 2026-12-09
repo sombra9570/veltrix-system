@@ -60,11 +60,8 @@ export function useSync(load: Loader, every: number = 0) {
   }, [every]);
 }
 
-/** Carga los datos de la pantalla al abrirla (y de nuevo si cambia lo que el cargador usa, p. ej. la sucursal).
- *  Es la única forma de "cargar al abrir"; ↻ y el reloj los maneja `useSync`. */
-export function useLoadOnOpen(load: Loader) {
-  useEffect(() => { load(); }, [load]);
-}
+/** Cargar al abrir: es la única forma en toda la app (vive en lib/hooks); ↻ y el reloj los maneja `useSync`. */
+export { useLoadOnOpen } from '../../../../lib/hooks';
 
 /** Botón ↻ con estado de conexión y hora de la última sincronización */
 export function SyncButton() {

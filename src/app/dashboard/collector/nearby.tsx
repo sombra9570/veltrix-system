@@ -1,9 +1,10 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Card } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { DeliveryMap, type MapPoint } from '../_rubros/delivery/delivery-map';
+import { useLoadOnOpen } from '../../../lib/hooks';
 
 export const NEAR_METERS = 100;
 
@@ -29,7 +30,6 @@ export function NearbyScreen({ customers, onOpen }: { customers: NearCustomer[];
   const [state, setState] = useState<'locating' | 'ready' | 'denied'>('locating');
 
   const locate = useCallback(() => {
-    setState('locating');
     if (!('geolocation' in navigator)) { setState('denied'); return; }
     navigator.geolocation.getCurrentPosition(
       (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setState('ready'); },
@@ -37,7 +37,8 @@ export function NearbyScreen({ customers, onOpen }: { customers: NearCustomer[];
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
     );
   }, []);
-  useEffect(() => { locate(); }, [locate]);
+  useLoadOnOpen(locate);
+  const retry = () => { setState('locating'); locate(); };
 
   const near = useMemo(() => {
     if (!pos) return [];
@@ -55,7 +56,7 @@ export function NearbyScreen({ customers, onOpen }: { customers: NearCustomer[];
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">📍 {t('cx.near.title', { m: NEAR_METERS })}</h2>
-        <button type="button" onClick={locate} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>↻ {t('cx.near.refresh')}</button>
+        <button type="button" onClick={retry} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>↻ {t('cx.near.refresh')}</button>
       </div>
       {state === 'locating' && <Card><p className={`text-sm ${ui.muted}`}>{t('cx.near.locating')}</p></Card>}
       {state === 'denied' && <Card><p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('cx.near.noGps')}</p></Card>}

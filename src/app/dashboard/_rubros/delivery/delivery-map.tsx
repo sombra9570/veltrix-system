@@ -33,7 +33,6 @@ export const directionsUrl = (lat: number, lng: number) => `https://www.google.c
 /** Mapa del repartidor: su posición en vivo y los puntos de recogida/entrega. */
 export function DeliveryMap({ points, height = 260, names = false }: { points: MapPoint[]; height?: number; names?: boolean }) {
   const { t } = useT();
-  const tr = useRef(t); tr.current = t;
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const layer = useRef<any>(null);

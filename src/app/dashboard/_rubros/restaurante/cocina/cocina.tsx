@@ -14,6 +14,7 @@ import { SkuTag } from '../../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../../_nucleo/interfaz/fit';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { KItem, kitchenHead, kitchenSort, packs, printComanda } from './comanda';
+import { useLoadOnOpen } from '../../../../../lib/hooks';
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -71,9 +72,7 @@ export function KitchenScreen() {
     } catch { /* */ }
     setNow(Date.now());
   }, [branchId]);
-  useEffect(() => {
-    load();
-  }, [load]);
+  useLoadOnOpen(load);
   useSync(load, 0);
   useLive('tables', load, true, true);
   // Los minutos de espera avanzan solos
@@ -103,7 +102,7 @@ export function KitchenScreen() {
     if (!branchId) return;
     try { setMenu((await rpc<{ id: string; name: string; sold_out: boolean; station: string | null }[]>('kitchen_menu', { p_branch: branchId })) ?? []); } catch { setMenu([]); }
   }, [branchId]);
-  useEffect(() => { if (menuOpen) loadMenu(); }, [menuOpen, loadMenu]);
+  useLoadOnOpen(loadMenu, menuOpen);
   const toggleSoldOut = async (p: { id: string; sold_out: boolean }) => {
     setMenuErr('');
     // Cambia en pantalla al instante; si el servidor no lo acepta, vuelve atrás

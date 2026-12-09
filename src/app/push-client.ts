@@ -1,6 +1,7 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { useLoadOnOpen, useDelNavegador } from '../lib/hooks';
 
 /** Avisa al servidor que pasó algo con un pedido; él decide a quién notificar (validado en la base). */
 export function pushNotify(request: string, event: 'new' | 'msg' | 'assigned' | 'table' | 'driver' | 'ready') {
@@ -16,6 +17,19 @@ const toKey = (s: string) => {
   const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 };
+
+const leerPermiso = (): NotificationPermission | 'none' => (typeof Notification === 'undefined' ? 'none' : Notification.permission);
+
+/** Permiso de avisos del navegador ('none' si no los tiene) y cómo pedirlo */
+export function useNotificationPermission() {
+  const [, redibujar] = useState(0);
+  const perm = useDelNavegador(leerPermiso, 'none');
+  const ask = async () => {
+    try { await Notification.requestPermission(); } catch { /* el navegador no lo permite */ }
+    redibujar((n) => n + 1); // vuelve a leer el permiso elegido
+  };
+  return [perm, ask] as const;
+}
 
 /** Activar/desactivar los avisos push de este dispositivo */
 export function usePush(lang: string) {
@@ -33,7 +47,7 @@ export function usePush(lang: string) {
       setState(sub && Notification.permission === 'granted' ? 'on' : 'off');
     } catch { setState('unsupported'); }
   }, []);
-  useEffect(() => { void refresh(); }, [refresh]);
+  useLoadOnOpen(refresh);
 
   const enable = async () => {
     setBusy(true);

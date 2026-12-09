@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { useLiveTopic } from '../_nucleo/datos/live';
+import { useLoadOnOpen } from '../../../lib/hooks';
 
 type Lead = { id: string; created_at: string; full_name: string; phone: string; email: string; place: string; note: string | null; status: 'new' | 'contacted' | 'closed'; answers: Record<string, unknown> };
 const ST = { new: { label: 'Nueva', cls: 'bg-amber-500/15 text-amber-300' }, contacted: { label: 'Contactada', cls: 'bg-sky-500/15 text-sky-300' }, closed: { label: 'Cerrada', cls: 'bg-slate-700 text-slate-700 dark:text-slate-300' } } as const;
@@ -13,7 +14,7 @@ export function LeadsPanel() {
   const [list, setList] = useState<Lead[] | null>(null);
   const [filter, setFilter] = useState<'all' | Lead['status']>('new');
   const load = useCallback(async () => { try { setList((await rpc<Lead[]>('platform_leads_list')) ?? []); } catch { setList((l) => l ?? []); } }, []);
-  useEffect(() => { void load(); }, [load]);
+  useLoadOnOpen(load);
   useLiveTopic('plat:inbox', load);
 
   const set = async (id: string, status: Lead['status']) => {

@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { Card, useHeaderSlot } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
@@ -33,6 +33,7 @@ import { IconBack, IconMenu } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
+import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -130,21 +131,34 @@ export default function CollectorPage() {
   const QUEUE_KEY = `vx_collector_queue_${userId}`;
   const REJ_KEY = `vx_collector_rejected_${userId}`;
 
-  const [day, setDay] = useState<Day | null>(null);
-  const [queue, setQueue] = useState<Op[]>([]);
+  // Lo guardado en el teléfono aparece al instante, aun sin señal.
+  // Esta pantalla solo se dibuja en el navegador (antes se espera la sesión), así que se lee al crearla.
+  const [saved] = useState(() => {
+    const d0 = load<Day | null>(DAY_KEY, null);
+    const d = d0 ? normalizeDay(d0) : null;
+    const rid = d?.routes[0]?.id ?? '';
+    return {
+      day: d, routeId: rid, saleMode: rid ? readSaleMode(rid) : null,
+      queue: load<Op[]>(QUEUE_KEY, []), rejected: load<(Op & { reason: string })[]>(REJ_KEY, []),
+    };
+  });
+  const [day, setDay] = useState<Day | null>(saved.day);
+  const [queue, setQueue] = useState<Op[]>(saved.queue);
   // Registros que el servidor no aceptó: NO se pierden, quedan aquí hasta reintentar o descartar
-  const [rejected, setRejected] = useState<(Op & { reason: string })[]>([]);
-  const [online, setOnline] = useState(true);
+  const [rejected, setRejected] = useState<(Op & { reason: string })[]>(saved.rejected);
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   const [syncing, setSyncing] = useState(false);
-  const [routeId, setRouteId] = useState('');
+  const [routeId, setRouteId] = useState(saved.routeId);
   const [sel, setSel] = useState<Customer | null>(null);
-  const [saleMode, setSaleMode] = useState<{ mode: 'loan' | 'merch'; can: boolean } | null>(null);
+  const [saleMode, setSaleMode] = useState<{ mode: 'loan' | 'merch'; can: boolean } | null>(saved.saleMode);
+  // Otra ruta: su modo de venta guardado al instante (sin señal: lo último que se vio); luego llega el del servidor
+  useAlCambiar([routeId], () => { if (routeId) setSaleMode(readSaleMode(routeId)); });
   const [panel, setPanel] = useState<'pay' | 'visit' | 'expense' | 'settle' | 'loan' | null>(null);
   const [sheetTab, setSheetTab] = useState<'info' | 'acc' | 'loc' | 'chg'>('info');
   const [sheetAcct, setSheetAcct] = useState<string | null>(null);
   const [loanFor, setLoanFor] = useState<{ id: string; name: string } | null>(null);
-  useEffect(() => { if (panel !== 'loan') setLoanFor(null); }, [panel]);
-  useEffect(() => { setSheetTab('info'); setSheetAcct(null); }, [sel?.id]);
+  useAlCambiar([panel], () => { if (panel !== 'loan') setLoanFor(null); });
+  useAlCambiar([sel?.id], () => { setSheetTab('info'); setSheetAcct(null); }); // otro cliente: su ficha desde el inicio
   // Con una pantalla encima, la de atrás no se desplaza ni se asoma
   const overlayOpen = !!(sel || panel);
   useEffect(() => {
@@ -156,14 +170,13 @@ export default function CollectorPage() {
   const [freq, setFreq] = useState<Freq | 'all'>('all');
   // Se dibujan de a 25 clientes (tarjetas pesan): "Ver más" agrega el resto
   const [limit, setLimit] = useState(25);
-  useEffect(() => { setLimit(25); }, [freq, routeId]);
+  useAlCambiar([freq, routeId], () => setLimit(25));
   const router = useRouter();
   const [nearCount, setNearCount] = useState<number | null>(null);
   const [q, setQ] = useState('');
   const [screen, setScreen] = useState<Screen>('home');
   const [, setHist] = useState<Screen[]>([]); // pila de pantallas para «Volver»
-  const [geoOn, setGeoOn] = useState(true);
-  useEffect(() => { setGeoOn(load<boolean>('vx_col_geo', true)); }, []);
+  const [geoOn, setGeoOn] = useState(() => load<boolean>('vx_col_geo', true));
   const go = (sc: Screen) => { setHist((h) => [...h, screen]); setScreen(sc); setSel(null); setPanel(null); };
   const back = () => { setHist((h) => { const n = [...h]; setScreen(n.pop() ?? 'home'); return n; }); setSel(null); setPanel(null); };
   const menu = () => { setHist([]); setScreen('home'); setSel(null); setPanel(null); };
@@ -188,20 +201,14 @@ export default function CollectorPage() {
     }
   };
 
-  // Lo guardado en el teléfono aparece al instante, aun sin señal
+  // Señal: se sigue al instante
   useEffect(() => {
-    const d0 = load<Day | null>(DAY_KEY, null);
-    const d = d0 ? normalizeDay(d0) : null;
-    if (d) { setDay(d); setRouteId((r) => r || d.routes[0]?.id || ''); }
-    setQueue(load<Op[]>(QUEUE_KEY, []));
-    setRejected(load<(Op & { reason: string })[]>(REJ_KEY, []));
-    setOnline(navigator.onLine);
     const on = () => setOnline(true);
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, [DAY_KEY, QUEUE_KEY]);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -334,7 +341,7 @@ export default function CollectorPage() {
     // Un préstamo o venta a plazos enviado puede quedar pendiente de aprobación: se baja el día para ver el estado real
     if (force || lockedHit || hadRejects || creditSent || sinceSync.current >= RECONCILE_EVERY) await refresh();
     void touched;
-  }, [QUEUE_KEY, REJ_KEY, refresh, patch, t]);
+  }, [DAY_KEY, QUEUE_KEY, REJ_KEY, refresh, t, flash]);
 
   const retryRejected = (id: string) => {
     const r = load<(Op & { reason: string })[]>(REJ_KEY, []);
@@ -447,7 +454,6 @@ export default function CollectorPage() {
   const route = day?.routes.find((r) => r.id === routeId);
   useEffect(() => {
     if (!routeId) return;
-    setSaleMode(readSaleMode(routeId)); // sin señal: lo último que se vio
     rpc<{ mode: 'loan' | 'merch'; can: boolean }>('collector_sale_mode', { p_route: routeId })
       .then((m) => { setSaleMode(m ?? null); if (m) cacheSaleMode(routeId, m); }).catch(() => { /* se queda con lo guardado */ });
   }, [routeId]);
@@ -494,8 +500,9 @@ export default function CollectorPage() {
 
   // Barra superior única de la app: nombre de la ruta, atrás y antena (sin segunda barra)
   const slotRoute = day?.routes.find((r) => r.id === routeId);
+  // Los botones de la barra llaman siempre a la versión más reciente (se actualiza después de cada dibujo)
   const act = useRef({ back, menu, flush });
-  act.current = { back, menu, flush };
+  useLayoutEffect(() => { act.current = { back, menu, flush }; });
   const sigNow = !online ? 'off' : queue.length > 0 || rejected.length > 0 ? 'pending' : 'ok';
   useHeaderSlot(slotRoute ? {
     title: `🛵 ${slotRoute.name}`, subtitle: manyBranches ? `${userName} · ${slotRoute.branch}` : userName,

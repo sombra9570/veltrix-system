@@ -10,6 +10,7 @@ import type { DictKey } from '../../../i18n/es';
 import { compressImage, extFor } from '../datos/image';
 import { useLive } from '../datos/live';
 import { IconBack } from '../../../icons';
+import { useLoadOnOpen } from '../../../../lib/hooks';
 
 type Channel = { id: string; kind: 'announce' | 'branch' | 'direct'; name: string | null; can_post: boolean; last_at: string | null; last: string | null; unread: number };
 type Msg = { id: string; at: string; body: string | null; photo: string | null; sender_id: string; sender: string; client_id: string | null; pending?: boolean };
@@ -62,9 +63,7 @@ export function ChatScreen() {
   const loadChannels = useCallback(async () => {
     try { setChannels(await rpc<Channel[]>('chat_channels_list') ?? []); } catch { setChannels((c) => c ?? []); }
   }, []);
-  useEffect(() => {
-    loadChannels();
-  }, [loadChannels]);
+  useLoadOnOpen(loadChannels);
   useSync(loadChannels, 0);
   useLive('chat', loadChannels);
 

@@ -24,6 +24,7 @@ import { useBackButton } from '../_nucleo/datos/use-back';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox } from '../_nucleo/interfaz/aviso';
+import { useLoadOnOpen, useAlCambiar } from '../../../lib/hooks';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
@@ -140,9 +141,9 @@ export default function SupPanel() {
   const [freq, setFreq] = useState<Freq | 'all'>('all');
   const [sheetTab, setSheetTab] = useState<ProfTab>('info');
   const [sheetAcct, setSheetAcct] = useState<string | null>(null);
-  useEffect(() => { setSheetTab('info'); setSheetAcct(null); }, [sel?.id]);
+  useAlCambiar([sel?.id], () => { setSheetTab('info'); setSheetAcct(null); }); // otro cliente: su ficha desde el inicio
   const [limit, setLimit] = useState(25);
-  useEffect(() => { setLimit(25); }, [freq, q, rid]);
+  useAlCambiar([freq, q, rid], () => setLimit(25));
   const [infoFreq, setInfoFreq] = useState<'daily' | 'weekly'>('daily');
   const [info, setInfo] = useState<{ split: { daily?: { collected: number; lent: number }; weekly?: { collected: number; lent: number } }; commission_pct: number } | null>(null);
   useEffect(() => {
@@ -161,9 +162,11 @@ export default function SupPanel() {
       const raw = await rpc<Omit<Detail, 'customers'> & { customers: (Omit<Cust, 'credits'> & { credits: RawCredit[] })[] }>('sup_route_detail', { p_route: id });
       setD({ ...raw, customers: raw.customers.map((c) => ({ ...c, credits: (c.credits ?? []).map(toCredit) })) });
     } catch (e) { setMsg({ ok: false, text: (e as Error).message.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : (e as Error).message }); }
-  }, []);
-  useEffect(() => { loadList(); }, [loadList]);
-  useEffect(() => { if (rid) loadRoute(rid); else setD(null); }, [rid, loadRoute]);
+  }, [setMsg, t]);
+  useLoadOnOpen(loadList);
+  const loadSelected = useCallback(() => (rid ? loadRoute(rid) : undefined), [rid, loadRoute]);
+  useLoadOnOpen(loadSelected, !!rid);
+  useAlCambiar([rid], () => { if (!rid) setD(null); });
 
   const back = () => {
     if (sel && sheetTab === 'acc' && sheetAcct) setSheetAcct(null);
