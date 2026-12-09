@@ -19,6 +19,7 @@ import { attachPaymentProof, useShiftQr } from '../sale-files';
 import { useOrgServices } from '../../organizacion/org-services';
 import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
+import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
 import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
@@ -316,6 +317,7 @@ export function PosScreen() {
           </button>
         )}
       </div>
+      {restaurant && svcPay?.qr_menu && <QrRequests branchId={branchId} currency={currency} onChanged={load} flash={flash} />}
       {restaurant && mode !== 'credit' && (
         <ServeKind serve={serve} onServe={setServe} tables={posTables} table={serveTable} onTable={setServeTable} />
       )}
