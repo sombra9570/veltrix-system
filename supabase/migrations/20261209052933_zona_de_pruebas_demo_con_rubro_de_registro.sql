@@ -1,5 +1,9 @@
-create or replace function public.admin_demo_create(p_niche text, p_label text, p_kind text, p_modules text[]) returns uuid
-language plpgsql security definer set search_path to 'public' as $$
+create or replace function public.admin_demo_create(p_niche text, p_label text, p_kind text, p_modules text[])
+ returns uuid
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
 declare v_org uuid; v_company uuid; v_branch uuid; v_plan uuid; m text; v_mods text[]; v_sc int;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
@@ -34,6 +38,4 @@ begin
   end if;
   perform admin_demo_seed(v_org);
   return v_org;
-end $$;
-revoke all on function public.admin_demo_create(text, text, text, text[]) from public, anon;
-grant execute on function public.admin_demo_create(text, text, text, text[]) to authenticated, service_role;
+end $function$;

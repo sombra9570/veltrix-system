@@ -608,8 +608,10 @@ begin
     select manager_after_collectors + 1 into v_sc from street_plan where id;
   end if;
 
-  insert into organizations (name, billing_email, plan_id, subscription_status, is_demo, demo_niche, street_collectors, uses_credit)
-  values ('Demo · ' || p_label, 'demo-' || p_niche || '@veltrix.invalid', v_plan, 'active', true, p_niche, v_sc, 'field_collection' = any(v_mods) or p_niche = 'credit_sales')
+  -- El rubro queda registrado como en una cuenta real: de ahí salen los cargos que ofrece el equipo
+  insert into organizations (name, billing_email, plan_id, subscription_status, is_demo, demo_niche, street_collectors, uses_credit, onboarding)
+  values ('Demo · ' || p_label, 'demo-' || p_niche || '@veltrix.invalid', v_plan, 'active', true, p_niche, v_sc, 'field_collection' = any(v_mods) or p_niche = 'credit_sales',
+          jsonb_build_object('categories', jsonb_build_array(p_niche), 'sells', p_kind))
   returning id into v_org;
   insert into companies (org_id, legal_name, country_code, base_currency, business_type, business_categories, business_sector, created_by)
   values (v_org, 'Demo · ' || p_label, 'BO', 'BOB', p_kind, array[p_niche], 'standard', auth.uid()) returning id into v_company;
