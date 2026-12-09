@@ -1,4 +1,3 @@
--- Corrige street_first_route_trg: "role" solo existe en memberships; en branches el trigger fallaba
 create or replace function public.street_first_route_trg()
  returns trigger
  language plpgsql

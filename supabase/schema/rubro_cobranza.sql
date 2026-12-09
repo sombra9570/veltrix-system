@@ -2496,7 +2496,10 @@ CREATE FUNCTION public.street_first_route_trg() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 begin
-  if tg_table_name = 'memberships' and new.role <> 'owner' then return new; end if;
+  -- Cada tabla tiene su propia condición: "role" solo existe en memberships
+  if tg_table_name = 'memberships' then
+    if new.role <> 'owner' then return new; end if;
+  end if;
   perform street_first_route(new.org_id);
   return new;
 end $$;
