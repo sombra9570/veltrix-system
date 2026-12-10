@@ -684,6 +684,7 @@ export default function CollectorPage() {
 
             {sel && !panel && (
               <CustomerProfile c={selNow ?? sel} fmt={fmt} online={online} tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct}
+                onNewCredit={canNew && !route.locked ? () => { setLoanFor({ id: sel.id, name: sel.name }); setPanel('loan'); } : undefined} newIsSale={merch}
                 canChange={!!route.can_change_loc && !route.locked}
                 onSaveLoc={async (lat, lng) => { try { await rpc('collector_set_customer_location', { p_route: route.id, p_customer: sel.id, p_lat: lat, p_lng: lng }); await patch(route.id, { customers: [sel.id] }); flash(true, t('cx.loc.saved')); setSheetTab('loc'); } catch (e) { const m = (e as Error).message; flash(false, m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic')); } }}
                 renderCards={(only) => (

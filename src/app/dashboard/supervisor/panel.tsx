@@ -134,6 +134,7 @@ export default function SupPanel() {
   const [d, setD] = useState<Detail | null>(null);
   const [screen, setScreen] = useState<Screen>('home');
   const [sel, setSel] = useState<Cust | null>(null);
+  const [loanFor, setLoanFor] = useState<{ id: string; name: string } | null>(null); // cliente ya elegido al dar un crédito desde sus cuentas
   const [q, setQ] = useState('');
   const [msg, setMsg] = useNotice();
   const [busy, setBusy] = useState(false);
@@ -294,7 +295,7 @@ export default function SupPanel() {
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
             <MenuTile icon="pin" label={t('rt.map')} tone="blue" onClick={() => setScreen('map')} />
             <MenuTile icon="receipt" label={t('nav.routeInfo')} tone="plain" onClick={() => setScreen('info')} />
-            {d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => setScreen('loan')} />}
+            {d.can_loan && d.policy && <MenuTile icon="wallet" label={t('loan.title')} tone="blue" onClick={() => { setLoanFor(null); setScreen('loan'); }} />}
             {(d.can_expenses || d.can_delete_expenses) && <MenuTile icon="receipt" label={t('col.addExpense')} tone="plain" onClick={() => setScreen('expense')} />}
             {d.can_invest && <MenuTile icon="wallet" label={t('fund.invest')} tone="plain" onClick={() => setScreen('invest')} />}
             {d.can_liquidate && <MenuTile icon="refresh" label={t('rt.liq')} tone="amber" onClick={() => setScreen('liq')} />}
@@ -366,6 +367,7 @@ export default function SupPanel() {
       {(screen === 'list' || screen === 'pending') && sel && (
         <div className="pb-24">
           <CustomerProfile c={sel} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
+            onNewCredit={d.can_loan && d.policy ? () => { setLoanFor({ id: sel.id, name: sel.name }); setSel(null); setScreen('loan'); } : undefined}
             renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
             extra={<>
               <div className="grid grid-cols-2 gap-2">
@@ -430,7 +432,7 @@ export default function SupPanel() {
       {screen === 'loan' && d.can_loan && d.policy && (
         <Card>
           <LoanForm routeId={d.id} today={d.today} policy={d.policy} canInterest={!!d.can_interest} canCustomers={d.can_customers !== false}
-            fmt={m} online localCustomers={[]} fund={Number(d.balance)} maxLoan={Number(d.max_loan ?? 0)} onQueue={() => undefined} createFn="sup_create_loan"
+            fmt={m} online localCustomers={[]} fund={Number(d.balance)} maxLoan={Number(d.max_loan ?? 0)} onQueue={() => undefined} createFn="sup_create_loan" fixedCustomer={loanFor ?? undefined}
             onDone={async (text, ok) => { setMsg({ ok, text }); if (ok) { setScreen('home'); await loadRoute(d.id); } }} />
         </Card>
       )}

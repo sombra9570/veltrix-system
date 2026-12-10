@@ -99,9 +99,11 @@ export function ProfileTabs({ tab, onTab, canChange }: { tab: ProfTab; onTab: (t
   );
 }
 
-export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra, canChange, onSaveLoc, online }: {
+export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra, canChange, onSaveLoc, online, onNewCredit, newIsSale = false }: {
   c: ProfCust; fmt: (n: number) => string; tab: ProfTab; acct: string | null; onAcct: (id: string | null) => void;
   renderCards: (only: string) => ReactNode; extra?: ReactNode; canChange: boolean; onSaveLoc?: (lat: number, lng: number) => Promise<void>; online: boolean;
+  /** Si quien mira puede dar un crédito nuevo a este cliente, abre el formulario con el cliente ya elegido */
+  onNewCredit?: () => void; newIsSale?: boolean;
 }) {
   const { t, lang } = useT();
   const map = c.lat != null && c.lng != null
@@ -160,6 +162,7 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
     );
     return (
       <div className="space-y-3">
+        {onNewCredit && <button type="button" onClick={onNewCredit} className={`${ui.btnPrimary} w-full py-3`}>{newIsSale ? '🛍️' : '💸'} {t(newIsSale ? 'cx.newSale' : 'cx.newLoan')}</button>}
         {credits.length === 0 && <p className={`text-sm ${ui.muted}`}>{t('card.noCards')}</p>}
         {credits.map((k) => {
           const debt = k.installments.reduce((a, i) => a + Math.max(0, Number(i.amount) - Number(i.paid)), 0);
