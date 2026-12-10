@@ -60,6 +60,10 @@ const es = {
   'help.ok.title': 'Recibimos tus datos', 'help.ok.body': 'Un asesor se comunicará contigo a la brevedad. Mientras tanto, puedes volver al inicio.', 'help.ok.home': 'Ir al inicio',
   'help.e.name': 'Escribe tu nombre completo.', 'help.e.phone': 'Revisa tu número de celular.', 'help.e.email': 'Revisa tu correo electrónico.',
   'help.e.place': 'Escribe tu ciudad y país.', 'help.e.limit': 'Ya recibimos varias solicitudes tuyas. Espera unos minutos; nos comunicaremos a la brevedad.', 'help.e.generic': 'No pudimos enviar tus datos. Inténtalo de nuevo.',
+  'e.emailExists': 'Ya existe una cuenta con este correo. Inicia sesión con él o usa otro correo para crear un negocio nuevo.',
+  'e.confirmEmail': 'Te enviamos un correo para confirmar tu cuenta. Ábrelo y después inicia sesión con tu correo y contraseña.',
+  'e.generic': 'No pudimos crear tu cuenta. Revisa tu conexión e inténtalo de nuevo; si sigue, escríbenos a hola@veltrixsystem.app.',
+  'e.login': 'Iniciar sesión',
   'btn.next': 'Continuar →', 'btn.back': '← Atrás',
   'val.sells': 'Elige la actividad principal de tu negocio.', 'val.biz': 'Elige cuántos negocios quieres administrar.', 'val.br': 'Elige cuántos locales tienes.', 'val.team': 'Elige cuántas personas integran tu equipo.',
 } as const;

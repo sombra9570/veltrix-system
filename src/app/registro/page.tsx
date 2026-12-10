@@ -166,7 +166,10 @@ function RegistroPage() {
   const [email, setEmail] = useState('');
   const [pass1, setPass1] = useState('');
   const [pass2, setPass2] = useState('');
-  const [error, setError] = useState('');
+  const [error, setErrorText] = useState('');
+  // Qué tipo de aviso es: los del registro final llevan su salida (Iniciar sesión) o son informativos
+  const [errorKind, setErrorKind] = useState<'correo_existe' | 'confirmar_correo' | 'error' | null>(null);
+  const setError = (m: string) => { setErrorText(m); setErrorKind(null); };
   const [busy, setBusy] = useState(false);
   // Invitación de otro negocio (?ref=CODIGO): 7 días gratis, igual que todos
   // Con código en el enlace se valida ese; sin código, vale la invitación guardada de una visita anterior
@@ -343,7 +346,7 @@ function RegistroPage() {
     }
 
     setBusy(true);
-    const ok = await registerCompany({
+    const res = await registerCompany({
       name: compName.trim(),
       taxId: taxId.trim(),
       type: kindFor(sells, allCats),
@@ -355,6 +358,12 @@ function RegistroPage() {
       ownerEmail: email.trim(),
       ownerPassword: pass1,
     });
+    const ok = res.ok;
+    // Sin ventanas emergentes: el motivo se muestra en la misma pantalla, en español
+    if (!res.ok) {
+      setErrorText(qq(res.motivo === 'correo_existe' ? 'e.emailExists' : res.motivo === 'confirmar_correo' ? 'e.confirmEmail' : 'e.generic'));
+      setErrorKind(res.motivo);
+    }
     if (ok) {
       // Lo que nos contó queda guardado: con eso se arma y se recomienda a su medida
       try {
@@ -765,11 +774,18 @@ function RegistroPage() {
             </>
           )}
 
-          {!helpMode && error && (
+          {!helpMode && error && (errorKind === 'confirmar_correo' ? (
+            <div className="mt-5 rounded-xl border border-blue-300 bg-blue-50 p-3 text-xs font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+              ✉️ {error}
+            </div>
+          ) : (
             <div className="mt-5 rounded-xl border border-red-300 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
               ⚠️ {error}
+              {errorKind === 'correo_existe' && (
+                <Link href="/ingresar" className="mt-2 block font-bold text-blue-700 underline dark:text-blue-400">{qq('e.login')} →</Link>
+              )}
             </div>
-          )}
+          ))}
 
           {!helpMode && cur.key === 'owner' && (
             <label className={`mt-4 flex cursor-pointer items-start gap-2 text-xs short:mt-2 ${ui.muted}`}>

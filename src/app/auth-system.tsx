@@ -79,6 +79,11 @@ export interface ActiveSession {
   demo?: { niche: string; name: string }; // el superadmin está dentro de un negocio de demostración (zona de pruebas)
 }
 
+/** Resultado de crear la cuenta: el registro muestra el motivo en su propia pantalla (no en una ventana emergente). */
+export type RegistroResultado =
+  | { ok: true }
+  | { ok: false; motivo: 'correo_existe' | 'confirmar_correo' | 'error'; detalle?: string };
+
 type NewCompany = {
   name: string; taxId: string; type: string; plan: number; modules: string[];
   ownerName: string; ownerEmail: string; ownerPassword: string;
@@ -456,26 +461,33 @@ export function useVeltrixAuth() {
     if (typeof window !== 'undefined') recargarEn('/');
   };
 
-  async function registerCompany(newComp: NewCompany): Promise<boolean> {
+  async function registerCompany(newComp: NewCompany): Promise<RegistroResultado> {
     const email = newComp.ownerEmail.trim().toLowerCase();
     const { data, error } = await supabase.auth.signUp({
       email,
       password: newComp.ownerPassword,
       options: { data: { full_name: newComp.ownerName } },
     });
-    if (error) { alertError(error); return false; }
+    if (error) {
+      console.error('Veltrix:', error.message);
+      const existe = error.code === 'user_already_exists' || error.code === 'email_exists' || /already registered/i.test(error.message);
+      return { ok: false, motivo: existe ? 'correo_existe' : 'error', detalle: error.message };
+    }
 
     if (!data.session) {
       // Supabase pide confirmar el correo: guardamos los datos y se completa al primer ingreso
       try { localStorage.setItem(PENDING_KEY, JSON.stringify({ ...newComp, ownerPassword: '' })); } catch {}
-      window.alert('Te enviamos un correo para confirmar la cuenta. Después ingresa con tu correo y contraseña.');
-      return false;
+      return { ok: false, motivo: 'confirmar_correo' };
     }
     try {
       await finishRegistration(newComp, email);
       await load();
-      return true;
-    } catch (e) { alertError(e); return false; }
+      return { ok: true };
+    } catch (e) {
+      const detalle = e instanceof Error ? e.message : String(e);
+      console.error('Veltrix:', detalle);
+      return { ok: false, motivo: 'error', detalle };
+    }
   }
 
   const addWorkerToCompany = async (worker: Omit<WorkerAccount, 'id' | 'active'>) => {
