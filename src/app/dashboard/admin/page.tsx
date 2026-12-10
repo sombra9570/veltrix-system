@@ -18,7 +18,7 @@ import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
 import { ConocimientoPanel } from './conocimiento-panel';
 import { DemoPanel } from './demo-panel';
-import { IconClose } from '../../icons';
+import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { parseAmount } from '../_nucleo/datos/format';
 import { useLoadOnOpen } from '../../../lib/hooks';
@@ -339,7 +339,7 @@ export default function GlobalCoreAdminPage() {
             </div>
             <button onClick={refresh} disabled={busy} aria-label="Actualizar"
               className="cursor-pointer rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">
-              {busy ? '…' : '↻'}
+              {busy ? '…' : <IconRefresh className={EN_LINEA} />}
             </button>
             <ThemeToggle />
             <PlatformBell />

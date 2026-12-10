@@ -11,6 +11,7 @@ import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
 import { friendlyError } from '../datos/errores';
 import { useLoadOnOpen } from '../datos/sync';
+import { IconCheck, IconRefresh, EN_LINEA } from '../../../icons';
 
 type Summary = {
   by_status: { status: string; n: number; amount: number }[];
@@ -179,14 +180,14 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
                       <div className="space-y-2">
                         <input className={ui.input} placeholder={t('rep.notePh')} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
                         <div className="flex gap-2">
-                          <button type="button" disabled={busy} className={ui.btnPrimary} onClick={() => review(r, true)}>✓ {t('rep.approve')}</button>
+                          <button type="button" disabled={busy} className={ui.btnPrimary} onClick={() => review(r, true)}><IconCheck className={EN_LINEA} /> {t('rep.approve')}</button>
                           <button type="button" disabled={busy} className={ui.btnGhost} onClick={() => review(r, false)}>{t('rep.observe')}</button>
                         </div>
                       </div>
                     )}
                     {mineEditable(r) && (
                       <button type="button" className={ui.btnGhost} onClick={() => { setMsg(null); setEdit({ id: r.id, kind: r.kind, title: r.title, body: r.body, from: r.from ?? today, to: r.to ?? today, target: r.target, data: r.data }); }}>
-                        ✎ {t('rep.edit')}
+                        ✏️ {t('rep.edit')}
                       </button>
                     )}
                   </div>
@@ -219,7 +220,7 @@ export function Reports({ orgId, mode, owner }: { orgId: string; mode: 'write' |
             )}
             {edit.kind === 'approvals' && (
               <div className="space-y-2">
-                <button type="button" disabled={busy} className={ui.btnGhost} onClick={loadSummary}>⟳ {t('rep.loadApprovals')}</button>
+                <button type="button" disabled={busy} className={ui.btnGhost} onClick={loadSummary}><IconRefresh className={EN_LINEA} /> {t('rep.loadApprovals')}</button>
                 <SummaryView s={edit.data} />
               </div>
             )}

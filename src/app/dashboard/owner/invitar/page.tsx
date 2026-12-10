@@ -8,6 +8,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { IconCheck, EN_LINEA } from '../../../icons';
 
 type Data = {
   code: string; invited: number; paying: number; pending_pct: number; bonus_users: number; next: number;
@@ -65,7 +66,7 @@ export default function InvitePage() {
                 <label className={ui.label}>{t('ref.yourLink')}</label>
                 <div className="flex gap-2">
                   <input readOnly value={link} onFocus={(e) => e.currentTarget.select()} className={`${ui.input} min-w-0 font-mono text-xs sm:text-sm`} />
-                  <button type="button" onClick={copy} className={`${ui.btnGhost} shrink-0 !px-4`}>{copied ? '✓' : t('ref.copy')}</button>
+                  <button type="button" onClick={copy} className={`${ui.btnGhost} shrink-0 !px-4`}>{copied ? <IconCheck className={EN_LINEA} /> : t('ref.copy')}</button>
                 </div>
                 <p className={`mt-1 text-xs ${ui.muted}`}>{t('ref.code', { code: d.code })}</p>
               </div>
@@ -94,7 +95,7 @@ export default function InvitePage() {
               return (
                 <li key={n} className={`rounded-xl border p-2.5 ${done ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/30 dark:bg-emerald-500/10' : 'border-slate-200 dark:border-slate-800'}`}>
                   <p className={`text-xs ${ui.muted}`}>{Number(n) < 4 ? t('ref.tierN', { n }) : t('ref.tierMore')}</p>
-                  <p className="font-extrabold">{done ? '✓ ' : ''}{t('ref.tierOff', { pct: prize })}</p>
+                  <p className="font-extrabold">{done ? <><IconCheck className={EN_LINEA} /> </> : ''}{t('ref.tierOff', { pct: prize })}</p>
                 </li>
               );
             })}

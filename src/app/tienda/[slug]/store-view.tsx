@@ -11,7 +11,7 @@ import { ThemeToggle } from '../../theme';
 import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/image';
 import { Spinner } from '../../spinner';
-import { IconClose } from '../../icons';
+import { IconClose, IconCheck, EN_LINEA } from '../../icons';
 import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
 import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 
@@ -271,7 +271,7 @@ export function StoreView({ slug }: { slug: string }) {
                   <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-slate-800">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">{p.type === 'service' ? '🛠️' : '📦'}</span>}
-                    <span className={`absolute inset-x-0 bottom-0 py-1 text-center text-xs font-bold text-white ${p.available ? 'bg-emerald-600/85' : 'bg-black/60'}`}>{p.available ? (p.left != null ? t('por.left', { n: p.left }) : `✓ ${t('shop2.inStock')}`) : t('pos.out')}</span>
+                    <span className={`absolute inset-x-0 bottom-0 py-1 text-center text-xs font-bold text-white ${p.available ? 'bg-emerald-600/85' : 'bg-black/60'}`}>{p.available ? (p.left != null ? t('por.left', { n: p.left }) : <><IconCheck className={EN_LINEA} /> {t('shop2.inStock')}</>) : t('pos.out')}</span>
                   </div>
                   <div className="flex flex-1 flex-col gap-2 p-3">
                     <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>

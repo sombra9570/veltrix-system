@@ -2340,7 +2340,7 @@ const zh: Record<DictKey, string> = {
   "ss.title": "我的资料",
   "ss.name": "姓名",
   "ss.phone": "电话",
-  "ss.saved": "已保存 ✓",
+  "ss.saved": "已保存 ✔️",
   "ss.qr": "工资收款二维码",
   "ss.qrHint": "仅公司用于向您发放工资。",
   "ss.qrRemove": "移除二维码",

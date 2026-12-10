@@ -18,7 +18,7 @@ import type { DictKey } from '../../../i18n/es';
 import { useLive } from '../datos/live';
 import { AiBubble } from '../ia/ia-bubble';
 import { DemoBar } from './demo-bar';
-import { IconBack, IconMenu, IconLogout } from '../../../icons';
+import { IconBack, IconMenu, IconLogout, IconChevronDown, IconChevronRight, EN_LINEA } from '../../../icons';
 import { FitText } from './fit';
 import { useLoadOnOpen } from '../../../../lib/hooks';
 
@@ -172,7 +172,7 @@ export function AppShell({
                 )}
                 {item.children && (
                   <span role="button" aria-label="toggle" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setClosedKids((c) => ({ ...c, [item.href]: !c[item.href] })); }}
-                    className="grid h-6 w-6 place-items-center rounded-md text-xs opacity-80 hover:bg-black/10">{closedKids[item.href] ? '▸' : '▾'}</span>
+                    className="grid h-6 w-6 place-items-center rounded-md text-xs opacity-80 hover:bg-black/10">{closedKids[item.href] ? <IconChevronRight className={EN_LINEA} /> : <IconChevronDown className={EN_LINEA} />}</span>
                 )}
                 {item.href.endsWith('/mensajes') && unread > 0 && (
                   <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold ${active ? 'bg-white text-blue-700' : 'bg-blue-600 text-white'}`}>{unread > 99 ? '99+' : unread}</span>

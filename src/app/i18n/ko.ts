@@ -2340,7 +2340,7 @@ const ko: Record<DictKey, string> = {
   "ss.title": "내 정보",
   "ss.name": "이름",
   "ss.phone": "전화",
-  "ss.saved": "저장됨 ✓",
+  "ss.saved": "저장됨 ✔️",
   "ss.qr": "급여 수령용 QR",
   "ss.qrHint": "회사가 급여 지급에만 사용합니다.",
   "ss.qrRemove": "QR 삭제",

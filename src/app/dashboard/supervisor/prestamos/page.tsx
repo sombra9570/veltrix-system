@@ -12,7 +12,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { useManyBranches } from '../../_nucleo/organizacion/many-branches';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
-import { IconClose } from '../../../icons';
+import { IconClose, IconCheck, EN_LINEA } from '../../../icons';
 
 const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
@@ -87,7 +87,7 @@ export default function SupervisorLoans() {
             {pending.map((l) => row(l, canApprove(l) ? (
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, false)} className={`${ui.btnGhost} !py-2 text-sm`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('loan.reject')}</button>
-                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}>✓ {t('loan.approve')}</button>
+                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}><IconCheck className={EN_LINEA} /> {t('loan.approve')}</button>
               </div>
             ) : <p className={`text-[11px] ${ui.muted}`}>🔒 {t('sup.noApprove')}</p>))}
           </ul>

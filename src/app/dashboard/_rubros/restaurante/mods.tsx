@@ -10,6 +10,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { matchError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../../../lib/hooks';
+import { IconCheck, EN_LINEA } from '../../../icons';
 
 /** Grupo de opciones de un producto (Término, Tamaño, Extras…) */
 export type ModOption = { id: string; name: string; price: number };
@@ -70,7 +71,7 @@ export function ModsPicker({ name, price, mods, fmt, onPick, onClose }: {
                 return (
                   <button key={o.id} type="button" aria-pressed={on} onClick={() => toggle(g, o.id)}
                     className={`rounded-xl border px-3 py-2.5 text-left text-sm font-semibold cursor-pointer transition ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 hover:border-blue-400 dark:border-slate-700'}`}>
-                    <span className="block">{on ? '✓ ' : ''}{o.name}</span>
+                    <span className="block">{on ? <><IconCheck className={EN_LINEA} /> </> : ''}{o.name}</span>
                     {Number(o.price) > 0 && <span className={`text-xs ${on ? 'text-blue-100' : ui.muted}`}>+ {fmt(Number(o.price))}</span>}
                   </button>
                 );
@@ -220,7 +221,7 @@ export function ModsManager({ companyId, products, currency, onClose }: {
                   <button key={p.id} type="button" aria-pressed={on}
                     onClick={() => setDraft({ ...draft, products: on ? draft.products.filter((x) => x !== p.id) : [...draft.products, p.id] })}
                     className={`truncate rounded-xl border px-3 py-2 text-left text-sm font-semibold cursor-pointer ${on ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300' : 'border-slate-300 dark:border-slate-700'}`}>
-                    {on ? '✓ ' : ''}{p.name}
+                    {on ? <><IconCheck className={EN_LINEA} /> </> : ''}{p.name}
                   </button>
                 );
               })}

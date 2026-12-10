@@ -11,6 +11,7 @@ import { useLive } from '../../_nucleo/datos/live';
 import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { IconCheck, IconSend, EN_LINEA } from '../../../icons';
 
 type Order = {
   id: string; at: string; status: 'pending' | 'accepted' | 'rejected'; kind: 'pickup' | 'delivery'; customer: string; phone: string; address: string;
@@ -60,7 +61,7 @@ function OrderThread({ o, active, onSent }: { o: Order; active: boolean; onSent:
           {active && (
             <form onSubmit={send} className="flex gap-2">
               <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t('so.write')} className={ui.input} />
-              <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} shrink-0`}>➤</button>
+              <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} shrink-0`}><IconSend /></button>
             </form>
           )}
         </div>
@@ -141,7 +142,7 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
       )}
       {o.status !== 'rejected' && <OrderThread o={o} active={!o.fulfilled_at} onSent={load} />}
       {o.status === 'rejected' && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">✖ {t('tq.rejected')}{o.reject_reason ? `: ${o.reject_reason}` : ''}</p>}
-      {o.fulfilled_at && <p className="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">✓ {t('so.done')}{o.assigned_name ? ` · ${o.assigned_name}` : ''}</p>}
+      {o.fulfilled_at && <p className="mt-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><IconCheck className={EN_LINEA} /> {t('so.done')}{o.assigned_name ? ` · ${o.assigned_name}` : ''}</p>}
     </li>
   );
 

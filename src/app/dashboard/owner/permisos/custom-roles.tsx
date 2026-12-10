@@ -10,6 +10,7 @@ import { useOwner } from '../owner-context';
 import { roleAvailable, keyAvailable } from './availability';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { IconStar, EN_LINEA } from '../../../icons';
 
 export type CustomRole = { id: string; name: string; base_role: string; also_roles: string[]; permissions: Record<string, boolean>; members: number };
 
@@ -110,7 +111,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
                         {on && idx === 0 ? '⭐ ' : ''}{k(`role.${r}`)}
                       </button>
                       {on && idx > 0 && (
-                        <button type="button" aria-label="⭐" onClick={() => setEdit({ ...edit, roles: [r, ...edit.roles.filter((x) => x !== r)] })} className="ms-1 cursor-pointer text-sm opacity-60 hover:opacity-100">☆</button>
+                        <button type="button" aria-label="⭐" onClick={() => setEdit({ ...edit, roles: [r, ...edit.roles.filter((x) => x !== r)] })} className="ms-1 cursor-pointer text-sm opacity-60 hover:opacity-100"><IconStar filled={false} className={EN_LINEA} /></button>
                       )}
                     </span>
                   );

@@ -2340,7 +2340,7 @@ const hi: Record<DictKey, string> = {
   "ss.title": "मेरा डेटा",
   "ss.name": "नाम",
   "ss.phone": "फ़ोन",
-  "ss.saved": "सहेजा गया ✓",
+  "ss.saved": "सहेजा गया ✔️",
   "ss.qr": "वेतन भुगतान के लिए QR",
   "ss.qrHint": "केवल कंपनी वेतन देने के लिए इसका उपयोग करती है।",
   "ss.qrRemove": "QR हटाएँ",

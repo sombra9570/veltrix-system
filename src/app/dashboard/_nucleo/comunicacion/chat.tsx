@@ -9,7 +9,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { compressImage, extFor } from '../datos/image';
 import { useLive } from '../datos/live';
-import { IconBack } from '../../../icons';
+import { IconBack, IconSend } from '../../../icons';
 import { useLoadOnOpen } from '../../../../lib/hooks';
 
 type Channel = { id: string; kind: 'announce' | 'branch' | 'direct'; name: string | null; can_post: boolean; last_at: string | null; last: string | null; unread: number };
@@ -266,7 +266,7 @@ export function ChatScreen() {
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }}
                   className={`${ui.input} max-h-32 min-h-11 resize-none`} />
-                <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} h-11 shrink-0`}>➤</button>
+                <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} h-11 shrink-0`}><IconSend /></button>
               </form>
             ) : (
               <p className={`border-t border-slate-200 p-3 text-center text-xs ${ui.muted} dark:border-slate-800`}>{t('chat.readOnly')}</p>

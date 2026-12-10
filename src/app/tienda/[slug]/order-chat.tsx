@@ -5,6 +5,7 @@ import { supabase } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { useLoadOnOpen } from '../../../lib/hooks';
+import { IconSend } from '../../icons';
 
 type Msg = { id: string; mine: boolean; body: string; at: string };
 type Chat = { open: boolean; contact_pref: 'chat' | 'whatsapp'; store_name: string; store_whatsapp: string | null; messages: Msg[] };
@@ -71,7 +72,7 @@ export function OrderChat({ requestId, ping }: { requestId: string; ping: number
           {c.open ? (
             <form onSubmit={send} className="flex gap-2">
               <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t('oc.placeholder')} className={ui.input} />
-              <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} shrink-0`}>➤</button>
+              <button type="submit" disabled={busy || !text.trim()} className={`${ui.btnPrimary} shrink-0`}><IconSend /></button>
             </form>
           ) : <p className={`text-center text-xs ${ui.muted}`}>{t('oc.closed')}</p>}
           {err && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{err}</p>}

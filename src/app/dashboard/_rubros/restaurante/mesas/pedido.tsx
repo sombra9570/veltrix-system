@@ -9,7 +9,7 @@ import type { DictKey } from '../../../../i18n/es';
 import { parseAmount, parsePercent } from '../../../_nucleo/datos/format';
 import { ModsPicker, pickedKey, type Picked } from '../mods';
 import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
-import { IconClose } from '../../../../icons';
+import { IconClose, IconCheck, EN_LINEA } from '../../../../icons';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { Customer, Line, Order, Product, Table, restError, statusPill } from './comun';
 import { useAlCambiar } from '../../../../../lib/hooks';
@@ -269,7 +269,7 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
                     <button type="button" role="checkbox" aria-checked={picked.includes(i.id)} aria-label={i.description}
                       onClick={() => setPicked((p) => (p.includes(i.id) ? p.filter((x) => x !== i.id) : [...p, i.id]))}
                       className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 text-sm font-bold cursor-pointer ${picked.includes(i.id) ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>
-                      {picked.includes(i.id) ? '✓' : ''}
+                      {picked.includes(i.id) ? <IconCheck className={EN_LINEA} /> : ''}
                     </button>
                   )}
                   <div className="min-w-0 flex-1">

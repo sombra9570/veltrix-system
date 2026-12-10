@@ -5,6 +5,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { DeliveryMap, type MapPoint } from '../_rubros/delivery/delivery-map';
 import { useLoadOnOpen } from '../../../lib/hooks';
+import { IconRefresh, EN_LINEA } from '../../icons';
 
 export const NEAR_METERS = 100;
 
@@ -56,7 +57,7 @@ export function NearbyScreen({ customers, onOpen }: { customers: NearCustomer[];
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-bold">📍 {t('cx.near.title', { m: NEAR_METERS })}</h2>
-        <button type="button" onClick={retry} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>↻ {t('cx.near.refresh')}</button>
+        <button type="button" onClick={retry} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}><IconRefresh className={EN_LINEA} /> {t('cx.near.refresh')}</button>
       </div>
       {state === 'locating' && <Card><p className={`text-sm ${ui.muted}`}>{t('cx.near.locating')}</p></Card>}
       {state === 'denied' && <Card><p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('cx.near.noGps')}</p></Card>}

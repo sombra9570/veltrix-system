@@ -15,6 +15,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useAhora } from '../../../../lib/hooks';
+import { IconCheck, EN_LINEA } from '../../../icons';
 
 type PlanOpt = { code: string; name: string; price: number; max_branches: number; max_users: number; max_companies: number; max_storage_mb: number; max_store_products: number };
 type PayInfo = { id?: string; name?: string; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -242,11 +243,11 @@ export default function PlanPage() {
                 <p className={`text-xs ${ui.muted}`}>{k(`plan.${p.code}.desc`)}</p>
                 <p className="mt-3 text-2xl font-extrabold">{usd(p.price)}<span className={`text-sm font-semibold ${ui.muted}`}> {t('common.perMonth')}</span></p>
                 <ul className="mt-3 space-y-1 text-sm">
-                  <li>✓ {t('bill.limBranches', { n: p.max_branches })}</li>
-                  <li>✓ {t('bill.limUsers', { n: p.max_users })}</li>
-                  {p.max_companies > 1 && <li>✓ {t('bill.limCompanies', { n: p.max_companies })}</li>}
-                  <li>✓ {t('bill.limStorage', { n: Math.round(p.max_storage_mb / 1024) })}</li>
-                  <li>✓ {t('bill.limStore', { n: p.max_store_products })}</li>
+                  <li><IconCheck className={EN_LINEA} /> {t('bill.limBranches', { n: p.max_branches })}</li>
+                  <li><IconCheck className={EN_LINEA} /> {t('bill.limUsers', { n: p.max_users })}</li>
+                  {p.max_companies > 1 && <li><IconCheck className={EN_LINEA} /> {t('bill.limCompanies', { n: p.max_companies })}</li>}
+                  <li><IconCheck className={EN_LINEA} /> {t('bill.limStorage', { n: Math.round(p.max_storage_mb / 1024) })}</li>
+                  <li><IconCheck className={EN_LINEA} /> {t('bill.limStore', { n: p.max_store_products })}</li>
                 </ul>
                 {!isCurrent && (
                   <button type="button" disabled={!!busy} onClick={() => (inTrial ? trialPlan(p.code) : pay(p.code))} className={`${ui.btnGhost} mt-4 w-full`}>

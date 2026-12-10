@@ -13,6 +13,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useDelNavegador, useAlCambiar } from '../../../../lib/hooks';
+import { IconCheck, EN_LINEA } from '../../../icons';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -179,7 +180,7 @@ function Tickets({ myId }: { myId: string }) {
                 {staff.filter((s) => s.id !== myId).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
               {sel.ticket.status !== 'closed'
-                ? <button type="button" disabled={busy} className={ghost} onClick={() => setStatus('closed')}>✓ Cerrar ticket</button>
+                ? <button type="button" disabled={busy} className={ghost} onClick={() => setStatus('closed')}><IconCheck className={EN_LINEA} /> Cerrar ticket</button>
                 : <button type="button" disabled={busy} className={ghost} onClick={() => setStatus('open')}>Reabrir</button>}
             </div>
             <ul className="max-h-[50vh] space-y-2 overflow-y-auto">

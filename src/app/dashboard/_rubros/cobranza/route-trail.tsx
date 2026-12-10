@@ -5,6 +5,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { money } from '../../_nucleo/datos/format';
+import { IconChevronDown, IconChevronUp, EN_LINEA } from '../../../icons';
 
 type Point = {
   kind: 'payment' | 'visit'; at: string; customer: string;
@@ -38,7 +39,7 @@ export function RouteTrail({ routeId, currency }: { routeId: string; currency: s
 
   return (
     <div className="mt-3">
-      <button type="button" onClick={toggle} className={`${ui.btnGhost} cursor-pointer`}>📍 {t('trail.title')} {open ? '▴' : '▾'}</button>
+      <button type="button" onClick={toggle} className={`${ui.btnGhost} cursor-pointer`}>📍 {t('trail.title')} {open ? <IconChevronUp className={EN_LINEA} /> : <IconChevronDown className={EN_LINEA} />}</button>
       {open && (
         <div className="mt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2">

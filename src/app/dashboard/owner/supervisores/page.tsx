@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { useOwner } from '../owner-context';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { IconStar, EN_LINEA } from '../../../icons';
 
 type Rating = { id: string; period: string; collector: string | null; rated_by: string | null; route: string | null; overall: number; punctuality: number; temperament: number; efficiency: number; responsibility: number; communication: number; condition: number; vehicle_care: number; notes: string | null };
 const RATING_COLS = [['punctuality', 'rate.punctuality'], ['temperament', 'rate.temperament'], ['efficiency', 'rate.efficiency'], ['responsibility', 'rate.responsibility'], ['communication', 'rate.communication'], ['condition', 'rate.condition'], ['vehicle_care', 'rate.vehicle']] as const;
@@ -38,7 +39,7 @@ export default function SupervisorsPage() {
             <Card key={r.id} className="space-y-1">
               <p className="font-bold">🛵 {r.collector ?? '—'} · {r.period.slice(0, 7)}</p>
               <p className={`text-xs ${ui.muted}`}>{r.route ?? ''}{r.rated_by ? ` · ${t('rate.by')} ${r.rated_by}` : ''}</p>
-              <p className="text-sm font-semibold">{t('rate.overall')}: {'★'.repeat(r.overall)}<span className="text-slate-300 dark:text-slate-600">{'★'.repeat(5 - r.overall)}</span></p>
+              <p className="text-sm font-semibold">{t('rate.overall')}: <span className="inline-flex text-amber-500">{Array.from({ length: 5 }, (_, i) => <IconStar key={i} filled={i < r.overall} className={`${EN_LINEA} ${i < r.overall ? '' : 'text-slate-300 dark:text-slate-600'}`} />)}</span></p>
               <ul className="text-xs">
                 {RATING_COLS.map(([k, label]) => <li key={k} className="flex justify-between"><span>{t(label)}</span><b>{r[k]}/5</b></li>)}
               </ul>

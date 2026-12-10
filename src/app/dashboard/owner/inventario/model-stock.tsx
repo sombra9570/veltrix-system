@@ -5,6 +5,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { PhotoThumb, ProductPhotoEditor } from './product-photo';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { IconClose, EN_LINEA } from '../../../icons';
 
 export type VariantItem = { id: string; name: string; sku?: string; qty: number; min: number; model?: string | null; size?: string | null; color?: string | null; photo_path?: string | null; org_id?: string; company_id?: string };
 
@@ -66,7 +67,7 @@ export function ModelStock({ model, items, branchId, canReceive, canPhoto, onCha
         <PhotoThumb path={items[0]?.photo_path} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">👕 {model}</p>
-          <p className={`text-xs ${ui.muted}`}>{t('mod.variants', { n: items.length })}{lowCount > 0 ? ` · ${lowCount} ✗` : ''}</p>
+          <p className={`text-xs ${ui.muted}`}>{t('mod.variants', { n: items.length })}{lowCount > 0 ? <> · {lowCount} <IconClose className={EN_LINEA} /></> : ''}</p>
         </div>
         <p className="shrink-0 text-lg font-extrabold">{t('mod.pieces', { n: total })}</p>
       </button>

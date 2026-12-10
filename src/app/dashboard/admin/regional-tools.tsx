@@ -2,6 +2,7 @@
 // Selector de idioma y barra regional de la consola del superadmin.
 // Sus textos viven aquí (no en el paquete de todos los usuarios).
 import { useLanguage, COUNTRIES, LANGUAGES, useDeviceClock, type LangCode, type CountryCode, type CurrencyMode, type TaxRegimeId, type BusinessSectorId } from '../../language-selector';
+import { IconRefresh, EN_LINEA } from '../../icons';
 
 export const translations = {
   es: {
@@ -478,7 +479,7 @@ export function RegionalStatusBar() {
                 className="text-[10px] text-amber-400 hover:underline"
                 title="Volver a tasa oficial"
               >
-                ↺ Oficial ({officialRate})
+                <IconRefresh className={`${EN_LINEA} -scale-x-100`} /> Oficial ({officialRate})
               </button>
             )}
             <button

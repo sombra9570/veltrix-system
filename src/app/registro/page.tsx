@@ -16,6 +16,7 @@ import { Sheet } from '../dashboard/_nucleo/interfaz/sheet';
 import { LegalDoc } from '../legal/legal-page';
 import { useQ, type QKey } from './quiz-text';
 import { useDelNavegador, leerAlmacen } from '../../lib/hooks';
+import { IconCheck, EN_LINEA } from '../icons';
 import {
   GROUPS, ACTIVITIES, categoriesFor, groupsOf, canJoin, modulesFor, hasRestaurant, hasSales, kindFor, UNSURE_LIMIT,
   type Sells, type Tri, type Group, type Specifics,
@@ -32,7 +33,7 @@ function Choice({ on, onClick, children, soft = false, tight = false }: { on: bo
     <button type="button" aria-pressed={on} onClick={onClick}
       className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold cursor-pointer transition short:py-2 ${tight ? 'leading-tight short:px-2 short:py-1.5 short:text-xs tiny:py-1 ' : ''}${
         on ? 'border-blue-600 bg-blue-600 text-white' : soft ? 'border-dashed border-slate-300 text-slate-600 dark:border-slate-600 dark:text-slate-300' : 'border-slate-300 hover:border-slate-400 dark:border-slate-700'}`}>
-      {on ? '✓ ' : ''}{children}
+      {on ? <><IconCheck className={EN_LINEA} /> </> : ''}{children}
     </button>
   );
 }
@@ -519,7 +520,7 @@ function RegistroPage() {
                           <button key={gg} type="button" onClick={() => setGuideFor(i, gg)}
                             className={`flex min-h-12 items-center gap-2 rounded-xl border px-3 py-1.5 short:min-h-11 tiny:min-h-10 tiny:px-2 tiny:text-xs text-left text-sm font-semibold cursor-pointer transition ${n ? 'border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300' : 'border-slate-300 hover:border-slate-400 dark:border-slate-700'}`}>
                             <span className="text-xl short:text-lg tiny:hidden">{GROUP_ICON[gg]}</span>
-                            <span className="min-w-0 leading-tight">{qq(`g.${gg}` as QKey)}{n ? ` · ✓ ${n}` : ''}</span>
+                            <span className="min-w-0 leading-tight">{qq(`g.${gg}` as QKey)}{n ? <> · <IconCheck className={EN_LINEA} /> {n}</> : ''}</span>
                           </button>
                         );
                       })}
@@ -547,7 +548,7 @@ function RegistroPage() {
                         return (
                           <button key={c.id} type="button" disabled={!ok} aria-pressed={on} title={ok ? undefined : qq('rubro.lock')} onClick={() => toggleCat(i, c.id)}
                             className={`rounded-full border px-3.5 py-2 text-sm font-semibold transition short:py-1.5 tiny:px-3 tiny:text-xs ${on ? 'border-blue-500 bg-blue-600 text-white cursor-pointer' : ok ? 'border-slate-300 text-slate-700 hover:border-slate-400 cursor-pointer dark:border-slate-700 dark:text-slate-300' : 'border-slate-200 text-slate-400 opacity-45 cursor-not-allowed dark:border-slate-800 dark:text-slate-600'}`}>
-                            {on ? '✓ ' : ''}{c.icon} {t(catKey(c.id))}
+                            {on ? <><IconCheck className={EN_LINEA} /> </> : ''}{c.icon} {t(catKey(c.id))}
                           </button>
                         );
                       })}
@@ -622,7 +623,7 @@ function RegistroPage() {
                         return (
                           <button key={r} type="button" aria-pressed={on} onClick={() => toggleRole(i, r)}
                             className={`rounded-full border px-3 py-1.5 text-sm font-semibold cursor-pointer ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>
-                            {on ? '✓ ' : ''}{t(`role.${r}` as DictKey)}
+                            {on ? <><IconCheck className={EN_LINEA} /> </> : ''}{t(`role.${r}` as DictKey)}
                           </button>
                         );
                       })}

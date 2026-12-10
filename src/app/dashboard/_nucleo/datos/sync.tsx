@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../i18n';
+import { IconRefresh, EN_LINEA } from '../../../icons';
 
 /* ------------------------------------------------------------------
  * Sincronización liviana para todos los paneles:
@@ -79,7 +80,7 @@ export function SyncButton() {
       title={online ? t('sync.last', { time }) : t('sync.offline')}
       className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 text-xs font-bold cursor-pointer disabled:opacity-60 dark:border-slate-700">
       <span className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      <span className={running ? 'animate-spin' : ''}>↻</span>
+      <IconRefresh className={running ? 'h-5 w-5 animate-spin' : 'h-5 w-5'} />
       <span className="hidden sm:inline">{running ? t('sync.running') : online ? time : t('sync.offlineShort')}</span>
     </button>
   );
@@ -118,7 +119,7 @@ export function NetBanner() {
       <span className="font-semibold">{offline ? `📡 ${t('net.offline')}` : `⚠️ ${t('net.failed')}`}</span>
       {!offline && (
         <button type="button" disabled={busy} onClick={retry} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white cursor-pointer disabled:opacity-60">
-          {busy ? '…' : `↻ ${t('net.retry')}`}
+          {busy ? '…' : <><IconRefresh className={EN_LINEA} /> {t('net.retry')}</>}
         </button>
       )}
     </div>

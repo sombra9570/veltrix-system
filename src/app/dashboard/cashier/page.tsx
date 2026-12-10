@@ -13,7 +13,7 @@ import { RestaurantInbox } from '../_rubros/delivery/delivery';
 import { SkuTag } from '../_nucleo/interfaz/sku-tag';
 import { Sheet } from '../_nucleo/interfaz/sheet';
 import { ReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
-import { IconClose } from '../../icons';
+import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useOrgServices } from '../_nucleo/organizacion/org-services';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
@@ -163,7 +163,7 @@ export default function CashierPage() {
               <h1 className="text-xl font-extrabold sm:text-2xl">💵 {s.register}{manyBranches ? ` · ${s.branch}` : ''}</h1>
               <p className={`text-sm ${ui.muted}`}>{t('cash.openSince', { time: shortTime(s.opened_at, lang) })}</p>
             </div>
-            <button type="button" onClick={load} className={`${ui.btnGhost} !py-2 text-sm`}>↻ {t('cash.refresh')}</button>
+            <button type="button" onClick={load} className={`${ui.btnGhost} !py-2 text-sm`}><IconRefresh className={EN_LINEA} /> {t('cash.refresh')}</button>
           </div>
 
           {/* Pestañas: se acomodan en varias filas, nunca se salen de la pantalla */}

@@ -9,6 +9,7 @@ import type { DictKey } from '../../../i18n/es';
 import { Loading } from '../interfaz/fit';
 import { useNotice } from '../datos/notice';
 import { useLoadOnOpen } from '../datos/sync';
+import { IconSend } from '../../../icons';
 
 type Status = { allowed: boolean; reason?: string; quota?: number; used?: number; day_quota?: number; day_used?: number; resets?: string };
 type Offer = { price_usd: number | null; monthly_quota: number | null; requested: boolean };
@@ -162,7 +163,7 @@ export default function AiPage() {
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(q); } }}
                 className={`${ui.input} max-h-32 min-h-11 resize-none`} />
-              <button type="submit" disabled={busy || !q.trim() || left === 0} className={`${ui.btnPrimary} h-11 shrink-0`}>➤</button>
+              <button type="submit" disabled={busy || !q.trim() || left === 0} className={`${ui.btnPrimary} h-11 shrink-0`}><IconSend /></button>
             </form>
           </Card>
           <p className={`text-xs ${ui.muted}`}>🔒 {t('ai.privacy')}</p>

@@ -11,6 +11,7 @@ import {
 import { posError, type Product } from './tipos';
 import { TONE } from '../../interfaz/aviso';
 import { useAlCambiar } from '../../../../../lib/hooks';
+import { IconRefresh, EN_LINEA } from '../../../../icons';
 
 /**
  * Ventas sin internet: lo vendido sin señal se guarda en el equipo, aparece al instante
@@ -130,7 +131,7 @@ export function OfflineSalesPanels({ online, pending, rejected, onFlush, onRetry
                 <p className={`text-xs ${ui.muted}`}>{r.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')}</p>
                 <p className="mt-1 text-xs font-semibold">{posError(r.reason, t)}</p>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => onRetry(r.id)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>↻ {t('pos.retry')}</button>
+                  <button type="button" onClick={() => onRetry(r.id)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}><IconRefresh className={EN_LINEA} /> {t('pos.retry')}</button>
                   <button type="button" onClick={() => onDiscard(r.id)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🗑️ {t('pos.discard')}</button>
                 </div>
               </li>
@@ -143,7 +144,7 @@ export function OfflineSalesPanels({ online, pending, rejected, onFlush, onRetry
         <Card className="!p-0 overflow-hidden">
           <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
             <h2 className="font-bold">⏳ {t('pos.pendingTitle', { n: pending.length })}</h2>
-            {online && <button type="button" onClick={onFlush} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>↻ {t('pos.sendNow')}</button>}
+            {online && <button type="button" onClick={onFlush} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}><IconRefresh className={EN_LINEA} /> {t('pos.sendNow')}</button>}
           </div>
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {pending.map((p) => (

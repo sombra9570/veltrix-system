@@ -15,6 +15,7 @@ import { Loading } from '../../../_nucleo/interfaz/fit';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { KItem, kitchenHead, kitchenSort, packs, printComanda } from './comanda';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
+import { IconCheck, EN_LINEA } from '../../../../icons';
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -205,7 +206,7 @@ export function KitchenScreen() {
               className="w-full rounded-xl border border-slate-200 bg-transparent p-3 font-mono text-sm dark:border-slate-800" />
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={async () => { setScreenCopied(await copyText(publicUrl(`/pantalla/${screen}`)) ? 'ok' : 'no'); setTimeout(() => setScreenCopied(null), 3000); }}
-                className={screenCopied === 'ok' ? `${ui.btnPrimary} !bg-emerald-600` : ui.btnGhost}>{screenCopied === 'ok' ? `✓ ${t('sh.copied')}` : t('sh.copy')}</button>
+                className={screenCopied === 'ok' ? `${ui.btnPrimary} !bg-emerald-600` : ui.btnGhost}>{screenCopied === 'ok' ? <><IconCheck className={EN_LINEA} /> {t('sh.copied')}</> : t('sh.copy')}</button>
               <a href={`/pantalla/${screen}`} target="_blank" rel="noreferrer" className={`${ui.btnPrimary} text-center`}>{t('scr.open')}</a>
             </div>
             {screenCopied === 'no' && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('sh.copyManual')}</p>}
@@ -284,7 +285,7 @@ export function KitchenScreen() {
                           <span className={`block text-sm font-bold leading-snug ${it.kitchen_status === 'ready' ? 'line-through decoration-2 opacity-60' : ''}`}>
                             {station === 'all' && it.station === 'bar' ? '🍹 ' : ''}{it.description}
                           </span>
-                          {(it.notes || it.modifiers) && <span className="mt-0.5 block text-sm font-semibold text-red-700 dark:text-red-300">↳ {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
+                          {(it.notes || it.modifiers) && <span className="mt-0.5 block text-sm font-semibold text-red-700 dark:text-red-300">→ {[it.modifiers, it.notes].filter(Boolean).join(' · ')}</span>}
                         </span>
                       </span>
                       <span className="mt-1.5 flex items-center justify-between gap-2 ps-12">

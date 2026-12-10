@@ -30,7 +30,7 @@ import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useModoEntrega } from '../../_rubros/delivery/modo-entrega';
 import { RoomQrs } from './room-qrs';
 import { useDelNavegador } from '../../../../lib/hooks';
-import { IconClose } from '../../../icons';
+import { IconClose, IconRefresh, EN_LINEA } from '../../../icons';
 const BUCKET = 'store-images';
 /** Ruta nueva de una imagen de la tienda (organización / empresa / nombre-hora.ext): nunca pisa la anterior */
 const imagePath = (orgId: string, companyId: string, name: string, ext: string) => `${orgId}/${companyId}/${name}-${Date.now()}.${ext}`;
@@ -528,7 +528,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                       <label className={`${ui.btnGhost} relative cursor-pointer text-center`}>📤 {t('store.qrUpload')}
                         <input type="file" accept="image/*" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; setOwnQr(f); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
                       </label>
-                      {own && <button type="button" disabled={busy} onClick={useVeltrixQr} className={`${ui.btnGhost} cursor-pointer`}>↺ {t('store.qrUseVeltrix')}</button>}
+                      {own && <button type="button" disabled={busy} onClick={useVeltrixQr} className={`${ui.btnGhost} cursor-pointer`}><IconRefresh className={`${EN_LINEA} -scale-x-100`} /> {t('store.qrUseVeltrix')}</button>}
                     </div>
                   </>
                 );

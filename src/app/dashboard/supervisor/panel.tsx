@@ -25,6 +25,7 @@ import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox } from '../_nucleo/interfaz/aviso';
 import { useLoadOnOpen, useAlCambiar } from '../../../lib/hooks';
+import { IconStar } from '../../icons';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
@@ -107,7 +108,7 @@ function RateCollector({ route, collector }: { route: string; collector: string 
                 <span className="flex shrink-0">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <button key={n} type="button" onClick={() => setScores((x) => ({ ...x, [k]: n }))} aria-label={`${n}`}
-                      className={`text-2xl cursor-pointer ${n <= (scores[k] ?? 0) ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'}`}>★</button>
+                      className={`text-2xl cursor-pointer ${n <= (scores[k] ?? 0) ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'}`}><IconStar filled={n <= (scores[k] ?? 0)} className="h-7 w-7" /></button>
                   ))}
                 </span>
               </li>

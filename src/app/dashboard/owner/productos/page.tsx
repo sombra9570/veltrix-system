@@ -22,7 +22,7 @@ import { BUSINESS_CATEGORIES } from '../../../business-catalog';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
-import { IconClose } from '../../../icons';
+import { IconClose, IconChevronDown, EN_LINEA } from '../../../icons';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -365,7 +365,7 @@ export default function ProductsPage() {
             {/* Lo ocasional */}
             <details className="group rounded-xl border border-slate-200 dark:border-slate-800">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold">
-                {t('prod.more')}<span className={`text-xs transition group-open:rotate-180 ${ui.muted}`}>▾</span>
+                {t('prod.more')}<span className={`text-xs transition group-open:rotate-180 ${ui.muted}`}><IconChevronDown className={EN_LINEA} /></span>
               </summary>
               <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
                 <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder={t('prod.sku')} aria-label={t('prod.sku')} className={ui.input} />

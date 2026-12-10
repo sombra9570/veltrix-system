@@ -15,6 +15,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { parsePercent } from '../../_nucleo/datos/format';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { IconChevronDown, IconChevronUp, EN_LINEA } from '../../../icons';
 
 type Data = {
   keys: string[];
@@ -263,7 +264,7 @@ export default function PermissionsPage() {
                           <p className={`truncate text-xs ${ui.muted}`}>{k(`role.${u.role}`)}{u.branch ? ` · ${u.branch}` : ''}</p>
                         </div>
                         {overrides > 0 && <span className="shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{t('perm.customN', { n: overrides })}</span>}
-                        <span className={ui.muted}>{open === u.membership_id ? '▴' : '▾'}</span>
+                        <span className={ui.muted}>{open === u.membership_id ? <IconChevronUp className={EN_LINEA} /> : <IconChevronDown className={EN_LINEA} />}</span>
                       </button>
                       {open === u.membership_id && (
                         <ul className="space-y-3 px-4 pb-4">

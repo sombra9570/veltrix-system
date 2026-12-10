@@ -4,6 +4,7 @@ import { supabase, rpc } from '../../../lib/supabase';
 import { compressImage } from '../_nucleo/datos/image';
 import { grossUp } from '../../../lib/tax';
 import { useLoadOnOpen } from '../_nucleo/datos/sync';
+import { IconCheck, EN_LINEA } from '../../icons';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Other = { id: string; name: string; enabled: boolean; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -131,11 +132,11 @@ export function TransferAdmin() {
         <summary className="cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">💳 Métodos de pago que ven los clientes</summary>
         <div className="mt-3 space-y-2 text-sm">
           <label className="flex items-center justify-between gap-3">
-            <span>Tarjeta (Paddle) <span className="text-[11px] text-slate-500">· {cardOk === null ? '…' : cardOk ? 'configurado ✓' : 'sin configurar: faltan las claves de Paddle en Vercel'}</span></span>
+            <span>Tarjeta (Paddle) <span className="text-[11px] text-slate-500">· {cardOk === null ? '…' : cardOk ? <>configurado <IconCheck className={EN_LINEA} /></> : 'sin configurar: faltan las claves de Paddle en Vercel'}</span></span>
             <input type="checkbox" checked={methods.card} disabled={busy} onChange={(e) => saveMethods({ ...methods, card: e.target.checked })} />
           </label>
           <label className="flex items-center justify-between gap-3">
-            <span>Transferencia o QR <span className="text-[11px] text-slate-500">· {info.account || info.qr_path ? 'datos cargados ✓' : 'cargue los datos abajo'}</span></span>
+            <span>Transferencia o QR <span className="text-[11px] text-slate-500">· {info.account || info.qr_path ? <>datos cargados <IconCheck className={EN_LINEA} /></> : 'cargue los datos abajo'}</span></span>
             <input type="checkbox" checked={methods.transfer} disabled={busy} onChange={(e) => saveMethods({ ...methods, transfer: e.target.checked })} />
           </label>
           {methods.others.map((o) => (
@@ -152,7 +153,7 @@ export function TransferAdmin() {
                 <label className="block text-xs text-slate-400">QR (imagen)
                   <input type="file" accept="image/*" className={inp} onChange={(e) => { const q = e.target.files?.[0]; if (q) otherQr(o.id, q); }} />
                 </label>
-                <p className="self-end text-[11px] text-slate-500">{o.qr_path ? 'QR cargado ✓' : 'Sin QR'}</p>
+                <p className="self-end text-[11px] text-slate-500">{o.qr_path ? <>QR cargado <IconCheck className={EN_LINEA} /></> : 'Sin QR'}</p>
               </div>
               <button type="button" disabled={busy} onClick={() => saveMethods({ ...methods, others: methods.others.filter((x) => x.id !== o.id) }, 'Método quitado')} className={`${btn} bg-red-600/20 text-red-300 border border-red-500/30`}>Quitar</button>
             </div>
@@ -176,7 +177,7 @@ export function TransferAdmin() {
           <label className="block text-xs text-slate-400">QR de cobro (imagen)
             <input type="file" accept="image/*" className={inp} onChange={(e) => { const q = e.target.files?.[0]; if (q) saveInfo(q); }} />
           </label>
-          <p className="self-end text-[11px] text-slate-500">{info.qr_path ? 'QR cargado ✓' : 'Sin QR'}</p>
+          <p className="self-end text-[11px] text-slate-500">{info.qr_path ? <>QR cargado <IconCheck className={EN_LINEA} /></> : 'Sin QR'}</p>
         </div>
         <button type="button" disabled={busy} onClick={() => saveInfo()} className={`${btn} mt-3 bg-emerald-600 text-white`}>Guardar datos</button>
       </details>

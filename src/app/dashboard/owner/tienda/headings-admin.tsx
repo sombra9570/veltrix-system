@@ -138,7 +138,7 @@ export function HeadingPicker({ productId, data, onChanged, flash }: {
       }}
       aria-label={t('sh.under')} className={`${ui.input} mt-1 !py-1.5 text-xs`}>
       <option value="">{t('sh.noHeading')}</option>
-      {data.headings.map((h) => <option key={h.id} value={h.id}>{h.level === 0 ? '▸ ' : h.level === 2 ? '\u00a0\u00a0\u00a0· ' : '\u00a0\u00a0'}{h.text}</option>)}
+      {data.headings.map((h) => <option key={h.id} value={h.id}>{h.level === 0 ? '→ ' : h.level === 2 ? '\u00a0\u00a0\u00a0· ' : '\u00a0\u00a0'}{h.text}</option>)}
     </select>
   );
 }

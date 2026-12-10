@@ -9,7 +9,7 @@ import type { DictKey } from '../../i18n/es';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
-import { IconClose } from '../../icons';
+import { IconClose, IconCheck, IconChevronDown, IconChevronUp, EN_LINEA } from '../../icons';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
@@ -100,7 +100,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
           {perms.map(([k, on]) => (
             <li key={k} className="flex items-center justify-between gap-2 py-1.5">
               <span>{t(k)}</span>
-              <span className={`shrink-0 text-xs font-bold ${on ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>{on ? `✓ ${t('cx.set.on')}` : <><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('cx.set.off')}</>}</span>
+              <span className={`shrink-0 text-xs font-bold ${on ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>{on ? <><IconCheck className={EN_LINEA} /> {t('cx.set.on')}</> : <><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('cx.set.off')}</>}</span>
             </li>
           ))}
         </ul>
@@ -162,7 +162,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
               <li key={l.id} className="py-1.5">
                 {/* Al tocar una liquidación se abre su detalle */}
                 <button type="button" onClick={() => setOpenLiq((x) => (x === l.id ? null : l.id))} className="w-full cursor-pointer text-start">
-                  <div className="flex justify-between"><span className={ui.muted}>{new Date(l.created_at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}</span><b>{fmt(Number(l.closing))} {openLiq === l.id ? '▴' : '▾'}</b></div>
+                  <div className="flex justify-between"><span className={ui.muted}>{new Date(l.created_at).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' })}</span><b>{fmt(Number(l.closing))} {openLiq === l.id ? <IconChevronUp className={EN_LINEA} /> : <IconChevronDown className={EN_LINEA} />}</b></div>
                   <p className={`text-[11px] ${Number(l.difference) < 0 ? 'text-red-600 dark:text-red-400' : ui.muted}`}>
                     {t('liq.lineSummary', { expected: fmt(Number(l.expected)), counted: fmt(Number(l.counted)), diff: fmt(Number(l.difference)) })}
                   </p>

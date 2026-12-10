@@ -2350,7 +2350,7 @@ const es = {
   "ss.title": "Mis datos",
   "ss.name": "Nombre",
   "ss.phone": "Teléfono",
-  "ss.saved": "Guardado ✓",
+  "ss.saved": "Guardado ✔️",
   'ss.qr': 'QR para el pago de su sueldo',
   'ss.qrHint': 'Solo la empresa lo utiliza para pagar el sueldo.',
   "ss.qrRemove": "Quitar QR",

@@ -2340,7 +2340,7 @@ const ar: Record<DictKey, string> = {
   "ss.title": "بياناتي",
   "ss.name": "الاسم",
   "ss.phone": "الهاتف",
-  "ss.saved": "تم الحفظ ✓",
+  "ss.saved": "تم الحفظ ✔️",
   "ss.qr": "رمز QR لاستلام راتبك",
   "ss.qrHint": "تستخدمه الشركة فقط لدفع راتبك.",
   "ss.qrRemove": "إزالة QR",

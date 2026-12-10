@@ -2340,7 +2340,7 @@ const ja: Record<DictKey, string> = {
   "ss.title": "自分の情報",
   "ss.name": "名前",
   "ss.phone": "電話",
-  "ss.saved": "保存しました ✓",
+  "ss.saved": "保存しました ✔️",
   "ss.qr": "給与受取用QR",
   "ss.qrHint": "会社が給与支払いにのみ使用します。",
   "ss.qrRemove": "QRを削除",

@@ -12,7 +12,7 @@ import { useOwner } from '../owner-context';
 import { RATING_DOT } from '../../collector/loan-form';
 import { DaysTable, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
-import { IconClose } from '../../../icons';
+import { IconClose, IconCheck, EN_LINEA } from '../../../icons';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
@@ -163,7 +163,7 @@ export default function LoansPage() {
             {pending.map((l) => row(l, (
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, false)} className={`${ui.btnGhost} !py-2 text-sm`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('loan.reject')}</button>
-                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}>✓ {t('loan.approve')}</button>
+                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}><IconCheck className={EN_LINEA} /> {t('loan.approve')}</button>
               </div>
             )))}
           </ul>

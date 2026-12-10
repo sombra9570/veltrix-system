@@ -160,7 +160,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       )}
 
       <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500">▢ {t('card.legLate')}</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500"><span className="inline-block h-3 w-3 rounded-sm border-2 border-current align-[-1px]" /> {t('card.legLate')}</span>
       </div>
 
       {!readOnly && abono !== null && typeof document !== 'undefined' && createPortal(
