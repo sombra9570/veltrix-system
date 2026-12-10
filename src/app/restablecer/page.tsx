@@ -4,10 +4,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '../../lib/supabase';
 import { SiteHeader, SiteFooter, ui, PasswordInput } from '../site-header';
-import { useT } from '../i18n';
+import { useT, SoloEspanol } from '../i18n';
 
 // Aquí llega el enlace del correo "¿Olvidaste tu contraseña?"
-export default function RestablecerPage() {
+// La web pública va siempre en español
+export default function Page() {
+  return <SoloEspanol><RestablecerPage /></SoloEspanol>;
+}
+
+function RestablecerPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [pass1, setPass1] = useState('');

@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { supabase, rpc } from '../../lib/supabase';
 import { useLanguage, LangCode } from '../language-selector';
 import es, { DictKey } from './es';
@@ -35,8 +35,17 @@ export function translate(lang: LangCode, key: DictKey, vars?: Record<string, st
   return text;
 }
 
+// La web pública (portada, ingresar, registro, legales) va siempre en español; los paneles usan el idioma de cada persona.
+const IdiomaFijo = createContext<LangCode | null>(null);
+
+/** Muestra todo lo de adentro en español, sin cambiar el idioma que la persona eligió para su panel. */
+export function SoloEspanol({ children }: { children: ReactNode }) {
+  return <IdiomaFijo.Provider value="es">{children}</IdiomaFijo.Provider>;
+}
+
 export function useT() {
-  const { lang } = useLanguage();
+  const elegido = useLanguage().lang;
+  const lang = useContext(IdiomaFijo) ?? elegido;
   const [ver, rerender] = useState(0);
   useEffect(() => {
     if (DICTS[lang]) return;

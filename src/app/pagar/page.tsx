@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { SiteHeader, SiteFooter, ui } from '../site-header';
-import { useT } from '../i18n';
+import { useT, SoloEspanol } from '../i18n';
 import { recargarEn } from '../../lib/hooks';
 
 // Página de pago de Paddle ("default payment link"): Paddle.js abre el pago solo
@@ -12,7 +12,12 @@ type PaddleJs = {
   Initialize: (opts: { token: string; eventCallback?: (e: { name?: string }) => void }) => void;
 };
 
-export default function PayPage() {
+// La web pública va siempre en español
+export default function Page() {
+  return <SoloEspanol><PayPage /></SoloEspanol>;
+}
+
+function PayPage() {
   const { t } = useT();
   const token = process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN;
   const [state, setState] = useState<'loading' | 'open' | 'error'>(token ? 'loading' : 'error'); // sin clave de la pasarela no se puede pagar

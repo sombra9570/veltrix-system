@@ -5,11 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from '../auth-system';
 import { supabase } from '../../lib/supabase';
 import { SiteHeader, SiteFooter, ui, PasswordInput } from '../site-header';
-import { useT } from '../i18n';
+import { useT, SoloEspanol } from '../i18n';
 import { isInstalledApp } from '../../lib/standalone';
 import { useDelNavegador, leerAlmacen } from '../../lib/hooks';
 
-export default function IngresarPage() {
+// La web pública va siempre en español
+export default function Page() {
+  return <SoloEspanol><IngresarPage /></SoloEspanol>;
+}
+
+function IngresarPage() {
   const router = useRouter();
   const { loaded, session, login, logout } = useVeltrixAuth();
   const [email, setEmail] = useState('');

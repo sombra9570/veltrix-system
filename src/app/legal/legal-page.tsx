@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { SiteHeader, SiteFooter, ui } from '../site-header';
-import { useT } from '../i18n';
+import { useT, SoloEspanol } from '../i18n';
 import { LEGAL, type LegalKind } from './content';
 import { useDelNavegador } from '../../lib/hooks';
 
@@ -26,8 +26,12 @@ export function LegalDoc({ kind }: { kind: LegalKind }) {
   );
 }
 
-/** Página legal con botón para volver a donde estaba la persona */
+/** Página legal (siempre en español, como toda la web pública) con botón para volver a donde estaba la persona */
 export function LegalPage({ kind }: { kind: LegalKind }) {
+  return <SoloEspanol><LegalBody kind={kind} /></SoloEspanol>;
+}
+
+function LegalBody({ kind }: { kind: LegalKind }) {
   const { t } = useT();
   const router = useRouter();
   const canBack = useDelNavegador(() => window.history.length > 1, false); // vino desde otra página

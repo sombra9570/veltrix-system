@@ -1,190 +1,182 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from './auth-system';
 import { SiteHeader, SiteFooter, ui } from './site-header';
-import { useT } from './i18n';
-import type { DictKey } from './i18n/es';
-import { HomeShowcase } from './home-showcase';
-import { useRouter } from 'next/navigation';
+import { SoloEspanol } from './i18n';
 import { isInstalledApp } from '../lib/standalone';
+import { VistaPrevia } from './portada/vista-previa';
+import { IconoCaja } from './portada/iconos';
+import { ACCIONES, HERO, RUBROS, CONEXION, ROLES, SEGURIDAD, PASOS, PREGUNTAS, CIERRE } from './portada/textos';
 
-// Roles: cada persona trabaja en su propio panel
-const ROLES: [string, string][] = [
-  ['owner', '👔'], ['supervisor', '🧭'], ['cashier', '💵'], ['vendor', '🛒'], ['storekeeper', '📦'],
-  ['accountant', '📈'], ['collector', '🛵'], ['waiter', '🍽️'], ['kitchen', '🔥'], ['technician', '🔧'],
-];
+// La web pública va siempre en español
+export default function Page() {
+  return <SoloEspanol><Portada /></SoloEspanol>;
+}
 
-export default function HomePage() {
+const wrap = 'mx-auto w-full max-w-7xl 2xl:max-w-[1440px] px-4';
+const h2 = 'text-center text-2xl font-extrabold tracking-tight text-blue-900 sm:text-3xl dark:text-white';
+const sub = `mx-auto mt-3 max-w-2xl text-center ${ui.muted}`;
+const card = `rounded-2xl p-5 sm:p-6 ${ui.card}`;
+// Cada sección tiene su ancla para los enlaces de la cabecera (con margen para la cabecera fija)
+const seccion = `${wrap} scroll-mt-20 py-14`;
+
+function Portada() {
   const { loaded, session } = useVeltrixAuth();
-  const { t } = useT();
-  const k = (key: string) => t(key as DictKey);
-  const [faq, setFaq] = useState<number | null>(0);
-
   const router = useRouter();
+  const [abierta, setAbierta] = useState<number | null>(0);
+
   // En la app instalada (PWA / APK) se entra directo al panel o a ingresar, sin la portada comercial
   useEffect(() => {
     if (loaded && isInstalledApp()) router.replace(session ? homeForRole(session.role, session.userId) : '/ingresar');
   }, [loaded, session, router]);
 
-  const cta = loaded && session
-    ? <Link href={homeForRole(session.role, session.userId)} className={`${ui.btnPrimary} px-7 py-3`}>{t('home.ctaPanel')}</Link>
-    : <Link href="/registro" className={`${ui.btnPrimary} px-7 py-3`}>{t('home.ctaTrial')}</Link>;
-  const wrap = 'mx-auto w-full max-w-7xl 2xl:max-w-[1440px] px-4';
+  const conSesion = loaded && !!session;
+  const principal = conSesion
+    ? <Link href={homeForRole(session.role, session.userId)} className={`${ui.btnPrimary} px-7 py-3`}>{ACCIONES.irAlPanel}</Link>
+    : <Link href="/registro" className={`${ui.btnPrimary} px-7 py-3`}>{ACCIONES.probar}</Link>;
+  const secundario = !conSesion && <Link href="/ingresar" className={`${ui.btnGhost} px-7 py-3`}>{ACCIONES.iniciarSesion}</Link>;
 
   return (
     <main className="flex min-h-dvh flex-col">
-      <SiteHeader showAuthButtons={!(loaded && session)} />
+      <SiteHeader showAuthButtons={!conSesion} />
 
-      {/* PORTADA: resultado claro + prueba visual + confianza, todo en la primera pantalla */}
-      <section className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-12 pt-8 pb-10 sm:pt-12 desk:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] desk:pt-16`}>
+      {/* 1. PORTADA */}
+      <section className={`${wrap} grid grid-cols-[minmax(0,1fr)] items-center gap-10 pt-10 pb-12 sm:pt-14 desk:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] desk:pt-20`}>
         <div className="min-w-0 text-center desk:text-start">
-          <span className="rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
-            {t('home.badge')}
+          <span className="inline-block rounded-full border border-blue-300 bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+            {HERO.etiqueta}
           </span>
-          <h1 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl xl:text-5xl">
-            {t('home.h.title1')} <span className="text-blue-600 dark:text-blue-500">{t('home.h.title2')}</span>
+          <h1 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-blue-900 sm:text-4xl xl:text-5xl dark:text-white">
+            {HERO.titulo} <span className="text-blue-600 dark:text-blue-500">{HERO.tituloResaltado}</span>
           </h1>
-          <p className={`mx-auto mt-4 max-w-xl text-base sm:text-lg desk:mx-0 ${ui.muted}`}>{t('home.h.subtitle')}</p>
-          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row desk:justify-start">
-            {cta}
-            {!(loaded && session) && <Link href="/ingresar" className={`${ui.btnGhost} px-7 py-3`}>{t('home.ctaHaveAccount')}</Link>}
-          </div>
-          <ul className="mt-6 grid grid-cols-2 gap-2 text-xs font-semibold sm:flex sm:flex-wrap sm:justify-center desk:justify-start">
-            {[1, 2, 3, 4].map((i) => (
-              <li key={i} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 dark:border-slate-800 dark:bg-slate-900">✓ {k(`home.chip${i}`)}</li>
-            ))}
-          </ul>
+          <p className={`mx-auto mt-5 max-w-xl text-base sm:text-lg desk:mx-0 ${ui.muted}`}>{HERO.subtitulo}</p>
+          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row desk:justify-start">{principal}{secundario}</div>
+          <p className="mt-5 text-xs font-semibold text-slate-500 dark:text-slate-400">{HERO.confianza}</p>
         </div>
-        <div id="demo" className="scroll-mt-20"><HomeShowcase /></div>
+        <VistaPrevia />
       </section>
 
-      {/* OPERACIÓN CONECTADA: una acción alimenta a todo el sistema */}
-      <section className={`${wrap} py-12`}>
-        <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.flow.title')}</h2>
-        <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.flow.sub')}</p>
-        <ol className="mt-8 grid gap-4 sm:grid-cols-2 desk:grid-cols-4">
-          {(['🧾', '🍽️', '💵', '🏢'] as const).map((ic, i) => (
-            <li key={i} className={`rounded-2xl p-5 ${ui.card}`}>
-              <p className="text-2xl">{ic}</p>
-              <p className="mt-3 font-bold">{k(`home.flow${i + 1}.a`)}</p>
-              <p className={`mt-1 text-sm ${ui.muted}`}>→ {k(`home.flow${i + 1}.b`)}</p>
-            </li>
+      {/* 2. RUBROS CON SU PROPIA OPERACIÓN */}
+      <section id="rubros" className={seccion}>
+        <h2 className={h2}>{RUBROS.titulo}</h2>
+        <p className={sub}>{RUBROS.subtitulo}</p>
+        <div className="mt-10 grid gap-4 md:grid-cols-2 desk:grid-cols-3">
+          {RUBROS.tarjetas.map((r) => (
+            <article key={r.titulo} className={`${card} flex flex-col`}>
+              <div className="flex items-center gap-3">
+                <IconoCaja nombre={r.icono} />
+                <h3 className="text-lg font-extrabold text-blue-900 dark:text-white">{r.titulo}</h3>
+              </div>
+              <p className={`mt-3 text-sm ${ui.muted}`}>{r.texto}</p>
+              <p className="mt-4 text-xs font-bold uppercase tracking-wide text-blue-700 dark:text-blue-400">{RUBROS.incluye}</p>
+              <ul className="mt-2 grid gap-1.5 text-sm">
+                {r.incluye.map((x) => (
+                  <li key={x} className="flex items-start gap-2"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600 dark:bg-blue-400" />{x}</li>
+                ))}
+              </ul>
+            </article>
           ))}
-        </ol>
+        </div>
       </section>
 
-      {/* UNA PLATAFORMA, DISTINTOS EQUIPOS */}
-      <section className={`${wrap} py-12`}>
-        <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.roles.title')}</h2>
-        <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.roles.sub')}</p>
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 desk:grid-cols-5">
-          {ROLES.map(([r, ic]) => (
-            <li key={r} className={`rounded-2xl p-4 ${ui.card}`}>
-              <p className="font-bold">{ic} {k(`role.${r}`)}</p>
-              <p className={`mt-1 text-sm ${ui.muted}`}>{k(`home.rd.${r}`)}</p>
+      {/* 3. CÓMO SE CONECTA TODO */}
+      <section id="como-funciona" className={seccion}>
+        <h2 className={h2}>{CONEXION.titulo}</h2>
+        <p className={sub}>{CONEXION.subtitulo}</p>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {CONEXION.pilares.map((x) => (
+            <div key={x.titulo} className={card}>
+              <IconoCaja nombre={x.icono} />
+              <h3 className="mt-4 font-extrabold text-blue-900 dark:text-white">{x.titulo}</h3>
+              <p className={`mt-2 text-sm ${ui.muted}`}>{x.texto}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. ROLES Y PERMISOS */}
+      <section id="roles" className={seccion}>
+        <h2 className={h2}>{ROLES.titulo}</h2>
+        <p className={sub}>{ROLES.subtitulo}</p>
+        <ul className="mt-10 grid gap-3 sm:grid-cols-2 desk:grid-cols-3 xl:grid-cols-5">
+          {ROLES.lista.map((r) => (
+            <li key={r.titulo} className={`rounded-2xl p-4 ${ui.card}`}>
+              <div className="flex items-center gap-3">
+                <IconoCaja nombre={r.icono} size={20} />
+                <p className="font-bold leading-tight text-blue-900 dark:text-white">{r.titulo}</p>
+              </div>
+              <p className={`mt-3 text-sm ${ui.muted}`}>{r.texto}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      {/* SOLUCIONES POR FORMA DE OPERAR */}
-      <section className={`${wrap} py-12`}>
-        <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.v.title')}</h2>
-        <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.v.sub')}</p>
-        <div className="mt-8 grid gap-4 md:grid-cols-2 desk:grid-cols-4">
-          {(['🏪', '🛵', '🍽️', '🔧'] as const).map((ic, i) => (
-            <div key={i} className={`rounded-2xl p-6 ${ui.card}`}>
-              <p className="text-3xl">{ic}</p>
-              <h3 className="mt-3 text-lg font-extrabold">{k(`home.v${i + 1}.t`)}</h3>
-              <p className={`mt-2 text-sm ${ui.muted}`}>{k(`home.v${i + 1}.d`)}</p>
-            </div>
-          ))}
-        </div>
-        <p className={`mt-4 text-center text-xs ${ui.muted}`}>{t('home.mixedHint')}</p>
-      </section>
-
-      {/* POR QUÉ VELTRIX */}
-      <section className={`${wrap} py-12`}>
-        <h2 className="text-center text-2xl font-extrabold sm:text-3xl">{t('home.why.title')}</h2>
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className={`rounded-2xl p-6 ${ui.card}`}>
-              <h3 className="font-extrabold text-blue-700 dark:text-blue-400">{k(`home.why${i}.t`)}</h3>
-              <p className={`mt-2 text-sm ${ui.muted}`}>{k(`home.why${i}.d`)}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* SEGURIDAD: solo garantías que cumplimos */}
-      <section className={`${wrap} py-12`}>
+      {/* 5. SEGURIDAD Y CONTROL */}
+      <section id="seguridad" className={seccion}>
         <div className={`rounded-3xl p-6 sm:p-10 ${ui.card}`}>
-          <h2 className="text-center text-2xl font-extrabold sm:text-3xl">🔐 {t('home.sec.title')}</h2>
-          <p className={`mx-auto mt-2 max-w-2xl text-center ${ui.muted}`}>{t('home.sec.sub')}</p>
-          <ul className="mt-8 grid gap-5 sm:grid-cols-2 desk:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <li key={i}>
-                <p className="font-bold">✓ {k(`home.sec${i}.t`)}</p>
-                <p className={`mt-1 text-sm ${ui.muted}`}>{k(`home.sec${i}.d`)}</p>
+          <h2 className={h2}>{SEGURIDAD.titulo}</h2>
+          <ul className="mt-10 grid gap-6 sm:grid-cols-2">
+            {SEGURIDAD.garantias.map((g) => (
+              <li key={g.titulo} className="flex gap-4">
+                <IconoCaja nombre={g.icono} />
+                <div>
+                  <p className="font-extrabold text-blue-900 dark:text-white">{g.titulo}</p>
+                  <p className={`mt-1 text-sm ${ui.muted}`}>{g.texto}</p>
+                </div>
               </li>
             ))}
           </ul>
         </div>
       </section>
 
-      {/* CÓMO EMPIEZAS */}
-      <section className={`${wrap} py-10`}>
-        <h2 className="text-center text-xl font-extrabold sm:text-2xl">{t('home.how.title')}</h2>
-        <ol className="mt-6 grid gap-4 md:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <li key={i} className={`rounded-2xl p-5 ${ui.card}`}>
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-600 font-extrabold text-white">{i}</span>
-              <p className="mt-3 font-bold">{k(`home.how.s${i}.title`)}</p>
-              <p className={`mt-1 text-sm ${ui.muted}`}>{k(`home.how.s${i}.desc`)}</p>
+      {/* 6. CÓMO EMPEZAR */}
+      <section className={seccion}>
+        <h2 className={h2}>{PASOS.titulo}</h2>
+        <ol className="mt-10 grid gap-4 md:grid-cols-3">
+          {PASOS.lista.map((x, i) => (
+            <li key={x.titulo} className={card}>
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-blue-600 font-extrabold text-white">{i + 1}</span>
+              <p className="mt-4 font-extrabold text-blue-900 dark:text-white">{x.titulo}</p>
+              <p className={`mt-2 text-sm ${ui.muted}`}>{x.texto}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      {/* PRIMERO ENTENDEMOS EL NEGOCIO: no se muestran precios antes del diagnóstico */}
-      <section id="planes" className={`${wrap} py-10`}>
-        <div className={`mx-auto max-w-3xl rounded-3xl p-6 text-center sm:p-8 ${ui.card}`}>
-          <h2 className="text-xl font-extrabold sm:text-2xl">{t('home.needTitle')}</h2>
-          <p className={`mt-2 text-sm ${ui.muted}`}>{t('home.needSub')}</p>
-          <ul className={`mx-auto mt-4 grid max-w-xl gap-2 text-start text-sm sm:grid-cols-2 ${ui.muted}`}>
-            {[1, 2, 3, 4].map((i) => <li key={i}>✓ {k(`home.need.b${i}`)}</li>)}
-          </ul>
-          <div className="mt-6">{cta}</div>
-        </div>
-      </section>
-
-      {/* PREGUNTAS FRECUENTES */}
-      <section className="mx-auto w-full max-w-3xl px-4 py-10">
-        <h2 className="text-center text-xl font-extrabold sm:text-2xl">{t('home.faq.title')}</h2>
-        <ul className="mt-6 space-y-2">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <li key={i} className={`overflow-hidden rounded-2xl ${ui.card}`}>
-              <button type="button" onClick={() => setFaq(faq === i ? null : i)} aria-expanded={faq === i}
-                className="flex w-full items-center justify-between gap-3 p-4 text-start font-semibold cursor-pointer">
-                <span>{k(`home.faq.q${i}`)}</span><span className={ui.muted}>{faq === i ? '−' : '+'}</span>
+      {/* 7. PREGUNTAS FRECUENTES */}
+      <section id="preguntas" className="mx-auto w-full max-w-3xl scroll-mt-20 px-4 py-14">
+        <h2 className={h2}>{PREGUNTAS.titulo}</h2>
+        <ul className="mt-8 space-y-2">
+          {PREGUNTAS.lista.map((q, i) => (
+            <li key={q.p} className={`overflow-hidden rounded-2xl ${ui.card}`}>
+              <button type="button" onClick={() => setAbierta(abierta === i ? null : i)} aria-expanded={abierta === i}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 p-4 text-start font-semibold text-blue-900 dark:text-white">
+                <span>{q.p}</span><span className="text-lg text-blue-600 dark:text-blue-400" aria-hidden>{abierta === i ? '−' : '+'}</span>
               </button>
-              {faq === i && <p className={`px-4 pb-4 text-sm ${ui.muted}`}>{k(`home.faq.a${i}`)}</p>}
+              {abierta === i && <p className={`px-4 pb-4 text-sm ${ui.muted}`}>{q.r}</p>}
             </li>
           ))}
         </ul>
       </section>
 
-      {/* LLAMADO FINAL */}
-      <section className={`${wrap} pb-12`}>
-        <div className="rounded-3xl bg-blue-600 px-6 py-10 text-center text-white sm:py-12">
-          <h2 className="text-2xl font-extrabold sm:text-3xl">{t('home.final.title')}</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm opacity-90 sm:text-base">{t('home.final.sub')}</p>
-          <Link href={loaded && session ? homeForRole(session.role, session.userId) : '/registro'}
-            className="mt-6 inline-flex items-center justify-center rounded-xl bg-white px-7 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 transition">
-            {loaded && session ? t('home.ctaPanel') : t('home.ctaTrial')}
-          </Link>
-          <p className="mt-3 text-xs opacity-80">{t('home.noCard')}</p>
+      {/* 8. CIERRE */}
+      <section className={`${wrap} pb-14`}>
+        <div className="rounded-3xl bg-blue-600 px-6 py-12 text-center text-white">
+          <h2 className="text-2xl font-extrabold sm:text-3xl">{CIERRE.titulo}</h2>
+          <p className="mx-auto mt-3 max-w-xl text-sm opacity-90 sm:text-base">{CIERRE.subtitulo}</p>
+          <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
+            <Link href={conSesion ? homeForRole(session.role, session.userId) : '/registro'}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-white px-7 py-3 text-sm font-bold text-blue-700 transition hover:bg-blue-50">
+              {conSesion ? ACCIONES.irAlPanel : ACCIONES.crearCuenta}
+            </Link>
+            {!conSesion && (
+              <Link href="/ingresar" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/60 px-7 py-3 text-sm font-bold text-white transition hover:bg-white/10">
+                {ACCIONES.iniciarSesion}
+              </Link>
+            )}
+          </div>
         </div>
       </section>
 

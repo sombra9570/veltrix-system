@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from '../auth-system';
 import { useLanguage, COUNTRIES, CountryCode } from '../language-selector';
-import { useT, countryName } from '../i18n';
+import { useT, countryName, SoloEspanol } from '../i18n';
 import { usePlanMoney } from '../plan-money';
 import {
   TEAM_SIZES, BRANCH_SIZES, suggestedRoles, recommendPlan, type TeamRole, type PublicPlan, catKey, modKey,
@@ -115,15 +115,20 @@ function HelpForm({ auto, answers, onBack }: { auto: boolean; answers: Record<st
   );
 }
 
-export default function RegistroPage() {
+// La web pública va siempre en español
+export default function Page() {
+  return <SoloEspanol><RegistroPage /></SoloEspanol>;
+}
+
+function RegistroPage() {
   const router = useRouter();
   const { loaded, session, registerCompany } = useVeltrixAuth();
   const [accepted, setAccepted] = useState(false);
   // Términos y privacidad se leen encima del formulario: al volver, todo lo llenado sigue ahí
   const [legal, setLegal] = useState<'terms' | 'privacy' | null>(null);
-  const { country, lang } = useLanguage();
+  const { country } = useLanguage();
   const { fmt: planMoney, isBo, street: streetMoney } = usePlanMoney();
-  const { t } = useT();
+  const { t, lang } = useT();
   const qq = useQ();
   const changeCountry = useCountryChange();
 

@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useLanguage, COUNTRIES, LANGUAGES, CountryCode, LangCode } from './language-selector';
+import { NAV, ACCIONES, PIE } from './portada/textos';
 import { useT, countryName } from './i18n';
 import { ThemeToggle } from './theme';
 import { InstallAppButton } from './pwa';
@@ -106,36 +107,34 @@ export function BrandMark({ size = 28, className = '' }: { size?: number; classN
   );
 }
 
+/** Cabecera de la web pública: marca, secciones de la portada, tema, Iniciar sesión y Probar gratis (solo español). */
 export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boolean }) {
-  const { t } = useT();
   const [open, setOpen] = useState(false);
+  const link = 'rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400 transition';
   return (
     <header className="safe-top sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-slate-800/80 dark:bg-slate-950">
       <div className="mx-auto flex max-w-7xl 2xl:max-w-[1440px] items-center justify-between gap-3 px-4 py-3">
         <Logo />
 
-        {/* Computadora y tablet: todo a la vista */}
-        <div className="hidden min-w-0 items-center gap-2 desk:flex">
-          <RegionSelectors />
-          <InstallAppButton className={`${ui.btnGhost} !py-2`} />
+        {/* Secciones de la portada: a la vista en pantalla ancha; en las demás, dentro del menú */}
+        <nav aria-label="Secciones" className="hidden items-center gap-1 xl:flex">
+          {NAV.map((n) => <Link key={n.id} href={`/#${n.id}`} className={link}>{n.label}</Link>)}
+        </nav>
+
+        <div className="flex items-center gap-2">
           <ThemeToggle />
           {showAuthButtons && (
-            <>
-              <Link href="/ingresar" className={`${ui.btnGhost} !py-2`}>{t('common.login')}</Link>
-              <Link href="/registro" className={`${ui.btnPrimary} !py-2`}>{t('common.freeTrial')}</Link>
-            </>
+            <div className="hidden items-center gap-2 desk:flex">
+              <Link href="/ingresar" className={`${ui.btnGhost} !py-2`}>{ACCIONES.iniciarSesion}</Link>
+              <Link href="/registro" className={`${ui.btnPrimary} !py-2`}>{ACCIONES.probar}</Link>
+            </div>
           )}
-        </div>
-
-        {/* Celular: solo lo esencial + menú */}
-        <div className="flex items-center gap-2 desk:hidden">
-          <ThemeToggle />
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            aria-label={t('shell.menu')}
+            aria-label={ACCIONES.menu}
             aria-expanded={open}
-            className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg border border-slate-300 text-lg dark:border-slate-700"
+            className="grid h-10 w-10 cursor-pointer place-items-center rounded-lg border border-slate-300 text-lg xl:hidden dark:border-slate-700"
           >
             {open ? <IconClose /> : <IconMenu />}
           </button>
@@ -143,14 +142,13 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
       </div>
 
       {open && (
-        <div className="border-t border-slate-200 px-4 pb-4 pt-3 desk:hidden dark:border-slate-800">
-          <div className="mx-auto flex max-w-md flex-col gap-3">
-            <RegionSelectors stacked />
-            <InstallAppButton className={`${ui.btnGhost} w-full`} />
+        <div className="border-t border-slate-200 px-4 pb-4 pt-2 xl:hidden dark:border-slate-800">
+          <div className="mx-auto flex max-w-md flex-col gap-1">
+            {NAV.map((n) => <Link key={n.id} href={`/#${n.id}`} onClick={() => setOpen(false)} className={`${link} py-2.5`}>{n.label}</Link>)}
             {showAuthButtons && (
-              <div className="grid grid-cols-2 gap-2">
-                <Link href="/ingresar" onClick={() => setOpen(false)} className={ui.btnGhost}>{t('common.login')}</Link>
-                <Link href="/registro" onClick={() => setOpen(false)} className={ui.btnPrimary}>{t('common.freeTrial')}</Link>
+              <div className="mt-2 grid grid-cols-2 gap-2 desk:hidden">
+                <Link href="/ingresar" onClick={() => setOpen(false)} className={ui.btnGhost}>{ACCIONES.iniciarSesion}</Link>
+                <Link href="/registro" onClick={() => setOpen(false)} className={ui.btnPrimary}>{ACCIONES.probar}</Link>
               </div>
             )}
           </div>
@@ -160,19 +158,19 @@ export function SiteHeader({ showAuthButtons = true }: { showAuthButtons?: boole
   );
 }
 
+/** Pie de la web pública: marca, legales, contacto e instalar la app (solo aparece si el navegador lo permite). */
 export function SiteFooter() {
   // El año se calcula en el navegador: con cacheComponents no se puede leer la fecha al prerenderizar
   const year = useDelNavegador(() => new Date().getFullYear(), 2026);
-  const { t } = useT();
   return (
-    <footer className="mt-auto border-t border-slate-200 px-4 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-500">
-      <nav className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 font-semibold">
-        <Link href="/terminos" className="hover:underline">{t('legal.terms')}</Link>
-        <Link href="/privacidad" className="hover:underline">{t('legal.privacy')}</Link>
-        <Link href="/reembolsos" className="hover:underline">{t('legal.refunds')}</Link>
-        <a href="mailto:hola@veltrixsystem.app" className="hover:underline">hola@veltrixsystem.app</a>
+    <footer className="mt-auto border-t border-slate-200 px-4 pt-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <p className="font-bold text-blue-900 dark:text-white">Veltrix System <span className="font-normal text-slate-500 dark:text-slate-400">— {PIE.marca}</span></p>
+      <nav aria-label="Legales" className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 font-semibold">
+        {PIE.legales.map((l) => <Link key={l.href} href={l.href} className="hover:underline">{l.label}</Link>)}
+        <a href={`mailto:${PIE.contacto}`} className="hover:underline">{PIE.contacto}</a>
       </nav>
-      {t('footer.text', { year })}
+      <div className="mt-3 flex justify-center"><InstallAppButton className={`${ui.btnGhost} !min-h-9 !py-1.5 !text-xs`} /></div>
+      <p className="mt-3">{PIE.derechos(year)}</p>
     </footer>
   );
 }
