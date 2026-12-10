@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { useT } from './i18n';
 import { useDelNavegador } from '../lib/hooks';
 
@@ -26,7 +27,8 @@ export function PwaRegister() {
 }
 
 const MI_VERSION = process.env.NEXT_PUBLIC_VERSION ?? 'dev';
-const MIN_FUERA = 5 * 60 * 1000; // al volver a la app después de 5 minutos fuera, se revisa de nuevo
+const CADA = 10 * 60 * 1000; // con la app abierta, se revisa si hay versión nueva cada 10 minutos
+const FUERA_SEGURO = 2 * 60 * 1000; // al volver a la app después de 2 minutos fuera, se puede recargar sin perder nada
 
 /** Borra las páginas guardadas por el service worker (no los archivos con versión en el nombre ni la página sin conexión). */
 async function borrarPaginasGuardadas() {
@@ -39,34 +41,63 @@ async function borrarPaginasGuardadas() {
   }
 }
 
+/** ¿Hay una versión publicada distinta de la que corre? Sin internet: no. */
+async function hayVersionNueva(): Promise<string | null> {
+  try {
+    const r = await fetch('/api/version', { cache: 'no-store' });
+    const { v } = (await r.json()) as { v?: string };
+    return v && v !== 'dev' && v !== MI_VERSION ? v : null;
+  } catch { return null; }
+}
+
 /**
- * La app se abre al instante con la última copia guardada (sw.js). Al abrirse revisa si se publicó una versión
- * nueva: si la hay, borra las páginas guardadas y se recarga con la nueva. Sin internet no hace nada.
+ * La app se actualiza sola, sin que nadie la cierre:
+ * - Al abrirla: si hay versión nueva, se recarga en el momento (aún no hay nada a medio llenar).
+ * - Abierta: revisa cada 10 minutos. Si hay versión nueva, la aplica en un momento seguro: al cambiar de
+ *   pantalla o al volver a la app después de 2 minutos fuera. Nunca recarga a mitad de un formulario.
+ * - El service worker (sw.js) además recarga cualquier pantalla abierta desde una copia de otra versión.
  */
 export function VersionWatch() {
+  const pathname = usePathname();
+  const pendiente = useRef<string | null>(null);
+  const primeraRuta = useRef(pathname);
+
+  const aplicar = useCallback(async (v: string) => {
+    // Una sola recarga por versión (si la nueva aún no llegó a todos los servidores, no se repite en bucle)
+    if (sessionStorage.getItem('vx_version_recarga') === v) return;
+    sessionStorage.setItem('vx_version_recarga', v);
+    try { await borrarPaginasGuardadas(); } catch { /* sin almacenamiento: igual se recarga */ }
+    window.location.reload();
+  }, []);
+
+  const revisar = useCallback(async (ahora: boolean) => {
+    navigator.serviceWorker?.getRegistration().then((r) => r?.update()).catch(() => {});
+    const v = await hayVersionNueva();
+    if (!v) return;
+    if (ahora) await aplicar(v); else pendiente.current = v;
+  }, [aplicar]);
+
+  // Al abrir, cada 10 minutos y al volver a la app
   useEffect(() => {
     if (MI_VERSION === 'dev' || !('caches' in window)) return;
-    const revisar = async () => {
-      try {
-        const r = await fetch('/api/version', { cache: 'no-store' });
-        const { v } = (await r.json()) as { v?: string };
-        if (!v || v === 'dev' || v === MI_VERSION) return;
-        // Una sola recarga por versión (si la nueva aún no llegó a todos los servidores, no se repite en bucle)
-        if (sessionStorage.getItem('vx_version_recarga') === v) return;
-        sessionStorage.setItem('vx_version_recarga', v);
-        await borrarPaginasGuardadas();
-        window.location.reload();
-      } catch { /* sin internet o sin almacenamiento: sigue con la versión que tiene */ }
-    };
-    revisar();
+    revisar(true);
+    const id = setInterval(() => { if (document.visibilityState === 'visible') revisar(false); }, CADA);
     let salio = 0;
     const alVolver = () => {
       if (document.visibilityState === 'hidden') { salio = Date.now(); return; }
-      if (salio && Date.now() - salio >= MIN_FUERA) revisar();
+      if (salio) revisar(Date.now() - salio >= FUERA_SEGURO);
     };
     document.addEventListener('visibilitychange', alVolver);
-    return () => document.removeEventListener('visibilitychange', alVolver);
-  }, []);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', alVolver); };
+  }, [revisar]);
+
+  // Al cambiar de pantalla con una versión nueva pendiente: la pantalla nueva ya se abre con la versión nueva
+  useEffect(() => {
+    if (pathname === primeraRuta.current) return;
+    primeraRuta.current = pathname;
+    if (pendiente.current) aplicar(pendiente.current);
+  }, [pathname, aplicar]);
+
   return null;
 }
 

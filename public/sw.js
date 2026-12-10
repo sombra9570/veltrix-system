@@ -1,6 +1,6 @@
 // Service worker de Veltrix: permite instalar la app, abrirla al instante y usarla sin internet.
 // Nunca guarda datos del negocio (Supabase, /api): solo la "cáscara" de la app (páginas y archivos).
-const VERSION = 'veltrix-v6';
+const VERSION = 'veltrix-v7';
 const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png', '/app', '/ingresar'];
 
 self.addEventListener('install', (event) => {
@@ -34,16 +34,21 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Páginas: se muestra al instante la última copia guardada y se actualiza en segundo plano.
-  // Las páginas son la cáscara de la app (los datos llegan aparte), así que una copia anterior es segura;
-  // si se publicó una versión nueva, la app lo detecta (/api/version) y se recarga sola.
+  // Las páginas son la cáscara de la app (los datos llegan aparte), así que una copia anterior es segura.
+  // Si la copia que se mostró es de una versión anterior a la publicada, se recarga esa pantalla con la nueva
+  // (funciona aunque la copia vieja no traiga la actualización automática de pwa.tsx).
   // Sin copia guardada: la red; sin internet, la página "sin conexión".
   if (req.mode === 'navigate') {
     event.respondWith((async () => {
       const cache = await caches.open(VERSION);
       const hit = await cache.match(req);
-      const red = fetch(req).then((res) => {
+      const vieja = hit ? hit.clone() : null;
+      const red = fetch(req).then(async (res) => {
         // Las redirecciones no se guardan: Safari no acepta abrir una página redirigida desde el service worker
-        if (res.ok && !res.redirected) cache.put(req, res.clone());
+        if (res.ok && !res.redirected) {
+          await cache.put(req, res.clone());
+          if (vieja) await recargarSiCambio(event, req.url, vieja, res.clone());
+        }
         return res;
       });
       if (hit) { event.waitUntil(red.catch(() => {})); return hit; }
@@ -51,6 +56,30 @@ self.addEventListener('fetch', (event) => {
     })());
   }
 });
+
+// Versión de la página (Next la escribe en el HTML como "b":"…")
+function versionDe(html) {
+  const m = html.match(/\\?"b\\?":\\?"([\w-]{8,})\\?"/);
+  return m ? m[1] : null;
+}
+
+// Una sola recarga por pantalla y versión (si la red alterna entre publicaciones, no entra en bucle)
+const recargadas = new Map();
+
+async function recargarSiCambio(event, url, vieja, nueva) {
+  const [a, b] = await Promise.all([vieja.text(), nueva.text()]);
+  const va = versionDe(a);
+  const vb = versionDe(b);
+  if (!va || !vb || va === vb || recargadas.get(url) === vb) return;
+  recargadas.set(url, vb);
+  // La pantalla recién abierta puede tardar un momento en existir como ventana
+  const id = event.resultingClientId || event.clientId;
+  for (let i = 0; i < 20; i++) {
+    const c = id ? await self.clients.get(id) : null;
+    if (c && 'navigate' in c) { await c.navigate(c.url).catch(() => {}); return; }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
 
 // Avisos push de pedidos de la tienda (llegan aunque la app esté cerrada)
 self.addEventListener('push', (event) => {
