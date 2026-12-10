@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -37,10 +37,36 @@ const PAID_TONES = [
   'border-teal-400 bg-teal-300 text-teal-950 dark:border-teal-300 dark:bg-teal-500 dark:text-white',
 ];
 const PAID_DOTS = ['bg-emerald-400', 'bg-sky-400', 'bg-[#d4ba86]', 'bg-teal-400'];
-/** Columnas según la cantidad de cuotas: usa casi todo el ancho */
-/** Columnas en tablet y escritorio (más anchas que el celular) */
-const colsMd = (n: number) => (n <= 6 ? 6 : n <= 12 ? 6 : n <= 30 ? 8 : n <= 60 ? 10 : 12);
-const colsFor = (n: number) => (n <= 6 ? 3 : n <= 24 ? 4 : n <= 30 ? 5 : n <= 60 ? 8 : 10);
+/** Ancho máximo de una casilla: con pocas cuotas no se estiran hasta quedar enormes */
+const CASILLA_MAX = 96;
+const HUECO = 8;
+
+/** Reparte las casillas en el espacio disponible: elige las columnas que dan casillas más grandes
+ *  y las agranda o achica para que entren todas, sean 6 cuotas o 120, sin desplazar la pantalla. */
+function useCuadricula(n: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [dim, setDim] = useState<{ cols: number; size: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const calc = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h || n < 1) return;
+      let best = { cols: 1, size: 0 };
+      for (let c = 1; c <= n; c++) {
+        const rows = Math.ceil(n / c);
+        const s = Math.min((w - (c - 1) * HUECO) / c, (h - (rows - 1) * HUECO) / rows, CASILLA_MAX);
+        if (s >= best.size - 0.01) best = { cols: c, size: s }; // a igual tamaño, más columnas (más cuadrado)
+      }
+      setDim({ cols: best.cols, size: Math.max(14, Math.floor(best.size)) });
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [n]);
+  return { ref, dim };
+}
 
 /** Periodo de una cuota cobrada: cuántas liquidaciones ocurrieron antes de su cobro */
 const periodOf = (at: string, liqs: string[]) => { const t = new Date(at.length === 10 ? at + 'T12:00:00' : at).getTime(); return liqs.filter((l) => new Date(l).getTime() < t).length; };
@@ -92,6 +118,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   const abonoN = abono === null ? NaN : parseAmount(abono);
   const amount = abono !== null ? (Number.isNaN(abonoN) ? 0 : r2(abonoN)) : selAmount;
   const invalid = amount <= 0 || amount > r2(open);
+  const { ref: gridRef, dim } = useCuadricula(list.length);
   const preview = useMemo(() => (abono !== null && !invalid ? applyPayment(credit, amount, '') : null), [abono, invalid, credit, amount]);
 
   const tap = (idx: number) => {
@@ -103,14 +130,16 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   const short = (s: string) => new Date(s.length === 10 ? s + 'T12:00:00' : s).toLocaleDateString(lang, { day: '2-digit', month: '2-digit' });
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
         <span className="rounded-full bg-blue-100 px-2 py-0.5 font-bold text-blue-700 dark:text-blue-300 dark:bg-blue-500/15">{t(`card.f.${freqOf(credit)}` as DictKey)}</span>
         <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
       </div>
 
-      <div className="rounded-2xl border-2 border-blue-400 bg-blue-50/70 p-2 dark:border-blue-500 dark:bg-slate-950/70">
-      <div className="mx-auto grid max-w-3xl grid-cols-[repeat(var(--c),minmax(0,1fr))] gap-2 desk:grid-cols-[repeat(var(--cm),minmax(0,1fr))]" style={{ '--c': colsFor(list.length), '--cm': colsMd(list.length) } as CSSProperties}>
+      {/* Todas las casillas caben en el espacio que queda: el tamaño se calcula según el alto y el ancho disponibles */}
+      <div className="min-h-0 flex-1 rounded-2xl border-2 border-blue-400 bg-blue-50/70 p-2 dark:border-blue-500 dark:bg-slate-950/70">
+      <div ref={gridRef} className="flex h-full w-full items-center justify-center">
+      {dim && <div className="grid" style={{ gridTemplateColumns: `repeat(${dim.cols}, ${dim.size}px)`, gap: HUECO }}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
@@ -133,17 +162,19 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={(was && !onReverse) || (!was && !canInst)}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              className={`relative flex aspect-square flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-tight shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
+              style={{ width: dim.size, height: dim.size }}
+              className={`relative flex flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-none shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
-              <span className={`relative font-extrabold ${list.length <= 30 ? 'text-2xl' : 'text-sm'}`}>{i.n}</span>
-              <span className={`relative font-semibold opacity-90 ${list.length <= 30 ? 'text-xs' : 'text-[9px]'}`}>
+              <span className="relative font-extrabold" style={{ fontSize: Math.max(9, dim.size * 0.4) }}>{i.n}</span>
+              {dim.size >= 26 && <span className="relative mt-0.5 font-semibold opacity-90" style={{ fontSize: Math.max(8, dim.size * 0.2) }}>
                 {was && i.last_at ? short(i.last_at) : partial && !willFill ? t('card.abono') : short(i.due)}
-              </span>
+              </span>}
             </button>
           );
         })}
+      </div>}
       </div>
       </div>
 

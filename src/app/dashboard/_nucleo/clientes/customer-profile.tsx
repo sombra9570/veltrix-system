@@ -4,6 +4,7 @@ import { supabase } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { ui } from '../../../site-header';
+import { IconBack } from '../../../icons';
 import { whatsappLink } from '../datos/format';
 import { freqOf, type Credit } from '../../collector/credit-card';
 import { RATING_DOT } from '../../collector/loan-form';
@@ -145,7 +146,18 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
     );
   }
   if (tab === 'acc') {
-    if (acct) return <div className="space-y-4">{renderCards(acct)}</div>;
+    // La tarjeta ocupa la pantalla entre la barra de arriba y las pestañas de abajo: no se desplaza y se ve completa
+    if (acct) return (
+      <div className="fixed inset-0 z-[45] flex flex-col overflow-hidden overscroll-none bg-slate-50 pb-[calc(5.25rem+env(safe-area-inset-bottom))] dark:bg-slate-950">
+        <div className="shrink-0 border-b border-slate-200 bg-white px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto flex max-w-xl items-center gap-2 desk:max-w-3xl">
+            <button type="button" onClick={() => onAcct(null)} aria-label={t('cx.back')} className="grid h-10 w-10 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconBack /></button>
+            <span className="min-w-0 flex-1 truncate text-sm font-bold">{c.name}</span>
+          </div>
+        </div>
+        <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col px-3 py-2 desk:max-w-3xl">{renderCards(acct)}</div>
+      </div>
+    );
     return (
       <div className="space-y-3">
         {credits.length === 0 && <p className={`text-sm ${ui.muted}`}>{t('card.noCards')}</p>}
