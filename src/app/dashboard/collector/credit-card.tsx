@@ -178,8 +178,14 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
       </div>
       </div>
 
+      <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
+        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500"><span className="inline-block h-3 w-3 rounded-sm border-2 border-current align-[-1px]" /> {t('card.legLate')}</span>
+      </div>
+
+      {/* Franja fija: el alto no cambia al tocar casillas, así la tarjeta no se mueve. El aviso de borrar cuotas flota encima de ella. */}
+      <div className="relative shrink-0">
       {onReverse && revSel.length > 0 && (
-        <div className="space-y-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm dark:border-red-500/30 dark:bg-red-500/10">
+        <div className="absolute inset-x-0 bottom-full z-10 mb-2 space-y-2 rounded-xl border border-red-300 bg-red-50 p-3 text-sm shadow-lg dark:border-red-500/30 dark:bg-slate-900">
           <p className="font-semibold text-red-700 dark:text-red-300">{t('card.delInstHint', { n: [...revSel].sort((a, b) => a - b).join(', ') })}</p>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" disabled={revBusy} onClick={() => setRevSel([])} className={`${ui.btnGhost} !py-2 text-xs`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('card.cancel')}</button>
@@ -189,9 +195,16 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           </div>
         </div>
       )}
-
-      <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500"><span className="inline-block h-3 w-3 rounded-sm border-2 border-current align-[-1px]" /> {t('card.legLate')}</span>
+      {!readOnly && (
+        <div className={`grid grid-cols-2 gap-2 ${abono === null && amount > 0 ? '' : 'invisible'}`}>
+          {(['cash', 'qr_transfer'] as Method[]).map((m) => (
+            <button key={m} type="button" onClick={() => setMethod(m)}
+              className={`rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+              {t(`cash.m.${m}` as DictKey)}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
 
       {!readOnly && abono !== null && typeof document !== 'undefined' && createPortal(
@@ -230,17 +243,6 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           </div>
         </div>,
         document.body,
-      )}
-
-      {!readOnly && abono === null && amount > 0 && (
-        <div className="grid grid-cols-2 gap-2">
-          {(['cash', 'qr_transfer'] as Method[]).map((m) => (
-            <button key={m} type="button" onClick={() => setMethod(m)}
-              className={`rounded-xl px-2 py-2 text-xs font-bold transition cursor-pointer ${method === m ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-              {t(`cash.m.${m}` as DictKey)}
-            </button>
-          ))}
-        </div>
       )}
 
       {!readOnly && <div className={`grid gap-2 ${canInst && canPart ? 'grid-cols-2' : 'grid-cols-1'}`}>
