@@ -49,8 +49,8 @@ export function MenuTile({ icon, label, tone, onClick, disabled }: {
   );
 }
 
-/** Alto que ocupan, fuera del menú, la barra de arriba, los márgenes y el espacio de la burbuja de IA (en rem) */
-const ALTO_FIJO_REM = 16;
+/** Alto que ocupan, fuera del menú, la barra de arriba y los márgenes de la pantalla (en rem) */
+const ALTO_FIJO_REM = 7;
 /** Alto mínimo de un mosaico en el celular: por debajo se deja de achicar y la pantalla se desplaza */
 const MOSAICO_MIN_PX = 104;
 const HUECO_PX = 12;
@@ -58,27 +58,29 @@ const HUECO_PX = 12;
 /**
  * Menú principal de mosaicos. Todo el tamaño sale del CSS y de la cantidad de mosaicos, nunca de medidas
  * tomadas después de cargar: lo que se ve en el primer dibujo es lo definitivo, sin saltos ni mosaicos que se encojen.
- * - Celular: el menú cabe en la pantalla (2 columnas; con más de 8 mosaicos, 3 compactas). Los mosaicos tienen su forma
- *   normal y solo se achican, parejos, si la pantalla es baja; si ni así llegan al mínimo, se puede bajar.
+ * - Celular: mosaicos de su tamaño normal (forma 5:4) en 2 columnas; con más de 8, 3 columnas compactas.
+ *   Solo si la pantalla es baja se achican, parejos, para que el menú quepa sin bajar; si ni así llegan al mínimo, se puede bajar.
  *   `cols={3}`: siempre 3 columnas compactas (por ejemplo, 3 accesos en una fila).
  * - Computador: `deskCols` columnas de tamaño normal.
  * `debajoRem`: alto de lo que va debajo del menú y también debe verse sin bajar (por ejemplo, el botón del informe).
+ * La burbuja de IA flota encima: no se le reserva espacio.
  */
 export function TileGrid({ children, deskCols = 2, cols: fixedCols, debajoRem = 0 }: { children: ReactNode; deskCols?: 2 | 4; cols?: 3; debajoRem?: number }) {
   const n = Children.toArray(children).length;
   const cols = fixedCols ?? (n > 8 ? 3 : 2);
   const rows = Math.max(1, Math.ceil(n / cols));
   const colCls = `${cols === 3 ? 'grid-cols-3' : 'grid-cols-2'} ${deskCols === 4 ? 'desk:grid-cols-4' : 'desk:grid-cols-2'}`;
-  const vars = {
-    '--ar': cols === 3 ? `${cols} / ${rows}` : `${cols * 5} / ${rows * 4}`,
-    '--filas': rows,
-    '--tope': `max(calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - ${ALTO_FIJO_REM + debajoRem}rem), ${rows * MOSAICO_MIN_PX + (rows - 1) * HUECO_PX}px)`,
-  } as CSSProperties;
+  // Alto normal: filas de mosaicos 5:4 (2 columnas) o cuadrados (3 columnas) más los huecos; el ancho sale del contenedor
+  const ancho = cols === 3 ? `(100cqw - ${2 * HUECO_PX}px) / 3` : `0.4 * (100cqw - ${HUECO_PX}px)`;
+  const normal = `calc(${rows} * ${ancho} + ${(rows - 1) * HUECO_PX}px)`;
+  const tope = `max(calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - ${ALTO_FIJO_REM + debajoRem}rem), ${rows * MOSAICO_MIN_PX + (rows - 1) * HUECO_PX}px)`;
+  const vars = { '--filas': rows, '--alto': `min(${normal}, ${tope})` } as CSSProperties;
   return (
     <TileCtx.Provider value={{ compact: cols === 3 }}>
-      <div className={`grid w-full gap-3 ${colCls} grid-rows-[repeat(var(--filas),minmax(0,1fr))] [aspect-ratio:var(--ar)] max-h-[var(--tope)] desk:aspect-auto desk:max-h-none desk:grid-rows-none ${deskCols === 4 ? 'mx-auto max-w-xl desk:max-w-4xl' : 'max-w-xl'}`}
-        style={vars}>
-        {children}
+      <div className={`w-full ${deskCols === 4 ? 'mx-auto max-w-xl desk:max-w-4xl' : 'max-w-xl'}`} style={{ containerType: 'inline-size' }}>
+        <div className={`grid w-full gap-3 ${colCls} h-[var(--alto)] grid-rows-[repeat(var(--filas),minmax(0,1fr))] desk:h-auto desk:grid-rows-none`} style={vars}>
+          {children}
+        </div>
       </div>
     </TileCtx.Provider>
   );

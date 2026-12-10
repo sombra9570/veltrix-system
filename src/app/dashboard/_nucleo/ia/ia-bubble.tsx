@@ -39,13 +39,6 @@ export function AiBubble() {
       .then((r) => setShow(!!r?.allowed || r?.reason === 'AI_ADDON_REQUIRED')).catch(() => setShow(false));
   }, []);
 
-  // Mientras el círculo está en pantalla, el contenido deja espacio abajo para que ningún botón quede tapado
-  useEffect(() => {
-    if (!show) return;
-    document.documentElement.style.setProperty('--vx-bubble-pad', `${SIZE + BOTTOM}px`);
-    return () => { document.documentElement.style.removeProperty('--vx-bubble-pad'); };
-  }, [show]);
-
   // Al girar o achicar la pantalla, el círculo no queda afuera
   useEffect(() => {
     const onResize = () => setPos((p) => (p ? clampPos(p) : p));
