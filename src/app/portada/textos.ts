@@ -1,5 +1,7 @@
 // Textos de la web pública (portada, cabecera y pie). La web pública va solo en español,
 // por eso estos textos viven aquí y no en los diccionarios de idiomas de los paneles.
+// Las palabras con guion (check‑in, pre‑cuentas) usan el guion que no se corta (U+2011),
+// para que no se partan entre dos líneas en celulares angostos.
 
 export type IconoPortada =
   | 'restaurante' | 'hotel' | 'comercio' | 'cobranza' | 'taller' | 'mixto'
@@ -59,7 +61,7 @@ export const VISTA_PREVIA: { titulo: string; desglose: string; pestanas: Pestana
       id: 'hotel', nombre: 'Hotel', icono: 'hotel',
       indicadores: [
         { label: 'Ocupación', valor: '78% (28 / 36 hab.)' },
-        { label: 'Check-ins hoy', valor: '5' },
+        { label: 'Check‑ins hoy', valor: '5' },
         { label: 'Por cobrar en recepción', valor: '$890' },
       ],
       desglose: [
@@ -110,8 +112,8 @@ export const RUBROS = {
     },
     {
       icono: 'hotel', titulo: 'Hoteles y Alojamiento',
-      texto: 'Administra reservas, habitaciones y consumos internos desde recepción hasta el check-out, con visibilidad clara de disponibilidad y saldos.',
-      incluye: ['Calendario de reservas', 'Check-in y check-out', 'Estado de limpieza por habitación', 'Cargos a habitación'],
+      texto: 'Administra reservas, habitaciones y consumos internos desde recepción hasta el check‑out, con visibilidad clara de disponibilidad y saldos.',
+      incluye: ['Calendario de reservas', 'Check‑in y check‑out', 'Estado de limpieza por habitación', 'Cargos a habitación'],
     },
     {
       icono: 'comercio', titulo: 'Comercio y Distribución',
@@ -129,7 +131,7 @@ export const RUBROS = {
       incluye: ['Órdenes de servicio', 'Historial por cliente o equipo', 'Consumo de repuestos', 'Estados y cobros'],
     },
     {
-      icono: 'mixto', titulo: 'Operación Mixta (Multi-rubro)',
+      icono: 'mixto', titulo: 'Operación Mixta (Multi‑rubro)',
       texto: 'Ideal para negocios que combinan áreas —como hotel con restaurante o tienda con taller— dentro de una misma plataforma y contabilidad operativa.',
       incluye: ['Módulos combinables', 'Caja unificada o por área', 'Reportes consolidados', 'Permisos por unidad'],
     },
@@ -154,9 +156,9 @@ export const ROLES = {
     { icono: 'admin', titulo: 'Dueño / Administrador', texto: 'Visión global, reportes consolidados, configuración y auditoría completa.' },
     { icono: 'gerente', titulo: 'Gerente de sucursal', texto: 'Supervisión operativa, cierres, inventario y control del equipo local.' },
     { icono: 'cajero', titulo: 'Cajero', texto: 'Cobros, apertura y cierre de turno, emisión de comprobantes.' },
-    { icono: 'mesero', titulo: 'Mesero / Salón', texto: 'Toma de pedidos por mesa, seguimiento de comandas y pre-cuentas.' },
+    { icono: 'mesero', titulo: 'Mesero / Salón', texto: 'Toma de pedidos por mesa, seguimiento de comandas y pre‑cuentas.' },
     { icono: 'cocina', titulo: 'Cocina / Barra', texto: 'Visualización ordenada de comandas por tiempos y estados de preparación.' },
-    { icono: 'recepcion', titulo: 'Recepción (Hotel)', texto: 'Reservas, check-in/check-out, asignación de habitaciones y cargos.' },
+    { icono: 'recepcion', titulo: 'Recepción (Hotel)', texto: 'Reservas, check‑in/check‑out, asignación de habitaciones y cargos.' },
     { icono: 'cobrador', titulo: 'Cobrador en campo', texto: 'Ruta del día, registro de abonos, historial del cliente y cierre de ruta.' },
     { icono: 'tecnico', titulo: 'Técnico / Especialista', texto: 'Diagnóstico, avance de órdenes de trabajo y materiales usados.' },
     { icono: 'bodega', titulo: 'Bodega / Inventario', texto: 'Entradas, salidas, traslados entre sucursales y conteos físicos.' },
