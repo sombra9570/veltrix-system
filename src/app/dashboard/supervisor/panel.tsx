@@ -289,7 +289,7 @@ export default function SupPanel() {
 
       {screen === 'home' && (
         <>
-          <TileGrid>
+          <TileGrid debajoRem={5}>
             <MenuTile icon="users" label={`${t('rt.list')} (${d.customers.length})`} tone="blue" onClick={() => setScreen('list')} />
             <MenuTile icon="clock" label={`${t('cx.pending')} (${d.customers.filter((c) => !c.paid_today).length})`} tone="amber" onClick={() => setScreen('pending')} />
             {d.can_customers && <MenuTile icon="userPlus" label={t('cx.newClient')} tone="blue" onClick={() => setScreen('newclient')} />}
