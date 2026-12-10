@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useVeltrixAuth, homeForRole } from './auth-system';
 import { SiteHeader, SiteFooter, ui } from './site-header';
 import { SoloEspanol } from './i18n';
@@ -24,13 +23,13 @@ const seccion = `${wrap} scroll-mt-20 py-14`;
 
 function Portada() {
   const { loaded, session } = useVeltrixAuth();
-  const router = useRouter();
   const [abierta, setAbierta] = useState<number | null>(0);
 
-  // En la app instalada (PWA / APK) se entra directo al panel o a ingresar, sin la portada comercial
+  // En la app instalada (PWA / APK) se entra directo al panel o a ingresar, sin la portada comercial.
+  // Navegación de página completa: la sirve al instante la copia guardada del service worker.
   useEffect(() => {
-    if (loaded && isInstalledApp()) router.replace(session ? homeForRole(session.role, session.userId) : '/ingresar');
-  }, [loaded, session, router]);
+    if (loaded && isInstalledApp()) window.location.replace(session ? homeForRole(session.role, session.userId) : '/ingresar');
+  }, [loaded, session]);
 
   const conSesion = loaded && !!session;
   const principal = conSesion

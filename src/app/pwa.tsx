@@ -25,6 +25,51 @@ export function PwaRegister() {
   return null;
 }
 
+const MI_VERSION = process.env.NEXT_PUBLIC_VERSION ?? 'dev';
+const MIN_FUERA = 5 * 60 * 1000; // al volver a la app después de 5 minutos fuera, se revisa de nuevo
+
+/** Borra las páginas guardadas por el service worker (no los archivos con versión en el nombre ni la página sin conexión). */
+async function borrarPaginasGuardadas() {
+  for (const k of await caches.keys()) {
+    const c = await caches.open(k);
+    for (const req of await c.keys()) {
+      const { pathname } = new URL(req.url);
+      if (!pathname.startsWith('/_next/static/') && !pathname.startsWith('/icons/') && pathname !== '/offline.html') await c.delete(req);
+    }
+  }
+}
+
+/**
+ * La app se abre al instante con la última copia guardada (sw.js). Al abrirse revisa si se publicó una versión
+ * nueva: si la hay, borra las páginas guardadas y se recarga con la nueva. Sin internet no hace nada.
+ */
+export function VersionWatch() {
+  useEffect(() => {
+    if (MI_VERSION === 'dev' || !('caches' in window)) return;
+    const revisar = async () => {
+      try {
+        const r = await fetch('/api/version', { cache: 'no-store' });
+        const { v } = (await r.json()) as { v?: string };
+        if (!v || v === 'dev' || v === MI_VERSION) return;
+        // Una sola recarga por versión (si la nueva aún no llegó a todos los servidores, no se repite en bucle)
+        if (sessionStorage.getItem('vx_version_recarga') === v) return;
+        sessionStorage.setItem('vx_version_recarga', v);
+        await borrarPaginasGuardadas();
+        window.location.reload();
+      } catch { /* sin internet o sin almacenamiento: sigue con la versión que tiene */ }
+    };
+    revisar();
+    let salio = 0;
+    const alVolver = () => {
+      if (document.visibilityState === 'hidden') { salio = Date.now(); return; }
+      if (salio && Date.now() - salio >= MIN_FUERA) revisar();
+    };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => document.removeEventListener('visibilitychange', alVolver);
+  }, []);
+  return null;
+}
+
 /**
  * La app no se agranda ni se achica: bloquea el zoom con dos dedos, el doble toque,
  * Ctrl + rueda del mouse y Ctrl + / Ctrl - en computadoras.

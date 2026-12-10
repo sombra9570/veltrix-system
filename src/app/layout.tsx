@@ -3,7 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from './language-selector';
 import { LangSync } from './i18n';
-import { PwaRegister, NoZoom, SplashHide } from './pwa';
+import { PwaRegister, VersionWatch, NoZoom, SplashHide } from './pwa';
 import { FitGuard } from './fit-guard';
 
 const geistSans = Geist({
@@ -97,6 +97,7 @@ export default function RootLayout({
         <LanguageProvider>
           <LangSync />
           <PwaRegister />
+          <VersionWatch />
           <SplashHide />
           <NoZoom />
           <FitGuard />

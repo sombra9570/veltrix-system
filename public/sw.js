@@ -1,7 +1,7 @@
-// Service worker de Veltrix: permite instalar la app y abrirla sin internet.
-// Nunca guarda datos del negocio (Supabase, /api): solo la "cáscara" de la app.
-const VERSION = 'veltrix-v5';
-const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png'];
+// Service worker de Veltrix: permite instalar la app, abrirla al instante y usarla sin internet.
+// Nunca guarda datos del negocio (Supabase, /api): solo la "cáscara" de la app (páginas y archivos).
+const VERSION = 'veltrix-v6';
+const SHELL = ['/offline.html', '/icons/icon-192.png', '/icons/icon-512.png', '/app', '/ingresar'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -33,16 +33,22 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Páginas: primero la red; sin internet, la última copia o la página "sin conexión"
+  // Páginas: se muestra al instante la última copia guardada y se actualiza en segundo plano.
+  // Las páginas son la cáscara de la app (los datos llegan aparte), así que una copia anterior es segura;
+  // si se publicó una versión nueva, la app lo detecta (/api/version) y se recarga sola.
+  // Sin copia guardada: la red; sin internet, la página "sin conexión".
   if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/offline.html'))),
-    );
+    event.respondWith((async () => {
+      const cache = await caches.open(VERSION);
+      const hit = await cache.match(req);
+      const red = fetch(req).then((res) => {
+        // Las redirecciones no se guardan: Safari no acepta abrir una página redirigida desde el service worker
+        if (res.ok && !res.redirected) cache.put(req, res.clone());
+        return res;
+      });
+      if (hit) { event.waitUntil(red.catch(() => {})); return hit; }
+      try { return await red; } catch { return (await cache.match('/offline.html')) || Response.error(); }
+    })());
   }
 });
 

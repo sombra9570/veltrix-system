@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Versión de esta publicación (la app la compara con /api/version para actualizarse sola)
+  env: { NEXT_PUBLIC_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev' },
   partialPrefetching: true,
   // Cabeceras de seguridad básicas para todas las páginas
   async headers() {
