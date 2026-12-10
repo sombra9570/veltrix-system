@@ -18,10 +18,10 @@ export function VistaPrevia() {
       <div role="tablist" aria-label={VISTA_PREVIA.titulo} className="mt-3 grid grid-cols-4 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-slate-950">
         {VISTA_PREVIA.pestanas.map((x, i) => (
           <button key={x.id} type="button" role="tab" aria-selected={i === activa} onClick={() => setActiva(i)}
-            className={`flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-bold transition sm:text-xs ${
+            className={`flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-[11px] font-bold transition sm:text-xs ${
               i === activa ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-400'}`}>
             <IconoP nombre={x.icono} size={18} />
-            <span className="max-w-full truncate">{x.nombre}</span>
+            <FitText min={9} className="block max-w-full">{x.nombre}</FitText>
           </button>
         ))}
       </div>
