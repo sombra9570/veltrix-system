@@ -9,6 +9,7 @@ import type { DictKey } from '../../i18n/es';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
+import { IconClose } from '../../icons';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
@@ -99,7 +100,7 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
           {perms.map(([k, on]) => (
             <li key={k} className="flex items-center justify-between gap-2 py-1.5">
               <span>{t(k)}</span>
-              <span className={`shrink-0 text-xs font-bold ${on ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>{on ? `✓ ${t('cx.set.on')}` : `✕ ${t('cx.set.off')}`}</span>
+              <span className={`shrink-0 text-xs font-bold ${on ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}>{on ? `✓ ${t('cx.set.on')}` : <><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('cx.set.off')}</>}</span>
             </li>
           ))}
         </ul>

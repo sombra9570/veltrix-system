@@ -30,6 +30,7 @@ import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useModoEntrega } from '../../_rubros/delivery/modo-entrega';
 import { RoomQrs } from './room-qrs';
 import { useDelNavegador } from '../../../../lib/hooks';
+import { IconClose } from '../../../icons';
 const BUCKET = 'store-images';
 /** Ruta nueva de una imagen de la tienda (organización / empresa / nombre-hora.ext): nunca pisa la anterior */
 const imagePath = (orgId: string, companyId: string, name: string, ext: string) => `${orgId}/${companyId}/${name}-${Date.now()}.${ext}`;
@@ -358,7 +359,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
                     🎨 {t('store.lookCustom')}
                     <input type="color" value={curHex || '#2563eb'} disabled={busy} onChange={(e) => pick(e.target.value)} className="h-9 w-14 cursor-pointer rounded-md border border-slate-300 bg-transparent dark:border-slate-600" />
                   </label>
-                  {kind === 'bg' && cur !== 'none' && <button type="button" disabled={busy} onClick={() => pick('none')} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs`}>✕ {t('store.lookNone')}</button>}
+                  {kind === 'bg' && cur !== 'none' && <button type="button" disabled={busy} onClick={() => pick('none')} className={`${ui.btnGhost} !min-h-9 !px-3 !py-1 text-xs`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('store.lookNone')}</button>}
                 </div>
               </div>
             );
@@ -486,7 +487,7 @@ ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><
               })()}
               {pm.publish && (
                 <div className="space-y-3 rounded-2xl border border-dashed border-slate-300 p-3 dark:border-slate-700">
-                  <button type="button" onClick={() => setPicker(!picker)} className={`${ui.btnPrimary} w-full`}>{picker ? `✕ ${t('store.closePicker')}` : `➕ ${t('store.pickProducts')}`}</button>
+                  <button type="button" onClick={() => setPicker(!picker)} className={`${ui.btnPrimary} w-full`}>{picker ? <><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('store.closePicker')}</> : `➕ ${t('store.pickProducts')}`}</button>
                   {picker && (
                     <>
                       <input type="search" value={pq} onChange={(e) => setPq(e.target.value)} placeholder={t('prod.search')} className={ui.input} />

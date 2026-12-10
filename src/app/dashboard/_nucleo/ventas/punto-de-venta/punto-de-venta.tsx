@@ -27,6 +27,7 @@ import { CartLines, CreditForm, OpenShiftHere, PayHere, ServeKind } from './pedi
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
+import { IconClose } from '../../../../icons';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -325,7 +326,7 @@ export function PosScreen() {
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-2.5 text-sm dark:border-emerald-500/30 dark:bg-emerald-500/10">
           <span className="min-w-0 flex-1 font-bold text-emerald-700 dark:text-emerald-300">✅ {t('pos.paidLast', { amount: fmt(lastPaid.total) })}</span>
           <ReceiptButtons orderId={lastPaid.id} />
-          <button type="button" onClick={() => setLastPaid(null)} aria-label={t('pos.close')} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>✕</button>
+          <button type="button" onClick={() => setLastPaid(null)} aria-label={t('pos.close')} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}><IconClose className="h-4 w-4" /></button>
         </div>
       )}
       {cart.length === 0 ? (

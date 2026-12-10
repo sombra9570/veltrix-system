@@ -9,6 +9,7 @@ import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useLive } from '../../_nucleo/datos/live';
+import { IconClose } from '../../../icons';
 
 export type Kind = 'kitchen_new' | 'table_new' | 'preparing' | 'ready' | 'togo' | 'late' | 'void';
 type Ev = { k: Kind; id: string; title: string | null; type: string; n: number; items?: string | null; opt?: boolean; mine?: boolean };
@@ -212,7 +213,7 @@ export function ServiceAlerts() {
                 <button type="button" onClick={toggleMute} className="rounded-lg bg-white/20 px-3 py-1 text-xs font-bold cursor-pointer">{muted ? `🔊 ${t('al.unmute')}` : `🔇 ${t('al.mute')}`}</button>
               </div>
             </div>
-            <button type="button" onClick={close} aria-label={t('al.close')} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/20 text-sm font-bold cursor-pointer">✕</button>
+            <button type="button" onClick={close} aria-label={t('al.close')} className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/20 text-sm font-bold cursor-pointer"><IconClose className="h-4 w-4" /></button>
           </div>
         );
       })}

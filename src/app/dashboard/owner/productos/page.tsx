@@ -22,6 +22,7 @@ import { BUSINESS_CATEGORIES } from '../../../business-catalog';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { IconClose } from '../../../icons';
 
 type Company = { id: string; org_id: string; legal_name: string; base_currency: string };
 type Product = {
@@ -270,7 +271,7 @@ export default function ProductsPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-extrabold">✏️ {t('prod.edit')}</h2>
               <button type="button" onClick={() => { setModelEdit(null); setModelPhoto(null); }} aria-label={t('prod.cancel')}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700">✕</button>
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700"><IconClose className="h-4 w-4" /></button>
             </div>
             <div className="flex gap-3">
               {canPhoto && <PhotoSlot key={modelEdit.model} current={storeThumbUrl(modelEdit.photo) ?? null} onFile={setModelPhoto} size="h-[4.75rem] w-[4.75rem]" />}
@@ -305,7 +306,7 @@ export default function ProductsPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-extrabold">{form.id ? `✏️ ${t('prod.edit')}` : `+ ${t('prod.add')}`}</h2>
               <button type="button" onClick={() => setForm(null)} aria-label={t('prod.cancel')}
-                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700">✕</button>
+                className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 text-sm cursor-pointer dark:border-slate-700"><IconClose className="h-4 w-4" /></button>
             </div>
 
             <div className="flex gap-3">

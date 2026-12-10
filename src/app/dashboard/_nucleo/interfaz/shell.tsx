@@ -18,7 +18,7 @@ import type { DictKey } from '../../../i18n/es';
 import { useLive } from '../datos/live';
 import { AiBubble } from '../ia/ia-bubble';
 import { DemoBar } from './demo-bar';
-import { IconBack, IconMenu } from '../../../icons';
+import { IconBack, IconMenu, IconLogout } from '../../../icons';
 import { FitText } from './fit';
 import { useLoadOnOpen } from '../../../../lib/hooks';
 
@@ -253,7 +253,7 @@ export function AppShell({
             <ThemeToggle />
             {slot?.logout && (
               <button type="button" onClick={onLogout} aria-label={t('shell.logout')}
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700">⏻</button>
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700"><IconLogout /></button>
             )}
           </div>
         </header>

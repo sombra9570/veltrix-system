@@ -10,6 +10,7 @@ import { compressImage, extFor, storeImageUrl } from '../../_nucleo/datos/image'
 import { COLOR_GRID } from '../../../store-theme';
 import { Sheet } from '../../_nucleo/interfaz/sheet';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { IconClose } from '../../../icons';
 
 type Lv = 0 | 1 | 2;
 
@@ -177,7 +178,7 @@ export function BgEditor({ value, label, fileTag, companyId, orgId, busy, onSave
     <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
       <div className="flex flex-wrap gap-2">
         {chip('color', t('sh.bgColor'))}{chip('mix', t('sh.bgMix'))}{chip('img', t('sh.bgImage'))}
-        {cur && <button type="button" disabled={busy} onClick={() => save(null)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold cursor-pointer dark:border-slate-700">✕ {t('sh.bgNone')}</button>}
+        {cur && <button type="button" disabled={busy} onClick={() => save(null)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold cursor-pointer dark:border-slate-700"><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('sh.bgNone')}</button>}
       </div>
       {mode === 'color' && (
         <div className="flex flex-wrap items-center gap-3">

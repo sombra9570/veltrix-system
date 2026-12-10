@@ -162,7 +162,7 @@ export default function LoansPage() {
           <ul className="space-y-2">
             {pending.map((l) => row(l, (
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, false)} className={`${ui.btnGhost} !py-2 text-sm`}>✕ {t('loan.reject')}</button>
+                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, false)} className={`${ui.btnGhost} !py-2 text-sm`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('loan.reject')}</button>
                 <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}>✓ {t('loan.approve')}</button>
               </div>
             )))}

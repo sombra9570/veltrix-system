@@ -27,7 +27,7 @@ export function CategoryChips({ cats, total, count, selected, onSelect }: {
   );
 }
 
-/** Cuadros de productos agrupados por categoría. Tocar agrega; − y ✕ quitan. */
+/** Cuadros de productos agrupados por categoría. Tocar agrega; − y el botón de quitar lo sacan. */
 export function ProductGrid({ groups, compact, inCart, onAdd, onChange, fmt }: {
   groups: { id: string; name: string; items: Product[] }[];
   /** Cuadros más pequeños (venta rápida de comida) */
