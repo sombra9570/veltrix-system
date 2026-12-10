@@ -185,7 +185,6 @@ export default function CollectorPage() {
   });
   const [msg, , flash] = useNotice();
   // Último cobro, para ofrecer el comprobante por WhatsApp
-  const [receipt, setReceipt] = useState<{ phone: string; text: string } | null>(null);
   const flushing = useRef(false);
   // Acciones hechas desde la última descarga completa: al pasar el límite (app muy cargada) se reconcilia con el servidor
   const sinceSync = useRef(0);
@@ -477,21 +476,6 @@ export default function CollectorPage() {
         rpc('set_payment_geo', { p_offline_uuid: id, p_lat: pos.lat, p_lng: pos.lng }).catch(() => undefined);
       }
     });
-    const c = route.customers.find((x) => x.id === customer);
-    const phone = c?.phone?.replace(/[^\d]/g, '') ?? '';
-    if (c && phone.length >= 7) {
-      const left = Math.max(0, Number(c.balance) - amount);
-      const when = new Date(at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' });
-      setReceipt({ phone, text: [
-        `🧾 ${t('rcpt.title')}${manyBranches ? ` · ${route.branch}` : ''}`,
-        `${t('rcpt.customer')}: ${c.name}`,
-        `${t('rcpt.amount')}: ${moneyWhole(amount, route.currency, lang)} (${t(`cash.m.${method}` as DictKey)})`,
-        `${t('rcpt.date')}: ${when}`,
-        `${t('rcpt.balance')}: ${moneyWhole(left, route.currency, lang)}`,
-        `${t('rcpt.collector')}: ${userName}`,
-        `${t('rcpt.code')}: ${id.slice(0, 8).toUpperCase()}`,
-      ].join('\n') });
-    }
   };
   const cardPay = (customer: string, order: string, amount: number, method: Method) => pay(customer, method, amount, order);
   // La ficha abierta se mantiene al día con lo guardado (tarjetas marcadas)
@@ -602,16 +586,6 @@ export default function CollectorPage() {
               </li>
             ))}
           </ul>
-        </div>
-      )}
-      {receipt && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-sm ${TONE.ok}`}>
-          <span className="font-semibold">{t('rcpt.offer')}</span>
-          <span className="flex gap-2">
-            <a href={`https://wa.me/${receipt.phone}?text=${encodeURIComponent(receipt.text)}`} target="_blank" rel="noopener noreferrer"
-              onClick={() => setReceipt(null)} className={ui.btnPrimary}>📲 {t('rcpt.send')}</a>
-            <button type="button" onClick={() => setReceipt(null)} className={`${ui.btnGhost} cursor-pointer`}>{t('pos.close')}</button>
-          </span>
         </div>
       )}
 
