@@ -64,8 +64,6 @@ const pt: Record<DictKey, string> = {
   'val.companyName': 'Digite o nome da sua empresa.',
   'val.ownerName': 'Digite seu nome.',
   'val.email': 'Digite um e-mail válido.',
-
-  'reg.badge': '7 dias grátis · tudo incluído · sem cartão',
   'reg.title': 'Crie a conta do seu negócio',
   'reg.step1': 'Tipo de negócio',
   'reg.step2': 'Ramos',
@@ -936,7 +934,6 @@ const pt: Record<DictKey, string> = {
   "legal.terms": "Termos",
   "legal.privacy": "Privacidade",
   "legal.updated": "Última atualização: {date}",
-  "legal.langNote": "Este documento está disponível em espanhol (versão oficial) e inglês.",
   "legal.creditNotice": "As condições do crédito (preço, parcelas e prazos) são definidas pela sua empresa.",
   "legal.acceptCheck": "Aceito os Termos e a Política de Privacidade",
   "legal.acceptRequired": "Você deve aceitar os termos e a privacidade para criar sua conta.",

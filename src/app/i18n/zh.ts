@@ -64,8 +64,6 @@ const zh: Record<DictKey, string> = {
   'val.companyName': '请输入您的公司名称。',
   'val.ownerName': '请输入您的姓名。',
   'val.email': '请输入有效的邮箱。',
-
-  'reg.badge': '免费 7 天 · 全部功能 · 无需银行卡',
   'reg.title': '创建您的企业账户',
   'reg.step1': '业务类型',
   'reg.step2': '行业',
@@ -936,7 +934,6 @@ const zh: Record<DictKey, string> = {
   "legal.terms": "服务条款",
   "legal.privacy": "隐私政策",
   "legal.updated": "最后更新：{date}",
-  "legal.langNote": "本文件提供西班牙语（正式版）和英语版本。",
   "legal.creditNotice": "赊账条件（价格、分期和期限）由你的企业自行决定。",
   "legal.acceptCheck": "我接受服务条款和隐私政策",
   "legal.acceptRequired": "创建账户前，你必须接受服务条款和隐私政策。",

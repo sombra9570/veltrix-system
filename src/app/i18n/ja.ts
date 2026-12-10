@@ -64,8 +64,6 @@ const ja: Record<DictKey, string> = {
   'val.companyName': '会社名を入力してください。',
   'val.ownerName': 'お名前を入力してください。',
   'val.email': '有効なメールアドレスを入力してください。',
-
-  'reg.badge': '7日間無料 · 全機能付き · カード不要',
   'reg.title': 'ビジネスアカウントを作成',
   'reg.step1': '事業の種類',
   'reg.step2': '業種',
@@ -936,7 +934,6 @@ const ja: Record<DictKey, string> = {
   "legal.terms": "利用規約",
   "legal.privacy": "プライバシー",
   "legal.updated": "最終更新：{date}",
-  "legal.langNote": "この文書はスペイン語（正式版）と英語で提供しています。",
   "legal.creditNotice": "掛売りの条件（価格・分割・期間）は貴社が決めます。",
   "legal.acceptCheck": "利用規約とプライバシーポリシーに同意します",
   "legal.acceptRequired": "アカウント作成には利用規約とプライバシーポリシーへの同意が必要です。",

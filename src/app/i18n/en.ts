@@ -64,8 +64,6 @@ const en: Record<DictKey, string> = {
   'val.companyName': 'Enter your company name.',
   'val.ownerName': 'Enter your name.',
   'val.email': 'Enter a valid email.',
-
-  'reg.badge': '7 days free · everything included · no card',
   'reg.title': 'Create your business account',
   'reg.step1': 'Business type',
   'reg.step2': 'Categories',
@@ -936,7 +934,6 @@ const en: Record<DictKey, string> = {
   "legal.terms": "Terms",
   "legal.privacy": "Privacy",
   "legal.updated": "Last updated: {date}",
-  "legal.langNote": "This document is available in Spanish (official version) and English.",
   "legal.creditNotice": "Credit terms (price, installments and periods) are set by your company.",
   "legal.acceptCheck": "I accept the Terms and the Privacy Policy",
   "legal.acceptRequired": "You must accept the terms and privacy policy to create your account.",

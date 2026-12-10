@@ -64,8 +64,6 @@ const ar: Record<DictKey, string> = {
   'val.companyName': 'اكتب اسم شركتك.',
   'val.ownerName': 'اكتب اسمك.',
   'val.email': 'اكتب بريدًا إلكترونيًا صالحًا.',
-
-  'reg.badge': '7 أيام مجانًا · كل الميزات · بدون بطاقة',
   'reg.title': 'أنشئ حساب عملك',
   'reg.step1': 'نوع العمل',
   'reg.step2': 'المجالات',
@@ -936,7 +934,6 @@ const ar: Record<DictKey, string> = {
   "legal.terms": "الشروط",
   "legal.privacy": "الخصوصية",
   "legal.updated": "آخر تحديث: {date}",
-  "legal.langNote": "هذه الوثيقة متاحة بالإسبانية (النسخة الرسمية) والإنجليزية.",
   "legal.creditNotice": "شروط الائتمان (السعر والأقساط والمدد) تحددها شركتك.",
   "legal.acceptCheck": "أوافق على الشروط وسياسة الخصوصية",
   "legal.acceptRequired": "يجب قبول الشروط وسياسة الخصوصية لإنشاء حسابك.",

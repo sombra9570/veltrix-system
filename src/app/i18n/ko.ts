@@ -64,8 +64,6 @@ const ko: Record<DictKey, string> = {
   'val.companyName': '회사 이름을 입력하세요.',
   'val.ownerName': '이름을 입력하세요.',
   'val.email': '올바른 이메일을 입력하세요.',
-
-  'reg.badge': '7일 무료 · 모든 기능 포함 · 카드 불필요',
   'reg.title': '사업자 계정 만들기',
   'reg.step1': '사업 유형',
   'reg.step2': '업종',
@@ -936,7 +934,6 @@ const ko: Record<DictKey, string> = {
   "legal.terms": "이용약관",
   "legal.privacy": "개인정보",
   "legal.updated": "최종 업데이트: {date}",
-  "legal.langNote": "이 문서는 스페인어(공식본)와 영어로 제공됩니다.",
   "legal.creditNotice": "외상 조건(가격, 할부, 기간)은 귀사가 정합니다.",
   "legal.acceptCheck": "이용약관과 개인정보처리방침에 동의합니다",
   "legal.acceptRequired": "계정을 만들려면 약관과 개인정보처리방침에 동의해야 합니다.",

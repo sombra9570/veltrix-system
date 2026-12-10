@@ -18,7 +18,7 @@ export type BusinessCategory = {
 };
 
 export const BUSINESS_KINDS: { id: BusinessKind; label: string; icon: string; desc: string }[] = [
-  { id: 'products', label: 'Productos', icon: '📦', desc: 'Vendo mercadería: tiendas, distribuidoras, farmacias…' },
+  { id: 'products', label: 'Productos', icon: '📦', desc: 'Vendo productos: tiendas, distribuidoras, farmacias…' },
   { id: 'services', label: 'Servicios', icon: '🛠️', desc: 'Vendo mi trabajo o atención: restaurantes, talleres, préstamos…' },
   { id: 'mixed',    label: 'Mixto',     icon: '🔀', desc: 'Vendo productos y también presto servicios' },
 ];

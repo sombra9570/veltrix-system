@@ -6,15 +6,14 @@ import { useT, SoloEspanol } from '../i18n';
 import { LEGAL, type LegalKind } from './content';
 import { useDelNavegador } from '../../lib/hooks';
 
-/** Texto legal: español (oficial) para quien usa la app en español; inglés para los demás idiomas */
+/** Texto legal (solo español, como toda la web pública) */
 export function LegalDoc({ kind }: { kind: LegalKind }) {
-  const { t, lang } = useT();
-  const doc = LEGAL[lang === 'es' ? 'es' : 'en'][kind];
+  const { t } = useT();
+  const doc = LEGAL[kind];
   return (
     <>
       <h1 className="text-2xl font-extrabold sm:text-3xl">{doc.title}</h1>
       <p className={`mt-1 text-xs ${ui.muted}`}>{t('legal.updated', { date: doc.updated })}</p>
-      {lang !== 'es' && lang !== 'en' && <p className={`mt-3 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800 ${ui.muted}`}>{t('legal.langNote')}</p>}
       <p className="mt-6 leading-relaxed">{doc.intro}</p>
       {doc.sections.map((s) => (
         <section key={s.h} className="mt-6">

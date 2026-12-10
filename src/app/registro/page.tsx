@@ -162,6 +162,7 @@ function RegistroPage() {
   const [compName, setCompName] = useState('');
   const [taxId, setTaxId] = useState('');
   const [ownerName, setOwnerName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [pass1, setPass1] = useState('');
   const [pass2, setPass2] = useState('');
@@ -212,6 +213,8 @@ function RegistroPage() {
   const plan = recommendPlan(plans, teamMax, branchMax);
 
   const showTables = hasRestaurant(allCats);
+  // Hotel: en lugar de pedidos a domicilio se ofrece servicio a la habitación (mismo canal de pedidos, sin reparto)
+  const isLodging = allCats.includes('lodging');
   const showDelivery = showTables || hasSales(allCats);
   const showCredit = hasSales(allCats) || showTables; // restaurante y comida rápida también responden si venden a crédito
 
@@ -362,12 +365,18 @@ function RegistroPage() {
         } });
       } catch { /* el diagnóstico es un extra: no frena el registro */ }
       try { await rpc('accept_terms', { p_version: TERMS_VERSION }); } catch { /* queda sin fecha; se pide de nuevo al entrar */ }
-      // Delivery: solo se enciende si respondió que sí lo hace (si dijo que no, queda apagado y no aparece)
+      // Teléfono / WhatsApp (opcional): queda en el perfil del administrador
+      if (phone.trim()) {
+        try { await rpc('set_my_settings', { p_name: ownerName.trim(), p_phone: phone.trim(), p_qr_path: null, p_qr_note: null }); } catch { /* se completa después en Ajustes */ }
+      }
+      // Pedidos a domicilio (o servicio a la habitación en hotel): solo si respondió que sí; si dijo que no, queda apagado y no aparece
       if (showDelivery && delivery === 'yes') {
         try {
-          const { data } = await supabase.from('branches').select('id').is('deleted_at', null).order('created_at').limit(1);
-          if (data?.[0]) await rpc('delivery_admin', { p_branch: data[0].id, p_enabled: true, p_zone: null });
-        } catch { /* se puede encender después en Mesas → Configurar */ }
+          const { data } = await supabase.from('branches').select('id, org_id').is('deleted_at', null).order('created_at').limit(1);
+          const b = data?.[0];
+          if (b && isLodging) await rpc('set_org_service', { p_org: b.org_id, p_key: 'room_service', p_on: true });
+          else if (b) await rpc('delivery_admin', { p_branch: b.id, p_enabled: true, p_zone: null });
+        } catch { /* se puede encender después (Permisos → Servicios o Mesas → Configurar) */ }
       }
     }
     setBusy(false);
@@ -410,10 +419,8 @@ function RegistroPage() {
 
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-3 short:py-2 tiny:py-1.5 sm:py-10">
         <div className="text-center">
-          <span className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-bold tiny:hidden text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-            {t('reg.badge')}
-          </span>
-          <h1 className="mt-2 text-xl font-extrabold short:hidden sm:mt-4 sm:text-3xl">{t('reg.title')}</h1>
+          <h1 className="text-xl font-extrabold text-blue-900 short:hidden sm:text-3xl dark:text-white">{t('reg.title')}</h1>
+          <p className={`mx-auto mt-1 max-w-xl text-sm short:hidden sm:mt-2 ${ui.muted}`}>{qq('subtitle')}</p>
           {referred && (
             <p className="mx-auto mt-2 max-w-md rounded-xl border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
               🎁 {t('ref.invitedBanner')}
@@ -431,7 +438,8 @@ function RegistroPage() {
                 </li>
               ))}
             </ol>
-            <p className="mt-1.5 text-xs font-semibold text-blue-600 short:mt-1 sm:hidden dark:text-blue-400">{step + 1}/{STEP_KEYS.length} · {qq(STEP_KEYS[step])}</p>
+            <p className="mt-1.5 text-xs font-semibold text-blue-600 short:mt-1 sm:hidden dark:text-blue-400">{qq('step.of', { n: step + 1, total: STEP_KEYS.length })} · {qq(STEP_KEYS[step])}</p>
+            {step === 0 && <p className={`mt-2 text-center text-xs tiny:hidden ${ui.muted}`}>{qq('price.why')}</p>}
           </>
         )}
 
@@ -582,8 +590,8 @@ function RegistroPage() {
             <>
               <h2 className="text-lg font-bold short:text-base tiny:hidden">{qq('det.title')}</h2>
               <div className="mt-3 tiny:mt-0">
-                {showTables && <TriRow q={qq('det.tables')} value={tables} onChange={(v) => { setTables(v); setError(''); if (v === 'yes') addRoles(['waiter', 'kitchen'], hasRestaurant); if (v === 'no') dropRoles(['waiter']); }} unsureLabel={qq('unsure')} />}
-                {showDelivery && <TriRow q={qq('det.delivery')} value={delivery} onChange={(v) => { setDelivery(v); setError(''); if (v === 'yes') addRoles(['delivery'], (c) => hasRestaurant(c) || hasSales(c)); if (v === 'no') dropRoles(['delivery']); }} unsureLabel={qq('unsure')} />}
+                {showTables && <TriRow q={qq(isLodging ? 'det.hotelTables' : 'det.tables')} value={tables} onChange={(v) => { setTables(v); setError(''); if (v === 'yes') addRoles(['waiter', 'kitchen'], hasRestaurant); if (v === 'no') dropRoles(['waiter']); }} unsureLabel={qq('unsure')} />}
+                {showDelivery && <TriRow q={qq(isLodging ? 'det.roomService' : 'det.delivery')} value={delivery} onChange={(v) => { setDelivery(v); setError(''); if (v === 'yes') addRoles(['delivery'], (c) => hasRestaurant(c) || hasSales(c)); if (v === 'no') dropRoles(['delivery']); }} unsureLabel={qq('unsure')} />}
                 {showCredit && <TriRow q={qq('det.credit')} value={credit} onChange={(v) => { setCredit(v); setError(''); if (v === 'yes') addRoles(['collector'], hasSales); if (v === 'no') dropRoles(['collector']); }} unsureLabel={qq('unsure')} />}
               </div>
             </>
@@ -715,6 +723,10 @@ function RegistroPage() {
                   <input className={ui.input} required value={taxId} onChange={(e) => setTaxId(e.target.value)}
                     placeholder={t('reg.taxIdPh', { taxId: country.taxIdName })} />
                 </div>
+                <div className="col-span-2">
+                  <label className={ui.label}>{qq('phone')}</label>
+                  <input className={ui.input} type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" />
+                </div>
               </div>
               <p className={`mt-3 text-xs short:mt-2 ${ui.muted}`}>
                 {t('reg.currencyInfo', { currency: country.currency, taxName: country.taxName, taxRate: country.taxRate })}
@@ -785,9 +797,13 @@ function RegistroPage() {
                   {busy ? t('reg.creating') : step === LAST && pi === parts.length - 1 ? t('reg.create') : qq('btn.next')}
                 </button>
               </div>
-              <p className="mt-3 text-center short:mt-2 tiny:mt-1 sm:mt-5">
-                <button type="button" onClick={() => setHelpMode('manual')} className="text-sm font-semibold text-blue-600 underline cursor-pointer short:text-xs dark:text-blue-400">🤝 {qq('help.link')}</button>
-              </p>
+              {step === LAST && pi === parts.length - 1 ? (
+                <p className={`mt-3 text-center text-xs font-semibold short:mt-2 tiny:mt-1 ${ui.muted}`}>{qq('trust')}</p>
+              ) : (
+                <p className="mt-3 text-center short:mt-2 tiny:mt-1 sm:mt-5">
+                  <button type="button" onClick={() => setHelpMode('manual')} className="text-sm font-semibold text-blue-600 underline cursor-pointer short:text-xs dark:text-blue-400">{qq('help.link')}</button>
+                </p>
+              )}
             </>
           )}
         </section>

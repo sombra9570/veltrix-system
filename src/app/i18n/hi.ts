@@ -64,8 +64,6 @@ const hi: Record<DictKey, string> = {
   'val.companyName': 'अपनी कंपनी का नाम लिखें।',
   'val.ownerName': 'अपना नाम लिखें।',
   'val.email': 'सही ईमेल लिखें।',
-
-  'reg.badge': '7 दिन मुफ़्त · सब कुछ शामिल · कार्ड नहीं चाहिए',
   'reg.title': 'अपने व्यवसाय का खाता बनाएँ',
   'reg.step1': 'व्यवसाय का प्रकार',
   'reg.step2': 'क्षेत्र',
@@ -936,7 +934,6 @@ const hi: Record<DictKey, string> = {
   "legal.terms": "शर्तें",
   "legal.privacy": "गोपनीयता",
   "legal.updated": "अंतिम अपडेट: {date}",
-  "legal.langNote": "यह दस्तावेज़ स्पेनिश (आधिकारिक संस्करण) और अंग्रेज़ी में उपलब्ध है।",
   "legal.creditNotice": "उधार की शर्तें (कीमत, किस्तें और अवधि) आपकी कंपनी तय करती है।",
   "legal.acceptCheck": "मैं नियम और गोपनीयता नीति स्वीकार करता/करती हूँ",
   "legal.acceptRequired": "खाता बनाने के लिए नियम और गोपनीयता नीति स्वीकार करना ज़रूरी है।",

@@ -161,7 +161,7 @@ export const ROLES = {
     { icono: 'recepcion', titulo: 'Recepción (Hotel)', texto: 'Reservas, check‑in/check‑out, asignación de habitaciones y cargos.' },
     { icono: 'cobrador', titulo: 'Cobrador en campo', texto: 'Ruta del día, registro de abonos, historial del cliente y cierre de ruta.' },
     { icono: 'tecnico', titulo: 'Técnico / Especialista', texto: 'Diagnóstico, avance de órdenes de trabajo y materiales usados.' },
-    { icono: 'bodega', titulo: 'Bodega / Inventario', texto: 'Entradas, salidas, traslados entre sucursales y conteos físicos.' },
+    { icono: 'bodega', titulo: 'Encargado de inventario', texto: 'Entradas, salidas, traslados entre sucursales y conteos físicos.' },
     { icono: 'contador', titulo: 'Contador / Auditor', texto: 'Consulta de movimientos, cierres, reportes y exportación de datos.' },
   ] satisfies { icono: IconoPortada; titulo: string; texto: string }[],
 };
