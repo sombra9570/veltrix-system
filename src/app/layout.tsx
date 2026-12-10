@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
@@ -97,7 +98,8 @@ export default function RootLayout({
         <LanguageProvider>
           <LangSync />
           <PwaRegister />
-          <VersionWatch />
+          {/* Lee la ruta (usePathname): va en Suspense para no frenar el armado previo de las páginas */}
+          <Suspense fallback={null}><VersionWatch /></Suspense>
           <SplashHide />
           <NoZoom />
           <FitGuard />
