@@ -156,6 +156,7 @@ export default function CollectorPage() {
   const [panel, setPanel] = useState<'pay' | 'visit' | 'expense' | 'settle' | 'loan' | null>(null);
   const [sheetTab, setSheetTab] = useState<'info' | 'acc' | 'loc' | 'chg'>('info');
   const [sheetAcct, setSheetAcct] = useState<string | null>(null);
+  const [openAccountOf, setOpenAccountOf] = useState<string | null>(null); // cliente al que se acaba de dar un crédito: se abre su tarjeta
   const [loanFor, setLoanFor] = useState<{ id: string; name: string } | null>(null);
   useAlCambiar([panel], () => { if (panel !== 'loan') setLoanFor(null); });
   useAlCambiar([sel?.id], () => { setSheetTab('info'); setSheetAcct(null); }); // otro cliente: su ficha desde el inicio
@@ -451,6 +452,13 @@ export default function CollectorPage() {
   };
 
   const route = day?.routes.find((r) => r.id === routeId);
+  // Cuando el cliente ya llegó con su crédito nuevo, se abre su ficha en Cuentas, en la tarjeta más reciente
+  useAlCambiar([openAccountOf, route?.customers], () => {
+    const c = openAccountOf ? route?.customers.find((x) => x.id === openAccountOf) : undefined;
+    if (!c || !openAccountOf) return;
+    const newest = [...(c.credits ?? [])].sort((a, b) => b.created.localeCompare(a.created))[0];
+    setSel(c); setSheetTab('acc'); setSheetAcct(newest?.id ?? null); setOpenAccountOf(null);
+  });
   useEffect(() => {
     if (!routeId) return;
     rpc<{ mode: 'loan' | 'merch'; can: boolean }>('collector_sale_mode', { p_route: routeId })
@@ -476,6 +484,13 @@ export default function CollectorPage() {
         rpc('set_payment_geo', { p_offline_uuid: id, p_lat: pos.lat, p_lng: pos.lng }).catch(() => undefined);
       }
     });
+  };
+  /** Al guardar un crédito nuevo se abre la tarjeta del cliente, lista para apuntar las cuotas que ya tenga pagadas */
+  const creditSaved = async (text: string, ok: boolean, customerId?: string) => {
+    flash(ok, text);
+    if (ok) { setHist(['home']); setScreen('list'); setSel(null); if (customerId) setOpenAccountOf(customerId); }
+    setPanel(null);
+    if (route) await patch(route.id, { customers: customerId ? [customerId] : [], totals: true });
   };
   const cardPay = (customer: string, order: string, amount: number, method: Method) => pay(customer, method, amount, order);
   // La ficha abierta se mantiene al día con lo guardado (tarjetas marcadas)
@@ -695,13 +710,13 @@ export default function CollectorPage() {
             {panel === 'loan' && merch && (
               <CreditSaleForm routeId={route.id} today={route.today} fmt={fmt} online={online} localCustomers={localCust(route)} fixedCustomer={loanFor ?? undefined}
                 onQueue={(op) => enqueue(op)}
-                onDone={async (text, ok, customerId) => { flash(ok, text); if (ok) { setHist(['home']); setScreen('list'); setSel(null); } setPanel(null); await patch(route.id, { customers: customerId ? [customerId] : [], totals: true }); }} />
+                onDone={creditSaved} />
             )}
             {panel === 'loan' && !merch && route.policy && (
               <LoanForm routeId={route.id} today={route.today} policy={route.policy} canInterest={!!route.can_interest} canBackdate={!!route.can_backdate}
                 canCustomers={route.can_customers !== false} fmt={fmt} online={online} localCustomers={localCust(route)}
                 fund={fund} maxLoan={Number(route.max_loan ?? 0)} onQueue={(op) => enqueue(op)} fixedCustomer={loanFor ?? undefined}
-                onDone={async (text, ok, customerId) => { flash(ok, text); if (ok) { setHist(['home']); setScreen('list'); setSel(null); } setPanel(null); await patch(route.id, { customers: customerId ? [customerId] : [], totals: true }); }} />
+                onDone={creditSaved} />
             )}
             {panel === 'settle' && fund !== null && <PeriodSheet route={route} fmt={fmt} fund={fund} online={online}
               onChanged={async (text) => { flash(true, text); await patch(route.id, { totals: true }); }} onError={(text) => flash(false, text)} />}
