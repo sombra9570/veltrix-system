@@ -88,7 +88,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
     if (fund !== null && p > fund + 0.004) { setErr(t('loan.e.fundLocal')); return; }
     onQueue({ kind: 'loan', id: opId, at: new Date().toISOString(), route: routeId, customer: cid, principal: p, interest: canInterest ? i : null,
       count: n, every, first, loanDate: loanDate === today ? null : loanDate, notes: notes || null, total });
-    onDone(t('loan.queued', { amount: fmt(p) }), true);
+    onDone(t('loan.queued', { amount: fmt(p) }), true, cid);
   };
 
   const submit = async () => {

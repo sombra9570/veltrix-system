@@ -71,7 +71,7 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
   const queueIt = (opId: string) => {
     onQueue({ kind: 'credit_sale', id: opId, at: new Date().toISOString(), route: routeId, customer: cid,
       items: chosen.map((p) => ({ product_id: p.id, qty: items[p.id] })), count: n, every, first, notes: notes || null, total });
-    onDone(t('sale.queued', { amount: fmt(total) }), true);
+    onDone(t('sale.queued', { amount: fmt(total) }), true, cid);
   };
 
   const submit = async () => {
