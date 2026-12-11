@@ -174,6 +174,25 @@ function readCachedSession(): ActiveSession | null {
 function writeCachedSession(s: ActiveSession | null) {
   try { if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s)); else localStorage.removeItem(SESSION_KEY); } catch { /* sin almacenamiento */ }
 }
+/* Con la sesión vencida y sin internet, supabase.auth.getSession() y getUser() intentan renovarla y se quedan esperando
+ * hasta ~30 s cada vez (la app parece colgada). Por eso la sesión guardada se reconoce leyendo lo que Supabase dejó en el
+ * teléfono, sin tocar la red. */
+function storedUserId(): string | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && /^sb-.+-auth-token$/.test(k)) return JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id ?? null;
+    }
+  } catch { /* sin almacenamiento */ }
+  return null;
+}
+/** Sesión guardada de este teléfono, si sigue siendo la del usuario que ingresó */
+function cachedSessionIfSignedIn(): ActiveSession | null {
+  const c = readCachedSession();
+  return c && c.userId === storedUserId() ? c : null;
+}
+/** Segundos que se espera a internet al abrir antes de seguir con la sesión guardada */
+const ESPERA_RED_MS = 8000;
 /** Zona de pruebas: al entrar o salir de una demo cambia el rol; se borra la copia guardada para que la pantalla espere al rol nuevo */
 export function clearCachedSession() { writeCachedSession(null); }
 function isOfflineError(e: { message?: string; name?: string }) {
@@ -261,15 +280,12 @@ function startDeviceWatch() {
 async function startAuth() {
   if (authStarted) return;
   authStarted = true;
-  try {
-    const { data: local } = await supabase.auth.getSession();
-    const cached = readCachedSession();
-    if (local.session && cached && cached.userId === local.session.user.id) {
-      let comps: TenantCompany[] = [];
-      try { comps = JSON.parse(localStorage.getItem(COMPANIES_KEY) ?? '[]'); } catch { /* */ }
-      emitAuth({ session: cached, companies: comps, loaded: true });
-    }
-  } catch { /* */ }
+  const cached = cachedSessionIfSignedIn();
+  if (cached) {
+    let comps: TenantCompany[] = [];
+    try { comps = JSON.parse(localStorage.getItem(COMPANIES_KEY) ?? '[]'); } catch { /* */ }
+    emitAuth({ session: cached, companies: comps, loaded: true });
+  }
   loadAuth();
   startDeviceWatch();
   supabase.auth.onAuthStateChange((event) => {
@@ -282,17 +298,18 @@ async function startAuth() {
 }
 
 async function loadAuthImpl(): Promise<ActiveSession | null> {
-    const { data: auth, error: authError } = await supabase.auth.getUser();
-    // Sin internet (cobrador en la calle): se usa la última sesión guardada en el teléfono
-    if (authError && isOfflineError(authError)) {
-      const { data: local } = await supabase.auth.getSession();
-      const cached = readCachedSession();
-      if (local.session && cached && cached.userId === local.session.user.id) {
-        setSession(cached); setLoaded(true);
-        return cached;
-      }
+    // Sin internet (cobrador en la calle): se usa la última sesión guardada en el teléfono, sin esperar a la red
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const cached = cachedSessionIfSignedIn();
+      if (cached) { setSession(cached); setLoaded(true); return cached; }
     }
-    const user = auth.user;
+    const res = await Promise.race([supabase.auth.getUser(), new Promise<null>((r) => setTimeout(() => r(null), ESPERA_RED_MS))]);
+    const authError = res?.error ?? (res ? null : new Error('network timeout'));
+    if (authError && isOfflineError(authError)) {
+      const cached = cachedSessionIfSignedIn();
+      if (cached) { setSession(cached); setLoaded(true); return cached; }
+    }
+    const user = res?.data.user;
     if (!user) {
       setSession(null); setCompanies([]); setWorkers([]); setLoaded(true);
       return null;
