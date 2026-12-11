@@ -1,3 +1,5 @@
+import type { Credit } from './credit-card';
+
 /* Operaciones de crédito anotadas sin señal: préstamo en calle y venta a plazos.
  * Cada una lleva su identificador: si el envío se repite, el servidor devuelve la misma operación (no duplica). */
 export type LoanOp = {
@@ -9,6 +11,23 @@ export type SaleOp = {
   items: { product_id: string; qty: number }[]; count: number; every: number; first: string; notes: string | null; total: number;
 };
 export type CreditOp = LoanOp | SaleOp;
+
+/** Suma días a una fecha 'AAAA-MM-DD' */
+export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Tarjeta provisional de un crédito dado sin señal, para verla y apuntar cuotas mientras no llega al servidor.
+ *  Reparte igual que el servidor: cuota truncada a centavos y la última lleva la diferencia. Al sincronizar se reemplaza por la real. */
+export function localCredit(op: CreditOp): Credit {
+  const each = Math.trunc((op.total / op.count) * 100) / 100;
+  const created = (op.kind === 'loan' && op.loanDate) || op.at;
+  return {
+    id: op.id, created, total: op.total, every_days: op.every,
+    installments: Array.from({ length: op.count }, (_, k) => ({
+      id: `${op.id}-${k + 1}`, n: k + 1, due: addDays(op.first, op.every * k), paid: 0, last_at: null,
+      amount: k === op.count - 1 ? Math.round((op.total - each * (op.count - 1)) * 100) / 100 : each,
+    })),
+  };
+}
 
 const read = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* lleno */ } };

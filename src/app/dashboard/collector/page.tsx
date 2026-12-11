@@ -28,7 +28,7 @@ import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../_nucl
 import { SettingsScreen, payQrUrl } from './settings';
 import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
-import { readSaleMode, cacheSaleMode, creditErrorKey, type CreditOp } from './credit-ops';
+import { readSaleMode, cacheSaleMode, creditErrorKey, localCredit, type CreditOp } from './credit-ops';
 import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
@@ -246,6 +246,14 @@ export default function CollectorPage() {
     } catch { /* sin señal: se completa al abrir o con ↻ */ }
   }, [DAY_KEY]);
 
+  /** Un crédito dado sin señal ya tiene su número real: los cobros anotados contra su tarjeta provisional pasan a apuntar a él */
+  const relinkOrder = useCallback((localId: string, orderId?: string) => {
+    if (!orderId) return;
+    const q = load<Op[]>(QUEUE_KEY, []);
+    if (!q.some((o) => o.kind === 'payment' && o.order === localId)) return;
+    save(QUEUE_KEY, q.map((o) => (o.kind === 'payment' && o.order === localId ? { ...o, order: orderId } : o)));
+  }, [QUEUE_KEY]);
+
   // Envía la cola, de a uno y en orden
   const flush = useCallback(async (force = false) => {
     let lockedHit = false;
@@ -295,16 +303,18 @@ export default function CollectorPage() {
               for (const k of ['doc', 'docback', 'photo', 'gphoto'] as const) { await delFile(`${op.id}:${k}`).catch(() => undefined); }
             }
           } else if (op.kind === 'loan') {
-            await rpc('create_street_loan_v2', {
+            const r = await rpc<{ order_id?: string }>('create_street_loan_v2', {
               p_route: op.route, p_customer: op.customer, p_principal: op.principal, p_interest: op.interest, p_count: op.count,
               p_every_days: op.every, p_first_due: op.first, p_notes: op.notes, p_offline_uuid: op.id, p_loan_date: op.loanDate ?? null,
             });
+            relinkOrder(op.id, r?.order_id);
             creditSent = true;
           } else if (op.kind === 'credit_sale') {
-            await rpc('collector_credit_sale_v2', {
+            const r = await rpc<{ order_id?: string }>('collector_credit_sale_v2', {
               p_route: op.route, p_customer: op.customer, p_items: op.items, p_count: op.count,
               p_every_days: op.every, p_first_due: op.first, p_notes: op.notes, p_offline_uuid: op.id,
             });
+            relinkOrder(op.id, r?.order_id);
             creditSent = true;
           } else {
             await rpc('collector_expense', { p_route: op.route, p_amount: op.amount, p_description: op.description, p_offline_uuid: op.id });
@@ -341,7 +351,7 @@ export default function CollectorPage() {
     // Un préstamo o venta a plazos enviado puede quedar pendiente de aprobación: se baja el día para ver el estado real
     if (force || lockedHit || hadRejects || creditSent || sinceSync.current >= RECONCILE_EVERY) await refresh();
     void touched;
-  }, [DAY_KEY, QUEUE_KEY, REJ_KEY, refresh, t, flash]);
+  }, [DAY_KEY, QUEUE_KEY, REJ_KEY, refresh, relinkOrder, t, flash]);
 
   const retryRejected = (id: string) => {
     const r = load<(Op & { reason: string })[]>(REJ_KEY, []);
@@ -427,7 +437,9 @@ export default function CollectorPage() {
               };
             }
             if (op.kind === 'loan' || op.kind === 'credit_sale') {
-              return { ...c, visited_today: true, balance: Number(c.balance) + op.total };
+              // La tarjeta aparece de inmediato (con su identificador provisional) para verla y apuntar cuotas sin señal
+              const credits = (c.credits ?? []).some((k) => k.id === op.id) ? c.credits : [...(c.credits ?? []), localCredit(op)];
+              return { ...c, visited_today: true, balance: Number(c.balance) + op.total, credits };
             }
             return { ...c, visited_today: true };
           });

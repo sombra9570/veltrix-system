@@ -6,7 +6,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../_nucleo/datos/format';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
-import type { LoanOp } from './credit-ops';
+import { addDays, type LoanOp } from './credit-ops';
 import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
@@ -27,7 +27,6 @@ export const RATING_DOT: Record<string, string> = {
 
 /** Misma fecha del mes siguiente (si no existe ese día, el último del mes) */
 const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
-const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** Primer vencimiento sugerido: mensual de una sola cuota → al mes; si no, `every` días después del préstamo */
 const firstDue = (every: number, loanDate: string, count: string) =>
