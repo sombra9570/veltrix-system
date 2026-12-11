@@ -625,7 +625,7 @@ export default function CollectorPage() {
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />
             <MenuTile icon="users" tone="plain" label={`${t('cx.list')} (${route.customers.length})`} onClick={() => go('list')} />
             <MenuTile icon="userPlus" tone="blue" label={t('cx.newClient')} onClick={() => go('newclient')} disabled={!!route.locked} />
-            <MenuTile icon="wallet" tone="plain" label={t('nav.routeInfo')} onClick={() => router.push('/dashboard/collector/info')} />
+            <MenuTile icon="wallet" tone="plain" label={t('nav.routeInfo')} onClick={() => { if (online) router.push('/dashboard/collector/info'); else flash(false, t('net.offline')); }} />
             {canExpenses && <MenuTile icon="receipt" tone="amber" label={t('cx.expenses')} onClick={() => { setSel(null); setPanel('expense'); }} disabled={!!route.locked} />}
             {route.can_liquidate && <MenuTile icon="refresh" tone="blue" label={t('cx.settle')} onClick={() => { setSel(null); setPanel('settle'); }} disabled={!!route.locked} />}
             <MenuTile icon="sliders" tone="plain" label={`${t('cx.settings')}${unread > 0 ? ` (${unread})` : ''}`} onClick={() => go('settings')} />
@@ -775,7 +775,6 @@ function DeleteActions({ c, canCredits, canCustomer, online, onDone }: { c: Cust
   };
   return (
     <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-      {!online && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t('loan.e.offline')}</p>}
       {err && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{err}</p>}
       {canCredits && (c.credits ?? []).map((k, i) => (
         <button key={k.id} type="button" disabled={busy || !online} onClick={() => run('collector_delete_credit', { p_order: k.id })}

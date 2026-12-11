@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
-import { Card } from '../../_nucleo/interfaz/shell';
+import { useRouter } from 'next/navigation';
+import { Card, useHeaderSlot } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { moneyWhole } from '../../_nucleo/datos/format';
@@ -36,6 +37,9 @@ const left = (row: Row) => Math.max(Number(row[2]) - Number(row[3]), 0);
 export default function RouteInfoPage() {
   const { t, lang } = useT();
   const manyBranches = useManyBranches(); // con una sola sucursal no se nombra
+  const router = useRouter();
+  // Botón atrás en la barra superior: vuelve al menú del cobrador
+  useHeaderSlot({ onBack: () => router.push('/dashboard/collector') }, [router]);
   const { userId } = useStaff();
   // Lo guardado en el teléfono se ve al instante, aun sin señal (esta pantalla solo se dibuja en el navegador)
   const [saved] = useState(() => {
