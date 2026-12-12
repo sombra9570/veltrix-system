@@ -948,6 +948,12 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
         <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('cx.sum.current')}</span><b>{fmt(fund)}</b></li>
         {Number(route.unsettled_digital) > 0 && <li className={`flex justify-between text-xs ${ui.muted}`}><span>{t('col.digital')}</span><span>{fmt(route.unsettled_digital)}</span></li>}
       </ul>
+      {/* Cartera: dato automático (cuotas por cobrar + caja actual), aparte de lo que se liquida; se ve con su propio permiso */}
+      {route.can_portfolio && (
+        <div className="!mt-8 flex justify-between rounded-xl border border-slate-200 p-3 text-base dark:border-slate-800">
+          <span>📊 {t('cx.sum.portfolio')}</span><b>{fmt(fund + route.customers.reduce((a, c) => a + Number(c.balance), 0))}</b>
+        </div>
+      )}
       {(route.days ?? []).length > 0 && <button type="button" onClick={() => setMoves(true)} className={`${ui.btnGhost} w-full`}>{t('cash.tabMovements')}</button>}
       {moves && <Sheet label={t('cash.tabMovements')} onClose={() => setMoves(false)}><DaysTable days={route.days ?? []} fmt={fmt} /></Sheet>}
       {(route.can_liquidate || route.can_invest) && route.period && (
