@@ -35,7 +35,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/supervisor/ajustes', icon: '⚙️', label: 'nav.settings' },
 ] as NavItem[],
   collector: [
-  { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection' },
+  { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection', also: ['/dashboard/collector/info'] },
   { href: '/dashboard/collector/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/collector/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
@@ -93,7 +93,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   delivery: [
   { href: '/dashboard/collector/entregas', icon: '🛵', label: 'dl.nav' },
-  { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection' },
+  { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection', also: ['/dashboard/collector/info'] },
   { href: '/dashboard/collector/despacho', icon: '🚚', label: 'nav.dispatch' },
   { href: '/dashboard/collector/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/collector/mensajes', icon: '💬', label: 'nav.messages' },
