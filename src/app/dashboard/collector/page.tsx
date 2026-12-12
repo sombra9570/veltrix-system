@@ -945,7 +945,7 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
         <li className="flex justify-between"><span>+ {t('cx.sum.collected')}</span><b>{fmt(cash)}</b></li>
         <li className="flex justify-between"><span>− {t('loan.lent')}</span><b className="text-violet-600 dark:text-violet-400">{fmt(lent)}</b></li>
         <li className="flex justify-between"><span>− {t('col.expenses')}</span><b className="text-red-600 dark:text-red-400">{fmt(exp)}</b></li>
-        <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('fund.title')}</span><b>{fmt(fund)}</b></li>
+        <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('cx.sum.current')}</span><b>{fmt(fund)}</b></li>
         {Number(route.unsettled_digital) > 0 && <li className={`flex justify-between text-xs ${ui.muted}`}><span>{t('col.digital')}</span><span>{fmt(route.unsettled_digital)}</span></li>}
       </ul>
       {(route.days ?? []).length > 0 && <button type="button" onClick={() => setMoves(true)} className={`${ui.btnGhost} w-full`}>{t('cash.tabMovements')}</button>}
@@ -1031,7 +1031,7 @@ function SettleSheet({ route, fmt, online, pending, onClosed }: {
         <li className="flex justify-between"><span>{t('col.expenses')}</span><b className="text-red-600 dark:text-red-400">− {fmt(route.unsettled_expenses)}</b></li>
         {lent !== 0 && <li className="flex justify-between"><span>{t('loan.lent')}</span><b className="text-violet-600 dark:text-violet-400">− {fmt(lent)}</b></li>}
         {fund === null && <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>{t('col.toDeliver')}</span><b>{fmt(deliver)}</b></li>}
-        {fund !== null && <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('fund.title')}</span><b>{fmt(fund)}</b></li>}
+        {fund !== null && <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('cx.sum.current')}</span><b>{fmt(fund)}</b></li>}
       </ul>
       {fund !== null && (
         <div className="space-y-1">

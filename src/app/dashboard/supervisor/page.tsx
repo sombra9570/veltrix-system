@@ -99,7 +99,7 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
         </div>
         <div className="text-end">
           <p className={`text-xl font-extrabold ${Number(r.balance) < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{m(r.balance)}</p>
-          <p className={`text-[11px] ${ui.muted}`}>💼 {t('fund.title')}</p>
+          <p className={`text-[11px] ${ui.muted}`}>💼 {t('cx.sum.current')}</p>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
