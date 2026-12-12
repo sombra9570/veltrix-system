@@ -10,7 +10,7 @@ import { RouteTrail } from '../../_rubros/cobranza/route-trail';
 import { money } from '../../_nucleo/datos/format';
 import { useOwner } from '../owner-context';
 import { RATING_DOT } from '../../collector/loan-form';
-import { DaysTable, type DayRow } from '../../collector/days-table';
+import { DaysTable, cobrado, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
 import { IconClose, IconCheck, EN_LINEA } from '../../../icons';
 import { useNotice } from '../../_nucleo/datos/notice';
@@ -202,7 +202,7 @@ export default function LoansPage() {
                     return (
                       <details className="rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-800/50">
                         <summary className="cursor-pointer font-semibold">
-                          📅 {t('day.today')}: {t('col.cash')} <b>{m(td.cash)}</b> · {t('loan.lent')} <b>{m(td.lent)}</b>{td.cut_at ? ' · ✂️' : ''} — {t('day.title')}
+                          📅 {t('day.today')}: {t('cx.sum.collected')} <b>{m(cobrado(td))}</b> · {t('loan.lent')} <b>{m(td.lent)}</b>{td.cut_at ? ' · ✂️' : ''} — {t('day.title')}
                         </summary>
                         <div className="mt-2"><DaysTable days={f.days} fmt={m} /></div>
                       </details>

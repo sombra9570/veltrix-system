@@ -14,7 +14,7 @@ const CATS: Record<'op_expense' | 'payment_out', string[]> = {
 };
 type Line = { kind: 'op_expense' | 'payment_out'; category: string; amount: string; note: string };
 
-export type Period = { since: string | null; opening: number; investments: number; withdrawals: number; collected_cash: number;
+export type Period = { since: string | null; opening: number; investments: number; withdrawals: number; collected: number; collected_cash: number;
   collected_digital: number; lent: number; collector_expenses: number; expected: number };
 
 export function CutForm({ routeId, routeName, period, m, onCancel, onDone, onError }: {
@@ -61,11 +61,10 @@ export function CutForm({ routeId, routeName, period, m, onCancel, onDone, onErr
         {row(t('fund.t.investment'), Number(p.investments))}
         {row(`+ ${t('cx.sum.prev')}`, Number(p.opening))}
         {Number(p.withdrawals) > 0 && row(`− ${t('fund.t.withdrawal')}`, Number(p.withdrawals))}
-        {row(`+ ${t('cx.sum.collected')}`, Number(p.collected_cash))}
+        {row(`+ ${t('cx.sum.collected')}`, Number(p.collected))}
         {row(`− ${t('loan.lent')}`, Number(p.lent), 'text-violet-600 dark:text-violet-400')}
         {row(`− ${t('liq.collectorExp')}`, Number(p.collector_expenses), 'text-red-600 dark:text-red-400')}
         <li className="flex justify-between border-t border-slate-200 pt-1 font-bold dark:border-slate-800"><span>{t('liq.expected')}</span><span>{m(Number(p.expected))}</span></li>
-        {Number(p.collected_digital) > 0 && <li className={`flex justify-between text-xs ${ui.muted}`}><span>{t('col.digital')}</span><span>{m(Number(p.collected_digital))}</span></li>}
       </ul>
       <label className="block">
         <span className={ui.label}>{t('liq.counted')}</span>

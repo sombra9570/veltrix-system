@@ -63,7 +63,7 @@ type Route = {
   customers: Customer[]; settlements: Settlement[];
 };
 type Screen = 'home' | 'near' | 'list' | 'pending' | 'newclient' | 'settings';
-type Period = { since: string | null; opening: number; investments: number; withdrawals: number; collected_cash: number;
+type Period = { since: string | null; opening: number; investments: number; withdrawals: number; collected: number; collected_cash: number;
   collected_digital: number; lent: number; collector_expenses: number; expected: number };
 type Liquidation = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
   op_expenses: number; payments_out: number; withdrawals: number };
@@ -453,7 +453,7 @@ export default function CollectorPage() {
             days: op.kind === 'payment' ? bumpToday(r, { cash: cashAdd, digital: digAdd, payments: 1 })
               : op.kind === 'loan' ? bumpToday(r, { lent: lentAdd }) : r.days,
             unsettled_loans: lentAdd ? Number(r.unsettled_loans ?? 0) + lentAdd : r.unsettled_loans,
-            fund_balance: r.fund_balance === undefined ? undefined : Number(r.fund_balance) + cashAdd - lentAdd,
+            fund_balance: r.fund_balance === undefined ? undefined : Number(r.fund_balance) + cashAdd + digAdd - lentAdd,
             unsettled_digital: Number(r.unsettled_digital) + digAdd,
           };
         }),
@@ -933,7 +933,8 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
   };
   const [moves, setMoves] = useState(false);
   const p = route.period;
-  const cash = Number(route.unsettled_cash), exp = Number(route.unsettled_expenses), lent = Number(route.unsettled_loans ?? 0);
+  // Cobrado = efectivo + QR: el QR también entra a la cuenta del cobrador
+  const cash = Number(route.unsettled_cash) + Number(route.unsettled_digital), exp = Number(route.unsettled_expenses), lent = Number(route.unsettled_loans ?? 0);
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-bold">📋 {t('liq.summary')}</h2>
@@ -946,7 +947,6 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
         <li className="flex justify-between"><span>− {t('loan.lent')}</span><b className="text-violet-600 dark:text-violet-400">{fmt(lent)}</b></li>
         <li className="flex justify-between"><span>− {t('col.expenses')}</span><b className="text-red-600 dark:text-red-400">{fmt(exp)}</b></li>
         <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('cx.sum.current')}</span><b>{fmt(fund)}</b></li>
-        {Number(route.unsettled_digital) > 0 && <li className={`flex justify-between text-xs ${ui.muted}`}><span>{t('col.digital')}</span><span>{fmt(route.unsettled_digital)}</span></li>}
       </ul>
       {/* Cartera: dato automático (cuotas por cobrar + caja actual), aparte de lo que se liquida; se ve con su propio permiso */}
       {route.can_portfolio && (

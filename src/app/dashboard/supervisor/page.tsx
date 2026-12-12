@@ -8,7 +8,7 @@ import { Card, navHas } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { money, parseAmount } from '../_nucleo/datos/format';
-import { DaysTable } from '../collector/days-table';
+import { DaysTable, cobrado } from '../collector/days-table';
 import { CutForm } from '../collector/cut-form';
 import { RouteTrail } from '../_rubros/cobranza/route-trail';
 import { ApprovalsTray } from '../_nucleo/organizacion/approvals';
@@ -74,7 +74,7 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
   const [cutting, setCutting] = useState(false);
   const [mv, setMv] = useState<{ type: 'investment'; amount: string; note: string } | null>(null);
   const today = r.days[0];
-  const tot = r.days.reduce((a, d) => ({ cash: a.cash + Number(d.cash), lent: a.lent + Number(d.lent) }), { cash: 0, lent: 0 });
+  const tot = r.days.reduce((a, d) => ({ cash: a.cash + cobrado(d), lent: a.lent + Number(d.lent) }), { cash: 0, lent: 0 });
 
   const moveFund = async () => {
     if (!mv) return;
@@ -103,9 +103,9 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-        <p><span className={ui.muted}>📅 {t('day.today')} · {t('col.cash')}</span><br /><b>{m(today?.cash ?? 0)}</b></p>
+        <p><span className={ui.muted}>📅 {t('day.today')} · {t('cx.sum.collected')}</span><br /><b>{m(today ? cobrado(today) : 0)}</b></p>
         <p><span className={ui.muted}>📅 {t('day.today')} · {t('loan.lent')}</span><br /><b className="text-blue-700 dark:text-blue-300">{m(today?.lent ?? 0)}</b></p>
-        <p><span className={ui.muted}>{t('day.sinceLiqShort')} · {t('col.cash')}</span><br /><b>{m(tot.cash)}</b></p>
+        <p><span className={ui.muted}>{t('day.sinceLiqShort')} · {t('cx.sum.collected')}</span><br /><b>{m(tot.cash)}</b></p>
         <p><span className={ui.muted}>{t('day.sinceLiqShort')} · {t('loan.lent')}</span><br /><b>{m(tot.lent)}</b></p>
         <p><span className={ui.muted}>{t('fund.lentOpen')}</span><br /><b>{m(r.lent_open)}</b></p>
         <p><span className={ui.muted}>{t('fund.portfolio')}</span><br /><b>{m(Number(r.balance) + Number(r.portfolio))}</b></p>
