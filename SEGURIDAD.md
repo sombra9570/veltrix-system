@@ -42,11 +42,11 @@ Todo lo demás exige sesión.
 - [x] `set_branch_stock`: revisar el permiso **antes** de crear el almacén por defecto (056).
 - [x] `guard_profile_org` (control interno): sin acceso directo (056).
 - [x] `perm_catalog`: `search_path` fijo (056).
+- [x] `customer_open_balance` / `installment_paid`: solo para uso interno de la base; se borraron las 4 vistas de saldos sin uso
+  (`v_customer_balance`, `v_installment_balance`, `v_my_route_today`, `v_order_balance`) que las mantenían abiertas
+  (`20261212091506_borrar_vistas_de_saldo_sin_uso`, `20261212091515_saldos_solo_para_la_base`).
 - [ ] Supabase → Authentication: activar "protección de contraseñas filtradas" (lo hace el dueño en el panel).
 
 ## 5. Riesgo bajo aceptado
 
-- `customer_open_balance` / `installment_paid`: cualquier usuario con sesión podría pedir el saldo de una cuota o cliente si conoce
-  su identificador interno (UUID de 36 caracteres, imposible de adivinar). Se usan en las vistas de saldos, por eso siguen abiertas
-  a usuarios con sesión.
 - `billing_transfer_info`: los datos bancarios de Veltrix para pagar la suscripción los ve cualquier usuario con sesión.
