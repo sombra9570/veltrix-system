@@ -939,8 +939,8 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
       <h2 className="text-lg font-bold">📋 {t('liq.summary')}</h2>
       <p className={`text-xs ${ui.muted}`}>{p?.since ? t('liq.since', { date: new Date(p.since).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('liq.noCutYet')}</p>
       <ul className="space-y-1 text-sm">
-        <li className="flex justify-between"><span>{t('liq.opening')}</span><b>{fmt(Number(p?.opening ?? 0))}</b></li>
-        {Number(p?.investments ?? 0) > 0 && <li className="flex justify-between"><span>+ {t('fund.t.investment')}</span><b>{fmt(Number(p?.investments))}</b></li>}
+        <li className="flex justify-between"><span>{t('fund.t.investment')}</span><b>{fmt(Number(p?.investments ?? 0))}</b></li>
+        <li className="flex justify-between"><span>+ {t('cx.sum.prev')}</span><b>{fmt(Number(p?.opening ?? 0))}</b></li>
         {Number(p?.withdrawals ?? 0) > 0 && <li className="flex justify-between"><span>− {t('fund.t.withdrawal')}</span><b>{fmt(Number(p?.withdrawals))}</b></li>}
         <li className="flex justify-between"><span>+ {t('cx.sum.collected')}</span><b>{fmt(cash)}</b></li>
         <li className="flex justify-between"><span>− {t('loan.lent')}</span><b className="text-violet-600 dark:text-violet-400">{fmt(lent)}</b></li>

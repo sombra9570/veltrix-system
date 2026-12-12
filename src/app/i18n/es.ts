@@ -1304,7 +1304,6 @@ const es = {
   "loan.r.funds": "no alcanza la caja de la ruta",
   "liq.summary": "Resumen y cierres",
   "liq.formula": "Caja al último cierre + inversión + cobrado − prestado − gastos. Se cuadra en el cierre de caja (liquidación).",
-  "liq.opening": "Caja al último cierre",
   "liq.since": "Desde el último cierre de caja: {date}",
   'liq.noCutYet': 'Aún no se ha realizado un cierre de caja en esta ruta.',
   "liq.history": "Últimos cierres de caja",

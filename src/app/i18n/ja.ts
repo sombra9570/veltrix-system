@@ -1294,7 +1294,6 @@ const ja: Record<DictKey, string> = {
   "loan.r.funds": "ルート資金不足",
   "liq.summary": "集計と締め",
   "liq.formula": "前回締めの資金＋投資＋回収 − 貸付 − 経費。締めで合わせます。",
-  "liq.opening": "前回締めの資金",
   "liq.since": "前回の締めから：{date}",
   "liq.noCutYet": "このルートはまだ締めがありません。",
   "liq.history": "最近の締め",

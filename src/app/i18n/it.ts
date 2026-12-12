@@ -1294,7 +1294,6 @@ const it: Record<DictKey, string> = {
   "loan.r.funds": "la cassa del giro non basta",
   "liq.summary": "Riepilogo e chiusure",
   "liq.formula": "Cassa all'ultima chiusura + investimento + incassato − prestato − spese. Si quadra nella chiusura di cassa.",
-  "liq.opening": "Cassa all'ultima chiusura",
   "liq.since": "Dall'ultima chiusura: {date}",
   "liq.noCutYet": "Nessuna chiusura di cassa ancora su questo giro.",
   "liq.history": "Ultime chiusure",

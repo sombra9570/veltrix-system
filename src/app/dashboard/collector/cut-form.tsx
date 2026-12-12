@@ -58,8 +58,8 @@ export function CutForm({ routeId, routeName, period, m, onCancel, onDone, onErr
     <div className="space-y-3 rounded-xl border-2 border-blue-400 p-3">
       <p className="font-bold">✂️ {t('liq.cut')} · {routeName}</p>
       <ul className="space-y-1 text-sm">
-        {row(t('liq.opening'), Number(p.opening))}
-        {Number(p.investments) > 0 && row(`+ ${t('fund.t.investment')}`, Number(p.investments))}
+        {row(t('fund.t.investment'), Number(p.investments))}
+        {row(`+ ${t('cx.sum.prev')}`, Number(p.opening))}
         {Number(p.withdrawals) > 0 && row(`− ${t('fund.t.withdrawal')}`, Number(p.withdrawals))}
         {row(`+ ${t('cx.sum.collected')}`, Number(p.collected_cash))}
         {row(`− ${t('loan.lent')}`, Number(p.lent), 'text-violet-600 dark:text-violet-400')}

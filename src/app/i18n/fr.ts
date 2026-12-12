@@ -1294,7 +1294,6 @@ const fr: Record<DictKey, string> = {
   "loan.r.funds": "la caisse de la tournée ne suffit pas",
   "liq.summary": "Résumé et clôtures",
   "liq.formula": "Caisse à la dernière clôture + investissement + encaissé − prêté − dépenses. Elle se règle à la clôture de caisse.",
-  "liq.opening": "Caisse à la dernière clôture",
   "liq.since": "Depuis la dernière clôture : {date}",
   "liq.noCutYet": "Pas encore de clôture de caisse sur cette tournée.",
   "liq.history": "Dernières clôtures",

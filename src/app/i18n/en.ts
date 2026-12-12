@@ -1294,7 +1294,6 @@ const en: Record<DictKey, string> = {
   "loan.r.funds": "route cash isn't enough",
   "liq.summary": "Summary and closings",
   "liq.formula": "Cash at last cut + investment + collected − lent − expenses. It's squared in the cash cut.",
-  "liq.opening": "Cash at last cut",
   "liq.since": "Since the last cut: {date}",
   "liq.noCutYet": "No cash cut on this route yet.",
   "liq.history": "Last cash closings",

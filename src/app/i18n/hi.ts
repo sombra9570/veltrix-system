@@ -1294,7 +1294,6 @@ const hi: Record<DictKey, string> = {
   "loan.r.funds": "रूट कैश पर्याप्त नहीं",
   "liq.summary": "सारांश और कट",
   "liq.formula": "पिछले कट की नकदी + निवेश + वसूली − ऋण − ख़र्च। कैश कट में मिलाया जाता है।",
-  "liq.opening": "पिछले कट की नकदी",
   "liq.since": "पिछले कट से: {date}",
   "liq.noCutYet": "इस रूट पर अभी कोई कैश कट नहीं हुआ।",
   "liq.history": "पिछले कट",

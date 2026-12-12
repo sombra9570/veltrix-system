@@ -1294,7 +1294,6 @@ const zh: Record<DictKey, string> = {
   "loan.r.funds": "路线资金不足",
   "liq.summary": "汇总与结账",
   "liq.formula": "上次结账资金 + 投资 + 已收 − 已放款 − 支出。在结账时对平。",
-  "liq.opening": "上次结账资金",
   "liq.since": "自上次结账：{date}",
   "liq.noCutYet": "这条路线还没有结账。",
   "liq.history": "最近结账",

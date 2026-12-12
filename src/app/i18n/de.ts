@@ -1294,7 +1294,6 @@ const de: Record<DictKey, string> = {
   "loan.r.funds": "Tourkasse reicht nicht",
   "liq.summary": "Übersicht und Abschlüsse",
   "liq.formula": "Kasse beim letzten Abschluss + Investition + kassiert − verliehen − Ausgaben. Wird im Kassenabschluss abgeglichen.",
-  "liq.opening": "Kasse beim letzten Abschluss",
   "liq.since": "Seit dem letzten Abschluss: {date}",
   "liq.noCutYet": "Auf dieser Tour gab es noch keinen Kassenabschluss.",
   "liq.history": "Letzte Abschlüsse",

@@ -1294,7 +1294,6 @@ const ko: Record<DictKey, string> = {
   "loan.r.funds": "노선 자금 부족",
   "liq.summary": "요약 및 정산",
   "liq.formula": "마지막 정산 자금 + 투자 + 수금 − 대출 − 경비. 자금 정산에서 맞춥니다.",
-  "liq.opening": "마지막 정산 자금",
   "liq.since": "마지막 정산 이후: {date}",
   "liq.noCutYet": "이 노선은 아직 자금 정산이 없습니다.",
   "liq.history": "최근 정산",

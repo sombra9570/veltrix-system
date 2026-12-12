@@ -1294,7 +1294,6 @@ const pt: Record<DictKey, string> = {
   "loan.r.funds": "a caixa da rota não alcança",
   "liq.summary": "Resumo e fechamentos",
   "liq.formula": "Caixa no último fechamento + investimento + cobrado − emprestado − despesas. Acerta-se no fechamento de caixa.",
-  "liq.opening": "Caixa no último fechamento",
   "liq.since": "Desde o último fechamento: {date}",
   "liq.noCutYet": "Ainda não houve fechamento de caixa nesta rota.",
   "liq.history": "Últimos fechamentos",
