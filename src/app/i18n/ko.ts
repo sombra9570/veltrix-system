@@ -1297,7 +1297,6 @@ const ko: Record<DictKey, string> = {
   "liq.opening": "마지막 정산 자금",
   "liq.since": "마지막 정산 이후: {date}",
   "liq.noCutYet": "이 노선은 아직 자금 정산이 없습니다.",
-  "liq.collectorHint": "자금은 그대로 유지됩니다. 자금 정산은 총괄 관리자나 관리자가 합니다: 현금을 세고 경비·지급·인출을 기록해 자금을 맞춥니다.",
   "liq.history": "최근 정산",
   "liq.lineSummary": "예상 {expected} · 실사 {counted} · 차액 {diff}",
   "liq.cut": "자금 정산",

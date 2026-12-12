@@ -1307,7 +1307,6 @@ const es = {
   "liq.opening": "Caja al último cierre",
   "liq.since": "Desde el último cierre de caja: {date}",
   'liq.noCutYet': 'Aún no se ha realizado un cierre de caja en esta ruta.',
-  'liq.collectorHint': 'La caja se mantiene completa. Lo cobrado y prestado de cada día se corta automáticamente a las 00:00. El cierre de caja (liquidación) lo realiza quien cuente con permiso del administrador: se cuenta el efectivo, se registran gastos, pagos y retiros, y la caja queda cuadrada.',
   "liq.history": "Últimos cierres de caja",
   "liq.lineSummary": "Esperado {expected} · contado {counted} · diferencia {diff}",
   "liq.cut": "Cierre de caja (liquidación)",

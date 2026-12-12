@@ -1297,7 +1297,6 @@ const hi: Record<DictKey, string> = {
   "liq.opening": "पिछले कट की नकदी",
   "liq.since": "पिछले कट से: {date}",
   "liq.noCutYet": "इस रूट पर अभी कोई कैश कट नहीं हुआ।",
-  "liq.collectorHint": "कैश पूरा रहता है। कैश कट प्रशासक या सुपरवाइज़र करते हैं: नकदी गिनते हैं, ख़र्च, भुगतान और निकासी दर्ज करते हैं, और कैश मिल जाता है।",
   "liq.history": "पिछले कट",
   "liq.lineSummary": "अपेक्षित {expected} · गिना {counted} · अंतर {diff}",
   "liq.cut": "कैश कट",

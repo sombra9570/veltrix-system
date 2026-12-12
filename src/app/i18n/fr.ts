@@ -1297,7 +1297,6 @@ const fr: Record<DictKey, string> = {
   "liq.opening": "Caisse à la dernière clôture",
   "liq.since": "Depuis la dernière clôture : {date}",
   "liq.noCutYet": "Pas encore de clôture de caisse sur cette tournée.",
-  "liq.collectorHint": "La caisse reste entière. La clôture de caisse est faite par l'administrateur ou le superviseur : ils comptent l'argent, enregistrent dépenses, paiements et retraits, et la caisse est juste.",
   "liq.history": "Dernières clôtures",
   "liq.lineSummary": "Attendu {expected} · compté {counted} · écart {diff}",
   "liq.cut": "Clôture de caisse",

@@ -1297,7 +1297,6 @@ const de: Record<DictKey, string> = {
   "liq.opening": "Kasse beim letzten Abschluss",
   "liq.since": "Seit dem letzten Abschluss: {date}",
   "liq.noCutYet": "Auf dieser Tour gab es noch keinen Kassenabschluss.",
-  "liq.collectorHint": "Die Kasse bleibt vollständig. Den Kassenabschluss macht der Administrator oder Supervisor: Bargeld zählen, Ausgaben, Zahlungen und Entnahmen erfassen, und die Kasse stimmt.",
   "liq.history": "Letzte Abschlüsse",
   "liq.lineSummary": "Soll {expected} · gezählt {counted} · Differenz {diff}",
   "liq.cut": "Kassenabschluss",

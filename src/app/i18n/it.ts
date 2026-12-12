@@ -1297,7 +1297,6 @@ const it: Record<DictKey, string> = {
   "liq.opening": "Cassa all'ultima chiusura",
   "liq.since": "Dall'ultima chiusura: {date}",
   "liq.noCutYet": "Nessuna chiusura di cassa ancora su questo giro.",
-  "liq.collectorHint": "La cassa resta intera. La chiusura di cassa la fa l'amministratore o il supervisore: contano i contanti, registrano spese, pagamenti e prelievi, e la cassa quadra.",
   "liq.history": "Ultime chiusure",
   "liq.lineSummary": "Atteso {expected} · contato {counted} · differenza {diff}",
   "liq.cut": "Chiusura di cassa",

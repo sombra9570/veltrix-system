@@ -15,6 +15,7 @@ import { applyPayment, freqOf, type Credit, type Freq, type Method } from './cre
 import { CreditSaleForm } from './credit-sale-form';
 import { LoanForm, type LoanPolicy } from './loan-form';
 import { DaysTable, type DayRow } from './days-table';
+import { Sheet } from '../_nucleo/interfaz/sheet';
 import { CutForm } from './cut-form';
 import { SignalButton } from './signal';
 import { MenuTile, TileGrid } from './tiles';
@@ -930,23 +931,25 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
       onError(m.includes('ROUTE_FUND_LOW') ? t('fund.low') : m.includes('ROUTE_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
     }
   };
+  const [moves, setMoves] = useState(false);
   const p = route.period;
   const cash = Number(route.unsettled_cash), exp = Number(route.unsettled_expenses), lent = Number(route.unsettled_loans ?? 0);
-  const start = fund - (cash - exp - lent);
   return (
     <div className="space-y-4">
       <h2 className="text-lg font-bold">📋 {t('liq.summary')}</h2>
       <p className={`text-xs ${ui.muted}`}>{p?.since ? t('liq.since', { date: new Date(p.since).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' }) }) : t('liq.noCutYet')}</p>
       <ul className="space-y-1 text-sm">
-        <li className="flex justify-between"><span>{t('liq.opening')}</span><b>{fmt(start)}</b></li>
-        <li className="flex justify-between"><span>+ {t('col.cash')}</span><b>{fmt(cash)}</b></li>
+        <li className="flex justify-between"><span>{t('liq.opening')}</span><b>{fmt(Number(p?.opening ?? 0))}</b></li>
+        {Number(p?.investments ?? 0) > 0 && <li className="flex justify-between"><span>+ {t('fund.t.investment')}</span><b>{fmt(Number(p?.investments))}</b></li>}
+        {Number(p?.withdrawals ?? 0) > 0 && <li className="flex justify-between"><span>− {t('fund.t.withdrawal')}</span><b>{fmt(Number(p?.withdrawals))}</b></li>}
+        <li className="flex justify-between"><span>+ {t('cx.sum.collected')}</span><b>{fmt(cash)}</b></li>
         <li className="flex justify-between"><span>− {t('loan.lent')}</span><b className="text-violet-600 dark:text-violet-400">{fmt(lent)}</b></li>
         <li className="flex justify-between"><span>− {t('col.expenses')}</span><b className="text-red-600 dark:text-red-400">{fmt(exp)}</b></li>
         <li className="flex justify-between border-t border-slate-200 pt-2 text-base dark:border-slate-800"><span>💼 {t('fund.title')}</span><b>{fmt(fund)}</b></li>
         {Number(route.unsettled_digital) > 0 && <li className={`flex justify-between text-xs ${ui.muted}`}><span>{t('col.digital')}</span><span>{fmt(route.unsettled_digital)}</span></li>}
       </ul>
-      {(route.days ?? []).length > 0 && <DaysTable days={route.days ?? []} fmt={fmt} />}
-      <p className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/50">✂️ {t('liq.collectorHint')}</p>
+      {(route.days ?? []).length > 0 && <button type="button" onClick={() => setMoves(true)} className={`${ui.btnGhost} w-full`}>{t('cash.tabMovements')}</button>}
+      {moves && <Sheet label={t('cash.tabMovements')} onClose={() => setMoves(false)}><DaysTable days={route.days ?? []} fmt={fmt} /></Sheet>}
       {(route.can_liquidate || route.can_invest) && route.period && (
         <div className="space-y-2 rounded-xl border border-blue-200 p-3 dark:border-blue-500/30">
           <p className="text-xs font-bold">🔑 {t('liq.delegated')}</p>

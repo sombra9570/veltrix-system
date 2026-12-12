@@ -1297,7 +1297,6 @@ const en: Record<DictKey, string> = {
   "liq.opening": "Cash at last cut",
   "liq.since": "Since the last cut: {date}",
   "liq.noCutYet": "No cash cut on this route yet.",
-  "liq.collectorHint": "The cash stays whole. Each day's collected and lent amounts cut automatically at 00:00. The cash closing (settlement) is done by whoever the administrator allows: the cash is counted, expenses, payments and withdrawals are recorded, and the cash is squared.",
   "liq.history": "Last cash closings",
   "liq.lineSummary": "Expected {expected} · counted {counted} · difference {diff}",
   "liq.cut": "Cash closing (settlement)",

@@ -1297,7 +1297,6 @@ const zh: Record<DictKey, string> = {
   "liq.opening": "上次结账资金",
   "liq.since": "自上次结账：{date}",
   "liq.noCutYet": "这条路线还没有结账。",
-  "liq.collectorHint": "资金保持完整。结账由管理员或主管进行：清点现金，登记支出、付款和取款，使资金对平。",
   "liq.history": "最近结账",
   "liq.lineSummary": "应有 {expected} · 实点 {counted} · 差额 {diff}",
   "liq.cut": "结账",

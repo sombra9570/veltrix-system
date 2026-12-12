@@ -1297,7 +1297,6 @@ const ja: Record<DictKey, string> = {
   "liq.opening": "前回締めの資金",
   "liq.since": "前回の締めから：{date}",
   "liq.noCutYet": "このルートはまだ締めがありません。",
-  "liq.collectorHint": "資金はそのまま保持されます。締めは管理者またはスーパーバイザーが行い、現金を数え、経費・支払・引き出しを記録して資金を合わせます。",
   "liq.history": "最近の締め",
   "liq.lineSummary": "想定 {expected} · 実査 {counted} · 差額 {diff}",
   "liq.cut": "資金の締め",

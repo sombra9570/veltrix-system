@@ -1297,7 +1297,6 @@ const pt: Record<DictKey, string> = {
   "liq.opening": "Caixa no último fechamento",
   "liq.since": "Desde o último fechamento: {date}",
   "liq.noCutYet": "Ainda não houve fechamento de caixa nesta rota.",
-  "liq.collectorHint": "A caixa se mantém inteira. O fechamento de caixa é feito pelo administrador ou supervisor: contam o dinheiro, registram despesas, pagamentos e retiradas, e a caixa fica acertada.",
   "liq.history": "Últimos fechamentos",
   "liq.lineSummary": "Esperado {expected} · contado {counted} · diferença {diff}",
   "liq.cut": "Fechamento de caixa",

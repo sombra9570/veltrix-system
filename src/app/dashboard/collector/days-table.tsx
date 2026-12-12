@@ -11,7 +11,7 @@ export function DaysTable({ days, fmt }: { days: DayRow[]; fmt: (n: number) => s
     <div>
       <table className="w-full text-sm">
         <thead><tr className="border-b-2 border-blue-200 text-left text-[11px] font-bold uppercase text-blue-600 dark:text-blue-400 dark:border-blue-500/30">
-          <th className="py-1">{t('day.date')}</th><th className="py-1 text-end">{t('col.cash')}</th><th className="py-1 text-end">{t('loan.lent')}</th><th className="py-1 text-end">{t('col.expenses')}</th>
+          <th className="py-1">{t('day.date')}</th><th className="py-1 text-end">{t('cx.sum.collected')}</th><th className="py-1 text-end">{t('loan.lent')}</th><th className="py-1 text-end">{t('col.expenses')}</th>
         </tr></thead>
         <tbody className="divide-y divide-blue-100 dark:divide-blue-500/15">
           {days.map((d) => (
