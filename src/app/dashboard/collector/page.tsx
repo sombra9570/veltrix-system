@@ -177,6 +177,8 @@ export default function CollectorPage() {
   const [nearCount, setNearCount] = useState<number | null>(null);
   const [q, setQ] = useState('');
   const [screen, setScreen] = useState<Screen>('home');
+  // Información de la ruta es otra página: se deja lista cada vez que se ve el menú (como un enlace visible), para que entre al instante
+  useEffect(() => { if (screen === 'home') router.prefetch('/dashboard/collector/info'); }, [screen, router]);
   const [, setHist] = useState<Screen[]>([]); // pila de pantallas para «Volver»
   const [geoOn, setGeoOn] = useState(() => load<boolean>('vx_col_geo', true));
   const go = (sc: Screen) => { setHist((h) => [...h, screen]); setScreen(sc); setSel(null); setPanel(null); };
