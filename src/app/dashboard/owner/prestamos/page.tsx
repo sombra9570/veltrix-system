@@ -34,7 +34,7 @@ const LATE: [string, string][] = [['late_daily', 'card.f.daily'], ['late_weekly'
 type Fund = {
   id: string; name: string; branch: string; collector: string | null; currency: string; balance: number; invested: number;
   delivered: number; lent_open: number; portfolio: number; days?: DayRow[];
-  period: { since: string | null; opening: number; investments: number; withdrawals: number; collected_cash: number; collected_digital: number;
+  period: { since: string | null; opening: number; investments: number; withdrawals: number; collected: number; collected_cash: number; collected_digital: number;
     lent: number; collector_expenses: number; expected: number };
   liquidations: { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
     op_expenses: number; payments_out: number; withdrawals: number }[];
