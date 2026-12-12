@@ -193,7 +193,7 @@ export default function CollectorPage() {
 
   // Borrar cuota (revertir un cobro): solo con señal y si el administrador lo permitió en la ruta
   const reverseInst = async (customerId: string, order: string, ns: number[]) => {
-    if (!navigator.onLine) { flash(false, t('loan.e.offline')); return; }
+    if (!navigator.onLine) { flash(false, t('net.offline')); return; }
     try { await rpc('collector_delete_installments', { p_order: order, p_numbers: ns }); await patch(routeId, { customers: [customerId], totals: true }); flash(true, t('card.delInstDone', { n: ns.join(', ') })); }
     catch (e) {
       const m = (e as Error).message;
@@ -668,7 +668,7 @@ export default function CollectorPage() {
         <>
           <input type="search" placeholder={t('cx.search')} value={q} onChange={(e) => setQ(e.target.value)} className={ui.input} />
           <FreqChips customers={route.customers} freq={freq} onFreq={setFreq} />
-          <CustomerNames list={shownQ} today={route.today} policy={route.policy} selId={sel?.id} onPick={(id) => { const c = shownQ.find((x) => x.id === id); if (c) { setSel(c); setPanel(null); } }} />
+          <CustomerNames list={shownQ} today={route.today} policy={route.policy} selId={sel?.id} onPick={(id) => { const c = shownQ.find((x) => x.id === id); if (c) { setSel(c); setPanel(null); setQ(''); } }} />
           <ShowMore rest={shownAllQ.length - shownQ.length} onClick={() => setLimit((x) => x + 25)} />
         </>
       )}
@@ -950,7 +950,6 @@ function PeriodSheet({ route, fmt, fund, online, onChanged, onError }: {
       {(route.can_liquidate || route.can_invest) && route.period && (
         <div className="space-y-2 rounded-xl border border-blue-200 p-3 dark:border-blue-500/30">
           <p className="text-xs font-bold">🔑 {t('liq.delegated')}</p>
-          {!online && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">{t('loan.e.offline')}</p>}
           {cutting ? (
             <CutForm routeId={route.id} routeName={route.name} period={route.period} m={fmt} onCancel={() => setCutting(false)}
               onDone={async (text) => { setCutting(false); await onChanged(text); }} onError={onError} />
@@ -1040,7 +1039,7 @@ function SettleSheet({ route, fmt, online, pending, onClosed }: {
         </div>
       )}
       <p className={`text-xs ${ui.muted}`}>{t('col.settleHint')}</p>
-      {!online && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('col.settleNeedsSignal')}</p>}
+      {!online && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('net.offline')}</p>}
       {online && pending > 0 && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('col.settleSyncFirst')}</p>}
       {err && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{err}</p>}
       <button type="button" disabled={busy || !online || pending > 0 || nothing || badGive} onClick={close} className={`${ui.btnPrimary} w-full py-3`}>

@@ -219,7 +219,7 @@ function RouteScreen() {
         <div className="space-y-3">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
           <FreqChips customers={custs.map((c) => ({ credits: c.credits.map(toCredit) }))} freq={freq} onFreq={setFreq} />
-          <CustomerNames list={list.map((c) => ({ ...c, credits: c.credits.map(toCredit) }))} today={today} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) setSel(c); }} />
+          <CustomerNames list={list.map((c) => ({ ...c, credits: c.credits.map(toCredit) }))} today={today} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) { setSel(c); setQ(''); } }} />
         </div>
       )}
 

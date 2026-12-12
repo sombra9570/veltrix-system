@@ -130,7 +130,7 @@ export function NewClient({ routeId, orgId, online, onQueue, canLoan, saleLabel 
       if (isNetworkError(m)) { await queueIt(); return; }
       setErr(m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('LOAN_MAX_CUSTOMERS') ? t('loan.e.maxCustomers')
         : m.includes('CUSTOMER_REQUIRED') ? t('cx.nc.needAll', { list: '' })
-        : /fetch|network|Failed/i.test(m) ? t('loan.e.offline') : t('err.generic'));
+        : /fetch|network|Failed/i.test(m) ? t('net.offline') : t('err.generic'));
       setBusy(false);
       return;
     }
@@ -174,7 +174,6 @@ export function NewClient({ routeId, orgId, online, onQueue, canLoan, saleLabel 
   return (
     <form onSubmit={save} className="space-y-4">
       <h2 className="text-lg font-bold">➕ {t('cx.nc.title')}</h2>
-      {!online && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">{t('cx.nc.offlineInfo')}</p>}
 
       <Card className="space-y-3">
         <div><label className={ui.label}>{t('cx.nc.name')}</label><input required value={f.name} onChange={(e) => set('name', e.target.value)} className={ui.input} /></div>

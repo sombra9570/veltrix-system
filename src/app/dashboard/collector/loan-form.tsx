@@ -119,7 +119,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
         : m.includes('LOAN_MAX_CUSTOMERS') ? t('loan.e.maxCustomers') : m.includes('LOAN_OTHER_ROUTE') ? t('loan.e.otherRoute')
         : m.includes('LOAN_CUSTOMER_CAP') ? t('loan.e.customerCap') : m.includes('LOAN_ROUTE_MAX_AMOUNT') ? t('loan.e.maxAmount') : m.includes('LOAN_ROUTE_MAX_CARDS') ? t('loan.e.maxCards')
         : m.includes('ROUTE_LOCKED') ? t('sp.locked') : m.includes('LOAN_NEEDS_PHOTO') ? t('loan.e.photo') : m.includes('LOAN_NEEDS_ID') ? t('loan.e.id')
-        : /fetch|network|Failed/i.test(m) ? t('loan.e.offline') : m);
+        : /fetch|network|Failed/i.test(m) ? t('net.offline') : m);
     } finally { setBusy(false); }
   };
 
