@@ -341,28 +341,6 @@ CREATE VIEW public.v_commissions WITH (security_invoker='true') AS
   WHERE ((o.status = 'confirmed'::public.order_status) AND (o.approval_status <> 'rejected'::public.approval_status))
   GROUP BY o.org_id, o.branch_id, o.vendor_id, pr.full_name, (date_trunc('month'::text, o.confirmed_at));
 
--- VIEW: v_my_route_today
-CREATE VIEW public.v_my_route_today WITH (security_invoker='true') AS
- SELECT ra.id AS assignment_id,
-    ra.route_id,
-    ra.visit_order,
-    ra.assign_date,
-    c.id AS customer_id,
-    c.name AS customer_name,
-    c.phone,
-    c.address,
-    c.gps_lat,
-    c.gps_lng,
-    i.id AS installment_id,
-    i.number,
-    i.due_date,
-    i.amount,
-    (i.amount - public.installment_paid(i.id)) AS balance
-   FROM ((public.route_assignments ra
-     JOIN public.installments i ON ((i.id = ra.installment_id)))
-     JOIN public.customers c ON ((c.id = i.customer_id)))
-  WHERE (ra.assign_date = public.branch_today(ra.branch_id));
-
 -- TABLE: visits
 CREATE TABLE public.visits (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -4028,10 +4006,6 @@ GRANT ALL ON TABLE public.street_requests TO service_role;
 -- ACL: TABLE v_commissions
 GRANT ALL ON TABLE public.v_commissions TO authenticated;
 GRANT ALL ON TABLE public.v_commissions TO service_role;
-
--- ACL: TABLE v_my_route_today
-GRANT ALL ON TABLE public.v_my_route_today TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.v_my_route_today TO authenticated;
 
 -- ACL: TABLE visits
 GRANT ALL ON TABLE public.visits TO service_role;

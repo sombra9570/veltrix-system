@@ -78,34 +78,6 @@ CREATE TABLE public.installments (
     CONSTRAINT installments_number_check CHECK ((number > 0))
 );
 
--- VIEW: v_customer_balance
-CREATE VIEW public.v_customer_balance WITH (security_invoker='true') AS
- SELECT id,
-    org_id,
-    branch_id,
-    name,
-    credit_limit,
-    credit_status,
-    public.customer_open_balance(id) AS open_balance,
-    (credit_limit - public.customer_open_balance(id)) AS available_credit
-   FROM public.customers c
-  WHERE (deleted_at IS NULL);
-
--- VIEW: v_installment_balance
-CREATE VIEW public.v_installment_balance WITH (security_invoker='true') AS
- SELECT id,
-    org_id,
-    branch_id,
-    order_id,
-    number,
-    due_date,
-    amount,
-    currency,
-    public.installment_paid(id) AS paid,
-    (amount - public.installment_paid(id)) AS balance,
-    (((amount - public.installment_paid(id)) > (0)::numeric) AND (due_date < public.branch_today(branch_id))) AS is_overdue
-   FROM public.installments i;
-
 -- ======================================================================
 -- Restricciones e índices
 -- ======================================================================
@@ -817,7 +789,6 @@ GRANT ALL ON FUNCTION public.customer_detail(p_customer uuid) TO service_role;
 
 -- ACL: FUNCTION customer_open_balance(p_customer uuid)
 REVOKE ALL ON FUNCTION public.customer_open_balance(p_customer uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.customer_open_balance(p_customer uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.customer_open_balance(p_customer uuid) TO service_role;
 
 -- ACL: FUNCTION customer_overdue(p_customer uuid)
@@ -854,7 +825,6 @@ GRANT ALL ON FUNCTION public.guard_customer_credit() TO service_role;
 
 -- ACL: FUNCTION installment_paid(p_installment uuid)
 REVOKE ALL ON FUNCTION public.installment_paid(p_installment uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.installment_paid(p_installment uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.installment_paid(p_installment uuid) TO service_role;
 
 -- ACL: FUNCTION my_org_uses_credit()
@@ -916,11 +886,3 @@ GRANT ALL ON TABLE public.installment_totals TO service_role;
 -- ACL: TABLE installments
 GRANT ALL ON TABLE public.installments TO service_role;
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.installments TO authenticated;
-
--- ACL: TABLE v_customer_balance
-GRANT ALL ON TABLE public.v_customer_balance TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.v_customer_balance TO authenticated;
-
--- ACL: TABLE v_installment_balance
-GRANT ALL ON TABLE public.v_installment_balance TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.v_installment_balance TO authenticated;

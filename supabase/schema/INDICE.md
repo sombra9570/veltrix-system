@@ -259,7 +259,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - type `settlement_status`
 - type `visit_result`
 - view `v_commissions`
-- view `v_my_route_today`
 
 ## Delivery y mensajería — `delivery.sql`
 
@@ -434,8 +433,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `installment_totals`
 - table `installments`
 - type `credit_status`
-- view `v_customer_balance`
-- view `v_installment_balance`
 
 ## Núcleo: ventas, pagos, caja y turnos — `nucleo_ventas_caja.sql`
 
@@ -507,7 +504,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - type `payment_origin`
 - type `reversal_status`
 - type `shift_status`
-- view `v_order_balance`
 
 ## Núcleo: gastos, cuentas, reportes, aprobaciones y asistencia — `nucleo_finanzas_reportes.sql`
 

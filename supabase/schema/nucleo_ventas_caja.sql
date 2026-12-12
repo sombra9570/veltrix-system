@@ -302,39 +302,6 @@ CREATE TABLE public.register_shifts (
     CONSTRAINT register_shifts_opening_cash_check CHECK ((opening_cash >= (0)::numeric))
 );
 
--- VIEW: v_order_balance
-CREATE VIEW public.v_order_balance AS
-SELECT
-    NULL::uuid AS id,
-    NULL::uuid AS org_id,
-    NULL::uuid AS branch_id,
-    NULL::uuid AS customer_id,
-    NULL::numeric(14,2) AS total_amount,
-    NULL::character(3) AS currency,
-    NULL::numeric AS paid,
-    NULL::numeric AS balance,
-    NULL::text AS payment_status;
-
--- RULE: v_order_balance _RETURN
-CREATE OR REPLACE VIEW public.v_order_balance WITH (security_invoker='true') AS
- SELECT o.id,
-    o.org_id,
-    o.branch_id,
-    o.customer_id,
-    o.total_amount,
-    o.currency,
-    COALESCE(sum(public.installment_paid(i.id)), (0)::numeric) AS paid,
-    (o.total_amount - COALESCE(sum(public.installment_paid(i.id)), (0)::numeric)) AS balance,
-        CASE
-            WHEN (COALESCE(sum(public.installment_paid(i.id)), (0)::numeric) = (0)::numeric) THEN 'unpaid'::text
-            WHEN (COALESCE(sum(public.installment_paid(i.id)), (0)::numeric) >= o.total_amount) THEN 'paid'::text
-            ELSE 'partial'::text
-        END AS payment_status
-   FROM (public.orders o
-     LEFT JOIN public.installments i ON ((i.order_id = o.id)))
-  WHERE (o.status = 'confirmed'::public.order_status)
-  GROUP BY o.id;
-
 -- ======================================================================
 -- Restricciones e índices
 -- ======================================================================
@@ -2439,7 +2406,3 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.payments TO authenticated;
 -- ACL: TABLE register_shifts
 GRANT ALL ON TABLE public.register_shifts TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.register_shifts TO authenticated;
-
--- ACL: TABLE v_order_balance
-GRANT ALL ON TABLE public.v_order_balance TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.v_order_balance TO authenticated;
