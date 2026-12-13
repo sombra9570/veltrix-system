@@ -174,6 +174,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `receive_settlement(uuid, numeric)`
 - function `reschedule_loan(uuid, integer, integer)`
 - function `route_activity_notice(uuid, text)`
+- function `route_allows(public.collection_routes, text)`
 - function `route_customers(uuid)`
 - function `route_customers_admin(uuid)`
 - function `route_cut_perms(uuid)`

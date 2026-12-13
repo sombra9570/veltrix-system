@@ -1009,8 +1009,8 @@ CREATE FUNCTION public.collector_day() RETURNS jsonb
         'can_liquidate', coalesce((r.permissions->>'routes.liquidate')::boolean, has_perm('routes.liquidate', r.branch_id)),
         'can_invest', coalesce((r.permissions->>'routes.invest')::boolean, has_perm('routes.invest', r.branch_id)),
         'can_customers', coalesce((r.permissions->>'loans.customers')::boolean, has_perm('loans.customers', r.branch_id)),
-        'can_no_photo', coalesce((r.permissions->>'loans.no_photo')::boolean, has_perm('loans.no_photo', r.branch_id)),
-        'can_no_id_photo', coalesce((r.permissions->>'loans.no_id_photo')::boolean, has_perm('loans.no_id_photo', r.branch_id)),
+        'can_no_photo', route_allows(r, 'loans.no_photo'),
+        'can_no_id_photo', route_allows(r, 'loans.no_id_photo'),
         'can_backdate', coalesce((r.permissions->>'loans.backdate')::boolean, false),
         'can_gallery', coalesce((r.permissions->>'customers.photo_gallery')::boolean, has_perm('customers.photo_gallery', r.branch_id)),
         'can_change_loc', coalesce((r.permissions->>'customers.change_location')::boolean, has_perm('customers.change_location', r.branch_id)),
@@ -1507,8 +1507,8 @@ begin
            where l2.customer_id = c.id and l2.cancelled_at is null and o2.status = 'confirmed' and o2.approval_status <> 'rejected'
              and exists (select 1 from installments i2 where i2.order_id = o2.id and i2.amount - installment_paid(i2.id) > 0))
          >= (r.permissions->>'max_cards')::numeric then raise exception 'LOAN_ROUTE_MAX_CARDS'; end if;
-  if not coalesce((r.permissions->>'loans.no_photo')::boolean, false) and c.photo_path is null then raise exception 'LOAN_NEEDS_PHOTO'; end if;
-  if not coalesce((r.permissions->>'loans.no_id_photo')::boolean, false) and (c.doc_photo_path is null or c.doc_back_photo_path is null) then raise exception 'LOAN_NEEDS_ID'; end if;
+  if not route_allows(r, 'loans.no_photo') and c.photo_path is null then raise exception 'LOAN_NEEDS_PHOTO'; end if;
+  if not route_allows(r, 'loans.no_id_photo') and (c.doc_photo_path is null or c.doc_back_photo_path is null) then raise exception 'LOAN_NEEDS_ID'; end if;
   v_total := round(p_principal * (1 + v_int / 100), 2);
 
   if v_int < (pol->>'interest_min')::numeric or v_int > (pol->>'interest_max')::numeric then v_reasons := array_append(v_reasons, 'interest'); end if;
@@ -1844,7 +1844,8 @@ CREATE FUNCTION public.owner_routes(p_org uuid) RETURNS jsonb
     AS $$
   select case when is_org_owner(p_org) or (is_org_manager(p_org) and street_org(p_org)) then coalesce((
     select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.name, 'permissions', r.permissions,
-      'collector', p.full_name, 'currency', (select base_currency from companies where id = r.company_id)) order by r.name)
+      'collector', p.full_name, 'currency', (select base_currency from companies where id = r.company_id),
+      'policy', loan_policy(r.org_id)) order by r.name)
       from collection_routes r left join profiles p on p.id = r.collector_id
      where r.org_id = p_org and r.is_active and r.deleted_at is null), '[]'::jsonb) else '[]'::jsonb end;
 $$;
@@ -1936,6 +1937,14 @@ begin
   insert into route_notices (org_id, route_id, kind, body, created_by)
   values (r.org_id, r.id, 'activity', who || ' ' || p_text, auth.uid());
 end $$;
+
+-- FUNCTION: route_allows(public.collection_routes, text)
+CREATE FUNCTION public.route_allows(p_route public.collection_routes, p_key text) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select is_platform_admin() or is_org_owner(p_route.org_id) or coalesce((p_route.permissions ->> p_key)::boolean, false)
+$$;
 
 -- FUNCTION: route_customers(uuid)
 CREATE FUNCTION public.route_customers(p_route uuid) RETURNS jsonb
@@ -3680,6 +3689,10 @@ GRANT ALL ON FUNCTION public.reschedule_loan(p_order uuid, p_days integer, p_fro
 -- ACL: FUNCTION route_activity_notice(p_route uuid, p_text text)
 REVOKE ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text) TO service_role;
+
+-- ACL: FUNCTION route_allows(p_route public.collection_routes, p_key text)
+REVOKE ALL ON FUNCTION public.route_allows(p_route public.collection_routes, p_key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.route_allows(p_route public.collection_routes, p_key text) TO service_role;
 
 -- ACL: FUNCTION route_customers(p_route uuid)
 REVOKE ALL ON FUNCTION public.route_customers(p_route uuid) FROM PUBLIC;
