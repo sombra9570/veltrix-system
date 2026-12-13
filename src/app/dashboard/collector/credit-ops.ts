@@ -21,7 +21,7 @@ export function localCredit(op: CreditOp): Credit {
   const each = Math.trunc((op.total / op.count) * 100) / 100;
   const created = (op.kind === 'loan' && op.loanDate) || op.at;
   return {
-    id: op.id, created, total: op.total, every_days: op.every,
+    id: op.id, created, total: op.total, principal: op.kind === 'loan' ? op.principal : null, every_days: op.every,
     installments: Array.from({ length: op.count }, (_, k) => ({
       id: `${op.id}-${k + 1}`, n: k + 1, due: addDays(op.first, op.every * k), paid: 0, last_at: null,
       amount: k === op.count - 1 ? Math.round((op.total - each * (op.count - 1)) * 100) / 100 : each,

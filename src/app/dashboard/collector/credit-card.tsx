@@ -16,7 +16,16 @@ import { IconClose } from '../../icons';
  *  - Cada casilla pagada muestra su número y la fecha en que se completó.
  * ------------------------------------------------------------------ */
 export type Inst = { id: string; n: number; due: string; amount: number; paid: number; last_at: string | null };
-export type Credit = { id: string; created: string; total: number; every_days: number | null; installments: Inst[] };
+/** principal: capital del crédito sin interés (en ventas a crédito, el precio). Puede faltar en datos guardados antes de tenerlo. */
+export type Credit = { id: string; created: string; total: number; principal?: number | null; every_days: number | null; installments: Inst[] };
+/** Tarjeta tal como llega del servidor: las cuotas compactas en `i` ([n, vence, monto, pagado, último pago]) */
+export type RawCredit = Omit<Credit, 'installments'> & { i?: [number, string, number, number, string | null][] };
+
+/** Arma la tarjeta para la pantalla a partir de lo que envía el servidor */
+export const toCredit = (k: RawCredit): Credit => ({
+  id: k.id, created: k.created, total: k.total, principal: k.principal == null ? null : Number(k.principal), every_days: k.every_days,
+  installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
+});
 export type Freq = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 export type Method = 'cash' | 'qr_transfer' | 'card';
 
@@ -36,18 +45,15 @@ const PAID_TONES = [
   'border-[#c9ae78] bg-[#e3cc9c] text-stone-900 dark:border-amber-200 dark:bg-amber-300 dark:text-slate-900',
   'border-teal-400 bg-teal-300 text-teal-950 dark:border-teal-300 dark:bg-teal-500 dark:text-white',
 ];
-const PAID_DOTS = ['bg-emerald-400', 'bg-sky-400', 'bg-[#d4ba86]', 'bg-teal-400'];
-/** Ancho máximo de una casilla: con pocas cuotas no se estiran hasta quedar enormes */
-const CASILLA_MAX = 96;
 const HUECO = 8;
 /** Filas parejas se prefieren mientras las casillas no queden más chicas que este tanto del tamaño máximo posible */
 const PAREJO_MIN = 0.75;
 
-/** Reparte las casillas en el espacio disponible: elige las columnas que dan casillas más grandes
- *  y las agranda o achica para que entren todas, sean 6 cuotas o 120, sin desplazar la pantalla. */
+/** Reparte las casillas en el espacio disponible: elige las columnas (filas parejas, columnas hacia abajo)
+ *  y las casillas se estiran hasta ocupar todo el alto y el ancho, sean 4 cuotas o 120, sin desplazar la pantalla. */
 function useCuadricula(n: number) {
   const ref = useRef<HTMLDivElement>(null);
-  const [dim, setDim] = useState<{ cols: number; size: number } | null>(null);
+  const [dim, setDim] = useState<{ cols: number; rows: number; w: number; h: number } | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -57,7 +63,7 @@ function useCuadricula(n: number) {
       const rowsOf = (c: number) => Math.ceil(n / c);
       const all = Array.from({ length: n }, (_, k) => {
         const c = k + 1, rows = rowsOf(c);
-        return { cols: c, size: Math.min((w - (c - 1) * HUECO) / c, (h - (rows - 1) * HUECO) / rows, CASILLA_MAX) };
+        return { cols: c, size: Math.min((w - (c - 1) * HUECO) / c, (h - (rows - 1) * HUECO) / rows) };
       });
       const largest = (xs: typeof all) => xs.reduce((a, b) => (b.size >= a.size - 0.01 ? b : a)); // a igual tamaño, más columnas
       const best = largest(all);
@@ -66,7 +72,8 @@ function useCuadricula(n: number) {
       // En vertical, columnas hacia abajo (no más columnas que filas)
       const vertical = h >= w * 0.75 ? even.filter((x) => x.cols <= rowsOf(x.cols)) : [];
       const pick = vertical.length ? largest(vertical) : even.length ? largest(even) : best;
-      setDim({ cols: pick.cols, size: Math.max(14, Math.floor(pick.size)) });
+      const rows = rowsOf(pick.cols);
+      setDim({ cols: pick.cols, rows, w: (w - (pick.cols - 1) * HUECO) / pick.cols, h: (h - (rows - 1) * HUECO) / rows });
     };
     calc();
     const ro = new ResizeObserver(calc);
@@ -121,12 +128,14 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   };
 
   const open = list.reduce((s, i) => s + Math.max(0, bal(i)), 0);
-  const paidCount = list.filter((i) => bal(i) <= 0).length;
   const selAmount = upTo >= firstOpen && firstOpen >= 0 ? r2(list.slice(firstOpen, upTo + 1).reduce((s, i) => s + bal(i), 0)) : 0;
   const abonoN = abono === null ? NaN : parseAmount(abono);
   const amount = abono !== null ? (Number.isNaN(abonoN) ? 0 : r2(abonoN)) : selAmount;
   const invalid = amount <= 0 || amount > r2(open);
   const { ref: gridRef, dim } = useCuadricula(list.length);
+  // Letra de las casillas según el lado más corto, con tope para que no quede desproporcionada en casillas grandes
+  const side = dim ? Math.min(dim.w, dim.h) : 0;
+  const num = Math.min(40, Math.max(10, side * 0.4)), small = Math.min(16, Math.max(9, side * 0.2));
   const preview = useMemo(() => (abono !== null && !invalid ? applyPayment(credit, amount, '') : null), [abono, invalid, credit, amount]);
 
   const tap = (idx: number) => {
@@ -139,15 +148,10 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="rounded-full bg-blue-100 px-2 py-0.5 font-bold text-blue-700 dark:text-blue-300 dark:bg-blue-500/15">{t(`card.f.${freqOf(credit)}` as DictKey)}</span>
-        <span className="font-semibold text-blue-700 dark:text-blue-300">{t('card.progress', { done: paidCount, total: list.length })} · {t('card.owes', { amount: fmt(open) })}</span>
-      </div>
-
-      {/* Todas las casillas caben en el espacio que queda: el tamaño se calcula según el alto y el ancho disponibles */}
+      {/* Todas las casillas caben en el espacio que queda y lo ocupan entero: se reparten el alto y el ancho disponibles */}
       <div className="min-h-0 flex-1 rounded-2xl border-2 border-blue-400 bg-blue-50/70 p-2 dark:border-blue-500 dark:bg-slate-950/70">
-      <div ref={gridRef} className="flex h-full w-full items-center justify-center">
-      {dim && <div className="grid" style={{ gridTemplateColumns: `repeat(${dim.cols}, ${dim.size}px)`, gap: HUECO }}>
+      <div ref={gridRef} className="h-full w-full">
+      {dim && <div className="grid h-full w-full" style={{ gridTemplateColumns: `repeat(${dim.cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${dim.rows}, minmax(0, 1fr))`, gap: HUECO }}>
         {list.map((i, idx) => {
           const paidOrder = list.slice(0, idx).filter((x) => bal(x) <= 0).length;
           const pv = preview?.installments.find((x) => x.id === i.id);
@@ -170,13 +174,12 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           return (
             <button key={i.id} type="button" onClick={() => (was ? setRevSel((v) => (v.includes(i.n) ? v.filter((x) => x !== i.n) : [...v, i.n])) : tap(idx))} disabled={(was && !onReverse) || (!was && !canInst)}
               title={`${t('card.inst', { n: i.n })} · ${fmt(Number(i.amount))}`}
-              style={{ width: dim.size, height: dim.size }}
-              className={`relative flex flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-none shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
+              className={`relative flex h-full w-full min-h-0 min-w-0 flex-col items-center justify-center overflow-hidden rounded-xl border-2 text-center leading-none shadow-sm transition cursor-pointer disabled:cursor-default ${cell}`}>
               {partial && !selected && !willFill && (
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
-              <span className="relative font-extrabold" style={{ fontSize: Math.max(9, dim.size * 0.4) }}>{i.n}</span>
-              {dim.size >= 26 && <span className="relative mt-0.5 font-semibold opacity-90" style={{ fontSize: Math.max(8, dim.size * 0.2) }}>
+              <span className="relative font-extrabold" style={{ fontSize: num }}>{i.n}</span>
+              {side >= 26 && <span className="relative mt-0.5 font-semibold opacity-90" style={{ fontSize: small }}>
                 {was && i.last_at ? short(i.last_at) : partial && !willFill ? t('card.abono') : short(i.due)}
               </span>}
             </button>
@@ -184,10 +187,6 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
         })}
       </div>}
       </div>
-      </div>
-
-      <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
-        <span className="inline-flex items-center gap-1"><span className="inline-flex gap-0.5">{PAID_DOTS.map((d) => <i key={d} className={`h-2.5 w-2.5 rounded-sm ${d}`} />)}</span>{t('card.legPaid')}</span><span>🟦 {t('card.legSel')}</span><span>🟨 {t('card.legPartial')}</span><span className="text-red-500"><span className="inline-block h-3 w-3 rounded-sm border-2 border-current align-[-1px]" /> {t('card.legLate')}</span>
       </div>
 
       {/* Franja fija: el alto no cambia al tocar casillas, así la tarjeta no se mueve. El aviso de borrar cuotas flota encima de ella. */}

@@ -9,7 +9,7 @@ import type { DictKey } from '../../i18n/es';
 import { moneyWhole } from '../_nucleo/datos/format';
 import { useStaff } from '../_nucleo/organizacion/staff-context';
 import { MenuTile, TileGrid } from '../collector/tiles';
-import { freqOf, type Credit, type Freq, type Method } from '../collector/credit-card';
+import { freqOf, toCredit, type Credit, type Freq, type Method, type RawCredit } from '../collector/credit-card';
 import { ShowMore } from '../_nucleo/interfaz/paged';
 import { Credits } from '../collector/credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type ProfTab } from '../_nucleo/clientes/customer-profile';
@@ -28,7 +28,6 @@ import { useLoadOnOpen, useAlCambiar } from '../../../lib/hooks';
 import { IconStar } from '../../icons';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
-type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
 type Cust = { id: string; name: string; phone: string | null; address: string | null; tax_id: string | null; lat: number | null; lng: number | null; rating: string; sup_rating: string | null; balance: number; overdue: number; credits: Credit[];
   due_today: number; paid_today: boolean; visited_today: boolean; next_due: string | null;
   last_visit: { at: string; result: string; notes: string | null; promise_date: string | null } | null };
@@ -47,10 +46,6 @@ const SR_TONE: Record<string, string> = {
   clavo: 'bg-red-600 text-white', volado: 'bg-slate-700 text-white', suspicious: 'bg-purple-600 text-white',
 };
 type Screen = 'home' | 'list' | 'pending' | 'newclient' | 'map' | 'info' | 'liq' | 'notes' | 'rate' | 'loan' | 'expense' | 'invest' | 'reports';
-const toCredit = (k: RawCredit): Credit => ({
-  id: k.id, created: k.created, total: k.total, every_days: k.every_days,
-  installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
-});
 
 function RateRow({ cur, busy, onPick }: { cur: string | null; busy: boolean; onPick: (r: string) => void }) {
   const { t } = useT();

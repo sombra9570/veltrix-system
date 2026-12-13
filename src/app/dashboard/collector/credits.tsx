@@ -1,7 +1,7 @@
 'use client';
 import { useT } from '../../i18n';
-import type { DictKey } from '../../i18n/es';
 import { ui } from '../../site-header';
+import { FitText } from '../_nucleo/interfaz/fit';
 import { CreditCard, freqOf, type Credit, type Freq, type Method } from './credit-card';
 import type { LoanPolicy } from './loan-form';
 
@@ -26,22 +26,19 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
         const warn = f === 'daily' ? Math.max(1, limit - 2) : 1;
         const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late >= warn ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
         const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late >= warn ? 'amber' : 'ok';
+        const debt = k.installments.reduce((s, i) => s + Math.max(0, Number(i.amount) - Number(i.paid)), 0);
+        const lateTxt = tone === 'red' ? 'text-red-600 dark:text-red-400' : tone === 'amber' ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300';
         return (
         <div key={k.id} className={`flex min-h-0 flex-1 flex-col gap-2 rounded-xl p-2 ${border}`}>
-          {late > 0 && (
-            <p className={`shrink-0 text-xs font-bold ${late >= limit ? 'text-red-600 dark:text-red-400' : late >= warn ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300'}`}>
-              {late >= limit ? '🚨' : late >= warn ? '⚠️' : '•'} {t('card.lateN', { n: late })}
-            </p>
-          )}
-          {all.length > 1 && (
-            <p className="shrink-0 text-xs font-bold text-blue-700 dark:text-blue-300">💳 {t('card.creditN', { n: all.indexOf(k) + 1, total: all.length })}</p>
-          )}
-          {/* Encabezado como la tarjeta de papel: fecha, valor de cada cuota y total */}
-          <div className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-xs dark:bg-slate-950/60">
-            <p><span className={ui.muted}>{t('card.hDate')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{new Date(k.created).toLocaleDateString(lang)}</span></p>
-            <p className="text-right"><span className={ui.muted}>{t('card.hValue')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{fmt(Number(k.installments[0]?.amount ?? 0))}</span></p>
-            <p className="col-span-2"><span className={ui.muted}>{t('loan.count')}: </span><span className="font-bold text-blue-700 dark:text-blue-300">{k.installments.length}</span><span className={ui.muted}> · {t(`card.f.${f}` as DictKey)} · </span><span className="font-bold">{fmt(Number(k.total))}</span></p>
-          </div>
+          {/* Encabezado: a la izquierda fecha, capital y total con interés; al frente valor de la cuota, deuda y atrasos */}
+          <dl className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg bg-slate-50 px-3 py-2 dark:bg-slate-950/60">
+            <Dato label={t('loan.creditDate')} value={new Date(k.created).toLocaleDateString(lang)} />
+            <Dato label={t('card.hValue')} value={fmt(Number(k.installments[0]?.amount ?? 0))} end />
+            <Dato label={t('card.hCapital')} value={k.principal == null ? '—' : fmt(Number(k.principal))} />
+            <Dato label={t('card.hDebt')} value={fmt(debt)} end />
+            <Dato label={t('card.hTotal')} value={fmt(Number(k.total))} />
+            <Dato label={t('card.hLate')} value={String(late)} end color={lateTxt} />
+          </dl>
           <CreditCard tone={tone} credit={k} liqs={liqs} today={today} fmt={fmt} readOnly={locked} onReverse={onReverse ? (ns) => onReverse(k.id, ns) : undefined} onSave={(amount, method, kind) => onSave(k.id, amount, method, kind)} payKinds={payKinds} />
         </div>
         );
@@ -50,3 +47,12 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
   );
 }
 
+/** Un dato del encabezado: el nombre arriba y la cifra debajo, en una sola línea que se achica si no cabe */
+function Dato({ label, value, end = false, color = 'text-blue-700 dark:text-blue-300' }: { label: string; value: string; end?: boolean; color?: string }) {
+  return (
+    <div className={`min-w-0 ${end ? 'text-right' : ''}`}>
+      <dt className={`text-xs leading-tight ${ui.muted}`}>{label}</dt>
+      <dd className={`leading-tight ${color}`}><FitText className="text-base font-extrabold">{value}</FitText></dd>
+    </div>
+  );
+}

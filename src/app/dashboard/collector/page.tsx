@@ -11,7 +11,7 @@ import { useStaff } from '../_nucleo/organizacion/staff-context';
 import { useSync } from '../_nucleo/datos/sync';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { ShowMore } from '../_nucleo/interfaz/paged';
-import { applyPayment, freqOf, type Credit, type Freq, type Method } from './credit-card';
+import { applyPayment, freqOf, toCredit, type Credit, type Freq, type Method, type RawCredit } from './credit-card';
 import { CreditSaleForm } from './credit-sale-form';
 import { LoanForm, type LoanPolicy } from './loan-form';
 import { DaysTable, type DayRow } from './days-table';
@@ -91,8 +91,7 @@ function bumpToday(r: { today: string; days?: DayRow[] }, add: Partial<Record<'c
   });
 }
 
-/** Las tarjetas llegan compactas ([n, vence, monto, pagado, último pago]); aquí se arman para la pantalla */
-type RawCredit = Credit & { i?: [number, string, number, number, string | null][] };
+/** Las tarjetas llegan compactas (ver toCredit); las ya armadas (guardadas en el celular) se dejan como están */
 function normalizeDay(d: Day): Day {
   return {
     ...d,
@@ -100,10 +99,7 @@ function normalizeDay(d: Day): Day {
       ...r,
       customers: r.customers.map((c) => ({
         ...c,
-        credits: (c.credits as RawCredit[] | undefined)?.map((k) => k.i
-          ? { id: k.id, created: k.created, total: k.total, every_days: k.every_days,
-              installments: k.i.map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })) }
-          : k),
+        credits: (c.credits as (Credit | RawCredit)[] | undefined)?.map((k) => ('i' in k && k.i ? toCredit(k) : k as Credit)),
       })),
     })),
   };

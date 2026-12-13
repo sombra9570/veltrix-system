@@ -12,7 +12,7 @@ import { useOwner } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { ExpenseList } from '../../_rubros/cobranza/expense-list';
-import { freqOf, type Credit, type Method } from '../../collector/credit-card';
+import { freqOf, toCredit, type Method, type RawCredit } from '../../collector/credit-card';
 import { Credits } from '../../collector/credits';
 import { SupDeleteActions } from '../../supervisor/sup-forms';
 import { CutForm, type Period } from '../../collector/cut-form';
@@ -28,7 +28,6 @@ import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
 /* Pantalla de una ruta de cobro (administrador): lista de clientes, mapa, ajustes, información y liquidación */
 type Screen = 'home' | 'list' | 'map' | 'settings' | 'info' | 'liq' | 'reports';
-type RawCredit = { id: string; created: string; total: number; every_days: number | null; i?: [number, string, number, number, string | null][] };
 type Cust = {
   id: string; name: string; phone: string | null; address: string | null; tax_id: string | null; lat: number | null; lng: number | null;
   rating: string; balance: number; overdue: number; credits: RawCredit[]; credit_cap?: number | null;
@@ -43,10 +42,6 @@ const PERMS = ['loans.create', 'loans.customers', 'loans.interest', 'routes.liqu
   'collector.delete_installments', 'collector.delete_expenses', 'collector.delete_credits', 'collector.delete_customers', 'loans.no_photo', 'loans.no_id_photo', 'loans.backdate', 'customers.photo_gallery', 'customers.change_location'];
 const NUMS: [string, string, number | null][] = [['commission_pct', 'rt.commPct', 3], ['max_loan', 'rt.maxLoan', null], ['max_cards', 'rt.maxCards', null]];
 
-const toCredit = (k: RawCredit): Credit => ({
-  id: k.id, created: k.created, total: k.total, every_days: k.every_days,
-  installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
-});
 
 function RouteScreen() {
   const { t, lang } = useT();
