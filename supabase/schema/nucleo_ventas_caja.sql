@@ -762,7 +762,6 @@ begin
     raise exception 'En este rubro no hay retiros: registre un gasto';
   end if;
   if not has_perm(case p_type when 'withdrawal' then 'cash.withdraw' when 'deposit' then 'cash.deposit' when 'change_fund' then 'cash.change_fund' else 'cash.expense' end, s.branch_id) then raise exception 'Tu usuario no tiene permiso para registrar este movimiento de caja'; end if;
-  if not org_writable(s.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'Monto inválido'; end if;
   if coalesce(trim(p_description), '') = '' then raise exception 'Indique el motivo'; end if;
   select base_currency into v_cur from companies where id = s.company_id;
@@ -814,7 +813,6 @@ declare o orders%rowtype;
 begin
   select * into o from orders where id = p_order and deleted_at is null for update;
   if not found or not is_branch_manager(o.branch_id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(o.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if o.status <> 'confirmed' then raise exception 'SALE_NOT_CANCELLABLE'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Indique el motivo'; end if;
   perform 1 from installments where order_id = o.id for update;
@@ -1037,7 +1035,6 @@ begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found then raise exception 'Sucursal inexistente'; end if;
   if not can_sell(b.id) then raise exception 'Sin permiso para vender en esta sucursal'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'El pedido no tiene ítems'; end if;
   if jsonb_array_length(p_items) > 200 then raise exception 'Demasiados ítems en un solo pedido'; end if;
   if v_pct < 0 or v_pct >= 100 then raise exception 'Descuento inválido'; end if;
@@ -1239,18 +1236,6 @@ begin
   values (v_branch, p_register, auth.uid(), p_opening_cash) returning id into v_id;
   return v_id;
 end $$;
-
--- FUNCTION: order_every_days(uuid)
-CREATE FUNCTION public.order_every_days(p_order uuid) RETURNS integer
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select coalesce(
-    (select l.every_days from loans l where l.order_id = p_order limit 1),
-    (select i2.due_date - i1.due_date from installments i1 join installments i2
-        on i2.order_id = i1.order_id and i2.number = i1.number + 1
-      where i1.order_id = p_order order by i1.number limit 1));
-$$;
 
 -- FUNCTION: order_lifecycle()
 CREATE FUNCTION public.order_lifecycle() RETURNS trigger
@@ -1504,7 +1489,6 @@ begin
 
   select * into c from customers where id = p_customer and deleted_at is null;
   if not found then raise exception 'Cliente inexistente'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_method = 'card' and not org_service(c.org_id, 'card')
      and exists (select 1 from branches b join companies co on co.id = b.company_id
                   where b.id = c.branch_id and 'restaurant' = any(co.business_categories)) then
@@ -1709,7 +1693,6 @@ declare b branches%rowtype; v_id uuid; v_name text := trim(coalesce(p_name, ''))
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not is_branch_manager(b.id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_name = '' or length(v_name) > 60 then raise exception 'Indique el nombre'; end if;
   if exists (select 1 from cash_registers where branch_id = b.id and lower(name) = lower(v_name)
                and deleted_at is null and id is distinct from p_id) then
@@ -1938,6 +1921,39 @@ CREATE TRIGGER cash_registers_scope BEFORE INSERT OR UPDATE OF branch_id ON publ
 -- TRIGGER: cash_registers cash_registers_updated_at
 CREATE TRIGGER cash_registers_updated_at BEFORE UPDATE ON public.cash_registers FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+-- TRIGGER: cash_movements cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.cash_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: cash_registers cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.cash_registers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: offline_sales cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.offline_sales FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: order_items cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: orders cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_allocations cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_attachments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.payment_attachments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_geo cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.payment_geo FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_reversals cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.payment_reversals FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: register_shifts cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.register_shifts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: order_items live_order_items
 CREATE TRIGGER live_order_items AFTER INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.live_ping('tables');
 
@@ -2025,39 +2041,6 @@ CREATE TRIGGER register_shifts_updated_at BEFORE UPDATE ON public.register_shift
 -- TRIGGER: register_shifts shifts_staff
 CREATE TRIGGER shifts_staff BEFORE INSERT ON public.register_shifts FOR EACH ROW EXECUTE FUNCTION public.validate_shift_staff();
 
--- TRIGGER: cash_movements zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.cash_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: cash_registers zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.cash_registers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: offline_sales zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.offline_sales FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: order_items zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: orders zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: payment_allocations zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: payment_attachments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_attachments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: payment_geo zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_geo FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: payment_reversals zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_reversals FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: payments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: register_shifts zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.register_shifts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -2110,7 +2093,7 @@ ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: orders orders_insert
-CREATE POLICY orders_insert ON public.orders FOR INSERT TO authenticated WITH CHECK (((vendor_id = ( SELECT auth.uid() AS uid)) AND public.can_sell(branch_id) AND (status = 'draft'::public.order_status) AND (approval_status IS NULL) AND public.org_writable(org_id)));
+CREATE POLICY orders_insert ON public.orders FOR INSERT TO authenticated WITH CHECK (((vendor_id = ( SELECT auth.uid() AS uid)) AND public.can_sell(branch_id) AND (status = 'draft'::public.order_status) AND (approval_status IS NULL)));
 
 -- POLICY: orders orders_read
 CREATE POLICY orders_read ON public.orders FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR (vendor_id = ( SELECT auth.uid() AS uid)) OR ((order_type = ANY (ARRAY['dine_in'::public.order_type, 'takeaway'::public.order_type, 'delivery'::public.order_type])) AND public.has_branch_role(branch_id, '{waiter,cashier}'::public.app_role[])) OR ((order_type = 'work_order'::public.order_type) AND public.has_branch_role(branch_id, '{technician}'::public.app_role[]))));
@@ -2145,7 +2128,7 @@ CREATE POLICY payments_read ON public.payments FOR SELECT TO authenticated USING
 ALTER TABLE public.register_shifts ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: cash_registers registers_insert
-CREATE POLICY registers_insert ON public.cash_registers FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY registers_insert ON public.cash_registers FOR INSERT TO authenticated WITH CHECK (public.is_org_owner(org_id));
 
 -- POLICY: cash_registers registers_read
 CREATE POLICY registers_read ON public.cash_registers FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.has_branch_role(branch_id, '{supervisor,cashier}'::public.app_role[])));
@@ -2157,7 +2140,7 @@ CREATE POLICY registers_update ON public.cash_registers FOR UPDATE TO authentica
 CREATE POLICY reversals_read ON public.payment_reversals FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_manager(branch_id) OR (requested_by = ( SELECT auth.uid() AS uid))));
 
 -- POLICY: register_shifts shifts_insert
-CREATE POLICY shifts_insert ON public.register_shifts FOR INSERT TO authenticated WITH CHECK (((cashier_id = ( SELECT auth.uid() AS uid)) AND (public.has_branch_role(branch_id, '{cashier}'::public.app_role[]) OR public.owner_of_branch(branch_id) OR public.can_charge_tables(branch_id)) AND (status = 'open'::public.shift_status) AND (expected_cash IS NULL) AND (declared_cash IS NULL) AND (difference IS NULL) AND public.org_writable(org_id)));
+CREATE POLICY shifts_insert ON public.register_shifts FOR INSERT TO authenticated WITH CHECK (((cashier_id = ( SELECT auth.uid() AS uid)) AND (public.has_branch_role(branch_id, '{cashier}'::public.app_role[]) OR public.owner_of_branch(branch_id) OR public.can_charge_tables(branch_id)) AND (status = 'open'::public.shift_status) AND (expected_cash IS NULL) AND (declared_cash IS NULL) AND (difference IS NULL)));
 
 -- POLICY: register_shifts shifts_read
 CREATE POLICY shifts_read ON public.register_shifts FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_manager(branch_id) OR (cashier_id = ( SELECT auth.uid() AS uid))));
@@ -2273,10 +2256,6 @@ GRANT ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_s
 REVOKE ALL ON FUNCTION public.open_shift(p_register uuid, p_opening_cash numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.open_shift(p_register uuid, p_opening_cash numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.open_shift(p_register uuid, p_opening_cash numeric) TO service_role;
-
--- ACL: FUNCTION order_every_days(p_order uuid)
-REVOKE ALL ON FUNCTION public.order_every_days(p_order uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.order_every_days(p_order uuid) TO service_role;
 
 -- ACL: FUNCTION order_lifecycle()
 REVOKE ALL ON FUNCTION public.order_lifecycle() FROM PUBLIC;

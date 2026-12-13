@@ -399,7 +399,6 @@ begin
     if v_id is not null then return v_id; end if;
   end if;
   if not can_post_channel(p_channel) then raise exception 'Sin permiso'; end if;
-  if not org_writable(v_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_photo_path is not null and (split_part(p_photo_path, '/', 1) <> v_org::text or split_part(p_photo_path, '/', 2) <> p_channel::text) then
     raise exception 'Ruta inválida';
   end if;
@@ -581,14 +580,14 @@ $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: chat_channels cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.chat_channels FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: chat_messages cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.chat_messages FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: chat_messages live_chat
 CREATE TRIGGER live_chat AFTER INSERT ON public.chat_messages FOR EACH ROW EXECUTE FUNCTION public.live_ping('chat');
-
--- TRIGGER: chat_channels zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.chat_channels FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: chat_messages zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.chat_messages FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)

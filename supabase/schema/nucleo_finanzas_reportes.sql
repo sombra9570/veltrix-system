@@ -899,6 +899,30 @@ CREATE TRIGGER attendance_audit AFTER INSERT OR DELETE OR UPDATE ON public.atten
 -- TRIGGER: attendance attendance_scope
 CREATE TRIGGER attendance_scope BEFORE INSERT OR UPDATE OF branch_id ON public.attendance FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
+-- TRIGGER: approval_requests cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: assets cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.assets FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: attendance cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: exchange_rates cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.exchange_rates FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: expense_categories cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.expense_categories FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: expenses cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.expenses FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: financial_accounts cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.financial_accounts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: reports cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: exchange_rates exchange_rates_audit
 CREATE TRIGGER exchange_rates_audit AFTER INSERT OR DELETE OR UPDATE ON public.exchange_rates FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -916,30 +940,6 @@ CREATE TRIGGER financial_accounts_audit AFTER INSERT OR DELETE OR UPDATE ON publ
 
 -- TRIGGER: approval_requests live_approvals
 CREATE TRIGGER live_approvals AFTER INSERT OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.live_ping('approvals');
-
--- TRIGGER: approval_requests zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: assets zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.assets FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: attendance zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: exchange_rates zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.exchange_rates FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: expense_categories zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.expense_categories FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: expenses zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.expenses FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: financial_accounts zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.financial_accounts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: reports zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)
@@ -991,7 +991,7 @@ ALTER TABLE public.expense_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: expenses expenses_insert
-CREATE POLICY expenses_insert ON public.expenses FOR INSERT TO authenticated WITH CHECK (((created_by = ( SELECT auth.uid() AS uid)) AND public.branch_reader(branch_id) AND public.module_enabled(org_id, 'finance'::text) AND public.org_writable(org_id)));
+CREATE POLICY expenses_insert ON public.expenses FOR INSERT TO authenticated WITH CHECK (((created_by = ( SELECT auth.uid() AS uid)) AND public.branch_reader(branch_id) AND public.module_enabled(org_id, 'finance'::text)));
 
 -- POLICY: expenses expenses_read
 CREATE POLICY expenses_read ON public.expenses FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR (created_by = ( SELECT auth.uid() AS uid))));

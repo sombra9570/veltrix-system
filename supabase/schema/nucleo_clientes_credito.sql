@@ -207,7 +207,6 @@ begin
   if not can_sell(b.id) or not can_handle_customers(b.id) then raise exception 'Sin permiso para vender a crédito'; end if;
   if not has_perm('sales.credit', b.id) then raise exception 'Tu usuario no tiene permiso para vender a crédito'; end if;
   if not org_uses_credit(b.org_id) then raise exception 'CREDIT_OFF'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into c from customers where id = p_customer and branch_id = b.id and deleted_at is null;
   if not found or c.is_walk_in then raise exception 'Elija un cliente registrado'; end if;
   if p_count is null or p_count < 1 or p_count > 120 then raise exception 'Número de cuotas inválido'; end if;
@@ -556,7 +555,6 @@ begin
   if not found then raise exception 'Sin permiso'; end if;
   select * into r from collection_routes where id = c.route_id and deleted_at is null;
   if not found or not is_org_owner(r.org_id) then raise exception 'LOAN_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if not exists (
     select 1 from installments i join orders o on o.id = i.order_id
      where o.customer_id = c.id and o.status = 'confirmed' and o.approval_status in ('auto_approved','approved')
@@ -589,7 +587,6 @@ begin
   if v_org is null then raise exception 'Sucursal inexistente'; end if;
   if not can_handle_customers(p_branch) then raise exception 'Sin permiso'; end if;
   if not has_perm(case when p_id is null then 'customers.create' else 'customers.edit' end, p_branch) then raise exception 'Tu usuario no tiene permiso para crear o editar clientes'; end if;
-  if not org_writable(v_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if p_credit_limit is null or p_credit_limit < 0 then raise exception 'Límite inválido'; end if;
 
@@ -679,6 +676,12 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: customers cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.customers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: installments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.installments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: customers customers_audit
 CREATE TRIGGER customers_audit AFTER INSERT OR DELETE OR UPDATE ON public.customers FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -706,12 +709,6 @@ CREATE TRIGGER installments_scope BEFORE INSERT ON public.installments FOR EACH 
 -- TRIGGER: customers notice_customer
 CREATE TRIGGER notice_customer AFTER UPDATE OF deleted_at, name, phone, address, tax_id, credit_cap ON public.customers FOR EACH ROW EXECUTE FUNCTION public.trg_notice_customer();
 
--- TRIGGER: customers zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.customers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: installments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.installments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -720,7 +717,7 @@ CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON publi
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: customers customers_insert
-CREATE POLICY customers_insert ON public.customers FOR INSERT TO authenticated WITH CHECK (((public.has_branch_role(branch_id, '{supervisor,vendor,technician}'::public.app_role[]) OR public.is_branch_manager(branch_id)) AND public.org_writable(org_id)));
+CREATE POLICY customers_insert ON public.customers FOR INSERT TO authenticated WITH CHECK ((public.has_branch_role(branch_id, '{supervisor,vendor,technician}'::public.app_role[]) OR public.is_branch_manager(branch_id)));
 
 -- POLICY: customers customers_read
 CREATE POLICY customers_read ON public.customers FOR SELECT USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{vendor,technician}'::public.app_role[]) OR public.can_work_shop(branch_id) OR public.collector_sees_customer(id) OR (is_walk_in AND public.is_branch_member(branch_id))));

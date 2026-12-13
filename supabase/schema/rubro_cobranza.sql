@@ -901,7 +901,6 @@ begin
   end if;
   if module_enabled(r.org_id, 'finance') then raise exception 'SALE_NOT_MERCH'; end if;
   if not has_perm('sales.credit', r.branch_id) then raise exception 'SALE_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into c from customers where id = p_customer and branch_id = r.branch_id and deleted_at is null and not is_walk_in;
   if not found then raise exception 'Elija un cliente registrado'; end if;
   if c.route_id is distinct from r.id then
@@ -1161,7 +1160,6 @@ begin
     allowed := has_perm('collector.delete_installments', r.branch_id);
   else allowed := false; end if;
   if not allowed then raise exception 'LOAN_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into i from installments where order_id = p_order and number = p_n;
   if not found then raise exception 'Sin permiso'; end if;
   select pp.* into p from payment_allocations al join payments pp on pp.id = al.payment_id
@@ -1217,7 +1215,6 @@ begin
   select * into r from collection_routes where id = p_route and collector_id = auth.uid() and deleted_at is null;
   if not found then raise exception 'Esta ruta no está asignada a usted'; end if;
   if not has_perm('collector.expenses', r.branch_id) then raise exception 'Tu usuario no tiene permiso para registrar gastos de ruta'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'Monto inválido'; end if;
   if coalesce(trim(p_description), '') = '' then raise exception 'Indique el motivo'; end if;
   select base_currency into v_cur from companies where id = r.company_id;
@@ -1325,7 +1322,6 @@ begin
     raise exception 'Esta ruta no está asignada a usted';
   end if;
   if not has_perm('loans.customers', r.branch_id) then raise exception 'LOAN_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   -- Reintento de un cliente creado sin señal: el identificador evita duplicarlo
   if p_offline_uuid is not null then
     select id into v_id from customers where id = p_offline_uuid and route_id = r.id;
@@ -1478,7 +1474,6 @@ begin
     raise exception 'Esta ruta no está asignada a usted';
   end if;
   if not has_perm('loans.create', r.branch_id) then raise exception 'LOAN_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into c from customers where id = p_customer and branch_id = r.branch_id and deleted_at is null and not is_walk_in;
   if not found then raise exception 'Elija un cliente registrado'; end if;
   if c.route_id is distinct from r.id then
@@ -1651,7 +1646,6 @@ declare r collection_routes%rowtype; per jsonb; v_exp numeric; v_diff numeric; v
 begin
   select * into r from collection_routes where id = p_route and deleted_at is null for no key update;
   if not found or not has_perm('routes.liquidate', r.branch_id) then raise exception 'ROUTE_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_counted is null or p_counted < 0 then raise exception 'LIQ_COUNTED_INVALID'; end if;
   if p_lines is null or jsonb_typeof(p_lines) <> 'array' then p_lines := '[]'::jsonb; end if;
 
@@ -2028,7 +2022,6 @@ begin
     r := _sup_active(p_route);
     if not has_perm('collector.delete_expenses', r.branch_id) then raise exception 'LOAN_NO_PERMISSION'; end if;
   else raise exception 'PERM_DENIED'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into m from cash_movements where id = p_id and route_id = r.id and type = 'expense' for update;
   if not found then raise exception 'Gasto inexistente'; end if;
   if liquidated(m.route_id, m.created_at) then raise exception 'AFTER_CLOSE'; end if;
@@ -2110,7 +2103,6 @@ declare r collection_routes%rowtype;
 begin
   select * into r from collection_routes where id = p_route and deleted_at is null;
   if not found or not has_perm('routes.invest', r.branch_id) then raise exception 'ROUTE_NO_PERMISSION'; end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_type <> 'investment' then raise exception 'Movimiento inválido'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'Monto inválido'; end if;
   insert into route_fund_moves (org_id, branch_id, route_id, type, amount, note)
@@ -2300,7 +2292,6 @@ declare v_id uuid; b branches%rowtype; v_old uuid;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not (is_org_owner(b.org_id) or org_delegate_can(b.org_id, 'routes.assign') or (is_branch_manager(b.id) and not street_org(b.org_id))) then raise exception 'Sin permiso'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if p_id is null then
     -- Cobranza en calle: la ruta viene con el cobrador (se crea al darlo de alta)
@@ -2579,7 +2570,6 @@ begin
     select id into v_id from cash_movements where offline_uuid = p_offline_uuid;
     if v_id is not null then return v_id; end if;
   end if;
-  if not org_writable(r.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'Monto inválido'; end if;
   if coalesce(trim(p_description), '') = '' then raise exception 'Indique el motivo'; end if;
   select base_currency into v_cur from companies where id = r.company_id;
@@ -2770,7 +2760,6 @@ begin
   end if;
   select * into c from customers where id = p_customer and deleted_at is null and route_id = r.id;
   if not found then raise exception 'Cliente inexistente'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   v_custody := case when p_method <> 'cash' then 'direct_to_account' else 'in_collector_hands' end;
   select base_currency into v_cur from companies where id = c.company_id;
   insert into payments (branch_id, customer_id, origin_type, route_id, collected_by, method, amount, currency, custody_status, offline_uuid, collected_at)
@@ -3254,6 +3243,51 @@ CREATE TRIGGER collection_routes_updated_at BEFORE UPDATE ON public.collection_r
 -- TRIGGER: commission_rules commission_rules_audit
 CREATE TRIGGER commission_rules_audit AFTER INSERT OR DELETE OR UPDATE ON public.commission_rules FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
+-- TRIGGER: collection_routes cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.collection_routes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: collector_ratings cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.collector_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: commission_rules cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.commission_rules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: customer_sup_ratings cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.customer_sup_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: loans cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.loans FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_assignments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_assignments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_day_cuts cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_day_cuts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_fund_moves cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_fund_moves FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_liquidations cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_liquidations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_notices cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_notices FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_settlements cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_settlements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_supervision_log cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_supervision_log FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_supervisions cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.route_supervisions FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: street_requests cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.street_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: visits cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.visits FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: route_fund_moves notice_fund_move
 CREATE TRIGGER notice_fund_move AFTER INSERT ON public.route_fund_moves FOR EACH ROW EXECUTE FUNCTION public.trg_notice_fund_move();
 
@@ -3293,51 +3327,6 @@ CREATE TRIGGER visits_audit AFTER INSERT OR DELETE OR UPDATE ON public.visits FO
 -- TRIGGER: visits visits_scope
 CREATE TRIGGER visits_scope BEFORE INSERT OR UPDATE OF branch_id ON public.visits FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
--- TRIGGER: collection_routes zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.collection_routes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: collector_ratings zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.collector_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: commission_rules zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.commission_rules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: customer_sup_ratings zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.customer_sup_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: loans zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.loans FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_assignments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_assignments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_day_cuts zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_day_cuts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_fund_moves zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_fund_moves FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_liquidations zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_liquidations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_notices zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_notices FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_settlements zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_settlements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_supervision_log zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_supervision_log FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: route_supervisions zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_supervisions FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: street_requests zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.street_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: visits zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.visits FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -3351,10 +3340,10 @@ CREATE POLICY assign_read ON public.route_assignments FOR SELECT TO authenticate
 CREATE POLICY assign_write_del ON public.route_assignments FOR DELETE TO authenticated USING (public.is_branch_manager(branch_id));
 
 -- POLICY: route_assignments assign_write_ins
-CREATE POLICY assign_write_ins ON public.route_assignments FOR INSERT TO authenticated WITH CHECK ((public.is_branch_manager(branch_id) AND public.org_writable(org_id)));
+CREATE POLICY assign_write_ins ON public.route_assignments FOR INSERT TO authenticated WITH CHECK (public.is_branch_manager(branch_id));
 
 -- POLICY: route_assignments assign_write_upd
-CREATE POLICY assign_write_upd ON public.route_assignments FOR UPDATE TO authenticated USING (public.is_branch_manager(branch_id)) WITH CHECK ((public.is_branch_manager(branch_id) AND public.org_writable(org_id)));
+CREATE POLICY assign_write_upd ON public.route_assignments FOR UPDATE TO authenticated USING (public.is_branch_manager(branch_id)) WITH CHECK (public.is_branch_manager(branch_id));
 
 -- ROW SECURITY: collection_routes
 ALTER TABLE public.collection_routes ENABLE ROW LEVEL SECURITY;
@@ -3408,7 +3397,7 @@ ALTER TABLE public.route_supervision_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.route_supervisions ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: collection_routes routes_insert
-CREATE POLICY routes_insert ON public.collection_routes FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY routes_insert ON public.collection_routes FOR INSERT TO authenticated WITH CHECK (public.is_org_owner(org_id));
 
 -- POLICY: collection_routes routes_read
 CREATE POLICY routes_read ON public.collection_routes FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_manager(branch_id) OR (collector_id = ( SELECT auth.uid() AS uid))));

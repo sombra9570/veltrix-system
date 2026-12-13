@@ -526,7 +526,6 @@ begin
   if not found or o.status <> 'draft' or o.order_type <> 'dine_in' then raise exception 'La cuenta ya está cerrada'; end if;
   perform table_check(o, 'tables.split');
   if not org_service(o.org_id, 'split') then raise exception 'SERVICE_OFF'; end if;
-  if not org_writable(o.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(p_tip, 0) < 0 then raise exception 'Propina inválida'; end if;
   if coalesce(p_tip, 0) > 0 and not org_service(o.org_id, 'tips') then raise exception 'SERVICE_OFF'; end if;
   if v_pct < 0 or v_pct >= 100 then raise exception 'Descuento inválido'; end if;
@@ -845,7 +844,6 @@ begin
   if a.branch_id <> b.branch_id then raise exception 'MERGE_BRANCH'; end if;
   perform table_check(a, 'tables.merge');
   perform table_check(b);
-  if not org_writable(a.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select name into v_from from dining_tables where id = a.table_id;
   select name into v_to from dining_tables where id = b.table_id;
   update order_items set order_id = b.id where order_id = a.id;
@@ -971,26 +969,6 @@ CREATE FUNCTION public.my_supplies_branches() RETURNS jsonb
      and can_supplies(b.id) and has_perm('supplies.view', b.id);
 $$;
 
--- FUNCTION: open_table(uuid, integer)
-CREATE FUNCTION public.open_table(p_table uuid, p_guests integer DEFAULT NULL::integer) RETURNS uuid
-    LANGUAGE plpgsql
-    SET search_path TO 'public'
-    AS $$
-declare t dining_tables%rowtype; v_id uuid; v_cur char(3);
-begin
-  select * into t from dining_tables where id = p_table and is_active;
-  if not found then raise exception 'Mesa inexistente'; end if;
-  select id into v_id from orders where table_id = p_table and status = 'draft';
-  if v_id is not null then return v_id; end if;           -- ya estaba abierta
-  select c.base_currency into v_cur from companies c where c.id = t.company_id;
-  insert into orders (branch_id, org_id, company_id, customer_id, vendor_id, payment_condition,
-                      currency, order_type, table_id, guests)
-  values (t.branch_id, t.org_id, t.company_id, walk_in_customer(t.branch_id), auth.uid(), 'cash',
-          v_cur, 'dine_in', p_table, p_guests)
-  returning id into v_id;
-  return v_id;
-end $$;
-
 -- FUNCTION: open_table_order(uuid, integer)
 CREATE FUNCTION public.open_table_order(p_table uuid, p_guests integer DEFAULT NULL::integer) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1001,7 +979,6 @@ begin
   select * into t from dining_tables where id = p_table and is_active;
   if not found then raise exception 'Mesa inexistente'; end if;
   if not can_serve_tables(t.branch_id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(t.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select id into v_id from orders where table_id = p_table and status = 'draft';
   if v_id is not null then return v_id; end if;
   select base_currency into v_cur from companies where id = t.company_id;
@@ -1400,7 +1377,6 @@ begin
   select * into o from orders where id = p_order for update;
   if not found or o.status <> 'draft' or o.order_type <> 'dine_in' then raise exception 'La cuenta ya está cerrada'; end if;
   perform table_check(o, 'tables.release');
-  if not org_writable(o.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   for i in select id from order_items where order_id = o.id and kitchen_status is distinct from 'cancelled' loop
     perform remove_table_item(i.id);
   end loop;
@@ -1451,7 +1427,6 @@ begin
   select * into o from orders where id = p_order for update;
   if not found or o.order_type <> 'dine_in' or o.table_id is null or o.status <> 'confirmed' then raise exception 'REOPEN_INVALID'; end if;
   if not has_perm('tables.reopen', o.branch_id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(o.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if exists (select 1 from installments i where i.order_id = o.id and installment_paid(i.id) <> 0) then raise exception 'REOPEN_PAID'; end if;
   if exists (select 1 from orders x where x.table_id = o.table_id and x.status = 'draft') then raise exception 'TABLE_BUSY'; end if;
   select (new_data->>'pct')::numeric into v_pct from audit_log
@@ -1504,7 +1479,6 @@ begin
   select * into c from companies where id = p_company and deleted_at is null;
   if not found or not can_manage_catalog(c.id) then raise exception 'PERM_DENIED'; end if;
   if not has_perm_company('products.edit', c.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'MODS_NAME'; end if;
   if p_options is null or jsonb_typeof(p_options) <> 'array' or jsonb_array_length(p_options) = 0 or jsonb_array_length(p_options) > 40 then
     raise exception 'MODS_OPTIONS';
@@ -1554,7 +1528,6 @@ declare p products%rowtype; it jsonb; v_ing uuid; v_qty numeric;
 begin
   select * into p from products where id = p_product and deleted_at is null;
   if not found or not can_manage_catalog(p.company_id) or not has_perm_company('products.edit', p.company_id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(p.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 60 then raise exception 'RECIPE_INVALID'; end if;
   delete from recipes where product_id = p.id;
   for it in select * from jsonb_array_elements(p_items) loop
@@ -1579,7 +1552,6 @@ begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_serve_tables(b.id) or not has_perm('tables.reservations', b.id) then raise exception 'PERM_DENIED'; end if;
   if not org_service(b.org_id, 'reservations') then raise exception 'SERVICE_OFF'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'RES_NAME'; end if;
   if p_at is null or p_at < now() - interval '1 hour' then raise exception 'RES_TIME'; end if;
   if p_guests is null or p_guests < 1 or p_guests > 200 then raise exception 'RES_GUESTS'; end if;
@@ -1611,7 +1583,6 @@ declare b branches%rowtype; v_area uuid; v_id uuid;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not is_branch_manager(b.id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if nullif(trim(coalesce(p_area, '')), '') is not null then
     select id into v_area from dining_areas where branch_id = b.id and lower(name) = lower(trim(p_area));
@@ -1845,7 +1816,6 @@ declare b branches%rowtype; c companies%rowtype; v_sku text; v_id uuid;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_supplies(b.id) or not has_perm('supplies.create', b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select * into c from companies where id = b.company_id;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if coalesce(p_cost, 0) < 0 or coalesce(p_min, 0) < 0 then raise exception 'Cantidad inválida'; end if;
@@ -1914,7 +1884,6 @@ declare b branches%rowtype; v_wh uuid; v_onhand numeric; v_old numeric; v_cost n
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_supplies(b.id) or not has_perm('supplies.receive', b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_qty is null or p_qty <= 0 or v_cost < 0 then raise exception 'Cantidad inválida'; end if;
   if not exists (select 1 from products where id = p_product and company_id = b.company_id and deleted_at is null and product_type = 'ingredient') then
     raise exception 'Producto inválido';
@@ -1942,7 +1911,6 @@ declare b branches%rowtype; v_wh uuid; v_have numeric; v_cost numeric;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_supplies(b.id) or not has_perm('supplies.waste', b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_qty is null or p_qty <= 0 then raise exception 'Cantidad inválida'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Indique el motivo de la salida'; end if;
   select cost into v_cost from products where id = p_product and company_id = b.company_id and deleted_at is null and product_type = 'ingredient';
@@ -2133,6 +2101,39 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: dining_areas cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.dining_areas FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: dining_tables cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.dining_tables FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: modifier_groups cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.modifier_groups FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: modifier_options cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.modifier_options FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: order_dispatches cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.order_dispatches FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: order_item_events cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.order_item_events FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: order_item_modifiers cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.order_item_modifiers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: product_modifier_groups cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.product_modifier_groups FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: recipes cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.recipes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: table_requests cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.table_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: table_reservations cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.table_reservations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: dining_areas dining_areas_scope
 CREATE TRIGGER dining_areas_scope BEFORE INSERT OR UPDATE OF branch_id ON public.dining_areas FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
@@ -2162,39 +2163,6 @@ CREATE TRIGGER order_item_modifiers_scope BEFORE INSERT ON public.order_item_mod
 
 -- TRIGGER: recipes recipes_audit
 CREATE TRIGGER recipes_audit AFTER INSERT OR DELETE OR UPDATE ON public.recipes FOR EACH ROW EXECUTE FUNCTION public.audit_row();
-
--- TRIGGER: dining_areas zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.dining_areas FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: dining_tables zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.dining_tables FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: modifier_groups zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.modifier_groups FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: modifier_options zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.modifier_options FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: order_dispatches zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.order_dispatches FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: order_item_events zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.order_item_events FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: order_item_modifiers zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.order_item_modifiers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: product_modifier_groups zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.product_modifier_groups FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: recipes zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.recipes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: table_requests zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.table_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: table_reservations zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.table_reservations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)
@@ -2487,11 +2455,6 @@ GRANT ALL ON FUNCTION public.my_supplies_access() TO service_role;
 REVOKE ALL ON FUNCTION public.my_supplies_branches() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_supplies_branches() TO authenticated;
 GRANT ALL ON FUNCTION public.my_supplies_branches() TO service_role;
-
--- ACL: FUNCTION open_table(p_table uuid, p_guests integer)
-REVOKE ALL ON FUNCTION public.open_table(p_table uuid, p_guests integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.open_table(p_table uuid, p_guests integer) TO authenticated;
-GRANT ALL ON FUNCTION public.open_table(p_table uuid, p_guests integer) TO service_role;
 
 -- ACL: FUNCTION open_table_order(p_table uuid, p_guests integer)
 REVOKE ALL ON FUNCTION public.open_table_order(p_table uuid, p_guests integer) FROM PUBLIC;

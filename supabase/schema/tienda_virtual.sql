@@ -716,7 +716,6 @@ begin
     return null;
   end if;
   select b.org_id, b.company_id into v_org, v_comp from branches b where b.id = r.branch_id;
-  if not org_writable(v_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select base_currency into v_cur from companies where id = v_comp;
   perform ensure_default_warehouse(r.branch_id);
   v_notes := concat_ws(' · ', case when r.kind = 'pickup' then 'Recojo: ' else 'Delivery: ' end || r.customer_name, 'Tel ' || r.phone, r.zone_name,
@@ -818,17 +817,17 @@ $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: store_headings cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.store_headings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: store_order_messages cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.store_order_messages FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: stores cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stores FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: store_order_messages live_store_order_messages
 CREATE TRIGGER live_store_order_messages AFTER INSERT ON public.store_order_messages FOR EACH ROW EXECUTE FUNCTION public.live_ping_msg();
-
--- TRIGGER: store_headings zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.store_headings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: store_order_messages zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.store_order_messages FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: stores zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.stores FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)

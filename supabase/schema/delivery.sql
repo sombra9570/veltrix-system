@@ -275,7 +275,6 @@ declare b branches%rowtype; v_id uuid; v_kind text := coalesce(p_task->>'kind', 
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_serve_tables(p_branch) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_kind not in ('purchase','document','errand') or coalesce(trim(p_task->>'title'), '') = '' then raise exception 'TASK_INVALID'; end if;
   insert into courier_tasks (org_id, branch_id, kind, title, details, pickup_address, pickup_lat, pickup_lng, drop_address, drop_lat, drop_lng, budget, created_by)
   values (b.org_id, b.id, v_kind, left(trim(p_task->>'title'), 120), nullif(left(trim(coalesce(p_task->>'details', '')), 500), ''),
@@ -349,7 +348,6 @@ declare b branches%rowtype; v_id uuid; v_hfee numeric; v_hfrom time; v_hto time;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not is_branch_manager(p_branch) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_enabled is not null then update branches set delivery_enabled = p_enabled where id = p_branch; end if;
   if p_cash_mode is not null then
     if p_cash_mode not in ('none','fee','full') then raise exception 'MODE_INVALID'; end if;
@@ -558,7 +556,6 @@ begin
     return null;
   end if;
   select b.org_id, b.company_id into v_org, v_comp from branches b where b.id = r.branch_id;
-  if not org_writable(v_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   select base_currency into v_cur from companies where id = v_comp;
   perform ensure_default_warehouse(r.branch_id);
   v_notes := concat_ws(' · ', case when r.kind = 'pickup' then 'Recojo: ' else 'Delivery: ' end || r.customer_name, 'Tel ' || r.phone, r.zone_name,
@@ -746,23 +743,23 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: courier_tasks cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.courier_tasks FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: delivery_assignments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.delivery_assignments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: delivery_cash cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.delivery_cash FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: delivery_requests cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.delivery_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: delivery_zones cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.delivery_zones FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: delivery_requests live_delivery_requests
 CREATE TRIGGER live_delivery_requests AFTER INSERT OR UPDATE ON public.delivery_requests FOR EACH ROW EXECUTE FUNCTION public.live_ping_req('delivery');
-
--- TRIGGER: courier_tasks zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.courier_tasks FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: delivery_assignments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.delivery_assignments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: delivery_cash zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.delivery_cash FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: delivery_requests zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.delivery_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: delivery_zones zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.delivery_zones FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)

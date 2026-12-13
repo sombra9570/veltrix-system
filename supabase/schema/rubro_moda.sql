@@ -37,7 +37,6 @@ begin
   if not found then raise exception 'Empresa inexistente'; end if;
   if not can_manage_catalog(c.id) then raise exception 'Sin permiso para editar productos'; end if;
   if not has_perm_company('products.create', c.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_model = '' then raise exception 'Indique el nombre del modelo'; end if;
   if p_price is null or p_price < 0 then raise exception 'Precio inválido'; end if;
   sizes := array(select distinct btrim(x) from unnest(coalesce(p_sizes, '{}')) x where btrim(x) <> '');
@@ -98,7 +97,6 @@ begin
   select * into c from companies where id = p_company and deleted_at is null;
   if not found then raise exception 'Empresa inexistente'; end if;
   if not can_manage_catalog(c.id) or not has_perm_company('products.edit', c.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_old = '' or v_new = '' then raise exception 'Indique el nombre del modelo'; end if;
   if p_price is null or p_price < 0 then raise exception 'Precio inválido'; end if;
   if p_category is not null and not exists (select 1 from product_categories where id = p_category and company_id = c.id and deleted_at is null) then

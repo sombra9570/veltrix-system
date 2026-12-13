@@ -277,7 +277,6 @@ begin
   select * into c from companies where id = p_company and deleted_at is null;
   if not found then raise exception 'Empresa inexistente'; end if;
   if not can_manage_catalog(c.id) then raise exception 'Sin permiso para editar productos'; end if; if not has_perm_company(case when p_id is null then 'products.create' else 'products.edit' end, c.id) then raise exception 'PERM_DENIED'; end if; if p_id is not null and exists (select 1 from products x where x.id = p_id and x.unit_price is distinct from p_price) and not has_perm_company('products.price', c.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if p_price is null or p_price < 0 then raise exception 'Precio inválido'; end if;
   if p_type not in ('good', 'service', 'ingredient', 'combo') then raise exception 'Tipo no permitido aquí'; end if;
@@ -318,7 +317,6 @@ declare v_org uuid; v_id uuid; v_name text := left(trim(coalesce(p_name, '')), 4
 begin
   select org_id into v_org from companies where id = p_company and deleted_at is null;
   if v_org is null or not can_manage_catalog(p_company) or not (has_perm_company('products.create', p_company) or has_perm_company('products.edit', p_company)) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(v_org) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_name = '' then raise exception 'Indique el nombre'; end if;
   if exists (select 1 from product_categories where company_id = p_company and deleted_at is null and lower(name) = lower(v_name) and id is distinct from p_id) then
     raise exception 'CATEGORY_EXISTS';
@@ -381,6 +379,12 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: product_categories cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.product_categories FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: products cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: product_categories product_categories_audit
 CREATE TRIGGER product_categories_audit AFTER INSERT OR DELETE OR UPDATE ON public.product_categories FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -389,12 +393,6 @@ CREATE TRIGGER products_audit AFTER INSERT OR DELETE OR UPDATE ON public.product
 
 -- TRIGGER: products products_updated_at
 CREATE TRIGGER products_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- TRIGGER: product_categories zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.product_categories FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: products zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)
@@ -416,7 +414,7 @@ ALTER TABLE public.product_categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: products products_insert
-CREATE POLICY products_insert ON public.products FOR INSERT TO authenticated WITH CHECK (((public.is_org_owner(org_id) OR public.has_company_role(company_id, '{supervisor,storekeeper}'::public.app_role[])) AND public.org_writable(org_id)));
+CREATE POLICY products_insert ON public.products FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) OR public.has_company_role(company_id, '{supervisor,storekeeper}'::public.app_role[])));
 
 -- POLICY: products products_read
 CREATE POLICY products_read ON public.products FOR SELECT TO authenticated USING ((public.is_company_member(company_id) OR public.has_support_grant(org_id)));

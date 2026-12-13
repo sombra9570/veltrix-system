@@ -30,7 +30,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `my_service_alerts(timestamp with time zone)`
 - function `my_supplies_access()`
 - function `my_supplies_branches()`
-- function `open_table(uuid, integer)`
 - function `open_table_order(uuid, integer)`
 - function `order_item_history(uuid)`
 - function `order_items_portions()`
@@ -460,7 +459,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `guard_payment_update()`
 - function `my_sales(uuid, date, date, text)`
 - function `open_shift(uuid, numeric)`
-- function `order_every_days(uuid)`
 - function `order_lifecycle()`
 - function `order_ticket(uuid)`
 - function `order_type_module(public.order_type)`
@@ -585,7 +583,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `accept_terms(text)`
 - function `audit_row()`
-- function `bootstrap_company(uuid)`
 - function `bootstrap_company(uuid, text[])`
 - function `branch_reader(uuid)`
 - function `can_brand(uuid)`
@@ -666,7 +663,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_save_ai_knowledge(uuid, text, text, text, text, text, text, text, text, text, text, text, text)`
 - function `ai_admin_overview()`
 - function `ai_begin()`
-- function `ai_business_snapshot(uuid)`
 - function `ai_can_use(uuid)`
 - function `ai_ctx(date, date)`
 - function `ai_finish(uuid, integer, integer, boolean, integer)`

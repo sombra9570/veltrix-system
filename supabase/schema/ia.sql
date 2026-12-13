@@ -289,52 +289,6 @@ begin
   return jsonb_build_object('usage_id', v_id);
 end $$;
 
--- FUNCTION: ai_business_snapshot(uuid)
-CREATE FUNCTION public.ai_business_snapshot(p_org uuid) RETURNS jsonb
-    LANGUAGE sql STABLE SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-  select jsonb_build_object(
-    'empresa', (select name from organizations where id = p_org),
-    'fecha_hoy', (now() at time zone coalesce((select timezone from branches where org_id = p_org and deleted_at is null order by created_at limit 1), 'UTC'))::date,
-    'sucursales', (select coalesce(jsonb_agg(jsonb_build_object('nombre', b.name, 'empresa', c.legal_name, 'moneda', c.base_currency)), '[]')
-                     from branches b join companies c on c.id = b.company_id
-                    where b.org_id = p_org and b.deleted_at is null and b.is_active),
-    'cobros', (select coalesce(jsonb_agg(jsonb_build_object('moneda', x.currency, 'hoy', x.d1, 'ultimos_7_dias', x.d7, 'ultimos_30_dias', x.d30)), '[]')
-                 from (select currency,
-                              sum(amount) filter (where collected_at >= date_trunc('day', now())) d1,
-                              sum(amount) filter (where collected_at >= now() - interval '7 days') d7,
-                              sum(amount) d30
-                         from payments where org_id = p_org and collected_at >= now() - interval '30 days'
-                        group by currency) x),
-    'ventas_por_dia_14d', (select coalesce(jsonb_agg(jsonb_build_object('dia', d, 'moneda', currency, 'total', t, 'pedidos', n) order by d), '[]')
-                             from (select (confirmed_at)::date d, currency, sum(total_amount) t, count(*) n
-                                     from orders where org_id = p_org and status = 'confirmed' and confirmed_at >= now() - interval '14 days'
-                                    group by 1, 2) v),
-    'productos_mas_vendidos_30d', (select coalesce(jsonb_agg(jsonb_build_object('producto', description, 'cantidad', q, 'importe', t) order by t desc), '[]')
-                                     from (select oi.description, sum(oi.qty) q, sum(oi.line_total) t
-                                             from order_items oi join orders o on o.id = oi.order_id
-                                            where o.org_id = p_org and o.status = 'confirmed' and o.confirmed_at >= now() - interval '30 days'
-                                            group by oi.description order by t desc limit 10) p),
-    'clientes_con_deuda_vencida', (select coalesce(jsonb_agg(jsonb_build_object('cliente', name, 'telefono', phone, 'vencido', overdue, 'saldo', balance) order by overdue desc), '[]')
-                                     from (select c.name, c.phone, customer_overdue(c.id) overdue, customer_open_balance(c.id) balance
-                                             from customers c where c.org_id = p_org and not c.is_walk_in and c.deleted_at is null) d
-                                    where overdue > 0 limit 15),
-    'deuda_total_clientes', (select coalesce(sum(customer_open_balance(c.id)), 0) from customers c where c.org_id = p_org and not c.is_walk_in and c.deleted_at is null),
-    'stock_bajo', (select coalesce(jsonb_agg(jsonb_build_object('producto', p.name, 'cantidad', s.qty, 'sucursal', b.name)), '[]')
-                     from stock_levels s join products p on p.id = s.product_id join branches b on b.id = s.branch_id
-                    where s.org_id = p_org and p.track_stock and p.is_active and s.qty <= 3 limit 20),
-    'pendientes', jsonb_build_object(
-        'creditos_por_aprobar', (select count(*) from orders where org_id = p_org and status = 'confirmed' and approval_status = 'pending_supervisor'),
-        'rendiciones_por_recibir', (select count(*) from route_settlements where org_id = p_org and status = 'pending_delivery'),
-        'cajas_abiertas', (select count(*) from register_shifts where org_id = p_org and status = 'open'),
-        'cierres_con_diferencia_7d', (select count(*) from register_shifts where org_id = p_org and status = 'discrepancy' and closed_at >= now() - interval '7 days')),
-    'equipo', (select coalesce(jsonb_agg(jsonb_build_object('rol', role, 'cantidad', n)), '[]')
-                 from (select role::text, count(distinct user_id) n from memberships
-                        where org_id = p_org and is_active and deleted_at is null group by role) e)
-  );
-$$;
-
 -- FUNCTION: ai_can_use(uuid)
 CREATE FUNCTION public.ai_can_use(p_org uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -924,8 +878,8 @@ end $$;
 -- Triggers
 -- ======================================================================
 
--- TRIGGER: ai_user_addon zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.ai_user_addon FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+-- TRIGGER: ai_user_addon cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.ai_user_addon FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)
@@ -980,10 +934,6 @@ GRANT ALL ON FUNCTION public.ai_admin_overview() TO service_role;
 REVOKE ALL ON FUNCTION public.ai_begin() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ai_begin() TO authenticated;
 GRANT ALL ON FUNCTION public.ai_begin() TO service_role;
-
--- ACL: FUNCTION ai_business_snapshot(p_org uuid)
-REVOKE ALL ON FUNCTION public.ai_business_snapshot(p_org uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.ai_business_snapshot(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION ai_can_use(p_org uuid)
 REVOKE ALL ON FUNCTION public.ai_can_use(p_org uuid) FROM PUBLIC;

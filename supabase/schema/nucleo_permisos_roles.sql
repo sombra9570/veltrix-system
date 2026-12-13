@@ -746,11 +746,11 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: custom_roles cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.custom_roles FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: custom_roles trg_custom_role_guard
 CREATE TRIGGER trg_custom_role_guard BEFORE INSERT OR UPDATE ON public.custom_roles FOR EACH ROW EXECUTE FUNCTION public.custom_role_guard();
-
--- TRIGGER: custom_roles zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.custom_roles FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)

@@ -572,7 +572,6 @@ declare b branches%rowtype;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm('inv.adjust', b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_counted is null or p_counted < 0 then raise exception 'Cantidad inválida'; end if;
   if not exists (select 1 from products where id = p_product and company_id = b.company_id and track_stock) then
     raise exception 'Este producto no controla stock';
@@ -590,7 +589,6 @@ begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if;
   if not has_perm('inv.adjust', b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_note), '') = '' then raise exception 'Indique el motivo del ajuste'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Agregue productos'; end if;
   if jsonb_array_length(p_items) > 500 then raise exception 'Demasiados ítems'; end if;
@@ -688,7 +686,6 @@ declare b branches%rowtype; v_wh uuid; v_have numeric; v_cost numeric;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm('inv.out_' || case when p_kind in ('waste','damaged','expired','internal','supplier_return') then p_kind else 'other' end, b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_qty is null or p_qty <= 0 then raise exception 'Cantidad inválida'; end if;
   if coalesce(trim(p_reason), '') = '' then raise exception 'Indique el motivo de la salida'; end if;
   v_wh := ensure_default_warehouse(b.id);
@@ -755,7 +752,6 @@ declare b branches%rowtype; v_wh uuid; v_cur char(3); it jsonb; v_pid uuid; v_qt
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_stock(b.id) then raise exception 'Sin permiso'; end if; if not has_perm(case when p_supplier is null then 'inv.receive' else 'inv.purchase' end, b.id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'Agregue productos';
   end if;
@@ -850,7 +846,6 @@ declare b branches%rowtype; c companies%rowtype; v_old boolean; v_new boolean;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not is_org_owner(b.org_id) then raise exception 'PERM_DENIED'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if p_costing not in ('avg', 'fifo', 'last') or p_lots is null then raise exception 'Formato inválido'; end if;
   select * into c from companies where id = b.company_id for update;
   v_old := c.inv_costing = 'fifo' or c.inv_lots;
@@ -992,7 +987,6 @@ declare c companies%rowtype; v_id uuid; v_name text := trim(coalesce(p_name, '')
 begin
   select * into c from companies where id = p_company and deleted_at is null;
   if not found or not can_manage_catalog(c.id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(c.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if v_name = '' or length(v_name) > 120 then raise exception 'Indique el nombre'; end if;
   if coalesce(p_terms, 0) not between 0 and 365 then raise exception 'Plazo inválido'; end if;
   if p_id is null then
@@ -1099,6 +1093,33 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: inventory_evidence cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.inventory_evidence FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: purchase_items cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: purchases cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: stock_levels cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stock_levels FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: stock_lots cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stock_lots FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: stock_movements cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: supplier_payments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: suppliers cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: warehouses cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: purchase_items purchase_items_audit
 CREATE TRIGGER purchase_items_audit AFTER INSERT OR DELETE OR UPDATE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -1153,33 +1174,6 @@ CREATE TRIGGER warehouses_scope BEFORE INSERT OR UPDATE OF branch_id ON public.w
 -- TRIGGER: warehouses warehouses_updated_at
 CREATE TRIGGER warehouses_updated_at BEFORE UPDATE ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- TRIGGER: inventory_evidence zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.inventory_evidence FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: purchase_items zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.purchase_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: purchases zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.purchases FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: stock_levels zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.stock_levels FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: stock_lots zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.stock_lots FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: stock_movements zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: supplier_payments zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: suppliers zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.suppliers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: warehouses zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.warehouses FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -1221,7 +1215,7 @@ ALTER TABLE public.purchase_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchases ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: purchases purchases_insert
-CREATE POLICY purchases_insert ON public.purchases FOR INSERT TO authenticated WITH CHECK (((public.is_branch_manager(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])) AND (status = 'draft'::public.purchase_status) AND public.module_enabled(org_id, 'purchasing'::text) AND public.org_writable(org_id)));
+CREATE POLICY purchases_insert ON public.purchases FOR INSERT TO authenticated WITH CHECK (((public.is_branch_manager(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])) AND (status = 'draft'::public.purchase_status) AND public.module_enabled(org_id, 'purchasing'::text)));
 
 -- POLICY: purchases purchases_read
 CREATE POLICY purchases_read ON public.purchases FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{storekeeper}'::public.app_role[])));

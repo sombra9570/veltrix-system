@@ -402,40 +402,6 @@ begin
   return coalesce(new, old);
 end $$;
 
--- FUNCTION: bootstrap_company(uuid)
-CREATE FUNCTION public.bootstrap_company(p_company uuid) RETURNS uuid
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-declare c companies%rowtype; v_branch uuid; m text;
-begin
-  select * into c from companies where id = p_company;
-  if not found or not is_org_owner(c.org_id) then raise exception 'Sin permiso'; end if;
-
-  -- Activa los módulos que permite el plan
-  for m in select unnest(array['inventory','purchasing','finance','retail','restaurant',
-                               'workshop','field_collection','distribution','hr']) loop
-    begin
-      insert into org_modules (org_id, module) values (c.org_id, m) on conflict do nothing;
-    exception when others then null;   -- el plan no lo incluye: se omite
-    end;
-  end loop;
-
-  select id into v_branch from branches where company_id = c.id and deleted_at is null order by created_at limit 1;
-  if v_branch is null then
-    insert into branches (org_id, company_id, code, name)
-    values (c.org_id, c.id, 'PRI', case when exists (select 1 from org_modules om where om.org_id = c.org_id and om.module = 'field_collection') then 'Sucursal Principal' else 'Casa matriz' end) returning id into v_branch;
-  end if;
-  if not exists (select 1 from cash_registers where branch_id = v_branch) then
-    insert into cash_registers (org_id, company_id, branch_id, name) values (c.org_id, c.id, v_branch, 'Caja 01');
-  end if;
-  if module_enabled(c.org_id, 'inventory') and not exists (select 1 from warehouses where branch_id = v_branch) then
-    insert into warehouses (org_id, company_id, branch_id, name, is_default)
-    values (c.org_id, c.id, v_branch, 'Almacén principal', true);
-  end if;
-  return v_branch;
-end $$;
-
 -- FUNCTION: bootstrap_company(uuid, text[])
 CREATE FUNCTION public.bootstrap_company(p_company uuid, p_modules text[] DEFAULT NULL::text[]) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
@@ -556,7 +522,6 @@ declare c companies%rowtype; v_branch uuid; v_code text; v_tz text;
 begin
   select * into c from companies where id = p_company and deleted_at is null;
   if not found or not is_org_owner(c.org_id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(c.org_id) then raise exception 'Suscripción suspendida: solo lectura'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Escribe el nombre de la sucursal'; end if;
 
   v_tz := coalesce(nullif(trim(p_timezone), ''),
@@ -586,7 +551,6 @@ declare v_org uuid; v_company uuid;
 begin
   select org_id into v_org from profiles where id = auth.uid();
   if v_org is null or not is_org_owner(v_org) then raise exception 'Sin permiso'; end if;
-  if not org_writable(v_org) then raise exception 'Suscripción suspendida: solo lectura'; end if;
   if coalesce(trim(p_legal_name), '') = '' then raise exception 'Escribe el nombre de la empresa'; end if;
   if p_tax_rate < 0 or p_tax_rate > 1 then raise exception 'Impuesto inválido'; end if;
 
@@ -1076,17 +1040,22 @@ CREATE FUNCTION public.org_solo_lectura() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 declare
-  v_org uuid := case tg_op when 'DELETE' then old.org_id else new.org_id end;
   v_rol text := coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
                          nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role');
+  v_antes uuid;
+  v_despues uuid;
 begin
-  if v_org is null or v_rol is null or v_rol = 'service_role' then
-    return case tg_op when 'DELETE' then old else new end;
+  if v_rol is null or v_rol = 'service_role' then
+    return null;
   end if;
-  if not org_writable(v_org) and not is_platform_admin() then
-    raise exception 'Cuenta suspendida: solo lectura';
+  if tg_op in ('UPDATE', 'DELETE') then v_antes := old.org_id; end if;
+  if tg_op in ('INSERT', 'UPDATE') then v_despues := new.org_id; end if;
+  if (v_antes is not null and not org_writable(v_antes)) or (v_despues is not null and not org_writable(v_despues)) then
+    if not is_platform_admin() then
+      raise exception 'Cuenta suspendida: solo lectura';
+    end if;
   end if;
-  return case tg_op when 'DELETE' then old else new end;
+  return null;
 end;
 $$;
 
@@ -1326,9 +1295,6 @@ CREATE TRIGGER audit_immutable BEFORE DELETE OR UPDATE ON public.audit_log FOR E
 -- TRIGGER: branches branches_audit
 CREATE TRIGGER branches_audit AFTER INSERT OR DELETE OR UPDATE ON public.branches FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
--- TRIGGER: branches branches_plan
-CREATE TRIGGER branches_plan BEFORE INSERT ON public.branches FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
-
 -- TRIGGER: branches branches_plan_limit
 CREATE TRIGGER branches_plan_limit BEFORE INSERT OR UPDATE ON public.branches FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
 
@@ -1341,14 +1307,23 @@ CREATE TRIGGER companies_audit AFTER INSERT OR DELETE OR UPDATE ON public.compan
 -- TRIGGER: companies companies_inv_format_trg
 CREATE TRIGGER companies_inv_format_trg BEFORE INSERT OR UPDATE OF business_categories ON public.companies FOR EACH ROW EXECUTE FUNCTION public.companies_inv_format();
 
--- TRIGGER: companies companies_plan
-CREATE TRIGGER companies_plan BEFORE INSERT ON public.companies FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
-
 -- TRIGGER: companies companies_plan_limit
 CREATE TRIGGER companies_plan_limit BEFORE INSERT OR UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
 
 -- TRIGGER: companies companies_updated_at
 CREATE TRIGGER companies_updated_at BEFORE UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+-- TRIGGER: branches cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.branches FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: companies cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: memberships cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: org_modules cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.org_modules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- TRIGGER: organizations ev_company
 CREATE TRIGGER ev_company AFTER INSERT ON public.organizations FOR EACH ROW EXECUTE FUNCTION public.ev_company();
@@ -1361,9 +1336,6 @@ CREATE TRIGGER memberships_delivery_role BEFORE INSERT OR UPDATE OF role ON publ
 
 -- TRIGGER: memberships memberships_notice_permissions
 CREATE TRIGGER memberships_notice_permissions AFTER UPDATE OF permissions, custom_role_id, role ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.trg_notice_permissions();
-
--- TRIGGER: memberships memberships_plan
-CREATE TRIGGER memberships_plan BEFORE INSERT ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
 
 -- TRIGGER: memberships memberships_plan_limit
 CREATE TRIGGER memberships_plan_limit BEFORE INSERT OR UPDATE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.enforce_plan_limits();
@@ -1425,18 +1397,6 @@ CREATE TRIGGER trg_enforce_worker_slots BEFORE INSERT OR UPDATE OF role, custom_
 -- TRIGGER: companies trg_mark_street_org
 CREATE TRIGGER trg_mark_street_org AFTER INSERT OR UPDATE OF business_categories ON public.companies FOR EACH ROW EXECUTE FUNCTION public.mark_street_org();
 
--- TRIGGER: branches zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.branches FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: companies zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: memberships zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: org_modules zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.org_modules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -1451,31 +1411,31 @@ CREATE POLICY audit_read ON public.audit_log FOR SELECT TO authenticated USING (
 ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: branches branches_insert
-CREATE POLICY branches_insert ON public.branches FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY branches_insert ON public.branches FOR INSERT TO authenticated WITH CHECK (public.is_org_owner(org_id));
 
 -- POLICY: branches branches_read
 CREATE POLICY branches_read ON public.branches FOR SELECT TO authenticated USING ((public.is_org_member(org_id) OR public.has_support_grant(org_id)));
 
 -- POLICY: branches branches_update
-CREATE POLICY branches_update ON public.branches FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY branches_update ON public.branches FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK (public.is_org_owner(org_id));
 
 -- ROW SECURITY: companies
 ALTER TABLE public.companies ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: companies companies_insert
-CREATE POLICY companies_insert ON public.companies FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY companies_insert ON public.companies FOR INSERT TO authenticated WITH CHECK (public.is_org_owner(org_id));
 
 -- POLICY: companies companies_read
 CREATE POLICY companies_read ON public.companies FOR SELECT TO authenticated USING ((public.is_org_member(org_id) OR public.has_support_grant(org_id)));
 
 -- POLICY: companies companies_update
-CREATE POLICY companies_update ON public.companies FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY companies_update ON public.companies FOR UPDATE TO authenticated USING (public.is_org_owner(org_id)) WITH CHECK (public.is_org_owner(org_id));
 
 -- ROW SECURITY: memberships
 ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: memberships memberships_insert
-CREATE POLICY memberships_insert ON public.memberships FOR INSERT TO authenticated WITH CHECK ((public.is_org_owner(org_id) AND public.org_writable(org_id)));
+CREATE POLICY memberships_insert ON public.memberships FOR INSERT TO authenticated WITH CHECK (public.is_org_owner(org_id));
 
 -- POLICY: memberships memberships_read
 CREATE POLICY memberships_read ON public.memberships FOR SELECT TO authenticated USING (((user_id = ( SELECT auth.uid() AS uid)) OR public.org_reader(org_id) OR ((branch_id IS NOT NULL) AND public.is_branch_manager(branch_id))));
@@ -1537,11 +1497,6 @@ GRANT ALL ON FUNCTION public.accept_terms(p_version text) TO service_role;
 -- ACL: FUNCTION audit_row()
 REVOKE ALL ON FUNCTION public.audit_row() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.audit_row() TO service_role;
-
--- ACL: FUNCTION bootstrap_company(p_company uuid)
-REVOKE ALL ON FUNCTION public.bootstrap_company(p_company uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.bootstrap_company(p_company uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.bootstrap_company(p_company uuid) TO service_role;
 
 -- ACL: FUNCTION bootstrap_company(p_company uuid, p_modules text[])
 REVOKE ALL ON FUNCTION public.bootstrap_company(p_company uuid, p_modules text[]) FROM PUBLIC;

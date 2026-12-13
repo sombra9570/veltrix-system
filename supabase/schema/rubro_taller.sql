@@ -213,7 +213,6 @@ declare b branches%rowtype; v_cust uuid; v_asset uuid; v_order uuid; v_wo uuid; 
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_work_shop(b.id) then raise exception 'Sin permiso'; end if;
-  if not org_writable(b.org_id) then raise exception 'Cuenta suspendida: solo lectura'; end if;
   if coalesce(trim(p_problem), '') = '' then raise exception 'Describa el problema'; end if;
   if p_technician is not null then perform assert_staff(p_technician, b.id, 'technician'); end if;
 
@@ -382,6 +381,12 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: work_order_files cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.work_order_files FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: work_orders cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: work_orders work_orders_audit
 CREATE TRIGGER work_orders_audit AFTER INSERT OR DELETE OR UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -390,12 +395,6 @@ CREATE TRIGGER work_orders_scope BEFORE INSERT OR UPDATE OF branch_id ON public.
 
 -- TRIGGER: work_orders work_orders_updated_at
 CREATE TRIGGER work_orders_updated_at BEFORE UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
-
--- TRIGGER: work_order_files zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.work_order_files FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
-
--- TRIGGER: work_orders zz_cuenta_solo_lectura
-CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)
