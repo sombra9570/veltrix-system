@@ -9,7 +9,7 @@ import { useT } from '../../../../i18n';
 import { money, parseAmount, parsePercent } from '../../datos/format';
 import { useOrgCredit } from '../../organizacion/org-credit';
 import { ModsPicker, pickedKey, type Picked } from '../../../_rubros/restaurante/mods';
-import { useVeltrixAuth } from '../../../../auth-system';
+import { useSoloLectura, useVeltrixAuth } from '../../../../auth-system';
 import { cacheBranches, cacheCatalog, isNetworkError, loadPending, readBranches, readCatalog, type PendingSale } from '../../datos/offline-sales';
 import { Loading } from '../../interfaz/fit';
 import { useManyBranches } from '../../organizacion/many-branches';
@@ -55,6 +55,8 @@ export function PosScreen() {
   const [msg, , flash] = useNotice();
   const [sheet, setSheet] = useState(false);   // pedido abierto en celular
   const { session } = useVeltrixAuth();
+  // Cuenta vencida: solo lectura, no se vende (ni se guarda para enviar después)
+  const soloLectura = useSoloLectura();
   const userId = session?.userId ?? '';
   // Venta a crédito
   const [modePicked, setMode] = useState<'cash' | 'credit'>('cash');
@@ -238,6 +240,7 @@ export function PosScreen() {
 
   const send = async (collect = false) => {
     if (!cart.length || !branchId) return;
+    if (soloLectura) return flash(false, t('err.suspended'));
     if (mode === 'credit' && !customer) return flash(false, t('pos.pickCustomer'));
     if (mode === 'credit' && !online) return flash(false, t('pos.creditOffline'));
     setBusy(true);
@@ -371,7 +374,7 @@ export function PosScreen() {
       </div>
       {mode === 'cash' && myShift && online && (
         <PayHere methods={payMethods} method={payNow} onMethod={setPayNow} qr={shiftQr} proof={proof} onProof={setProof}
-          received={received} onReceived={setReceived} total={total} busy={busy} disabled={busy || cart.length === 0}
+          received={received} onReceived={setReceived} total={total} busy={busy} disabled={busy || soloLectura || cart.length === 0}
           onCharge={() => send(true)} fmt={fmt} />
       )}
       {/* Sin caja abierta: se abre aquí para poder cobrar en el mismo punto de venta */}
@@ -379,7 +382,7 @@ export function PosScreen() {
         <OpenShiftHere registers={freeRegisters} register={openReg} onRegister={setOpenReg}
           cash={openCash} onCash={setOpenCash} busy={busy} onOpen={openShiftHere} />
       )}
-      <button type="button" disabled={busy || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>
+      <button type="button" disabled={busy || soloLectura || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>
         {busy ? t('common.wait') : mode === 'credit' ? `${t('pos.sendCredit')} →` : `${t('pos.send')} →`}
       </button>
     </div>

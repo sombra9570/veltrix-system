@@ -7,6 +7,7 @@ import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../_nucleo/datos/format';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { addDays, type LoanOp } from './credit-ops';
+import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
@@ -118,7 +119,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
       setErr(m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('LOAN_BACKDATE_LOCKED') ? t('loan.e.backdate') : m.includes('LOAN_INTEREST_LOCKED') ? t('loan.e.interest') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm')
         : m.includes('LOAN_MAX_CUSTOMERS') ? t('loan.e.maxCustomers') : m.includes('LOAN_OTHER_ROUTE') ? t('loan.e.otherRoute')
         : m.includes('LOAN_CUSTOMER_CAP') ? t('loan.e.customerCap') : m.includes('LOAN_ROUTE_MAX_AMOUNT') ? t('loan.e.maxAmount') : m.includes('LOAN_ROUTE_MAX_CARDS') ? t('loan.e.maxCards')
-        : m.includes('ROUTE_LOCKED') ? t('sp.locked') : m.includes('LOAN_NEEDS_PHOTO') ? t('loan.e.photo') : m.includes('LOAN_NEEDS_ID') ? t('loan.e.id')
+        : m.includes('ROUTE_LOCKED') ? t('sp.locked') : esCuentaSuspendida(m) ? t('err.suspended') : m.includes('LOAN_NEEDS_PHOTO') ? t('loan.e.photo') : m.includes('LOAN_NEEDS_ID') ? t('loan.e.id')
         : /fetch|network|Failed/i.test(m) ? t('net.offline') : m);
     } finally { setBusy(false); }
   };

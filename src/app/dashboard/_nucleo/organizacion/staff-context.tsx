@@ -146,6 +146,7 @@ export function StaffProvider({
         userName={session.name || session.email}
         roleLabel={t(`role.${session.role}` as DictKey)}
         onLogout={logout}
+        banner={company?.readOnly ? <div className="bg-red-600 px-4 py-2.5 text-center text-sm font-semibold text-white">{t('err.suspended')}</div> : undefined}
       >
         {children}
       </AppShell>

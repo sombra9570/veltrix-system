@@ -20,6 +20,10 @@ export type ErrorRule = {
   vars?: (m: RegExpMatchArray) => Record<string, string | number>;
 };
 
+/** La base rechaza cualquier escritura de una cuenta vencida (solo lectura) con "Cuenta suspendida: solo lectura" */
+export const CUENTA_SUSPENDIDA = /suspendida/i;
+export const esCuentaSuspendida = (msg: string) => CUENTA_SUSPENDIDA.test(msg);
+
 /** Reglas comunes a todos los rubros (el orden importa: la primera que coincide gana) */
 export const COMMON_ERRORS: ErrorRule[] = [
   { match: 'CREDIT_OFF', key: 'err.creditOff' },
@@ -58,7 +62,7 @@ export const COMMON_ERRORS: ErrorRule[] = [
   { match: /REQUEST_NOT_PENDING|REQUEST_NOT_FOUND|CASH_NOT_PENDING|LOAN_NOT_PENDING|REVERSAL_EXISTS|DELIVERY_INVALID|DISPATCH_INVALID|TASK_INVALID/, key: 'err.requestDone' },
   { match: 'TOO_MANY_REQUESTS', key: 'err.tooMany' },
   { match: /[A-Z]+_INVALID/, key: 'err.invalidData' },
-  { match: /suspendida/i, key: 'err.suspended' },
+  { match: CUENTA_SUSPENDIDA, key: 'err.suspended' },
   { match: /already (been )?registered|already exists/i, key: 'err.emailTaken' },
 ];
 

@@ -31,6 +31,7 @@ import { enviarQrPorWhatsApp, formaDeEnvio, payQrPng } from './pay-qr';
 import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, localCredit, type CreditOp } from './credit-ops';
+import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
@@ -60,7 +61,7 @@ type Route = {
   fund_balance?: number; fund_float?: number;
   period?: Period; liquidations?: Liquidation[]; days?: DayRow[]; can_liquidate?: boolean; can_invest?: boolean;
   policy?: LoanPolicy; can_loan?: boolean; can_customers?: boolean; can_no_photo?: boolean; can_no_id_photo?: boolean; can_backdate?: boolean; can_gallery?: boolean; can_change_loc?: boolean; can_interest?: boolean;
-  can_expenses?: boolean; can_portfolio?: boolean; can_settings?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean; can_delete_installments?: boolean; commission_pct?: number; locked?: boolean; max_loan?: number; pay_qr?: string | null; pay_qr_note?: string | null; org_id?: string; branch_id?: string; own_qr?: boolean; notices_unread?: number;
+  can_expenses?: boolean; can_portfolio?: boolean; can_settings?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean; can_delete_installments?: boolean; commission_pct?: number; locked?: boolean; read_only?: boolean; max_loan?: number; pay_qr?: string | null; pay_qr_note?: string | null; org_id?: string; branch_id?: string; own_qr?: boolean; notices_unread?: number;
   customers: Customer[]; settlements: Settlement[];
 };
 type Screen = 'home' | 'near' | 'list' | 'pending' | 'newclient' | 'settings';
@@ -197,7 +198,7 @@ export default function CollectorPage() {
     try { await rpc('collector_delete_installments', { p_order: order, p_numbers: ns }); await patch(routeId, { customers: [customerId], totals: true }); flash(true, t('card.delInstDone', { n: ns.join(', ') })); }
     catch (e) {
       const m = (e as Error).message;
-      flash(false, m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('ROUTE_LOCKED') ? t('sp.locked') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
+      flash(false, m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('ROUTE_LOCKED') ? t('sp.locked') : esCuentaSuspendida(m) ? t('err.suspended') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
     }
   };
 
@@ -328,6 +329,8 @@ export default function CollectorPage() {
           if (isNetworkError(m) || !navigator.onLine) break;
           // Ruta bloqueada por el supervisor: lo anotado se conserva en la cola y se envía al desbloquear
           if (m.includes('ROUTE_LOCKED')) { lockedHit = true; break; }
+          // Cuenta vencida (solo lectura): lo anotado antes del vencimiento se conserva y se envía al renovar
+          if (esCuentaSuspendida(m)) { lockedHit = true; break; }
           const ck = op.kind === 'loan' || op.kind === 'credit_sale' ? creditErrorKey(m) : null;
           const why = ck ? t(ck as DictKey) : m;
           const rej = [...load<(Op & { reason: string })[]>(REJ_KEY, []).filter((o) => o.id !== op.id), { ...op, reason: why }];
@@ -558,6 +561,8 @@ export default function CollectorPage() {
   }
   if (!route) return null;
 
+  // Ruta bloqueada por el supervisor o cuenta vencida (solo lectura): no se anota nada, con o sin señal
+  const blocked = !!route.locked || !!route.read_only;
   const pendingRoute = queue.filter((q) => q.route === route.id).length;
   const fund = route.fund_balance === undefined ? null : Number(route.fund_balance);
   const shownAll = freq === 'all' ? route.customers : route.customers.filter((c) => c.credits?.some((k) => freqOf(k) === freq));
@@ -619,15 +624,15 @@ export default function CollectorPage() {
 
       {screen === 'home' && (
         <>
-          {route.locked && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.locked')}</p>}
+          {blocked && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t(route.read_only ? 'err.suspended' : 'sp.locked')}</p>}
           <TileGrid deskCols={4}>
             <MenuTile icon="pin" tone="blue" label={`${t('cx.nearby')}${nearCount === null ? '' : ` (${nearCount})`}`} onClick={() => go('near')} />
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />
             <MenuTile icon="users" tone="plain" label={`${t('cx.list')} (${route.customers.length})`} onClick={() => go('list')} />
-            <MenuTile icon="userPlus" tone="blue" label={t('cx.newClient')} onClick={() => go('newclient')} disabled={!!route.locked} />
+            <MenuTile icon="userPlus" tone="blue" label={t('cx.newClient')} onClick={() => go('newclient')} disabled={blocked} />
             <MenuTile icon="wallet" tone="plain" label={t('nav.routeInfo')} onClick={() => { if (online) router.push('/dashboard/collector/info'); else flash(false, t('net.offline')); }} />
-            {canExpenses && <MenuTile icon="receipt" tone="amber" label={t('cx.expenses')} onClick={() => { setSel(null); setPanel('expense'); }} disabled={!!route.locked} />}
-            {route.can_liquidate && <MenuTile icon="refresh" tone="blue" label={t('cx.settle')} onClick={() => { setSel(null); setPanel('settle'); }} disabled={!!route.locked} />}
+            {canExpenses && <MenuTile icon="receipt" tone="amber" label={t('cx.expenses')} onClick={() => { setSel(null); setPanel('expense'); }} disabled={blocked} />}
+            {route.can_liquidate && <MenuTile icon="refresh" tone="blue" label={t('cx.settle')} onClick={() => { setSel(null); setPanel('settle'); }} disabled={blocked} />}
             <MenuTile icon="sliders" tone="plain" label={`${t('cx.settings')}${unread > 0 ? ` (${unread})` : ''}`} onClick={() => go('settings')} />
           </TileGrid>
         </>
@@ -685,18 +690,18 @@ export default function CollectorPage() {
 
             {sel && !panel && (
               <CustomerProfile c={selNow ?? sel} fmt={fmt} online={online} tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct}
-                onNewCredit={canNew && !route.locked ? () => { setLoanFor({ id: sel.id, name: sel.name }); setPanel('loan'); } : undefined} newIsSale={merch}
-                canChange={!!route.can_change_loc && !route.locked}
-                onSaveLoc={async (lat, lng) => { try { await rpc('collector_set_customer_location', { p_route: route.id, p_customer: sel.id, p_lat: lat, p_lng: lng }); await patch(route.id, { customers: [sel.id] }); flash(true, t('cx.loc.saved')); setSheetTab('loc'); } catch (e) { const m = (e as Error).message; flash(false, m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic')); } }}
+                onNewCredit={canNew && !blocked ? () => { setLoanFor({ id: sel.id, name: sel.name }); setPanel('loan'); } : undefined} newIsSale={merch}
+                canChange={!!route.can_change_loc && !blocked}
+                onSaveLoc={async (lat, lng) => { try { await rpc('collector_set_customer_location', { p_route: route.id, p_customer: sel.id, p_lat: lat, p_lng: lng }); await patch(route.id, { customers: [sel.id] }); flash(true, t('cx.loc.saved')); setSheetTab('loc'); } catch (e) { const m = (e as Error).message; flash(false, m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : esCuentaSuspendida(m) ? t('err.suspended') : t('err.generic')); } }}
                 renderCards={(only) => (
-                  <Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={!!route.locked} onReverse={route.can_delete_installments && !route.locked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method) => cardPay(sel.id, order, amount, method)} />
+                  <Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={blocked} onReverse={route.can_delete_installments && !blocked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method) => cardPay(sel.id, order, amount, method)} />
                 )}
-                extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={!!route.locked} onVisit={() => setPanel('visit')}>
-                  <DeleteActions c={selNow ?? sel} canCredits={!!route.can_delete_credits} canCustomer={!!route.can_delete_customers} online={online}
+                extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={blocked} onVisit={() => setPanel('visit')}>
+                  <DeleteActions c={selNow ?? sel} canCredits={!!route.can_delete_credits} canCustomer={!!route.can_delete_customers} online={online} locked={blocked}
                     onDone={(what) => { const cid = sel.id; setSel(null); setPanel(null); void patch(route.id, what === 'customer' ? { removed: [cid], totals: true } : { customers: [cid], totals: true }); }} />
                 </CollectorActions>} />
             )}
-            {sel && !panel && <ProfileTabs tab={sheetTab} canChange={!!route.can_change_loc && !route.locked} onTab={(k) => { setSheetTab(k); setSheetAcct(null); }} />}
+            {sel && !panel && <ProfileTabs tab={sheetTab} canChange={!!route.can_change_loc && !blocked} onTab={(k) => { setSheetTab(k); setSheetAcct(null); }} />}
             {sel && panel === 'pay' && (
               <PayForm c={sel} fmt={fmt} onDone={(method, amount) => {
                 pay(sel.id, method, amount);
@@ -759,7 +764,7 @@ function Note({ v }: { v: NonNullable<Customer['last_visit']> }) {
 /* ---------- Ficha rápida del cliente ---------- */
 /* ---------- Créditos del cliente: una tarjeta por crédito, todas dentro del mismo cliente ---------- */
 /** Borrar créditos o al cliente: solo si el administrador lo permitió en los ajustes de la ruta */
-function DeleteActions({ c, canCredits, canCustomer, online, onDone }: { c: Customer; canCredits: boolean; canCustomer: boolean; online: boolean; onDone: (what: 'credit' | 'customer') => void }) {
+function DeleteActions({ c, canCredits, canCustomer, online, locked, onDone }: { c: Customer; canCredits: boolean; canCustomer: boolean; online: boolean; locked: boolean; onDone: (what: 'credit' | 'customer') => void }) {
   const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -770,18 +775,18 @@ function DeleteActions({ c, canCredits, canCustomer, online, onDone }: { c: Cust
     try { await rpc(fn, args); onDone(fn === 'collector_delete_customer' ? 'customer' : 'credit'); }
     catch (e) {
       const m = (e as Error).message;
-      setErr(m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('CUSTOMER_HAS_DEBT') ? t('col.delDebt') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('cobros') ? t('col.delPaid') : t('err.generic'));
+      setErr(m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('CUSTOMER_HAS_DEBT') ? t('col.delDebt') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : esCuentaSuspendida(m) ? t('err.suspended') : m.includes('cobros') ? t('col.delPaid') : t('err.generic'));
     } finally { setBusy(false); }
   };
   return (
     <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
       {err && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{err}</p>}
       {canCredits && (c.credits ?? []).map((k, i) => (
-        <button key={k.id} type="button" disabled={busy || !online} onClick={() => run('collector_delete_credit', { p_order: k.id })}
+        <button key={k.id} type="button" disabled={busy || !online || locked} onClick={() => run('collector_delete_credit', { p_order: k.id })}
           className="w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCredit')} {(c.credits ?? []).length > 1 ? `#${i + 1}` : ''}</button>
       ))}
       {canCustomer && (
-        <button type="button" disabled={busy || !online} onClick={() => run('collector_delete_customer', { p_customer: c.id })}
+        <button type="button" disabled={busy || !online || locked} onClick={() => run('collector_delete_customer', { p_customer: c.id })}
           className="w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCustomer')}</button>
       )}
     </div>

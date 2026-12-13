@@ -7,6 +7,7 @@ import type { DictKey } from '../../i18n/es';
 import { SkuTag } from '../_nucleo/interfaz/sku-tag';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { readProducts, cacheProducts, type SaleOp } from './credit-ops';
+import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { useAlCambiar } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
@@ -88,7 +89,7 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
       const m = (e as Error).message;
       if (isNetworkError(m)) { queueIt(opId); return; }
       setErr(m.includes('SALE_NO_PERMISSION') ? t('sale.e.perm') : m.includes('LOAN_OTHER_ROUTE') ? t('loan.e.otherRoute')
-        : m.includes('ROUTE_LOCKED') ? t('sp.locked') : /fetch|network|Failed/i.test(m) ? t('net.offline') : m);
+        : m.includes('ROUTE_LOCKED') ? t('sp.locked') : esCuentaSuspendida(m) ? t('err.suspended') : /fetch|network|Failed/i.test(m) ? t('net.offline') : m);
     } finally { setBusy(false); }
   };
 

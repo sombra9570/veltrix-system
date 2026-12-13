@@ -8,6 +8,7 @@ import { money, shortTime } from '../../datos/format';
 import {
   cacheCatalog, isNetworkError, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
 } from '../../datos/offline-sales';
+import { esCuentaSuspendida } from '../../datos/errores';
 import { posError, type Product } from './tipos';
 import { TONE } from '../../interfaz/aviso';
 import { useAlCambiar } from '../../../../../lib/hooks';
@@ -54,6 +55,7 @@ export function useOfflineSales({ userId, onSynced, setCatalog }: {
         } catch (err) {
           const m = (err as Error).message;
           if (isNetworkError(m)) break;          // sin señal: se reintenta más tarde
+          if (esCuentaSuspendida(m)) break;      // cuenta vencida: las ventas guardadas se envían al renovar
           saveRejected(userId, [...loadRejected(userId), { ...s, reason: m }]);
           setRejected(loadRejected(userId));
         }

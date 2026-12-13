@@ -64,6 +64,8 @@ export interface TenantCompany {
   modules: string[];
   plan: number;
   daysOverdue: number; // 0 = Activa | 1-7 = Gracia | 8-30 = Suspendida (solo lectura)
+  /** Cuenta vencida sin pago: la empresa entera queda en solo lectura (la base rechaza toda escritura) */
+  readOnly: boolean;
   ownerName: string;
   ownerEmail: string;
   ownerPassword: string; // siempre vacío
@@ -347,6 +349,7 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
         modules: modsByOrg.get(o.id) ?? [],
         plan: Number((o.plans as unknown as { price_usd: number } | null)?.price_usd ?? 0),
         daysOverdue: daysOverdueFrom(o.subscription_status, o.grace_ends_at),
+        readOnly: o.subscription_status === 'suspended',
         ownerName: '', ownerEmail: o.billing_email, ownerPassword: '',
       }));
     } else {
@@ -371,6 +374,7 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
           modules: modsByOrg.get(c.org_id) ?? [],
           plan: Number((o?.plans as unknown as { price_usd: number } | null)?.price_usd ?? 0),
           daysOverdue: o ? daysOverdueFrom(o.subscription_status, o.grace_ends_at) : 0,
+          readOnly: o?.subscription_status === 'suspended',
           ownerName: op?.full_name ?? '', ownerEmail: op?.email ?? o?.billing_email ?? '', ownerPassword: '',
         };
       });
@@ -554,4 +558,10 @@ export function useVeltrixAuth() {
     updateCompanyOverdue,
     reload: load,
   };
+}
+
+/** La empresa del usuario está vencida (solo lectura): cada rol ve el aviso y no se deja anotar nada */
+export function useSoloLectura(): boolean {
+  const { session, companies } = useVeltrixAuth();
+  return !!companies.find((c) => c.id === session?.companyId)?.readOnly;
 }
