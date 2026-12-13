@@ -1022,8 +1022,8 @@ CREATE FUNCTION public.collector_day() RETURNS jsonb
         'commission_pct', coalesce((r.permissions->>'commission_pct')::numeric, 3),
         'max_loan', coalesce((r.permissions->>'max_loan')::numeric, 0),
         'locked', (r.locked_by is not null), 'can_settings', coalesce((r.permissions->>'collector.settings')::boolean, has_perm('collector.settings', r.branch_id)),
-        'pay_qr', coalesce(r.pay_qr_path, (select b2.pay_qr_path from branches b2 where b2.id = r.branch_id)), 'branch_id', r.branch_id, 'own_qr', (r.pay_qr_path is not null),
-        'pay_qr_note', case when r.pay_qr_path is not null then r.pay_qr_note else (select b2.pay_qr_note from branches b2 where b2.id = r.branch_id) end,
+        'pay_qr', r.pay_qr_path, 'branch_id', r.branch_id, 'own_qr', (r.pay_qr_path is not null),
+        'pay_qr_note', case when r.pay_qr_path is not null then r.pay_qr_note end,
         'org_id', r.org_id,
         'notices_unread', (select count(*) from route_notices n where n.route_id = r.id and n.read_at is null and n.kind <> 'report'),
         'customers', coalesce((
