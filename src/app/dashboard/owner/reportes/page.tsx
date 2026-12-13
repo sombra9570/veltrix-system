@@ -5,7 +5,7 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { money } from '../../_nucleo/datos/format';
-import { isoDay } from '../../_nucleo/interfaz/sheet';
+import { PeriodoPicker, usePeriodo } from '../../_nucleo/interfaz/periodo';
 import { useOwner } from '../owner-context';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { useOrgServices } from '../../_nucleo/organizacion/org-services';
@@ -33,15 +33,6 @@ type Report = {
     customers?: { name: string; phone: string | null; visits: number; total: number }[];
   };
 };
-type Period = 'today' | 'week' | 'month' | 'last_month' | 'custom';
-
-function range(p: Period): [string, string] {
-  const now = new Date();
-  if (p === 'today') return [isoDay(now), isoDay(now)];
-  if (p === 'week') return [isoDay(new Date(now.getTime() - 6 * 86_400_000)), isoDay(now)];
-  if (p === 'last_month') return [isoDay(new Date(now.getFullYear(), now.getMonth() - 1, 1)), isoDay(new Date(now.getFullYear(), now.getMonth(), 0))];
-  return [isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), isoDay(now)];
-}
 
 function Bars({ rows, fmt }: { rows: { label: string; value: number; sub?: string }[]; fmt: (n: number) => string }) {
   const max = Math.max(1, ...rows.map((r) => Number(r.value)));
@@ -70,9 +61,8 @@ function SalesReports() {
   const usesCredit = useOrgCredit() === true;
   const [branches, setBranches] = useState<MBranch[]>([]);
   const [scope, setScope] = useState('');       // "company:<id>" o "branch:<id>"
-  const [period, setPeriod] = useState<Period>('month');
-  const [from, setFrom] = useState(() => range('month')[0]); // el período se calcula al abrir, en el navegador
-  const [to, setTo] = useState(() => range('month')[1]);
+  const per = usePeriodo('month');
+  const { from, to } = per;
   const [r, setR] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
@@ -97,7 +87,6 @@ function SalesReports() {
     return [...m.values()];
   }, [branches]);
 
-  const pick = (p: Period) => { setPeriod(p); if (p !== 'custom') { const [f, tt] = range(p); setFrom(f); setTo(tt); } };
 
   const load = useCallback(async () => {
     if (!scope || !from || !to) return;
@@ -140,7 +129,6 @@ function SalesReports() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  const periods: [Period, string][] = [['today', t('sales.p.today')], ['week', t('sales.p.week')], ['month', t('sales.p.month')], ['last_month', t('rep.lastMonth')], ['custom', t('sales.p.custom')]];
 
   return (
     <div className="space-y-5">
@@ -163,20 +151,7 @@ function SalesReports() {
             ))}
           </select>
         )}
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-          {periods.map(([p, label]) => (
-            <button key={p} type="button" onClick={() => pick(p)}
-              className={`rounded-xl px-2 py-2 text-xs font-semibold transition cursor-pointer sm:text-sm ${period === p ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {period === 'custom' && (
-          <div className="grid grid-cols-2 gap-2">
-            <div><label className={ui.label}>{t('sales.from')}</label><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={ui.input} /></div>
-            <div><label className={ui.label}>{t('sales.to')}</label><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={ui.input} /></div>
-          </div>
-        )}
+        <PeriodoPicker p={per} periods={['today', 'week', 'month', 'last_month', 'custom']} className="grid grid-cols-3 gap-2 sm:grid-cols-5" />
       </div>
 
       {err && <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">{err}</p>}

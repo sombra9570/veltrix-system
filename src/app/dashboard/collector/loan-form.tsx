@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, useEffectEvent } from 'react';
+import { useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -9,6 +9,7 @@ import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { addDays, type LoanOp } from './credit-ops';
 import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { useAlCambiar } from '../../../lib/hooks';
+import { useClientesDeRuta } from './route-customers';
 
 /* ------------------------------------------------------------------
  * Préstamo en calle: el cobrador elige (o registra) al cliente, el monto, las cuotas y la frecuencia.
@@ -42,8 +43,8 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   canBackdate?: boolean;
 }) {
   const { t, lang } = useT();
-  const [customers, setCustomers] = useState<RouteCustomer[]>(localCustomers);
   const [q, setQ] = useState('');
+  const list = useClientesDeRuta(routeId, online, localCustomers, q);
   const [cid, setCid] = useState(fixedCustomer?.id ?? '');
   const [newC, setNewC] = useState<{ name: string; phone: string; address: string; doc: string } | null>(null);
   const [amount, setAmount] = useState('');
@@ -57,12 +58,6 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  // Clientes de la ruta: con señal, los del servidor (de nuevo al volver la señal); si falla, los guardados en el teléfono
-  const saved = useEffectEvent(() => localCustomers);
-  useEffect(() => {
-    if (!navigator.onLine) return;
-    rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(saved()));
-  }, [routeId, online]);
   // Primer vencimiento sugerido: al cambiar frecuencia, fecha o cuotas vuelve a la sugerencia (se puede elegir otro día)
   useAlCambiar([every, loanDate, count], () => setFirst(firstDue(every, loanDate, count)));
 
@@ -78,10 +73,6 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
   if (valid && (i < Number(policy.interest_min) || i > Number(policy.interest_max))) warn.push(t('loan.r.interest'));
   if (valid && n > Number(policy.max_installments)) warn.push(t('loan.r.installments'));
 
-  const list = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (s ? customers.filter((c) => c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)) : customers).slice(0, 30);
-  }, [customers, q]);
 
   // Sin señal: se guarda en el teléfono y se envía al volver. Se valida antes con lo último que se vio de la ruta.
   const queueIt = (opId: string) => {

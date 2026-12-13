@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -9,10 +9,10 @@ import type { DictKey } from '../../../i18n/es';
 import { RouteTrail } from '../../_rubros/cobranza/route-trail';
 import { money } from '../../_nucleo/datos/format';
 import { useOwner } from '../owner-context';
-import { RATING_DOT } from '../../collector/loan-form';
+import { LoanRow, LoanDecideButtons } from '../../_rubros/cobranza/loan-row';
 import { DaysTable, cobrado, type DayRow } from '../../collector/days-table';
 import { CutForm } from '../../collector/cut-form';
-import { IconClose, IconCheck, EN_LINEA } from '../../../icons';
+import { IconClose } from '../../../icons';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
@@ -40,7 +40,6 @@ type Fund = {
     op_expenses: number; payments_out: number; withdrawals: number }[];
   moves: { at: string; type: string; amount: number; note: string | null }[];
 };
-const freqKey = (d: number) => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 
 export default function LoansPage() {
   const { orgId } = useOwner();
@@ -120,33 +119,6 @@ export default function LoansPage() {
 
   const pending = loans.filter((l) => l.approval === 'pending_supervisor' && l.status === 'confirmed');
   const others = loans.filter((l) => !(l.approval === 'pending_supervisor' && l.status === 'confirmed'));
-  const fmt = (l: Loan, n: number) => money(Number(n), l.currency, lang);
-
-  const row = (l: Loan, actions: ReactNode) => (
-    <li key={l.order_id} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="flex items-center gap-1.5 font-bold">
-            <span className={`inline-block h-2.5 w-2.5 rounded-full ${RATING_DOT[l.rating] ?? RATING_DOT.new}`} title={t(`rating.${l.rating}` as DictKey)} />{l.customer}
-          </p>
-          <p className={`text-xs ${ui.muted}`}>🛵 {l.route ?? '—'} · {l.collector ?? '—'} · {l.branch} · {new Date(l.created_at).toLocaleDateString(lang)}</p>
-        </div>
-        <div className="text-end">
-          <p className="font-extrabold">{fmt(l, l.principal)} <span className={`text-xs font-semibold ${ui.muted}`}>+{Number(l.interest)} %</span></p>
-          <p className={`text-xs ${ui.muted}`}>{l.installments} × {t(`card.f.${freqKey(l.every_days)}` as DictKey)} · {t('loan.total')} {fmt(l, l.total)}</p>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-        {l.status === 'cancelled' ? <span className="rounded-full bg-slate-200 px-2 py-0.5 dark:bg-slate-800">{t('loan.st.cancelled')}</span>
-          : l.approval === 'rejected' ? <span className="rounded-full bg-red-100 px-2 py-0.5 text-red-700 dark:bg-red-500/15 dark:text-red-300">{t('loan.st.rejected')}</span>
-          : l.approval === 'pending_supervisor' ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">{t('loan.st.pending')}</span>
-          : Number(l.balance) <= 0 ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{t('loan.st.paid')}</span>
-          : <span className="rounded-full bg-blue-100 px-2 py-0.5 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">{t('loan.st.active', { amount: fmt(l, l.balance) })}</span>}
-        {l.reasons.map((r) => <span key={r} className="rounded-full border border-amber-300 px-2 py-0.5 text-amber-700 dark:text-amber-300">{t(`loan.r.${r}` as DictKey)}</span>)}
-      </div>
-      {actions}
-    </li>
-  );
 
   return (
     <div className="space-y-5">
@@ -160,12 +132,7 @@ export default function LoansPage() {
         <Card className="space-y-3">
           <h2 className="font-bold">⏳ {t('loan.toApprove', { n: pending.length })}</h2>
           <ul className="space-y-2">
-            {pending.map((l) => row(l, (
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, false)} className={`${ui.btnGhost} !py-2 text-sm`}><IconClose className="inline-block h-4 w-4 align-[-3px]" /> {t('loan.reject')}</button>
-                <button type="button" disabled={busy === l.order_id} onClick={() => decide(l, true)} className={`${ui.btnPrimary} !py-2 text-sm`}><IconCheck className={EN_LINEA} /> {t('loan.approve')}</button>
-              </div>
-            )))}
+            {pending.map((l) => <LoanRow key={l.order_id} l={l} showBranch><LoanDecideButtons busy={busy === l.order_id} onDecide={(ok) => decide(l, ok)} /></LoanRow>)}
           </ul>
         </Card>
       )}
@@ -289,12 +256,12 @@ export default function LoansPage() {
         <h2 className="font-bold">📒 {t('loan.list')}</h2>
         {others.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('loan.none')}</p> : (
           <ul className="space-y-2">
-            {others.map((l) => row(l, l.status === 'confirmed' && l.approval !== 'rejected' ? (
+            {others.map((l) => <LoanRow key={l.order_id} l={l} showBranch>{l.status === 'confirmed' && l.approval !== 'rejected' ? (
               <div className="flex flex-wrap gap-4">
                 {Number(l.balance) > 0 && <button type="button" disabled={busy === l.order_id} onClick={() => reschedule(l.order_id)} className="text-xs font-bold text-blue-600 cursor-pointer dark:text-blue-400">📅 {t('loan.reschedule')}</button>}
                 {!l.paid_any && <button type="button" disabled={busy === l.order_id} onClick={() => cancel(l)} className="text-xs font-bold text-red-600 cursor-pointer dark:text-red-400">🗑️ {t('loan.cancel')}</button>}
               </div>
-            ) : null))}
+            ) : null}</LoanRow>)}
           </ul>
         )}
       </Card>

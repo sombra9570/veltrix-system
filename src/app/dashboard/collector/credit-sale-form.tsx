@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, useEffectEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
@@ -9,6 +9,7 @@ import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { readProducts, cacheProducts, type SaleOp } from './credit-ops';
 import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { useAlCambiar } from '../../../lib/hooks';
+import { useClientesDeRuta } from './route-customers';
 
 /* ------------------------------------------------------------------
  * Venta a plazos de mercadería en la calle: cuotas fijas y SIN interés.
@@ -25,9 +26,9 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
   online: boolean; localCustomers: RouteCustomer[]; onQueue: (op: SaleOp) => void;
 }) {
   const { t } = useT();
-  const [customers, setCustomers] = useState<RouteCustomer[]>(localCustomers);
   const [products, setProducts] = useState<Product[]>(() => readProducts<Product>(routeId));
   const [q, setQ] = useState('');
+  const custList = useClientesDeRuta(routeId, online, localCustomers, q);
   const [pq, setPq] = useState('');
   const [cid, setCid] = useState(fixedCustomer?.id ?? '');
   const [items, setItems] = useState<Record<string, number>>({});
@@ -38,12 +39,6 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  // Clientes de la ruta: con señal, los del servidor (de nuevo al volver la señal); si falla, los guardados en el teléfono
-  const saved = useEffectEvent(() => localCustomers);
-  useEffect(() => {
-    if (!navigator.onLine) return;
-    rpc<RouteCustomer[]>('route_customers', { p_route: routeId }).then((x) => setCustomers(x ?? [])).catch(() => setCustomers(saved()));
-  }, [routeId, online]);
   useEffect(() => {
     if (!navigator.onLine) return;
     rpc<Product[]>('collector_products_v2', { p_route: routeId })
@@ -53,10 +48,6 @@ export function CreditSaleForm({ routeId, today, fmt, onDone, online, localCusto
   // Primer vencimiento sugerido: al cambiar la frecuencia vuelve a la sugerencia (se puede elegir otro día)
   useAlCambiar([every, today], () => setFirst(addDays(today, every)));
 
-  const custList = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return (s ? customers.filter((c) => c.name.toLowerCase().includes(s) || (c.phone ?? '').includes(s)) : customers).slice(0, 30);
-  }, [customers, q]);
   const prodList = useMemo(() => {
     const s = pq.trim().toLowerCase();
     return (s ? products.filter((p) => p.name.toLowerCase().includes(s) || (p.sku ?? '').toLowerCase().includes(s)) : products).slice(0, 30);

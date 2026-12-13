@@ -7,7 +7,8 @@ import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
 import { money, shortTime } from '../../_nucleo/datos/format';
 import { useOrgCredit } from '../../_nucleo/organizacion/org-credit';
-import { Sheet, BranchOpt, isoDay } from '../../_nucleo/interfaz/sheet';
+import { Sheet, BranchOpt } from '../../_nucleo/interfaz/sheet';
+import { PeriodoPicker, usePeriodo } from '../../_nucleo/interfaz/periodo';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
@@ -35,25 +36,14 @@ type Detail = {
   installments: { number: number; due: string; amount: number; paid: number }[];
   payments: { at: string; method: string; amount: number; by: string | null; origin: string }[];
 };
-type Period = 'today' | 'week' | 'month' | 'custom';
-
-
-function range(p: Period): [string, string] {
-  const now = new Date();
-  const to = isoDay(now);
-  if (p === 'today') return [to, to];
-  if (p === 'week') return [isoDay(new Date(now.getTime() - 6 * 86_400_000)), to];
-  return [isoDay(new Date(now.getFullYear(), now.getMonth(), 1)), to];
-}
 
 export default function SalesPage() {
   const { t, lang } = useT();
   const usesCredit = useOrgCredit() === true;
   const [branches, setBranches] = useState<BranchOpt[]>([]);
   const [branchId, setBranchId] = useState('');
-  const [period, setPeriod] = useState<Period>('today');
-  const [from, setFrom] = useState(() => range('today')[0]); // el período se calcula al abrir, en el navegador
-  const [to, setTo] = useState(() => range('today')[1]);
+  const per = usePeriodo('today');
+  const { from, to } = per;
   const [query, setQuery] = useState('');
   const [data, setData] = useState<List | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -67,11 +57,6 @@ export default function SalesPage() {
       if (b?.length) setBranchId(b[0].id);
     }).catch(() => {});
   }, []);
-
-  const pick = (p: Period) => {
-    setPeriod(p);
-    if (p !== 'custom') { const [f, tt] = range(p); setFrom(f); setTo(tt); }
-  };
 
   const load = useCallback(async () => {
     if (!branchId || !from || !to) return;
@@ -121,7 +106,6 @@ export default function SalesPage() {
 
   const paged = usePaged(data?.orders ?? [], 30, data);
   const s = data?.summary;
-  const periods: [Period, string][] = [['today', t('sales.p.today')], ['week', t('sales.p.week')], ['month', t('sales.p.month')], ['custom', t('sales.p.custom')]];
 
   return (
     <div className="space-y-5">
@@ -139,20 +123,7 @@ export default function SalesPage() {
             {branches.map((b) => <option key={b.id} value={b.id}>{b.name} · {b.company}</option>)}
           </select>
         )}
-        <div className="grid grid-cols-4 gap-2">
-          {periods.map(([p, label]) => (
-            <button key={p} type="button" onClick={() => pick(p)}
-              className={`rounded-xl px-2 py-2 text-xs font-semibold transition cursor-pointer sm:text-sm ${period === p ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {period === 'custom' && (
-          <div className="grid grid-cols-2 gap-2">
-            <div><label className={ui.label}>{t('sales.from')}</label><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={ui.input} /></div>
-            <div><label className={ui.label}>{t('sales.to')}</label><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className={ui.input} /></div>
-          </div>
-        )}
+        <PeriodoPicker p={per} periods={['today', 'week', 'month', 'custom']} className="grid grid-cols-4 gap-2" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('sales.search')} className={ui.input} />
       </div>
 

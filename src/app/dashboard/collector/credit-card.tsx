@@ -29,10 +29,9 @@ export const toCredit = (k: RawCredit): Credit => ({
 export type Freq = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 export type Method = 'cash' | 'qr_transfer' | 'card';
 
-export const freqOf = (c: Credit): Freq => {
-  const d = c.every_days ?? 30;
-  return d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly';
-};
+/** Frecuencia de cobro según los días entre cuotas */
+export const freqDe = (d: number): Freq => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
+export const freqOf = (c: Credit): Freq => freqDe(c.every_days ?? 30);
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const bal = (i: Inst) => r2(Number(i.amount) - Number(i.paid));

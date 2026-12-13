@@ -8,7 +8,8 @@ import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/imag
 import { Spinner } from '../../spinner';
 import { IconClose } from '../../icons';
 import { ModsPicker, modsError, pickedKey, type Mod, type Picked } from '../../dashboard/_rubros/restaurante/mods';
-import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../../tienda/headings';
+import type { StoreHeading } from '../../tienda/headings';
+import { Carta } from '../../tienda/carta';
 import { pushNotify } from '../../push-client';
 import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 
@@ -186,73 +187,38 @@ export function TableMenu({ token }: { token: string }) {
       </header>
 
       {/* Con secciones se ve como una carta: una pantalla por sección con su propio fondo */}
-      {(() => { const cv = cartaView(list, menu.headings, secIdx, !!q.trim()); // Libro: una página por sección. Deslizar: todas seguidas hacia abajo (lo elige el negocio en Ajustes)
-      const scroll = cv.hasSections && (menu.carta_mode ?? 'book') === 'scroll';
-      const bg = sectionBg((cv.hasSections && !scroll ? cv.section?.bg : null) ?? menu.page_bg, storeImageUrl);
-      const pages = scroll
-        ? cartaPages(list, menu.headings).map((pg) => ({ ...pg, bg: null as ReturnType<typeof sectionBg> }))
-        : [{ index: cv.current, section: null as StoreHeading | null, blocks: cv.blocks, bg: null as ReturnType<typeof sectionBg> }];
-      const turn = (i: number) => {
-        setSecIdx(i);
-        if (scroll) document.getElementById(`vx-sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-      return (
-      <div className="relative z-[1] min-h-[60dvh]">
-      <style>{PAGE_TURN_CSS}</style>
-      <PageBackdrop bg={bg} scroll={scroll} />
-      <section key={cv.hasSections && !scroll ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections && !scroll ? 'vx-page' : ''}`}>
-        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={turn} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
-        {menu.products.length === 0 ? <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p> : (
-          // Con títulos y subtítulos: cada uno con sus platos debajo (al buscar, todo junto)
-          pages.map((pg) => { const light = scroll ? (pg.bg?.light ?? bg?.light) : bg?.light; return (
-          <div key={pg.index} id={`vx-sec-${pg.index}`} style={pg.bg?.style} className={scroll ? `mt-6 scroll-mt-28 rounded-3xl first:mt-0 ${pg.bg ? 'p-4' : ''}` : ''}>
-          {scroll && <SectionTitle text={pg.section?.text ?? t('sh.others')} light={light} />}
-          {pg.blocks.map((b, bi) => (
-          <Fragment key={b.heading?.id ?? `rest-${bi}`}>
-          {b.heading && <HeadingTitle h={b.heading} light={light} />}
-          {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
-            {b.items.map((p) => {
-              const src = storeThumbUrl(p.photo);
-              const full = storeImageUrl(p.photo);
-              const qty = cart.filter((l) => l.p.id === p.id).reduce((n, l) => n + l.qty, 0);
-              const hasMods = !!p.mods?.length;
-              return (
-                <article key={p.id} className={`flex flex-col overflow-hidden rounded-2xl ${ui.card}`}>
-                  <div className="relative aspect-square bg-slate-100 dark:bg-slate-800">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">🍴</span>}
-                    {!p.available ? <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-bold text-white">{t('pos.out')}</span>
-                      : p.left != null && <span className="absolute inset-x-0 bottom-0 bg-amber-600/90 py-1 text-center text-xs font-bold text-white">{t('por.left', { n: p.left })}</span>}
+      <Carta list={list} headings={menu.headings} mode={menu.carta_mode} pageBg={menu.page_bg} current={secIdx} onCurrent={setSecIdx} searching={!!q.trim()}
+        empty={menu.products.length === 0}
+        item={(p) => {
+          const src = storeThumbUrl(p.photo);
+          const full = storeImageUrl(p.photo);
+          const qty = cart.filter((l) => l.p.id === p.id).reduce((n, l) => n + l.qty, 0);
+          const hasMods = !!p.mods?.length;
+          return (
+            <article key={p.id} className={`flex flex-col overflow-hidden rounded-2xl ${ui.card}`}>
+              <div className="relative aspect-square bg-slate-100 dark:bg-slate-800">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">🍴</span>}
+                {!p.available ? <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-bold text-white">{t('pos.out')}</span>
+                  : p.left != null && <span className="absolute inset-x-0 bottom-0 bg-amber-600/90 py-1 text-center text-xs font-bold text-white">{t('por.left', { n: p.left })}</span>}
+              </div>
+              <div className="flex flex-1 flex-col gap-2 p-3">
+                <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
+                {p.description && <p className={`line-clamp-2 text-xs ${ui.muted}`}>{p.description}</p>}
+                {Number(p.price) > 0 ? <p className="mt-auto text-lg font-extrabold">{fmt(p.price)}</p> : <span className="mt-auto" />}
+                {qty > 0 && !hasMods ? (
+                  <div className="flex items-center justify-between rounded-xl border border-blue-500">
+                    <button type="button" onClick={() => change(`${p.id}|`, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
+                    <span className="font-bold">{qty}</span>
+                    <button type="button" onClick={() => change(`${p.id}|`, 1)} className="h-9 w-10 text-lg font-bold cursor-pointer">+</button>
                   </div>
-                  <div className="flex flex-1 flex-col gap-2 p-3">
-                    <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
-                    {p.description && <p className={`line-clamp-2 text-xs ${ui.muted}`}>{p.description}</p>}
-                    {Number(p.price) > 0 ? <p className="mt-auto text-lg font-extrabold">{fmt(p.price)}</p> : <span className="mt-auto" />}
-                    {qty > 0 && !hasMods ? (
-                      <div className="flex items-center justify-between rounded-xl border border-blue-500">
-                        <button type="button" onClick={() => change(`${p.id}|`, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
-                        <span className="font-bold">{qty}</span>
-                        <button type="button" onClick={() => change(`${p.id}|`, 1)} className="h-9 w-10 text-lg font-bold cursor-pointer">+</button>
-                      </div>
-                    ) : (
-                      <button type="button" disabled={!p.available} onClick={() => add(p)} className={`${ui.btnPrimary} !py-2`}>{t('shop2.add')}{qty > 0 ? ` · ${qty}` : ''}</button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>}
-          </Fragment>
-          ))}
-          </div>
-          ); })
-        )}
-        {cv.hasSections && !scroll && <BookNav sections={cv.sections} hasOthers={cv.hasOthers} current={cv.current} onPick={turn} othersLabel={t('sh.others')} prevLabel={t('sh.prev')} nextLabel={t('sh.next')} />}
-        <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>{t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link></p>
-      </section>
-      </div>
-      ); })()}
+                ) : (
+                  <button type="button" disabled={!p.available} onClick={() => add(p)} className={`${ui.btnPrimary} !py-2`}>{t('shop2.add')}{qty > 0 ? ` · ${qty}` : ''}</button>
+                )}
+              </div>
+            </article>
+          );
+        }} />
 
       {cart.length > 0 && !open && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-950">

@@ -12,7 +12,8 @@ import { ui } from '../../site-header';
 import { storeImageUrl, storeThumbUrl } from '../../dashboard/_nucleo/datos/image';
 import { Spinner } from '../../spinner';
 import { IconClose, IconCheck, EN_LINEA } from '../../icons';
-import { BookNav, cartaPages, cartaView, HeadingTitle, SectionTitle, PAGE_TURN_CSS, PageBackdrop, sectionBg, SectionTabs, type StoreHeading } from '../headings';
+import type { StoreHeading } from '../headings';
+import { Carta } from '../carta';
 import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
@@ -223,112 +224,72 @@ export function StoreView({ slug }: { slug: string }) {
       </header>
 
       {/* Catálogo: con secciones se ve como una carta, una pantalla por sección con su propio fondo */}
-      {(() => { const cv = cartaView(list, store.headings, secIdx, !!q.trim()); // Libro: una página por sección. Deslizar: todas seguidas hacia abajo (lo elige el negocio en Ajustes)
-      const scroll = cv.hasSections && (store.carta_mode ?? 'book') === 'scroll';
-      const bg = sectionBg((cv.hasSections && !scroll ? cv.section?.bg : null) ?? store.page_bg, storeImageUrl);
-      const pages = scroll
-        ? cartaPages(list, store.headings).map((pg) => ({ ...pg, bg: null as ReturnType<typeof sectionBg> }))
-        : [{ index: cv.current, section: null as StoreHeading | null, blocks: cv.blocks, bg: null as ReturnType<typeof sectionBg> }];
-      const turn = (i: number) => {
-        setSecIdx(i);
-        if (scroll) document.getElementById(`vx-sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        else window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-      return (
-      <div className="relative z-[1] min-h-[60dvh]">
-      <style>{PAGE_TURN_CSS}</style>
-      <PageBackdrop bg={bg} scroll={scroll} />
-      <section key={cv.hasSections && !scroll ? cv.current : 'all'} className={`relative mx-auto max-w-6xl px-4 py-5 ${cv.hasSections && !scroll ? 'vx-page' : ''}`}>
-        {cv.hasSections && <div className="mb-4"><SectionTabs sections={cv.sections} current={cv.current} onPick={turn} othersLabel={t('sh.others')} hasOthers={cv.hasOthers} label={t('sh.sections')} /></div>}
-        {store.products.length === 0 ? (
-          <p className={`py-10 text-center ${ui.muted}`}>{t('shop2.empty')}</p>
-        ) : list.length === 0 ? (
-          <p className={`py-10 text-center ${ui.muted}`}>{t('pos.noResults')}</p>
-        ) : (
-          // Con títulos y subtítulos: cada uno con sus productos debajo (al buscar, todo junto)
-          pages.map((pg) => { const light = scroll ? (pg.bg?.light ?? bg?.light) : bg?.light; return (
-          <div key={pg.index} id={`vx-sec-${pg.index}`} style={pg.bg?.style} className={scroll ? `mt-6 scroll-mt-28 rounded-3xl first:mt-0 ${pg.bg ? 'p-4' : ''}` : ''}>
-          {scroll && <SectionTitle text={pg.section?.text ?? t('sh.others')} light={light} />}
-          {pg.blocks.map((b, bi) => (
-          <Fragment key={b.heading?.id ?? `rest-${bi}`}>
-          {b.heading && <HeadingTitle h={b.heading} light={light} />}
-          {b.items.length > 0 && <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 desk:grid-cols-4 xl:grid-cols-5">
-            {b.items.map((p) => {
-              const src = storeThumbUrl(p.photo);
-              const full = storeImageUrl(p.photo);
-              const vars = p.model ? (store.products ?? []).filter((x) => x.model === p.model) : [];
-              const sizes = [...new Set<string>(vars.map((x) => x.size).filter((x): x is string => !!x))];
-              const colors = [...new Set<string>(vars.map((x) => x.color).filter((x): x is string => !!x))];
-              const cur = sel[p.model ?? ''] ?? {};
-              const size = cur.size ?? (sizes.length === 1 ? sizes[0] : undefined);
-              const color = cur.color ?? (colors.length === 1 ? colors[0] : undefined);
-              const chosen = p.model ? vars.find((x) => (!sizes.length || x.size === size) && (!colors.length || x.color === color)) : p;
-              const qty = chosen ? cart.find((l) => l.p.id === chosen.id)?.qty ?? 0 : 0;
-              const from = p.model ? Math.min(...vars.map((x) => Number(x.price))) : p.price;
-              const chip = (on: boolean, ok: boolean) => `rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:line-through disabled:opacity-40 ${on ? 'border-blue-500 bg-blue-50 text-blue-600 dark:text-blue-400' : 'border-slate-300 dark:border-slate-700'} ${ok ? '' : 'opacity-40'}`;
-              return (
-                <article key={p.id} className={`flex flex-col overflow-hidden rounded-2xl ${ui.card}`}>
-                  <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">{p.type === 'service' ? '🛠️' : '📦'}</span>}
-                    <span className={`absolute inset-x-0 bottom-0 py-1 text-center text-xs font-bold text-white ${p.available ? 'bg-emerald-600/85' : 'bg-black/60'}`}>{p.available ? (p.left != null ? t('por.left', { n: p.left }) : <><IconCheck className={EN_LINEA} /> {t('shop2.inStock')}</>) : t('pos.out')}</span>
-                  </div>
-                  <div className="flex flex-1 flex-col gap-2 p-3">
-                    <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
-                    {/* Sin precio (complementos como llajua o salsas): no se muestra el monto */}
-                    {Number(from) > 0 && <p className="text-lg font-extrabold">{p.model ? `${t('shop2.from')} ` : ''}{fmt(from)}</p>}
-                    {sizes.length > 0 && (
-                      <div>
-                        <p className={`mb-1 text-[11px] font-semibold ${ui.muted}`}>{t('shop2.size')}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {sizes.map((z) => {
-                            const ok = vars.some((x) => x.size === z && x.available && (!color || x.color === color));
-                            return <button key={z} type="button" disabled={!ok} onClick={() => setSel((m) => ({ ...m, [p.model!]: { ...cur, size: z } }))} className={chip(size === z, ok)}>{z}</button>;
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    {colors.length > 0 && !(colors.length === 1 && /todos/i.test(colors[0])) && (
-                      <div>
-                        <p className={`mb-1 text-[11px] font-semibold ${ui.muted}`}>{t('shop2.color')}</p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {colors.map((c) => {
-                            const ok = vars.some((x) => x.color === c && x.available && (!size || x.size === size));
-                            return <button key={c} type="button" disabled={!ok} onClick={() => setSel((m) => ({ ...m, [p.model!]: { ...cur, color: c } }))} className={chip(color === c, ok)}>{c}</button>;
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    <div className="mt-auto">
-                      {qty > 0 && chosen ? (
-                        <div className="flex items-center justify-between rounded-xl border border-blue-500">
-                          <button type="button" onClick={() => change(chosen.id, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
-                          <span className="font-bold">{qty}</span>
-                          <button type="button" disabled={!chosen.available} onClick={() => add(chosen)} className="h-9 w-10 text-lg font-bold cursor-pointer disabled:opacity-40">+</button>
-                        </div>
-                      ) : (
-                        <button type="button" disabled={!chosen || !chosen.available} onClick={() => chosen && add(chosen)} className={`${ui.btnPrimary} w-full !py-2`}>
-                          {p.model && !chosen ? t('shop2.pickVariant') : t('shop2.select')}
-                        </button>
-                      )}
+      <Carta list={list} headings={store.headings} mode={store.carta_mode} pageBg={store.page_bg} current={secIdx} onCurrent={setSecIdx} searching={!!q.trim()}
+        empty={store.products.length === 0}
+        noResults={list.length === 0}
+        item={(p) => {
+          const src = storeThumbUrl(p.photo);
+          const full = storeImageUrl(p.photo);
+          const vars = p.model ? (store.products ?? []).filter((x) => x.model === p.model) : [];
+          const sizes = [...new Set<string>(vars.map((x) => x.size).filter((x): x is string => !!x))];
+          const colors = [...new Set<string>(vars.map((x) => x.color).filter((x): x is string => !!x))];
+          const cur = sel[p.model ?? ''] ?? {};
+          const size = cur.size ?? (sizes.length === 1 ? sizes[0] : undefined);
+          const color = cur.color ?? (colors.length === 1 ? colors[0] : undefined);
+          const chosen = p.model ? vars.find((x) => (!sizes.length || x.size === size) && (!colors.length || x.color === color)) : p;
+          const qty = chosen ? cart.find((l) => l.p.id === chosen.id)?.qty ?? 0 : 0;
+          const from = p.model ? Math.min(...vars.map((x) => Number(x.price))) : p.price;
+          const chip = (on: boolean, ok: boolean) => `rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer disabled:cursor-not-allowed disabled:line-through disabled:opacity-40 ${on ? 'border-blue-500 bg-blue-50 text-blue-600 dark:text-blue-400' : 'border-slate-300 dark:border-slate-700'} ${ok ? '' : 'opacity-40'}`;
+          return (
+            <article key={p.id} className={`flex flex-col overflow-hidden rounded-2xl ${ui.card}`}>
+              <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-slate-800">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {src ? <img src={src} alt={p.name} loading="lazy" decoding="async" onError={(e) => { if (full && e.currentTarget.src !== full) e.currentTarget.src = full; }} className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl">{p.type === 'service' ? '🛠️' : '📦'}</span>}
+                <span className={`absolute inset-x-0 bottom-0 py-1 text-center text-xs font-bold text-white ${p.available ? 'bg-emerald-600/85' : 'bg-black/60'}`}>{p.available ? (p.left != null ? t('por.left', { n: p.left }) : <><IconCheck className={EN_LINEA} /> {t('shop2.inStock')}</>) : t('pos.out')}</span>
+              </div>
+              <div className="flex flex-1 flex-col gap-2 p-3">
+                <p className="line-clamp-2 text-sm font-semibold">{p.name}</p>
+                {/* Sin precio (complementos como llajua o salsas): no se muestra el monto */}
+                {Number(from) > 0 && <p className="text-lg font-extrabold">{p.model ? `${t('shop2.from')} ` : ''}{fmt(from)}</p>}
+                {sizes.length > 0 && (
+                  <div>
+                    <p className={`mb-1 text-[11px] font-semibold ${ui.muted}`}>{t('shop2.size')}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sizes.map((z) => {
+                        const ok = vars.some((x) => x.size === z && x.available && (!color || x.color === color));
+                        return <button key={z} type="button" disabled={!ok} onClick={() => setSel((m) => ({ ...m, [p.model!]: { ...cur, size: z } }))} className={chip(size === z, ok)}>{z}</button>;
+                      })}
                     </div>
                   </div>
-                </article>
-              );
-            })}
-          </div>}
-          </Fragment>
-          ))}
-          </div>
-          ); })
-        )}
-        {cv.hasSections && !scroll && <BookNav sections={cv.sections} hasOthers={cv.hasOthers} current={cv.current} onPick={turn} othersLabel={t('sh.others')} prevLabel={t('sh.prev')} nextLabel={t('sh.next')} />}
-        <p className={`mt-10 text-center text-xs ${bg?.light ? 'text-white/80' : ui.muted}`}>
-          {t('shop2.poweredBy')} <Link href="/" className={`font-bold ${bg?.light ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`}>Veltrix</Link>
-        </p>
-      </section>
-      </div>
-      ); })()}
+                )}
+                {colors.length > 0 && !(colors.length === 1 && /todos/i.test(colors[0])) && (
+                  <div>
+                    <p className={`mb-1 text-[11px] font-semibold ${ui.muted}`}>{t('shop2.color')}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {colors.map((c) => {
+                        const ok = vars.some((x) => x.color === c && x.available && (!size || x.size === size));
+                        return <button key={c} type="button" disabled={!ok} onClick={() => setSel((m) => ({ ...m, [p.model!]: { ...cur, color: c } }))} className={chip(color === c, ok)}>{c}</button>;
+                      })}
+                    </div>
+                  </div>
+                )}
+                <div className="mt-auto">
+                  {qty > 0 && chosen ? (
+                    <div className="flex items-center justify-between rounded-xl border border-blue-500">
+                      <button type="button" onClick={() => change(chosen.id, -1)} className="h-9 w-10 text-lg font-bold cursor-pointer">−</button>
+                      <span className="font-bold">{qty}</span>
+                      <button type="button" disabled={!chosen.available} onClick={() => add(chosen)} className="h-9 w-10 text-lg font-bold cursor-pointer disabled:opacity-40">+</button>
+                    </div>
+                  ) : (
+                    <button type="button" disabled={!chosen || !chosen.available} onClick={() => chosen && add(chosen)} className={`${ui.btnPrimary} w-full !py-2`}>
+                      {p.model && !chosen ? t('shop2.pickVariant') : t('shop2.select')}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </article>
+          );
+        }} />
 
       {/* Barra del carrito */}
       {cart.length > 0 && !open && (
