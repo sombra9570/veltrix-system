@@ -11,7 +11,7 @@ import {
 import { esCuentaSuspendida } from '../../datos/errores';
 import { posError, type Product } from './tipos';
 import { TONE } from '../../interfaz/aviso';
-import { useAlCambiar } from '../../../../../lib/hooks';
+import { useAlCambiar, useEnLinea } from '../../../../../lib/hooks';
 import { IconRefresh, EN_LINEA } from '../../../../icons';
 
 /**
@@ -25,21 +25,13 @@ export function useOfflineSales({ userId, onSynced, setCatalog }: {
   setCatalog: (fn: (cur: Product[]) => Product[]) => void;
 }) {
   // Ventas guardadas en este equipo (el punto de venta solo se dibuja en el navegador, con la sesión ya cargada)
-  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const online = useEnLinea();
   const [pending, setPending] = useState<PendingSale[]>(() => (userId ? loadPending(userId) : []));
   const [rejected, setRejected] = useState<RejectedSale[]>(() => (userId ? loadRejected(userId) : []));
   useAlCambiar([userId], () => { setPending(userId ? loadPending(userId) : []); setRejected(userId ? loadRejected(userId) : []); });
   const flushing = useRef(false);
   const synced = useRef(onSynced);
   useEffect(() => { synced.current = onSynced; });
-
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, []);
 
   const flush = useCallback(async () => {
     if (flushing.current || !userId) return;

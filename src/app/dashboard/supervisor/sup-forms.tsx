@@ -5,32 +5,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { parseAmount } from '../_nucleo/datos/format';
 
-/* Gasto de ruta e inversión del supervisor: mismas pantallas que el cobrador, con funciones propias del supervisor */
-export function SupExpenseForm({ onDone }: { onDone: (amount: number, description: string) => void }) {
-  const { t } = useT();
-  const [amount, setAmount] = useState('');
-  const [desc, setDesc] = useState('');
-  const n = parseAmount(amount);
-  const invalid = Number.isNaN(n) || n <= 0 || !desc.trim();
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-bold">⛽ {t('col.addExpense')}</h2>
-      <p className={`text-sm ${ui.muted}`}>{t('col.expenseHint')}</p>
-      <div>
-        <label className={ui.label}>{t('cash.amount')}</label>
-        <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} className={ui.input} />
-      </div>
-      <div>
-        <label className={ui.label}>{t('cash.reason')}</label>
-        <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} className={ui.input} />
-      </div>
-      <button type="button" disabled={invalid} onClick={() => onDone(Math.round(n * 100) / 100, desc.trim())} className={`${ui.btnPrimary} w-full py-3`}>
-        {t('cash.addMovement')}
-      </button>
-    </div>
-  );
-}
-
+/* Inversión del supervisor en la ruta (el gasto de ruta es el mismo formulario del cobrador: _rubros/cobranza/expense-form) */
 export function SupInvestForm({ onDone }: { onDone: (amount: number, note: string) => void }) {
   const { t } = useT();
   const [amount, setAmount] = useState('');

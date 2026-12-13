@@ -24,6 +24,7 @@ import { NewClient, type CustomerOp } from './new-client';
 import { getFile, delFile } from './offline-files';
 import { extFor } from '../_nucleo/datos/image';
 import { ExpenseList } from '../_rubros/cobranza/expense-list';
+import { ExpenseForm } from '../_rubros/cobranza/expense-form';
 import { Credits } from './credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../_nucleo/clientes/customer-profile';
 import { SettingsScreen } from './settings';
@@ -36,7 +37,7 @@ import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
-import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
+import { useAlCambiar, useDatoPorClave, useEnLinea } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -145,7 +146,7 @@ export default function CollectorPage() {
   const [queue, setQueue] = useState<Op[]>(saved.queue);
   // Registros que el servidor no aceptó: NO se pierden, quedan aquí hasta reintentar o descartar
   const [rejected, setRejected] = useState<(Op & { reason: string })[]>(saved.rejected);
-  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  const online = useEnLinea();
   const [syncing, setSyncing] = useState(false);
   const [routeId, setRouteId] = useState(saved.routeId);
   const [sel, setSel] = useState<Customer | null>(null);
@@ -201,15 +202,6 @@ export default function CollectorPage() {
       flash(false, m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('ROUTE_LOCKED') ? t('sp.locked') : esCuentaSuspendida(m) ? t('err.suspended') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : t('err.generic'));
     }
   };
-
-  // Señal: se sigue al instante
-  useEffect(() => {
-    const on = () => setOnline(true);
-    const off = () => setOnline(false);
-    window.addEventListener('online', on);
-    window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -888,31 +880,6 @@ function VisitForm({ onDone }: { onDone: (v: { result: VisitResult; promise_date
           setBusy(false);
         }}>
         {busy ? t('common.wait') : t('col.saveVisit')}
-      </button>
-    </div>
-  );
-}
-
-function ExpenseForm({ onDone }: { onDone: (amount: number, description: string) => void }) {
-  const { t } = useT();
-  const [amount, setAmount] = useState('');
-  const [desc, setDesc] = useState('');
-  const n = parseAmount(amount);
-  const invalid = Number.isNaN(n) || n <= 0 || !desc.trim();
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-bold">⛽ {t('col.addExpense')}</h2>
-      <p className={`text-sm ${ui.muted}`}>{t('col.expenseHint')}</p>
-      <div>
-        <label className={ui.label}>{t('cash.amount')}</label>
-        <input inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} className={ui.input} />
-      </div>
-      <div>
-        <label className={ui.label}>{t('cash.reason')}</label>
-        <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} className={ui.input} />
-      </div>
-      <button type="button" disabled={invalid} onClick={() => onDone(Math.round(n * 100) / 100, desc.trim())} className={`${ui.btnPrimary} w-full py-3`}>
-        {t('cash.addMovement')}
       </button>
     </div>
   );

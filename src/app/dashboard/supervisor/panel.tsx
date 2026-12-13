@@ -15,7 +15,8 @@ import { Credits } from '../collector/credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs, type ProfTab } from '../_nucleo/clientes/customer-profile';
 import { NewClient } from '../collector/new-client';
 import { LoanForm, type LoanPolicy } from '../collector/loan-form';
-import { SupExpenseForm, SupInvestForm, SupDeleteActions } from './sup-forms';
+import { SupInvestForm, SupDeleteActions } from './sup-forms';
+import { ExpenseForm } from '../_rubros/cobranza/expense-form';
 import { ReportsHub, type FeedItem } from '../_nucleo/reportes/reports-view';
 import { ExpenseList } from '../_rubros/cobranza/expense-list';
 import { CutForm, type Period } from '../collector/cut-form';
@@ -435,7 +436,7 @@ export default function SupPanel() {
       {screen === 'expense' && (d.can_expenses || d.can_delete_expenses) && (
         <>
         {d.can_expenses && <Card>
-          <SupExpenseForm onDone={(amount, description) => void run(async () => {
+          <ExpenseForm onDone={(amount, description) => void run(async () => {
             await rpc('sup_expense', { p_route: d.id, p_amount: amount, p_description: description, p_offline_uuid: crypto.randomUUID() });
             setScreen('home'); await loadRoute(d.id);
           }, t('sp.done'))} />

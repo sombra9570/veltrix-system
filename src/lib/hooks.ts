@@ -15,6 +15,22 @@ export function useAlCambiar(valores: readonly unknown[], alCambiar: () => void)
   }
 }
 
+/**
+ * Si el equipo tiene señal ahora: arranca con lo que dice el navegador y se sigue al instante
+ * (eventos online/offline). Fuera del navegador vale true.
+ */
+export function useEnLinea(): boolean {
+  const [enLinea, setEnLinea] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
+  useEffect(() => {
+    const on = () => setEnLinea(true);
+    const off = () => setEnLinea(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  return enLinea;
+}
+
 const sinAvisos = () => () => {};
 
 /**
