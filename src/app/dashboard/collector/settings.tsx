@@ -10,22 +10,17 @@ import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
 import { IconClose, IconCheck, IconChevronDown, IconChevronUp, EN_LINEA } from '../../icons';
+import { payQrUrl } from './pay-qr';
 
 type Notice = { id: string; at: string; kind: string; body: string; unread: boolean };
 type Liq = { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number;
   opening?: number; collected_cash?: number; collected_digital?: number; lent?: number; collector_expenses?: number; op_expenses?: number; notes?: string | null };
 
-/** URL temporal (3 días) de la imagen del QR de pago, para verla y mandarla por WhatsApp */
-export async function payQrUrl(path: string, seconds = 3 * 86400): Promise<string | null> {
-  const { data } = await supabase.storage.from('sale-files').createSignedUrl(path, seconds);
-  return data?.signedUrl ?? null;
-}
-
 /**
  * Ajustes del cobrador:
  *  - qué le permitió el administrador (solo lectura: los cambia el administrador),
  *  - avisos y cambios hechos por el administrador en su ruta,
- *  - QR de pago de la sucursal,
+ *  - QR de pago de su ruta,
  *  - reportes de todas las liquidaciones,
  *  - preferencias del teléfono.
  */

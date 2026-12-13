@@ -2023,7 +2023,7 @@ const de: Record<DictKey, string> = {
   "cx.cs.ci": "Ausweis",
   "cx.cs.guarantor": "Bürge",
   "cx.cs.sendQr": "Zahlungs-QR per WhatsApp senden",
-  "cx.cs.qrMsg": "Hallo {name}, du kannst mit diesem QR bezahlen: {url}",
+  "cx.cs.qrMsg": "Hallo {name}, du kannst mit diesem QR bezahlen:",
   "cx.sig.ok": "Alles synchronisiert",
   "cx.sig.off": "Kein Internet",
   "cx.sig.pending": "{n} hochzuladen",

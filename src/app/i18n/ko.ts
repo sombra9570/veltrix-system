@@ -2023,7 +2023,7 @@ const ko: Record<DictKey, string> = {
   "cx.cs.ci": "신분증",
   "cx.cs.guarantor": "보증인",
   "cx.cs.sendQr": "WhatsApp으로 결제 QR 보내기",
-  "cx.cs.qrMsg": "{name}님, 이 QR로 결제하실 수 있습니다: {url}",
+  "cx.cs.qrMsg": "{name}님, 이 QR로 결제하실 수 있습니다:",
   "cx.sig.ok": "모두 동기화됨",
   "cx.sig.off": "인터넷 없음",
   "cx.sig.pending": "{n}건 업로드 대기",

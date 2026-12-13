@@ -2023,7 +2023,7 @@ const hi: Record<DictKey, string> = {
   "cx.cs.ci": "आईडी",
   "cx.cs.guarantor": "गारंटर",
   "cx.cs.sendQr": "व्हाट्सऐप से भुगतान QR भेजें",
-  "cx.cs.qrMsg": "नमस्ते {name}, आप इस QR से भुगतान कर सकते हैं: {url}",
+  "cx.cs.qrMsg": "नमस्ते {name}, आप इस QR से भुगतान कर सकते हैं:",
   "cx.sig.ok": "सब सिंक है",
   "cx.sig.off": "इंटरनेट नहीं",
   "cx.sig.pending": "{n} अपलोड बाकी",

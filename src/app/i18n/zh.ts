@@ -2023,7 +2023,7 @@ const zh: Record<DictKey, string> = {
   "cx.cs.ci": "证件",
   "cx.cs.guarantor": "担保人",
   "cx.cs.sendQr": "通过 WhatsApp 发送付款二维码",
-  "cx.cs.qrMsg": "{name} 您好，可通过此二维码付款：{url}",
+  "cx.cs.qrMsg": "{name} 您好，可通过此二维码付款：",
   "cx.sig.ok": "已全部同步",
   "cx.sig.off": "无网络",
   "cx.sig.pending": "{n} 条待上传",

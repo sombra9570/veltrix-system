@@ -1,6 +1,6 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, useLayoutEffect, useSyncExternalStore } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { Card, useHeaderSlot } from '../_nucleo/interfaz/shell';
 import { ui } from '../../site-header';
@@ -26,7 +26,8 @@ import { extFor } from '../_nucleo/datos/image';
 import { ExpenseList } from '../_rubros/cobranza/expense-list';
 import { Credits } from './credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../_nucleo/clientes/customer-profile';
-import { SettingsScreen, payQrUrl } from './settings';
+import { SettingsScreen } from './settings';
+import { enviarQrPorWhatsApp, formaDeEnvio, payQrPng } from './pay-qr';
 import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import { readSaleMode, cacheSaleMode, creditErrorKey, localCredit, type CreditOp } from './credit-ops';
@@ -34,7 +35,7 @@ import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
-import { useAlCambiar } from '../../../lib/hooks';
+import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -787,19 +788,22 @@ function DeleteActions({ c, canCredits, canCustomer, online, onDone }: { c: Cust
   );
 }
 
+const sinCambios = () => () => undefined;
+
 function CollectorActions({ c, qr, online, locked, onVisit, children }: { c: Customer; qr: string | null; online: boolean; locked: boolean; onVisit: () => void; children: ReactNode }) {
   const { t } = useT();
-  const sendQr = async () => {
-    const phone = c.phone?.replace(/[^\d]/g, '') ?? '';
-    if (!qr || phone.length < 7) return;
-    const url = await payQrUrl(qr);
-    if (!url) return;
-    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(t('cx.cs.qrMsg', { name: c.name, url }))}`, '_blank', 'noopener');
+  const phone = c.phone?.replace(/[^\d]/g, '') ?? ''; // el número actual del cliente
+  const forma = useSyncExternalStore(sinCambios, formaDeEnvio, () => null); // en el servidor no hay teléfono
+  // La imagen se baja antes del toque: copiar y abrir WhatsApp tiene que pasar en el mismo toque
+  const png = useDatoPorClave(online && qr && forma ? qr : null, payQrPng);
+  const sendQr = () => {
+    if (!png || phone.length < 7) return;
+    enviarQrPorWhatsApp(png, phone, t('cx.cs.qrMsg', { name: c.name }));
   };
   return (
     <>
       {c.last_visit && <Note v={c.last_visit} />}
-      {qr && c.phone && <button type="button" onClick={sendQr} disabled={!online} className={`${ui.btnGhost} w-full`}>📲 {t('cx.cs.sendQr')}</button>}
+      {qr && forma && phone.length >= 7 && <button type="button" onClick={sendQr} disabled={!online || !png} className={`${ui.btnGhost} w-full`}>📲 {t('cx.cs.sendQr')}</button>}
       <button type="button" disabled={locked} onClick={onVisit} className={`${ui.btnGhost} w-full`}>📝 {t('col.visit')}</button>
       {children}
     </>

@@ -2023,7 +2023,7 @@ const ar: Record<DictKey, string> = {
   "cx.cs.ci": "الهوية",
   "cx.cs.guarantor": "الكفيل",
   "cx.cs.sendQr": "إرسال رمز QR للدفع عبر واتساب",
-  "cx.cs.qrMsg": "مرحبًا {name}، يمكنك الدفع عبر هذا الرمز: {url}",
+  "cx.cs.qrMsg": "مرحبًا {name}، يمكنك الدفع عبر هذا الرمز:",
   "cx.sig.ok": "تمت المزامنة",
   "cx.sig.off": "لا يوجد إنترنت",
   "cx.sig.pending": "{n} بانتظار الرفع",

@@ -2033,7 +2033,7 @@ const es = {
   "cx.cs.ci": "CI",
   "cx.cs.guarantor": "Fiador",
   "cx.cs.sendQr": "Enviar QR de pago por WhatsApp",
-  'cx.cs.qrMsg': 'Hola {name}, puede pagar con este QR: {url}',
+  'cx.cs.qrMsg': 'Hola {name}, puede pagar con este QR:',
   "cx.sig.ok": "Todo sincronizado",
   'cx.sig.off': 'Sin conexión',
   "cx.sig.pending": "{n} por subir",

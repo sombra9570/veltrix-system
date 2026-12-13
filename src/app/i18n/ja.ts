@@ -2023,7 +2023,7 @@ const ja: Record<DictKey, string> = {
   "cx.cs.ci": "身分証",
   "cx.cs.guarantor": "保証人",
   "cx.cs.sendQr": "支払いQRをWhatsAppで送る",
-  "cx.cs.qrMsg": "{name}さん、このQRでお支払いできます：{url}",
+  "cx.cs.qrMsg": "{name}さん、このQRでお支払いできます：",
   "cx.sig.ok": "すべて同期済み",
   "cx.sig.off": "インターネットなし",
   "cx.sig.pending": "{n} 件アップロード待ち",
