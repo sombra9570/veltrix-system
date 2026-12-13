@@ -26,17 +26,22 @@ type Data = {
 
 // Qué permisos tienen sentido para cada rol (los demás no se muestran para no confundir)
 // Permisos delegables por rol (el dueño lo tiene todo; el supervisor parte con todo y el dueño le puede apagar acciones una por una)
+// Respaldo mientras carga: es la misma lista que role_offered_keys_base en la base
 const ROLE_KEYS: Record<string, string[]> = {
-  supervisor: ['cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'sales.credit', 'inv.see_cost', 'inv.adjust', 'products.price', 'products.delete', 'customers.edit', 'reports.export', 'store.publish', 'loans.create', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'routes.invest', 'routes.liquidate', 'routes.approve_loans', 'kitchen.alert_new', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'kitchen.alert_void', 'tables.merge', 'tables.history'],
-  cashier: ['products.see_code', 'cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'customers.view_docs', 'customers.upload_docs', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign', 'store.portions', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'tables.qr_alert', 'tables.alert_new', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'tables.merge', 'tables.history'],
+  supervisor: ['cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'sales.credit', 'inv.see_cost', 'inv.adjust', 'products.price', 'products.delete', 'customers.edit', 'reports.export', 'store.publish', 'loans.create', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'routes.invest', 'routes.liquidate', 'routes.approve_loans', 'loans.customers', 'payments.record_installment', 'payments.record_partial', 'collector.expenses', 'collector.pay_out', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses', 'collectors.rate', 'collectors.lock', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'kitchen.sold_out', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'tables.qr_alert', 'kitchen.alert_new', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'kitchen.alert_void', 'tables.merge', 'tables.history'],
+  manager: ['cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'sales.credit', 'inv.see_cost', 'inv.adjust', 'products.price', 'products.delete', 'customers.edit', 'reports.export', 'store.publish', 'loans.create', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'routes.invest', 'routes.liquidate', 'routes.approve_loans', 'loans.customers', 'payments.record_installment', 'payments.record_partial', 'collector.expenses', 'collector.pay_out', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses', 'perms.manage', 'routes.assign', 'reports.supervisors', 'loans.set_cap', 'collectors.lock', 'org.branding', 'tables.qr_alert', 'products.create', 'products.edit', 'products.delete', 'inv.receive', 'inv.purchase', 'inv.transfer', 'inv.photo', 'inv.out_waste', 'inv.out_damaged', 'inv.out_expired', 'inv.out_internal', 'inv.out_supplier_return', 'inv.out_other', 'store.photo', 'store.edit_info', 'store.orders', 'store.assign', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash'],
+  cashier: ['products.see_code', 'cash.see_expected', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign', 'store.portions', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'tables.qr_alert', 'tables.alert_new', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'tables.merge', 'tables.history'],
   vendor: ['products.see_code', 'sales.credit', 'inv.see_cost', 'customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs', 'payments.reverse', 'sales.cancel_request', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign', 'tables.alert_togo'],
   collector: ['collector.expenses', 'collector.pay_out', 'collector.portfolio', 'loans.create', 'loans.customers', 'loans.interest', 'loans.cancel', 'loans.reschedule', 'payments.reverse', 'routes.liquidate', 'routes.invest', 'customers.photo_gallery', 'customers.change_location'],
   storekeeper: ['products.see_code', 'products.create', 'products.edit', 'products.price', 'products.delete', 'inv.receive', 'inv.purchase', 'inv.adjust', 'inv.out_waste', 'inv.out_damaged', 'inv.out_expired', 'inv.out_internal', 'inv.out_supplier_return', 'inv.out_other', 'inv.transfer', 'inv.see_cost', 'inv.photo', 'store.photo', 'store.publish', 'store.edit_info', 'store.orders', 'store.assign'],
-  accountant: ['reports.export', 'inv.see_cost'],
+  accountant: ['reports.export', 'inv.see_cost', 'products.see_code', 'customers.view_docs'],
+  director: ['reports.export', 'inv.see_cost', 'products.see_code', 'customers.view_docs'],
+  secretary: ['reports.export', 'products.see_code', 'customers.view_docs'],
   waiter: ['products.see_code', 'sales.cancel_request', 'tables.remove_item', 'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'tables.fire', 'tables.customer', 'tables.qr_alert', 'tables.charge', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.merge', 'tables.history'],
   kitchen: ['products.see_code', 'kitchen.sold_out', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste', 'supplies.delete', 'kitchen.alert_new', 'kitchen.alert_late', 'kitchen.alert_void'],
+  technician: ['customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs', 'products.see_code', 'workshop.remove_line', 'workshop.invoice'],
   delivery: ['products.see_code'],
-  technician: ['customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs'],
+  reception: ['customers.create', 'customers.edit', 'customers.view_docs', 'customers.upload_docs', 'products.see_code', 'sales.cancel_request', 'store.orders', 'cash.expense', 'cash.withdraw', 'cash.deposit', 'cash.change_fund', 'payments.reverse', 'workshop.remove_line', 'workshop.invoice', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.alert_togo'],
 };
 
 // Permisos del supervisor en cobranza (los mismos que se ajustan por supervisor en su pantalla)
@@ -113,6 +118,8 @@ export default function PermissionsPage() {
   // Info de permisos: cada rubro con sus propias medidas y reglas (cobranza en calle, restaurante)
   const street = cobranza || modules.includes('field_collection');
   const food = modules.includes('restaurant');
+  // Tienda sin restaurante: el único servicio que se enciende aquí es el Delivery
+  const storeDelivery = !food && modules.includes('retail');
   const infoKeys: DictKey[] = [
     ...(street ? (['perm.info.r1', 'perm.info.r2', 'perm.info.r3', 'perm.info.r4', 'perm.info.r5'] as DictKey[]) : []),
     ...(food ? (['perm.infoRest.r1', 'perm.infoRest.r2', 'perm.infoRest.r3', 'perm.infoRest.r4', 'perm.infoRest.r5', 'perm.infoRest.r6'] as DictKey[]) : []),
@@ -182,14 +189,14 @@ export default function PermissionsPage() {
             </div>
           </Card>}
 
-          {/* Servicios del restaurante */}
-          {!cobranza && !manager && modules.includes('restaurant') && services && <Card className="space-y-3">
+          {/* Servicios del restaurante; en la tienda, solo el Delivery (cada tienda decide si lo ofrece) */}
+          {!cobranza && !manager && (food || storeDelivery) && services && <Card className="space-y-3">
             <div>
-              <h2 className="font-bold">🍽️ {t('svc.title')}</h2>
+              <h2 className="font-bold">{storeDelivery ? `🛵 ${t('dl.setupTitle')}` : `🍽️ ${t('svc.title')}`}</h2>
               <p className={`text-xs ${ui.muted}`}>{t('svc.hint')}</p>
             </div>
             <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-              {SERVICE_KEYS.filter((k) => (categories.includes('lodging') ? k !== 'delivery' : k !== 'room_service')).map((k) => (
+              {SERVICE_KEYS.filter((k) => (storeDelivery ? k === 'delivery' : categories.includes('lodging') ? k !== 'delivery' : k !== 'room_service')).map((k) => (
                 <li key={k} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 text-sm font-semibold">{t(`svc.${k}` as DictKey)}</span>
                   <Toggle on={services[k]} disabled={busy} label={t(`svc.${k}` as DictKey)} onChange={(v) => setService(k, v)} />

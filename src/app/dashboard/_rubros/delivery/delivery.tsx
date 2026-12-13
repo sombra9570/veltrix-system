@@ -33,7 +33,7 @@ type Del = {
   lat: number | null; lng: number | null; phone: string | null; customer: string | null;
   cash_mode: 'none' | 'fee' | 'full'; expected: number; collected: { amount: number; status: 'with_driver' | 'received' } | null;
 };
-type Zone = { id: string; name: string; fee: number; free_over: number | null; eta_min: number; active: boolean };
+type Zone = { id: string; name: string; fee: number; free_over: number | null; eta_min: number; active: boolean; hour_fee: number | null; hour_from: string | null; hour_to: string | null };
 
 const mapsLink = (lat: number | null, lng: number | null) => (lat != null && lng != null ? `https://maps.google.com/?q=${lat},${lng}` : null);
 
@@ -234,7 +234,7 @@ export function DeliverySetup({ branchId, flash }: { branchId: string; flash: Fl
   const [cashMode, setCashMode] = useState<'none' | 'fee' | 'full'>('none');
   const [zones, setZones] = useState<Zone[]>([]);
   const [limit, setLimit] = useState('');
-  const [f, setF] = useState({ name: '', fee: '', free_over: '', eta: '40' });
+  const [f, setF] = useState({ name: '', fee: '', free_over: '', eta: '40', hour_fee: '', hour_from: '', hour_to: '' });
 
   const apply = (d: { enabled: boolean; cash_mode?: 'none' | 'fee' | 'full'; cash_limit?: number | null; zones: Zone[] }) => {
     setEnabled(!!d.enabled); setCashMode(d.cash_mode ?? 'none'); setZones(d.zones ?? []);
@@ -261,8 +261,12 @@ export function DeliverySetup({ branchId, flash }: { branchId: string; flash: Fl
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!f.name.trim()) return;
-    const ok = await save({ name: f.name, fee: Number(f.fee) || 0, free_over: Number(f.free_over) || null, eta_min: parseInt(f.eta, 10) || 40, active: true });
-    if (ok) setF({ name: '', fee: '', free_over: '', eta: '40' });
+    // Precio por horario (opcional): el envío y desde/hasta qué hora rige
+    const hourFee = f.hour_fee.trim() === '' ? null : Number(f.hour_fee);
+    if (hourFee !== null && (!Number.isFinite(hourFee) || hourFee < 0 || !f.hour_from || !f.hour_to || f.hour_from === f.hour_to)) { flash(false, t('dl.zoneHoursInvalid')); return; }
+    const ok = await save({ name: f.name, fee: Number(f.fee) || 0, free_over: Number(f.free_over) || null, eta_min: parseInt(f.eta, 10) || 40, active: true,
+      hour_fee: hourFee, hour_from: hourFee === null ? null : f.hour_from, hour_to: hourFee === null ? null : f.hour_to });
+    if (ok) setF({ name: '', fee: '', free_over: '', eta: '40', hour_fee: '', hour_from: '', hour_to: '' });
   };
 
   return (
@@ -291,12 +295,19 @@ export function DeliverySetup({ branchId, flash }: { branchId: string; flash: Fl
         <input inputMode="decimal" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} placeholder={t('dl.zoneFee')} className={ui.input} />
         <input inputMode="decimal" value={f.free_over} onChange={(e) => setF({ ...f, free_over: e.target.value })} placeholder={t('dl.zoneFreeOver')} className={ui.input} />
         <input inputMode="numeric" value={f.eta} onChange={(e) => setF({ ...f, eta: e.target.value })} placeholder={t('dl.zoneEta')} className={ui.input} />
+        <input inputMode="decimal" value={f.hour_fee} onChange={(e) => setF({ ...f, hour_fee: e.target.value })} placeholder={t('dl.zoneHourFee')} className={`${ui.input} col-span-2 sm:col-span-1`} />
+        <label className={`text-xs ${ui.muted} sm:col-span-2`}>{t('dl.zoneHourFrom')}
+          <input type="time" value={f.hour_from} onChange={(e) => setF({ ...f, hour_from: e.target.value })} className={`${ui.input} mt-1`} />
+        </label>
+        <label className={`text-xs ${ui.muted} sm:col-span-2`}>{t('dl.zoneHourTo')}
+          <input type="time" value={f.hour_to} onChange={(e) => setF({ ...f, hour_to: e.target.value })} className={`${ui.input} mt-1`} />
+        </label>
         <button type="submit" className={`${ui.btnPrimary} col-span-2 sm:col-span-5`}>+ {t('dl.addZone')}</button>
       </form>
       <ul className="divide-y divide-slate-200 dark:divide-slate-800">
         {zones.map((z) => (
           <li key={z.id} className={`flex items-center gap-2 py-2 text-sm ${z.active ? '' : 'opacity-50'}`}>
-            <span className="flex-1 font-semibold">{z.name} <span className={`font-normal ${ui.muted}`}>· {Number(z.fee) > 0 ? Number(z.fee).toFixed(2) : t('dl.free')}{z.free_over ? ` · ${t('dl.freeOver')} ${Number(z.free_over).toFixed(2)}` : ''} · ~{z.eta_min} min</span></span>
+            <span className="flex-1 font-semibold">{z.name} <span className={`font-normal ${ui.muted}`}>· {Number(z.fee) > 0 ? Number(z.fee).toFixed(2) : t('dl.free')}{z.hour_fee != null && z.hour_from && z.hour_to ? ` · ${z.hour_from}–${z.hour_to} ${Number(z.hour_fee) > 0 ? Number(z.hour_fee).toFixed(2) : t('dl.free')}` : ''}{z.free_over ? ` · ${t('dl.freeOver')} ${Number(z.free_over).toFixed(2)}` : ''} · ~{z.eta_min} min</span></span>
             <button type="button" onClick={() => save({ ...z, active: !z.active })} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}>{z.active ? t('prod.hide') : t('prod.show')}</button>
           </li>
         ))}

@@ -68,7 +68,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner/vender', icon: '🛒', label: 'nav.pos', module: 'retail,restaurant,workshop', group: 'nav.g.sell' },
   { href: '/dashboard/owner/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/owner/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
-  { href: '/dashboard/owner/entregas', icon: '🛵', label: 'nav.delivery', module: 'restaurant', group: 'nav.g.sell', delivery: true },
+  { href: '/dashboard/owner/entregas', icon: '🛵', label: 'nav.delivery', module: 'restaurant,retail', group: 'nav.g.sell', delivery: true },
   { href: '/dashboard/owner/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
   { href: '/dashboard/owner/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail', group: 'nav.g.sell' },
   { href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', module: 'field_collection', group: 'nav.g.sell' },
@@ -141,7 +141,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const [noAccess, setDenied] = useState(false); // el gerente sin permisos de gestión
   const [modules, setModules] = useState<string[]>([]);
   const [storeEnabled, setStoreEnabled] = useState(false);
-  const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante)
+  const [deliveryOn, setDeliveryOn] = useState(false); // delivery encendido en alguna sucursal (restaurante o tienda)
   // Al encender o apagar el servicio Delivery en Permisos se vuelve a mirar (aparece o se va el rol Repartidor)
   const orgSvc = useOrgServices();
   const svcDelivery = orgSvc?.delivery;

@@ -61,6 +61,7 @@ export const COMMON_ERRORS: ErrorRule[] = [
   { match: /CASH_OVER_LIMIT|CASH_NOT_ALLOWED/, key: 'err.cashOver' },
   { match: /REQUEST_NOT_PENDING|REQUEST_NOT_FOUND|CASH_NOT_PENDING|LOAN_NOT_PENDING|REVERSAL_EXISTS|DELIVERY_INVALID|DISPATCH_INVALID|TASK_INVALID/, key: 'err.requestDone' },
   { match: 'TOO_MANY_REQUESTS', key: 'err.tooMany' },
+  { match: 'ZONE_HOURS_INVALID', key: 'dl.zoneHoursInvalid' },
   { match: /[A-Z]+_INVALID/, key: 'err.invalidData' },
   { match: CUENTA_SUSPENDIDA, key: 'err.suspended' },
   { match: /already (been )?registered|already exists/i, key: 'err.emailTaken' },
