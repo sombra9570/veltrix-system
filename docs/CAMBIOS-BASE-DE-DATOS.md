@@ -29,6 +29,9 @@ Para saber qué hace hoy una función, se lee `supabase/schema/`, no las migraci
    El resultado no se lanza como error, para que los registros de Supabase no muestren fallas que no lo son.
 7. Se aplica en Supabase y el archivo se guarda en `supabase/migrations/` con **la misma versión y nombre** que registró Supabase.
    La acción "Esquema legible" vuelve a escribir esos archivos desde el registro y actualiza `supabase/schema/`.
+8. **Cuenta vencida (solo lectura)**: la revisa una sola regla, el trigger `cuenta_solo_lectura` (función `org_solo_lectura`, que usa
+   `org_writable`) en cada tabla con datos de la empresa. Las funciones y políticas no repiten esa revisión. Una tabla nueva con `org_id`
+   lleva ese trigger. Las tablas que quedan fuera a propósito están listadas en la migración `cuenta_vencida_solo_lectura`.
 
 ## Núcleo y rubros
 
