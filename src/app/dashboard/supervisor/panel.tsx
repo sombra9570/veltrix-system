@@ -327,7 +327,7 @@ export default function SupPanel() {
         <div className="space-y-3">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
           <FreqChips customers={d.customers} freq={freq} onFreq={setFreq} />
-          <CustomerNames list={list} today={today} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) { setSel(c); setPhone(c.phone ?? ''); setQ(''); } }} />
+          <CustomerNames list={list} today={today} policy={d.policy} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) { setSel(c); setPhone(c.phone ?? ''); setQ(''); } }} />
           <ShowMore rest={listAll.length - list.length} onClick={() => setLimit((x) => x + 25)} />
         </div>
       )}
@@ -364,7 +364,7 @@ export default function SupPanel() {
         <div className="pb-24">
           <CustomerProfile c={sel} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
             onNewCredit={d.can_loan && d.policy ? () => { setLoanFor({ id: sel.id, name: sel.name }); setSel(null); setScreen('loan'); } : undefined}
-            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
+            renderCards={(only) => <Credits only={only} liqs={d.liquidations.map((l) => l.created_at)} locked={!(d.can_record_installment || d.can_record_partial)} payKinds={{ installment: !!d.can_record_installment, partial: !!d.can_record_partial }} onReverse={d.can_delete_installments ? reverse : undefined} c={sel} filter="all" today={today} policy={d.policy} fmt={m} onSave={(order, amount, method, kind) => void pay(order, amount, method, kind)} />}
             extra={<>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" disabled={busy} onClick={() => run(() => log('verify_customer', { customer: sel.name }), t('sp.done'))} className={`${ui.btnGhost} !py-2 text-xs`}>✔ {t('sp.verifyCust')}</button>

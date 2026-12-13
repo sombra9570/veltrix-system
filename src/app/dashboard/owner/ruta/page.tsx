@@ -14,6 +14,7 @@ import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { ExpenseList } from '../../_rubros/cobranza/expense-list';
 import { freqOf, toCredit, type Method, type RawCredit } from '../../collector/credit-card';
 import { Credits } from '../../collector/credits';
+import type { LoanPolicy } from '../../collector/loan-form';
 import { SupDeleteActions } from '../../supervisor/sup-forms';
 import { CutForm, type Period } from '../../collector/cut-form';
 import { DeliveryMap, type MapPoint } from '../../_rubros/delivery/delivery-map';
@@ -32,7 +33,7 @@ type Cust = {
   id: string; name: string; phone: string | null; address: string | null; tax_id: string | null; lat: number | null; lng: number | null;
   rating: string; balance: number; overdue: number; credits: RawCredit[]; credit_cap?: number | null;
 };
-type RouteRow = { id: string; name: string; collector: string | null; currency: string; permissions: Record<string, boolean | number> };
+type RouteRow = { id: string; name: string; collector: string | null; currency: string; permissions: Record<string, boolean | number>; policy: LoanPolicy };
 type Fund = {
   id: string; currency: string; balance: number; invested: number; portfolio: number; period: Period;
   liquidations: { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number }[];
@@ -214,7 +215,7 @@ function RouteScreen() {
         <div className="space-y-3">
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
           <FreqChips customers={custs.map((c) => ({ credits: c.credits.map(toCredit) }))} freq={freq} onFreq={setFreq} />
-          <CustomerNames list={list.map((c) => ({ ...c, credits: c.credits.map(toCredit) }))} today={today} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) { setSel(c); setQ(''); } }} />
+          <CustomerNames list={list.map((c) => ({ ...c, credits: c.credits.map(toCredit) }))} today={today} policy={route.policy} onPick={(id) => { const c = list.find((x) => x.id === id); if (c) { setSel(c); setQ(''); } }} />
         </div>
       )}
 
@@ -223,7 +224,7 @@ function RouteScreen() {
           <CustomerProfile c={{ ...sel, credits: sel.credits.map(toCredit) }} fmt={m} online tab={sheetTab} acct={sheetAcct} onAcct={setSheetAcct} canChange={false}
             renderCards={(only) => <>
               {/* Administrador (siempre) y gerente (según sus permisos): cobrar, borrar cuotas y borrar el crédito. Cada movimiento le llega como aviso al cobrador. */}
-              <Credits only={only} liqs={(fund?.liquidations ?? []).map((l) => l.created_at)} c={{ credits: sel.credits.map(toCredit) }} filter="all" today={today} fmt={m}
+              <Credits only={only} liqs={(fund?.liquidations ?? []).map((l) => l.created_at)} c={{ credits: sel.credits.map(toCredit) }} filter="all" today={today} policy={route.policy} fmt={m}
                 locked={!(mgrCan('payments.record_installment') || mgrCan('payments.record_partial'))}
                 payKinds={{ installment: mgrCan('payments.record_installment'), partial: mgrCan('payments.record_partial') }}
                 onReverse={mgrCan('collector.delete_installments') ? reverse : undefined}

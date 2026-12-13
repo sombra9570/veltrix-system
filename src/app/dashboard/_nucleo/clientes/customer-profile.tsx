@@ -6,8 +6,8 @@ import type { DictKey } from '../../../i18n/es';
 import { ui } from '../../../site-header';
 import { IconBack } from '../../../icons';
 import { whatsappLink } from '../datos/format';
-import { freqOf, type Credit } from '../../collector/credit-card';
-import { RATING_DOT } from '../../collector/loan-form';
+import { freqOf, lateState, type Credit } from '../../collector/credit-card';
+import { RATING_DOT, type LoanPolicy } from '../../collector/loan-form';
 import { GpsButton } from '../../collector/new-client';
 import { useDatoPorClave } from '../../../../lib/hooks';
 
@@ -24,7 +24,7 @@ export type ProfTab = 'info' | 'acc' | 'loc' | 'chg';
 export function CustomerNames({ list, onPick, selId, today, policy }: {
   list: { id: string; name: string; rating?: string; overdue?: number; credits?: Credit[] }[]; onPick: (id: string) => void; selId?: string | null;
   /** Para aplicar la regla de atrasos por frecuencia (mismos topes que la tarjeta del crédito) */
-  today?: string; policy?: unknown;
+  today?: string; policy?: LoanPolicy;
 }) {
   const { t } = useT();
   const day = today ?? new Date().toLocaleDateString('en-CA');
@@ -33,11 +33,9 @@ export function CustomerNames({ list, onPick, selId, today, policy }: {
     if (!c.credits || c.credits.length === 0) return Number(c.overdue ?? 0) > 0 ? 'red' : 'ok';
     let st: 'red' | 'amber' | 'ok' = 'ok';
     for (const k of c.credits) {
-      const late = k.installments.filter((i) => i.due < day && Number(i.amount) - Number(i.paid) > 0.004).length;
-      const f = freqOf(k);
-      const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
-      if (late >= limit && limit > 0) return 'red';
-      if (late >= (f === 'daily' ? Math.max(1, limit - 2) : 1)) st = 'amber';
+      const { tone } = lateState(k, day, policy);
+      if (tone === 'red') return 'red';
+      if (tone === 'amber') st = 'amber';
     }
     return st;
   };

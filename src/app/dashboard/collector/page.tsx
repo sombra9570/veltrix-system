@@ -32,8 +32,8 @@ import { SettingsScreen } from './settings';
 import { enviarQrPorWhatsApp, formaDeEnvio, payQrPng } from './pay-qr';
 import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
-import { readSaleMode, cacheSaleMode, creditErrorKey, localCredit, type CreditOp } from './credit-ops';
-import { esCuentaSuspendida } from '../_nucleo/datos/errores';
+import { readSaleMode, cacheSaleMode, COBRANZA_ERRORS, localCredit, type CreditOp } from './credit-ops';
+import { esCuentaSuspendida, friendlyError, PHOTO_ERRORS } from '../_nucleo/datos/errores';
 import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
@@ -324,8 +324,7 @@ export default function CollectorPage() {
           if (m.includes('ROUTE_LOCKED')) { lockedHit = true; break; }
           // Cuenta vencida (solo lectura): lo anotado antes del vencimiento se conserva y se envía al renovar
           if (esCuentaSuspendida(m)) { lockedHit = true; break; }
-          const ck = op.kind === 'loan' || op.kind === 'credit_sale' ? creditErrorKey(m) : null;
-          const why = ck ? t(ck as DictKey) : m;
+          const why = friendlyError(m, t, COBRANZA_ERRORS, PHOTO_ERRORS);
           const rej = [...load<(Op & { reason: string })[]>(REJ_KEY, []).filter((o) => o.id !== op.id), { ...op, reason: why }];
           save(REJ_KEY, rej);
           setRejected(rej);

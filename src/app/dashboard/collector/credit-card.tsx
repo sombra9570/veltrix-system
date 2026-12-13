@@ -7,6 +7,7 @@ import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../_nucleo/datos/format';
 import { rpc } from '../../../lib/supabase';
 import { IconClose } from '../../icons';
+import type { LoanPolicy } from './loan-form';
 
 /* ------------------------------------------------------------------
  * Tarjeta de cobro: una casilla por cuota, numeradas del 1 al total elegido al dar el crédito.
@@ -32,6 +33,18 @@ export type Method = 'cash' | 'qr_transfer' | 'card';
 /** Frecuencia de cobro según los días entre cuotas */
 export const freqDe = (d: number): Freq => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 export const freqOf = (c: Credit): Freq => freqDe(c.every_days ?? 30);
+
+/** Atraso de un crédito según la política de la empresa (cuotas vencidas por frecuencia): rojo al llegar al tope,
+ *  ámbar antes (en cuotas diarias desde 2 antes del tope; en las demás desde el primer atraso), azul al día.
+ *  La misma regla para la lista de clientes y para la tarjeta del crédito, en todas las pantallas. */
+export function lateState(k: Credit, today: string, policy?: Pick<LoanPolicy, 'late_daily' | 'late_weekly' | 'late_biweekly' | 'late_monthly'>) {
+  const late = k.installments.filter((i) => i.due < today && Number(i.amount) - Number(i.paid) > 0.004).length;
+  const f = freqOf(k);
+  const limit = Number(policy?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
+  const warn = f === 'daily' ? Math.max(1, limit - 2) : 1;
+  const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late >= warn ? 'amber' : 'ok';
+  return { late, tone };
+}
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const bal = (i: Inst) => r2(Number(i.amount) - Number(i.paid));

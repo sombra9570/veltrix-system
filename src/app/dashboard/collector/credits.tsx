@@ -2,7 +2,7 @@
 import { useT } from '../../i18n';
 import { ui } from '../../site-header';
 import { FitText } from '../_nucleo/interfaz/fit';
-import { CreditCard, freqOf, type Credit, type Freq, type Method } from './credit-card';
+import { CreditCard, freqOf, lateState, type Credit, type Freq, type Method } from './credit-card';
 import type { LoanPolicy } from './loan-form';
 
 export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = false, onReverse, liqs, payKinds }: {
@@ -19,13 +19,8 @@ export function Credits({ only, c, filter, today, policy, fmt, onSave, locked = 
     <div className="flex h-full min-h-0 flex-col gap-3">
       {list.map((k) => {
         // Atraso contado desde las fechas del crédito: borde rojo al llegar al tope de su frecuencia
-        const late = k.installments.filter((i) => i.due < today && Number(i.amount) - Number(i.paid) > 0.004).length;
-        const f = freqOf(k);
-        const limit = Number((policy as Record<string, number> | undefined)?.[`late_${f}`] ?? ({ daily: 10, weekly: 2, biweekly: 1, monthly: 1 })[f]);
-        // Amarillo desde 2 atrasos antes del tope en cuotas diarias (8 de 10); en las demás, desde el primer atraso
-        const warn = f === 'daily' ? Math.max(1, limit - 2) : 1;
-        const border = late >= limit && limit > 0 ? 'border-4 border-red-500' : late >= warn ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
-        const tone: 'red' | 'amber' | 'ok' = late >= limit && limit > 0 ? 'red' : late >= warn ? 'amber' : 'ok';
+        const { late, tone } = lateState(k, today, policy);
+        const border = tone === 'red' ? 'border-4 border-red-500' : tone === 'amber' ? 'border-4 border-amber-400' : 'border-4 border-blue-500';
         const debt = k.installments.reduce((s, i) => s + Math.max(0, Number(i.amount) - Number(i.paid)), 0);
         const lateTxt = tone === 'red' ? 'text-red-600 dark:text-red-400' : tone === 'amber' ? 'text-amber-700 dark:text-amber-300' : 'text-blue-700 dark:text-blue-300';
         return (

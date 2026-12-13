@@ -1,4 +1,5 @@
 import type { Credit } from './credit-card';
+import type { ErrorRule } from '../_nucleo/datos/errores';
 
 /* Operaciones de crédito anotadas sin señal: préstamo en calle y venta a plazos.
  * Cada una lleva su identificador: si el envío se repite, el servidor devuelve la misma operación (no duplica). */
@@ -37,12 +38,27 @@ export const cacheProducts = (route: string, v: unknown) => write(`vx_col_produc
 export const readSaleMode = (route: string) => read<{ mode: 'loan' | 'merch'; can: boolean } | null>(`vx_col_salemode_${route}`, null);
 export const cacheSaleMode = (route: string, v: unknown) => write(`vx_col_salemode_${route}`, v);
 
-/** Código del servidor → clave de texto (las mismas que usan los formularios) */
-export function creditErrorKey(m: string): string | null {
-  const map: [string, string][] = [
-    ['LOAN_INTEREST_LOCKED', 'loan.e.interest'], ['LOAN_NO_PERMISSION', 'loan.e.perm'], ['LOAN_MAX_CUSTOMERS', 'loan.e.maxCustomers'],
-    ['LOAN_OTHER_ROUTE', 'loan.e.otherRoute'], ['LOAN_ROUTE_MAX_AMOUNT', 'loan.e.maxAmount'], ['LOAN_CUSTOMER_CAP', 'loan.e.customerCap'], ['LOAN_ROUTE_MAX_CARDS', 'loan.e.maxCards'],
-    ['LOAN_NEEDS_PHOTO', 'loan.e.photo'], ['LOAN_NEEDS_ID', 'loan.e.id'], ['SALE_NO_PERMISSION', 'sale.e.perm'],
-  ];
-  return map.find(([c]) => m.includes(c))?.[1] ?? null;
-}
+/**
+ * Respuestas del servidor de cobranza → texto claro (las mismas claves que usan los formularios).
+ * Sirve para todo lo que el cobrador anotó sin señal y se envía después: créditos, ventas a crédito, cobros,
+ * visitas, clientes nuevos, fotos y gastos. Se usa con friendlyError(mensaje, t, COBRANZA_ERRORS, PHOTO_ERRORS).
+ */
+export const COBRANZA_ERRORS: ErrorRule[] = [
+  { match: 'LOAN_INTEREST_LOCKED', key: 'loan.e.interest' },
+  { match: 'LOAN_BACKDATE_LOCKED', key: 'loan.e.backdate' },
+  { match: 'LOAN_MAX_CUSTOMERS', key: 'loan.e.maxCustomers' },
+  { match: 'LOAN_OTHER_ROUTE', key: 'loan.e.otherRoute' },
+  { match: 'LOAN_ROUTE_MAX_AMOUNT', key: 'loan.e.maxAmount' },
+  { match: 'LOAN_CUSTOMER_CAP', key: 'loan.e.customerCap' },
+  { match: 'LOAN_ROUTE_MAX_CARDS', key: 'loan.e.maxCards' },
+  { match: 'LOAN_NEEDS_PHOTO', key: 'loan.e.photo' },
+  { match: 'LOAN_NEEDS_ID', key: 'loan.e.id' },
+  { match: 'SALE_NO_PERMISSION', key: 'sale.e.perm' },
+  { match: /excede la deuda/i, key: 'cash.exceeds' },
+  { match: /Monto inválido/i, key: 'cash.amountInvalid' },
+  { match: /Stock insuficiente/i, key: 'pos.noStock' },
+  { match: /turno de caja/i, key: 'cash.needShift' },
+  { match: /consentimiento/i, key: 'cust.needConsent' },
+  { match: /no está asignada a usted|Sin permiso|no tiene permiso/i, key: 'err.permDenied' },
+  { match: /CUSTOMER_REQUIRED|SALE_NOT_MERCH|inválid|Indique|Elija un cliente|Cliente inexistente|Identificador|no tiene ítems|no disponible/i, key: 'err.invalidData' },
+];
