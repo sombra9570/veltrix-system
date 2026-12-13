@@ -305,6 +305,8 @@ CREATE FUNCTION public.customer_credit_cards(p_customer uuid) RETURNS jsonb
   select coalesce(jsonb_agg(x order by x->>'created'), '[]'::jsonb) from (
     select jsonb_build_object(
       'id', o.id, 'created', o.created_at, 'total', o.total_amount,
+      -- Capital: lo prestado sin interés (en ventas a crédito, el precio)
+      'principal', coalesce((select l.principal from loans l where l.order_id = o.id), o.subtotal),
       'every_days', (select i2.due_date - i1.due_date from installments i1 join installments i2
                        on i2.order_id = i1.order_id and i2.number = i1.number + 1
                       where i1.order_id = o.id order by i1.number limit 1),
