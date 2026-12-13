@@ -278,6 +278,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `delivery_request_resolve(uuid, boolean, text)`
 - function `delivery_requests_list(uuid)`
 - function `delivery_set_status(uuid, text, numeric)`
+- function `delivery_zone_fee(uuid, numeric)`
 - function `guard_delivery_role()`
 - function `my_delivery_access()`
 - function `my_delivery_branches()`

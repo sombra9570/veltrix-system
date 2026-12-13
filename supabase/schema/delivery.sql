@@ -121,9 +121,13 @@ CREATE TABLE public.delivery_zones (
     eta_min integer DEFAULT 40 NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    hour_fee numeric(12,2),
+    hour_from time without time zone,
+    hour_to time without time zone,
     CONSTRAINT delivery_zones_eta_min_check CHECK (((eta_min >= 5) AND (eta_min <= 240))),
     CONSTRAINT delivery_zones_fee_check CHECK ((fee >= (0)::numeric)),
-    CONSTRAINT delivery_zones_free_over_check CHECK (((free_over IS NULL) OR (free_over > (0)::numeric)))
+    CONSTRAINT delivery_zones_free_over_check CHECK (((free_over IS NULL) OR (free_over > (0)::numeric))),
+    CONSTRAINT delivery_zones_hour_check CHECK ((((hour_fee IS NULL) AND (hour_from IS NULL) AND (hour_to IS NULL)) OR ((hour_fee >= (0)::numeric) AND (hour_from IS NOT NULL) AND (hour_to IS NOT NULL) AND (hour_from <> hour_to))))
 );
 
 -- ======================================================================
@@ -341,7 +345,7 @@ CREATE FUNCTION public.delivery_admin(p_branch uuid, p_enabled boolean DEFAULT N
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v_id uuid;
+declare b branches%rowtype; v_id uuid; v_hfee numeric; v_hfrom time; v_hto time;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not is_branch_manager(p_branch) then raise exception 'PERM_DENIED'; end if;
@@ -357,16 +361,23 @@ begin
   end if;
   if p_zone is not null then
     if coalesce(trim(p_zone->>'name'), '') = '' then raise exception 'Indique el nombre de la zona'; end if;
+    -- Precio por horario (opcional): el envío, desde y hasta qué hora rige
+    v_hfee := nullif(p_zone->>'hour_fee', '')::numeric;
+    v_hfrom := nullif(p_zone->>'hour_from', '')::time;
+    v_hto := nullif(p_zone->>'hour_to', '')::time;
+    if v_hfee is null then v_hfrom := null; v_hto := null;
+    elsif v_hfee < 0 or v_hfrom is null or v_hto is null or v_hfrom = v_hto then raise exception 'ZONE_HOURS_INVALID';
+    end if;
     v_id := nullif(p_zone->>'id', '')::uuid;
     if v_id is null then
-      insert into delivery_zones (org_id, branch_id, name, fee, free_over, eta_min, is_active)
+      insert into delivery_zones (org_id, branch_id, name, fee, free_over, eta_min, is_active, hour_fee, hour_from, hour_to)
       values (b.org_id, b.id, left(trim(p_zone->>'name'), 60), greatest(coalesce((p_zone->>'fee')::numeric, 0), 0),
               nullif((p_zone->>'free_over')::numeric, 0), least(greatest(coalesce((p_zone->>'eta_min')::int, 40), 5), 240),
-              coalesce((p_zone->>'active')::boolean, true));
+              coalesce((p_zone->>'active')::boolean, true), v_hfee, v_hfrom, v_hto);
     else
       update delivery_zones set name = left(trim(p_zone->>'name'), 60), fee = greatest(coalesce((p_zone->>'fee')::numeric, 0), 0),
              free_over = nullif((p_zone->>'free_over')::numeric, 0), eta_min = least(greatest(coalesce((p_zone->>'eta_min')::int, 40), 5), 240),
-             is_active = coalesce((p_zone->>'active')::boolean, true)
+             is_active = coalesce((p_zone->>'active')::boolean, true), hour_fee = v_hfee, hour_from = v_hfrom, hour_to = v_hto
        where id = v_id and branch_id = b.id;
     end if;
   end if;
@@ -375,7 +386,9 @@ begin
     'cash_mode', (select delivery_cash_mode from branches where id = p_branch),
     'cash_limit', (select delivery_cash_limit from branches where id = p_branch),
     'zones', coalesce((select jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'fee', z.fee, 'free_over', z.free_over,
-                       'eta_min', z.eta_min, 'active', z.is_active) order by z.name) from delivery_zones z where z.branch_id = p_branch), '[]'::jsonb));
+                       'eta_min', z.eta_min, 'active', z.is_active, 'hour_fee', z.hour_fee,
+                       'hour_from', to_char(z.hour_from, 'HH24:MI'), 'hour_to', to_char(z.hour_to, 'HH24:MI')) order by z.name)
+                       from delivery_zones z where z.branch_id = p_branch), '[]'::jsonb));
 end $$;
 
 -- FUNCTION: delivery_assign(uuid, uuid)
@@ -638,6 +651,23 @@ begin
   end if;
 end $$;
 
+-- FUNCTION: delivery_zone_fee(uuid, numeric)
+CREATE FUNCTION public.delivery_zone_fee(p_zone uuid, p_subtotal numeric DEFAULT NULL::numeric) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_subtotal is not null and z.free_over is not null and p_subtotal >= z.free_over then 0
+    when z.hour_fee is not null and (
+           case when z.hour_from < z.hour_to
+                then (now() at time zone b.timezone)::time >= z.hour_from and (now() at time zone b.timezone)::time < z.hour_to
+                else (now() at time zone b.timezone)::time >= z.hour_from or (now() at time zone b.timezone)::time < z.hour_to end)
+      then z.hour_fee
+    else z.fee end
+    from delivery_zones z join branches b on b.id = z.branch_id
+   where z.id = p_zone;
+$$;
+
 -- FUNCTION: guard_delivery_role()
 CREATE FUNCTION public.guard_delivery_role() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -835,6 +865,10 @@ GRANT ALL ON FUNCTION public.delivery_requests_list(p_branch uuid) TO service_ro
 REVOKE ALL ON FUNCTION public.delivery_set_status(p_order uuid, p_status text, p_collected numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.delivery_set_status(p_order uuid, p_status text, p_collected numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.delivery_set_status(p_order uuid, p_status text, p_collected numeric) TO service_role;
+
+-- ACL: FUNCTION delivery_zone_fee(p_zone uuid, p_subtotal numeric)
+REVOKE ALL ON FUNCTION public.delivery_zone_fee(p_zone uuid, p_subtotal numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.delivery_zone_fee(p_zone uuid, p_subtotal numeric) TO service_role;
 
 -- ACL: FUNCTION guard_delivery_role()
 REVOKE ALL ON FUNCTION public.guard_delivery_role() FROM PUBLIC;

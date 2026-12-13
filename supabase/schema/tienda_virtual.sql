@@ -298,7 +298,7 @@ begin
     'delivery', coalesce((select delivery_enabled from branches where id = s.branch_id), false),
     'room_service', coalesce(org_service(s.org_id, 'room_service'), false),
     'zones', case when coalesce((select delivery_enabled from branches where id = s.branch_id), false) then
-               (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'fee', z.fee, 'free_over', z.free_over, 'eta_min', z.eta_min) order by z.fee, z.name), '[]'::jsonb)
+               (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'fee', delivery_zone_fee(z.id), 'free_over', z.free_over, 'eta_min', z.eta_min) order by z.fee, z.name), '[]'::jsonb)
                   from delivery_zones z where z.branch_id = s.branch_id and z.is_active) else '[]'::jsonb end,
     'headings', case when store_uses_categories(s.company_id) then store_category_sections(s.company_id) else
                  (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'level', h.level, 'text', h.text, 'bg', h.bg) order by h.position, h.created_at), '[]'::jsonb)
@@ -356,7 +356,7 @@ begin
   if v_kind = 'delivery' and exists (select 1 from delivery_zones where branch_id = s.branch_id and is_active) then
     select * into z from delivery_zones where id = p_zone and branch_id = s.branch_id and is_active;
     if not found then raise exception 'ZONE_REQUIRED'; end if;
-    v_fee := case when z.free_over is not null and v_sub >= z.free_over then 0 else coalesce(z.fee, 0) end;
+    v_fee := coalesce(delivery_zone_fee(z.id, v_sub), 0);
   end if;
   select id into v_id from delivery_requests where branch_id = s.branch_id and phone = v_phone and status = 'pending' and kind = v_kind
      and items = v_clean and created_at > now() - interval '3 minutes' order by created_at desc limit 1;
@@ -904,6 +904,7 @@ GRANT ALL ON FUNCTION public.public_store(p_slug text) TO service_role;
 GRANT ALL ON FUNCTION public.public_store(p_slug text) TO anon;
 
 -- ACL: FUNCTION public_store_pickup(p_slug text, p_items jsonb, p_name text, p_phone text, p_notes text, p_pay text, p_kind text, p_lat numeric, p_lng numeric, p_address text, p_reference text, p_zone uuid)
+REVOKE ALL ON FUNCTION public.public_store_pickup(p_slug text, p_items jsonb, p_name text, p_phone text, p_notes text, p_pay text, p_kind text, p_lat numeric, p_lng numeric, p_address text, p_reference text, p_zone uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.public_store_pickup(p_slug text, p_items jsonb, p_name text, p_phone text, p_notes text, p_pay text, p_kind text, p_lat numeric, p_lng numeric, p_address text, p_reference text, p_zone uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.public_store_pickup(p_slug text, p_items jsonb, p_name text, p_phone text, p_notes text, p_pay text, p_kind text, p_lat numeric, p_lng numeric, p_address text, p_reference text, p_zone uuid) TO service_role;
 GRANT ALL ON FUNCTION public.public_store_pickup(p_slug text, p_items jsonb, p_name text, p_phone text, p_notes text, p_pay text, p_kind text, p_lat numeric, p_lng numeric, p_address text, p_reference text, p_zone uuid) TO anon;
