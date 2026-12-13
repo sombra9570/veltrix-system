@@ -2,10 +2,8 @@
 // Cada consulta a los datos se hace con la sesión del propio usuario (sin llave de servicio): la base decide
 // qué ve cada quien (empresa, sucursales, rol). Variables en Vercel: ANTHROPIC_API_KEY (obligatoria),
 // AI_MODEL (opcional, por defecto Haiku) y AI_MODEL_DEEP (opcional, para análisis y planes más complejos).
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario } from '../../../lib/supabase-servidor';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const apiKey = process.env.ANTHROPIC_API_KEY;
 const model = process.env.AI_MODEL ?? 'claude-haiku-5-5';
 const modelDeep = process.env.AI_MODEL_DEEP ?? model;
@@ -102,10 +100,7 @@ export async function POST(request: Request) {
     .map((t) => ({ role: t.role, content: t.content.slice(0, t.role === 'assistant' ? 900 : 600) }));
 
   // Permiso y cupos: con la sesión del propio usuario (la base decide)
-  const db = createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  });
+  const db = comoUsuario(token);
   const { data: begin, error } = await db.rpc('ai_begin');
   if (error) {
     const m = error.message;

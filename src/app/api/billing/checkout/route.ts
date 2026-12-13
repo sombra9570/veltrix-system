@@ -2,11 +2,9 @@
 //  - Sin suscripción: crea la transacción y devuelve el link de pago (/pagar?_ptxn=…).
 //  - Con suscripción y otro plan: cambia el plan en Paddle (se cobra la diferencia prorrateada).
 //  - Con suscripción y el mismo plan: abre el portal del cliente (tarjeta, facturas, cancelar).
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../../lib/supabase-servidor';
 import { paddle, paddleApi, priceFor, addonPriceFor, type Region } from '../paddle';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function fail(status: number, error: string) {
@@ -23,7 +21,7 @@ export async function POST(request: Request) {
   if (!body.org_id) return fail(400, 'Datos inválidos');
 
   // my_billing solo responde al dueño de la organización
-  const asUser = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const asUser = comoUsuario(token);
   const { data: b, error } = await asUser.rpc('my_billing', { p_org: body.org_id });
   if (error || !b) return fail(403, 'Sin permiso');
   const billing = b as Billing;
@@ -34,7 +32,7 @@ export async function POST(request: Request) {
   if (!priceId) return fail(503, 'BILLING_NOT_CONFIGURED');
 
   if (billing.subscribed) {
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+    const admin = conServicio();
     const { data: org } = await admin.from('organizations')
       .select('billing_subscription_id, billing_customer_id, addon_users, addon_branches, addon_storage_units').eq('id', body.org_id).single();
     if (!org?.billing_subscription_id) return fail(409, 'BILLING_PROVIDER_ERROR');
@@ -60,7 +58,7 @@ export async function POST(request: Request) {
 
   const discount = billing.founder_active ? paddle.founderDiscounts[String(billing.founder_discount_pct)] : undefined;
   // Extras elegidos durante la prueba también entran en la suscripción
-  const adminNew = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const adminNew = conServicio();
   const { data: ad } = await adminNew.from('organizations')
     .select('addon_users, addon_branches, addon_storage_units').eq('id', body.org_id).single();
   const newItems: { price_id: string; quantity: number }[] = [{ price_id: priceId, quantity: 1 }];

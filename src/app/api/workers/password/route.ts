@@ -1,6 +1,6 @@
 // El administrador cambia la contraseña de un trabajador de su empresa.
 // Corre SOLO en el servidor: usa la clave secreta SUPABASE_SERVICE_ROLE_KEY.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../../lib/supabase-servidor';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -24,10 +24,7 @@ export async function POST(request: Request) {
   if (password.length > 72) return fail(400, 'La contraseña es demasiado larga');
 
   // 1) Quien llama debe ser el administrador de esa organización (se verifica con su propia sesión)
-  const asUser = createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  });
+  const asUser = comoUsuario(token);
   const { data: me } = await asUser.auth.getUser(token);
   if (!me.user) return fail(401, 'Sesión no válida');
   const { data: isOwner } = await asUser.rpc('is_org_owner', { p_org: orgId });
@@ -36,7 +33,7 @@ export async function POST(request: Request) {
 
   // 2) El destino debe ser un trabajador de ESA organización, nunca un administrador,
   //    y no puede tener cuentas en otras organizaciones (así nadie toca cuentas ajenas)
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data: ms } = await admin.from('memberships').select('org_id, role').eq('user_id', userId).is('deleted_at', null);
   const mine = (ms ?? []).filter((m) => m.org_id === orgId);
   if (mine.length === 0) return fail(404, 'Trabajador no encontrado');

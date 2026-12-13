@@ -87,11 +87,12 @@ export function AppShell({
   // y sus enlaces no se precargan solos, por eso al tocar una se quedaba un ratito la anterior
   const router = useRouter();
   const navKey = nav.map((n) => n.href).join('|');
+  const prefetch = useEffectEvent(() => nav.forEach((n) => { router.prefetch(n.href); (n.also ?? []).forEach((h) => router.prefetch(h)); }));
   useEffect(() => {
-    const go = () => nav.forEach((n) => { router.prefetch(n.href); (n.also ?? []).forEach((h) => router.prefetch(h)); });
+    const go = () => prefetch();
     const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(go); else setTimeout(go, 800);
-  }, [navKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [navKey]);
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [slot, setSlot] = useState<HeaderSlot | null>(null);

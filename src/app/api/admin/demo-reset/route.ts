@@ -1,7 +1,7 @@
 // Reiniciar los datos de un negocio de demostración (solo superadmin, solo negocios marcados como demo).
 // Borra el negocio demo con el mismo procedimiento de limpieza de la plataforma (base de datos y archivos) y lo vuelve a crear con sus datos de ejemplo.
 // Nunca toca empresas de clientes: si el negocio no está marcado como demo, no hace nada.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../../lib/supabase-servidor';
 import { listAll, removeFiles, buckets } from '../../../../lib/purge-files';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -20,12 +20,12 @@ export async function POST(request: Request) {
   try { body = await request.json(); } catch { return fail(400, 'Datos inválidos'); }
   if (!body.niche || !body.label || !body.kind || !Array.isArray(body.modules)) return fail(400, 'Rubro inválido');
 
-  const asUser = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const asUser = comoUsuario(token);
   const { data: isAdmin } = await asUser.rpc('is_platform_admin');
   const { data: me } = await asUser.auth.getUser(token);
   const actor = me?.user?.id;
   if (!isAdmin || !actor) return fail(403, 'Solo el superadmin');
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const log = (org: string | null, name: string | null, ok: boolean, detail = '') =>
     admin.rpc('purge_log_add', { p_actor: actor, p_org: org, p_name: name, p_action: 'demo_reset', p_ok: ok, p_detail: detail });
 

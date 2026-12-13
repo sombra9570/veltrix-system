@@ -1,7 +1,7 @@
 // Borrado automático de empresas suspendidas que cumplieron el plazo sin renovar (sin clave: el plazo es la autorización).
 // Lo llama el cron de Vercel una vez al día con CRON_SECRET. Si el borrado automático está APAGADO, no borra nada.
 // Máximo 3 empresas por corrida y nunca piloto ni empresas de un superadmin (lo decide la base).
-import { createClient } from '@supabase/supabase-js';
+import { conServicio } from '../../../../lib/supabase-servidor';
 import { listAll, removeFiles, buckets } from '../../../../lib/purge-files';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -12,7 +12,7 @@ const MAX_PER_RUN = 3;
 export async function GET(request: Request) {
   if (!url || !serviceKey || !cronSecret) return Response.json({ error: 'Falta configuración' }, { status: 500 });
   if (request.headers.get('authorization') !== `Bearer ${cronSecret}`) return Response.json({ error: 'No autorizado' }, { status: 401 });
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data: cfg } = await admin.rpc('auto_purge_settings_get');
   if (!(cfg as { enabled?: boolean } | null)?.enabled) return Response.json({ enabled: false, deleted: [] });
 

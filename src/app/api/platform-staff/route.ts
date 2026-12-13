@@ -1,6 +1,6 @@
 // Crea una cuenta del equipo de la plataforma (servicio al cliente) con su login real.
 // Corre SOLO en el servidor: usa la clave secreta SUPABASE_SERVICE_ROLE_KEY. Solo el superadmin puede llamarla.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../lib/supabase-servidor';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -21,11 +21,11 @@ export async function POST(request: Request) {
   if (!name?.trim() || !email?.trim()) return fail(400, 'Faltan datos');
   if (!password || password.length < 8) return fail(400, 'La contraseña debe tener al menos 8 caracteres');
 
-  const asUser = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const asUser = comoUsuario(token);
   const { data: isAdmin } = await asUser.rpc('is_platform_admin');
   if (!isAdmin) return fail(403, 'Solo el superadmin puede crear al equipo');
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data: created, error: authErr } = await admin.auth.admin.createUser({
     email: email.trim().toLowerCase(), password, email_confirm: true, user_metadata: { full_name: name.trim() },
   });

@@ -1,10 +1,9 @@
 // Avisos de Paddle: suscripciones (alta, cambio de plan, mora, cancelación) y pagos.
 // Verifica la firma, aplica el cambio con billing_apply y, si alguien ganó un descuento
 // por invitar, se lo pone en Paddle para su próximo cobro (una sola vez).
-import { createClient } from '@supabase/supabase-js';
+import { conServicio } from '../../../../lib/supabase-servidor';
 import { paddle, paddleApi, planForPrice, validPaddleSignature } from '../paddle';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 type Sub = {
@@ -21,7 +20,7 @@ type Txn = {
 
 /** Descuentos por invitar pendientes → se aplican en Paddle al próximo cobro */
 async function applyReferralDiscounts() {
-  const admin = createClient(url, serviceKey!, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data: rows } = await admin.from('organizations')
     .select('id, referral_credit_pct, billing_subscription_id')
     .eq('billing_provider', 'paddle').gt('referral_credit_pct', 0).not('billing_subscription_id', 'is', null);
@@ -75,7 +74,7 @@ export async function POST(request: Request) {
     return Response.json({ ignored: true });
   }
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { error } = await admin.rpc('billing_apply', {
     p_provider: 'paddle', p_event: event, p_org: orgId, p_plan_code: planCode, p_data: data,
   });

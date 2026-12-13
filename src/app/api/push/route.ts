@@ -3,10 +3,9 @@
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (ej. mailto:soporte@veltrixsystem.app)
 // Genera las claves con:  node scripts/vapid-keys.mjs
 // Implementa Web Push (RFC 8030 + VAPID RFC 8292 + cifrado RFC 8291) solo con el módulo crypto de Node.
-import { createClient } from '@supabase/supabase-js';
+import { conServicio } from '../../../lib/supabase-servidor';
 import crypto from 'node:crypto';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const vapidPublic = process.env.VAPID_PUBLIC_KEY;
 const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
@@ -98,7 +97,7 @@ export async function POST(req: Request) {
   const ev = String(body.event ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table', 'driver', 'ready'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data, error } = await admin.rpc('push_claim', { p_request: id, p_event: ev });
   if (error) return Response.json({ error: 'claim_failed' }, { status: 500 });
   const claim = data as { customer: string; kind: string; subs: (Sub & { url?: string })[] } | null;

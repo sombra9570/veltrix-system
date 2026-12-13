@@ -2,10 +2,8 @@
 // Corre SOLO en el servidor. Usa Resend: RESEND_API_KEY y EMAIL_FROM en Vercel.
 //   EMAIL_FROM     ej. "Veltrix <hola@veltrixsystem.app>"
 //   EMAIL_REPLY_TO ej. "soporte@veltrixsystem.app" (opcional: a dónde llegan las respuestas)
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario } from '../../../lib/supabase-servidor';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const resendKey = process.env.RESEND_API_KEY;
 const from = process.env.EMAIL_FROM ?? 'Veltrix <hola@veltrixsystem.app>';
 const replyTo = process.env.EMAIL_REPLY_TO;
@@ -43,10 +41,7 @@ export async function POST(request: Request) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || !subject || !text) return fail(400, 'Faltan datos del correo');
 
   // Por ahora solo el superadmin escribe a los clientes de la plataforma
-  const asUser = createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  });
+  const asUser = comoUsuario(token);
   const { data: isAdmin } = await asUser.rpc('is_platform_admin');
   if (!isAdmin) return fail(403, 'Sin permiso');
 

@@ -1,7 +1,7 @@
 'use client';
 import { pushNotify } from '../../../../push-client';
 import { copyText, publicUrl } from '../../../../copy';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../../../../lib/supabase';
 import { Card } from '../../../_nucleo/interfaz/shell';
 import { ui } from '../../../../site-header';
@@ -79,8 +79,9 @@ export function KitchenScreen() {
   // Los minutos de espera avanzan solos
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(id); }, []);
 
-  // Comandas automáticas: imprime solo lo que entra nuevo (lo que ya estaba al abrir la pantalla no se reimprime)
-  useEffect(() => {
+  // Comandas automáticas: imprime solo lo que entra nuevo (lo que ya estaba al abrir la pantalla no se reimprime).
+  // Corre cuando llegan los ítems; la sucursal, la impresión automática y el idioma se leen como están en ese momento.
+  const comandas = useEffectEvent((items: KItem[]) => {
     if (!branchId) return;
     const seen = printed.current;
     if (seen === null) { printed.current = new Map(items.map((i) => [i.item_id, i.kitchen_status])); return; }
@@ -92,7 +93,8 @@ export function KitchenScreen() {
     const byOrder = (list: KItem[]) => { const m = new Map<string, KItem[]>(); list.forEach((i) => m.set(i.order_id, [...(m.get(i.order_id) ?? []), i])); return m; };
     byOrder(fresh).forEach((g) => printComanda(g, t, lang, items.some((x) => x.order_id === g[0].order_id && !fresh.includes(x))));
     byOrder(voided).forEach((g) => printComanda(g, t, lang, false, true));
-  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => { comandas(items); }, [items]);
   useEffect(() => { printed.current = null; }, [branchId]);
 
   useEffect(() => {

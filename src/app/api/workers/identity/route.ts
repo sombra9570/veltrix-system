@@ -1,7 +1,7 @@
 // El administrador cambia el nombre y el correo (el usuario de ingreso) de un trabajador de su empresa.
 // Sirve para que el cargo siga con todos sus datos aunque cambie la persona que lo ocupa.
 // Corre SOLO en el servidor: usa la clave secreta SUPABASE_SERVICE_ROLE_KEY.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../../lib/supabase-servidor';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -30,10 +30,7 @@ export async function POST(request: Request) {
   if (password && (password.length < 8 || password.length > 72)) return fail(400, 'Contraseña inválida');
 
   // 1) Quien llama debe ser el administrador de esa organización
-  const asUser = createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  });
+  const asUser = comoUsuario(token);
   const { data: me } = await asUser.auth.getUser(token);
   if (!me.user) return fail(401, 'Sesión no válida');
   const { data: isOwner } = await asUser.rpc('is_org_owner', { p_org: orgId });
@@ -41,7 +38,7 @@ export async function POST(request: Request) {
   if (userId === me.user.id) return fail(400, 'Tus propios datos se cambian desde tu cuenta');
 
   // 2) El destino debe ser trabajador de ESA organización, nunca administrador, sin cuentas en otras empresas
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const { data: ms } = await admin.from('memberships').select('org_id, role').eq('user_id', userId).is('deleted_at', null);
   const mine = (ms ?? []).filter((m) => m.org_id === orgId);
   if (mine.length === 0) return fail(404, 'Trabajador no encontrado');

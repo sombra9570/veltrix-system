@@ -1,6 +1,6 @@
 // Crea un trabajador (cajero, vendedor, cobrador, supervisor...) con su login real.
 // Corre SOLO en el servidor: usa la clave secreta SUPABASE_SERVICE_ROLE_KEY.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../lib/supabase-servidor';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -28,16 +28,13 @@ export async function POST(request: Request) {
   if (!password || password.length < 8) return fail(400, 'La contraseña debe tener al menos 8 caracteres');
 
   // 1) Quien llama debe ser el DUEÑO de esa empresa (se verifica con su propia sesión y el RLS)
-  const asUser = createClient(url, anonKey, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false },
-  });
+  const asUser = comoUsuario(token);
   const { data: company } = await asUser.from('companies').select('id, org_id').eq('id', companyId).maybeSingle();
   if (!company) return fail(403, 'Empresa no encontrada');
   const { data: isOwner } = await asUser.rpc('is_org_owner', { p_org: company.org_id });
   if (!isOwner) return fail(403, 'Solo el administrador puede crear trabajadores');
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
 
   // Rol propio: debe ser de esta empresa; su rol base define la pantalla principal
   if (customRoleId) {

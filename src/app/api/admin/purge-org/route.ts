@@ -2,7 +2,7 @@
 // Pasos: 1) pedir el borrado y ver el resumen, 2) escribir el nombre exacto, la clave de borrado (10-12 caracteres) y la palabra BORRAR.
 // La clave NO está en la base ni en ninguna pantalla: es la variable secreta PURGE_KEY del servidor (10-12 caracteres). 5 fallos seguidos bloquean 30 minutos; cada intento queda en purge_log.
 // Borra la base (admin_purge_org), los archivos de todos los almacenamientos y las cuentas de acceso del personal.
-import { createClient } from '@supabase/supabase-js';
+import { comoUsuario, conServicio } from '../../../../lib/supabase-servidor';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { listAll, removeFiles, buckets } from '../../../../lib/purge-files';
 
@@ -22,12 +22,12 @@ export async function POST(request: Request) {
   let body: Body;
   try { body = await request.json(); } catch { return fail(400, 'Datos inválidos'); }
 
-  const asUser = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const asUser = comoUsuario(token);
   const { data: isAdmin } = await asUser.rpc('is_platform_admin');
   const { data: me } = await asUser.auth.getUser(token);
   const actor = me?.user?.id;
   if (!isAdmin || !actor) return fail(403, 'Solo el superadmin puede borrar empresas');
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  const admin = conServicio();
   const log = (org: string | null, name: string | null, action: string, ok: boolean, detail = '') =>
     admin.rpc('purge_log_add', { p_actor: actor, p_org: org, p_name: name, p_action: action, p_ok: ok, p_detail: detail });
 
