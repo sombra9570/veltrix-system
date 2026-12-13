@@ -40,6 +40,8 @@ const PAID_DOTS = ['bg-emerald-400', 'bg-sky-400', 'bg-[#d4ba86]', 'bg-teal-400'
 /** Ancho máximo de una casilla: con pocas cuotas no se estiran hasta quedar enormes */
 const CASILLA_MAX = 96;
 const HUECO = 8;
+/** Filas parejas se prefieren mientras las casillas no queden más chicas que este tanto del tamaño máximo posible */
+const PAREJO_MIN = 0.75;
 
 /** Reparte las casillas en el espacio disponible: elige las columnas que dan casillas más grandes
  *  y las agranda o achica para que entren todas, sean 6 cuotas o 120, sin desplazar la pantalla. */
@@ -52,13 +54,19 @@ function useCuadricula(n: number) {
     const calc = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h || n < 1) return;
-      let best = { cols: 1, size: 0 };
-      for (let c = 1; c <= n; c++) {
-        const rows = Math.ceil(n / c);
-        const s = Math.min((w - (c - 1) * HUECO) / c, (h - (rows - 1) * HUECO) / rows, CASILLA_MAX);
-        if (s >= best.size - 0.01) best = { cols: c, size: s }; // a igual tamaño, más columnas (más cuadrado)
-      }
-      setDim({ cols: best.cols, size: Math.max(14, Math.floor(best.size)) });
+      const rowsOf = (c: number) => Math.ceil(n / c);
+      const all = Array.from({ length: n }, (_, k) => {
+        const c = k + 1, rows = rowsOf(c);
+        return { cols: c, size: Math.min((w - (c - 1) * HUECO) / c, (h - (rows - 1) * HUECO) / rows, CASILLA_MAX) };
+      });
+      const largest = (xs: typeof all) => xs.reduce((a, b) => (b.size >= a.size - 0.01 ? b : a)); // a igual tamaño, más columnas
+      const best = largest(all);
+      // Filas parejas (24 → 4 × 6, 30 → 5 × 6, 4 → 2 × 2) mientras las casillas no queden mucho más chicas
+      const even = all.filter((x) => n % x.cols === 0 && x.size >= best.size * PAREJO_MIN);
+      // En vertical, columnas hacia abajo (no más columnas que filas)
+      const vertical = h >= w * 0.75 ? even.filter((x) => x.cols <= rowsOf(x.cols)) : [];
+      const pick = vertical.length ? largest(vertical) : even.length ? largest(even) : best;
+      setDim({ cols: pick.cols, size: Math.max(14, Math.floor(pick.size)) });
     };
     calc();
     const ro = new ResizeObserver(calc);
