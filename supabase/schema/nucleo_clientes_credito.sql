@@ -314,8 +314,11 @@ CREATE FUNCTION public.customer_credit_cards(p_customer uuid) RETURNS jsonb
       from orders o
      where o.customer_id = p_customer and o.status = 'confirmed' and o.deleted_at is null
        and o.approval_status in ('auto_approved', 'approved')
-       and exists (select 1 from installments i left join installment_totals t on t.installment_id = i.id
-                    where i.order_id = o.id and i.amount - coalesce(t.paid, 0) > 0)
+       and (exists (select 1 from installments i left join installment_totals t on t.installment_id = i.id
+                     where i.order_id = o.id and i.amount - coalesce(t.paid, 0) > 0)
+            or exists (select 1 from installments i join payment_allocations a on a.installment_id = i.id
+                         join payments p on p.id = a.payment_id
+                        where i.order_id = o.id and p.settlement_id is null))
   ) t;
 $$;
 

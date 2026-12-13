@@ -2095,7 +2095,7 @@ CREATE FUNCTION public.route_fund_balance(p_route uuid) RETURNS numeric
   select round(
       coalesce((select sum(case when type in ('investment', 'surplus') then amount else -amount end)
                   from route_fund_moves where route_id = p_route), 0)
-    + coalesce((select sum(amount) from payments where route_id = p_route and method = 'cash'), 0)
+    + coalesce((select sum(amount) from payments where route_id = p_route), 0)
     - coalesce((select sum(case when type = 'loan_return' then -amount else amount end) from cash_movements where route_id = p_route), 0), 2);
 $$;
 
@@ -2204,6 +2204,7 @@ CREATE FUNCTION public.route_period(p_route uuid) RETURNS jsonb
     'investments', coalesce((select sum(amount) from route_fund_moves, since where route_id = p_route and type = 'investment' and created_at > since.t), 0),
     'withdrawals', coalesce((select sum(amount) from route_fund_moves, since where route_id = p_route
                               and type in ('withdrawal', 'delivery') and liquidation_id is null and created_at > since.t), 0),
+    'collected', coalesce((select sum(amount) from payments where route_id = p_route and settlement_id is null), 0),
     'collected_cash', coalesce((select sum(amount) from payments where route_id = p_route and method = 'cash' and settlement_id is null), 0),
     'collected_digital', coalesce((select sum(amount) from payments where route_id = p_route and method <> 'cash' and settlement_id is null), 0),
     'lent', coalesce((select sum(case when type = 'loan_return' then -amount else amount end) from cash_movements
