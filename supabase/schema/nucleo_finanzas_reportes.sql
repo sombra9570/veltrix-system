@@ -917,6 +917,30 @@ CREATE TRIGGER financial_accounts_audit AFTER INSERT OR DELETE OR UPDATE ON publ
 -- TRIGGER: approval_requests live_approvals
 CREATE TRIGGER live_approvals AFTER INSERT OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.live_ping('approvals');
 
+-- TRIGGER: approval_requests zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.approval_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: assets zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.assets FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: attendance zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: exchange_rates zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.exchange_rates FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: expense_categories zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.expense_categories FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: expenses zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.expenses FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: financial_accounts zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.financial_accounts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: reports zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.reports FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================

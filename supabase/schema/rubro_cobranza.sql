@@ -292,13 +292,15 @@ CREATE TABLE public.street_plan (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     base_usd numeric(10,2) DEFAULT 12 NOT NULL,
     collector_usd numeric(10,2) DEFAULT 12 NOT NULL,
+    purge_after_days integer DEFAULT 30 NOT NULL,
     CONSTRAINT street_plan_base_bs_check CHECK ((base_bs >= (0)::numeric)),
     CONSTRAINT street_plan_base_usd_check CHECK ((base_usd >= (0)::numeric)),
     CONSTRAINT street_plan_collector_bs_check CHECK ((collector_bs >= (0)::numeric)),
     CONSTRAINT street_plan_collector_usd_check CHECK ((collector_usd >= (0)::numeric)),
     CONSTRAINT street_plan_collectors_per_supervisor_check CHECK (((collectors_per_supervisor >= 1) AND (collectors_per_supervisor <= 100))),
     CONSTRAINT street_plan_id_check CHECK (id),
-    CONSTRAINT street_plan_manager_after_collectors_check CHECK (((manager_after_collectors >= 0) AND (manager_after_collectors <= 1000)))
+    CONSTRAINT street_plan_manager_after_collectors_check CHECK (((manager_after_collectors >= 0) AND (manager_after_collectors <= 1000))),
+    CONSTRAINT street_plan_purge_after_days_check CHECK ((purge_after_days >= 30))
 );
 
 -- TABLE: street_requests
@@ -1021,7 +1023,7 @@ CREATE FUNCTION public.collector_day() RETURNS jsonb
         'can_delete_installments', coalesce((r.permissions->>'collector.delete_installments')::boolean, has_perm('collector.delete_installments', r.branch_id)),
         'commission_pct', coalesce((r.permissions->>'commission_pct')::numeric, 3),
         'max_loan', coalesce((r.permissions->>'max_loan')::numeric, 0),
-        'locked', (r.locked_by is not null), 'can_settings', coalesce((r.permissions->>'collector.settings')::boolean, has_perm('collector.settings', r.branch_id)),
+        'locked', (r.locked_by is not null), 'read_only', not org_writable(r.org_id), 'can_settings', coalesce((r.permissions->>'collector.settings')::boolean, has_perm('collector.settings', r.branch_id)),
         'pay_qr', r.pay_qr_path, 'branch_id', r.branch_id, 'own_qr', (r.pay_qr_path is not null),
         'pay_qr_note', case when r.pay_qr_path is not null then r.pay_qr_note end,
         'org_id', r.org_id,
@@ -3290,6 +3292,51 @@ CREATE TRIGGER visits_audit AFTER INSERT OR DELETE OR UPDATE ON public.visits FO
 
 -- TRIGGER: visits visits_scope
 CREATE TRIGGER visits_scope BEFORE INSERT OR UPDATE OF branch_id ON public.visits FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: collection_routes zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.collection_routes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: collector_ratings zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.collector_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: commission_rules zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.commission_rules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: customer_sup_ratings zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.customer_sup_ratings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: loans zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.loans FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_assignments zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_assignments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_day_cuts zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_day_cuts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_fund_moves zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_fund_moves FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_liquidations zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_liquidations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_notices zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_notices FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_settlements zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_settlements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_supervision_log zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_supervision_log FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: route_supervisions zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.route_supervisions FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: street_requests zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.street_requests FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: visits zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.visits FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
 -- ======================================================================
 -- Seguridad por fila (RLS)

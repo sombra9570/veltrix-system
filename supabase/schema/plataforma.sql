@@ -86,7 +86,9 @@ CREATE TABLE public.plans (
     max_role_combo integer DEFAULT 6 NOT NULL,
     max_total_roles integer,
     max_big_roles integer DEFAULT 0 NOT NULL,
-    CONSTRAINT plans_price_usd_check CHECK ((price_usd >= (0)::numeric))
+    purge_after_days integer DEFAULT 30 NOT NULL,
+    CONSTRAINT plans_price_usd_check CHECK ((price_usd >= (0)::numeric)),
+    CONSTRAINT plans_purge_after_days_check CHECK ((purge_after_days >= 30))
 );
 
 -- TABLE: platform_admins
@@ -1302,11 +1304,17 @@ begin
   if auth.role() is distinct from 'service_role' then raise exception 'Solo el servidor'; end if;
   select days into d from purge_auto_settings;
   return query
-    select o.id, o.name, coalesce(o.grace_ends_at, o.updated_at) as s, coalesce(o.grace_ends_at, o.updated_at) + make_interval(days => d)
-      from organizations o
-     where o.subscription_status = 'suspended' and o.deleted_at is null and not o.is_pilot
-       and not exists (select 1 from profiles p join platform_admins a on a.user_id = p.id where p.org_id = o.id)
-       and (p_all or coalesce(o.grace_ends_at, o.updated_at) + make_interval(days => d) <= now())
+    select x.id, x.name, x.s, x.s + make_interval(days => x.dias)
+      from (
+        select o.id, o.name, coalesce(o.grace_ends_at, o.updated_at) as s,
+               -- Días en solo lectura antes del borrado: los de cobranza en calle o los del plan; sin plan, el general
+               coalesce(case when module_enabled(o.id, 'field_collection') then (select sp.purge_after_days from street_plan sp where sp.id) end,
+                        pl.purge_after_days, d) as dias
+          from organizations o left join plans pl on pl.id = o.plan_id
+         where o.subscription_status = 'suspended' and o.deleted_at is null and not o.is_pilot
+           and not exists (select 1 from profiles p join platform_admins a on a.user_id = p.id where p.org_id = o.id)
+      ) x
+     where p_all or x.s + make_interval(days => x.dias) <= now()
      order by 3;
 end $$;
 
@@ -1384,13 +1392,13 @@ begin
              next_billing_date = coalesce(v_renews, next_billing_date)
        where id = v_org;
     elsif v_status = 'past_due' then
-      update organizations set subscription_status = 'past_due_grace',
-             grace_ends_at = coalesce(grace_ends_at, now() + interval '7 days')
+      update organizations set subscription_status = 'suspended', grace_ends_at = now()
        where id = v_org and subscription_status <> 'suspended';
     elsif v_status = 'cancelled' then
       update organizations set next_billing_date = coalesce(v_ends::date, next_billing_date) where id = v_org;
     elsif v_status in ('expired', 'unpaid', 'paused') then
-      update organizations set subscription_status = 'suspended' where id = v_org;
+      update organizations set subscription_status = 'suspended', grace_ends_at = coalesce(grace_ends_at, now())
+       where id = v_org and subscription_status <> 'suspended';
     end if;
 
   elsif p_event in ('subscription_payment_success', 'subscription_payment_recovered') then
@@ -1410,8 +1418,7 @@ begin
     insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status)
     values (v_org, p_provider, p_data->>'invoice_id', coalesce((p_data->>'amount_usd')::numeric, 0), 'failed')
     on conflict (gateway, gateway_ref) do nothing;
-    update organizations set subscription_status = 'past_due_grace',
-           grace_ends_at = coalesce(grace_ends_at, now() + interval '7 days')
+    update organizations set subscription_status = 'suspended', grace_ends_at = now()
      where id = v_org and subscription_status = 'active';
 
   elsif p_event = 'subscription_payment_refunded' then
@@ -1969,7 +1976,9 @@ CREATE FUNCTION public.process_subscriptions() RETURNS void
     SET search_path TO 'public'
     AS $$
 begin
-  update organizations set subscription_status = 'past_due_grace', grace_ends_at = now() + interval '7 days'
+  -- Vence la prueba gratis o el periodo pagado sin pago: pasa directo a solo lectura.
+  -- grace_ends_at guarda desde cuándo está en solo lectura (desde ahí corre el plazo de borrado definitivo).
+  update organizations set subscription_status = 'suspended', grace_ends_at = now()
    where subscription_status = 'active' and next_billing_date < current_date and deleted_at is null;
   update organizations set subscription_status = 'suspended'
    where subscription_status = 'past_due_grace' and grace_ends_at < now();

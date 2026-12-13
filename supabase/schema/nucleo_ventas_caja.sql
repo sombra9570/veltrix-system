@@ -2025,6 +2025,39 @@ CREATE TRIGGER register_shifts_updated_at BEFORE UPDATE ON public.register_shift
 -- TRIGGER: register_shifts shifts_staff
 CREATE TRIGGER shifts_staff BEFORE INSERT ON public.register_shifts FOR EACH ROW EXECUTE FUNCTION public.validate_shift_staff();
 
+-- TRIGGER: cash_movements zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.cash_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: cash_registers zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.cash_registers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: offline_sales zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.offline_sales FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: order_items zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: orders zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_allocations zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_allocations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_attachments zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_attachments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_geo zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_geo FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payment_reversals zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payment_reversals FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: payments zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: register_shifts zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.register_shifts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================

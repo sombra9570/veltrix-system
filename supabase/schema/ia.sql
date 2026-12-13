@@ -921,6 +921,13 @@ begin
 end $$;
 
 -- ======================================================================
+-- Triggers
+-- ======================================================================
+
+-- TRIGGER: ai_user_addon zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.ai_user_addon FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
 

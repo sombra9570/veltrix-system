@@ -391,6 +391,12 @@ CREATE TRIGGER work_orders_scope BEFORE INSERT OR UPDATE OF branch_id ON public.
 -- TRIGGER: work_orders work_orders_updated_at
 CREATE TRIGGER work_orders_updated_at BEFORE UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+-- TRIGGER: work_order_files zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.work_order_files FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: work_orders zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.work_orders FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================

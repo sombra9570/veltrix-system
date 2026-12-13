@@ -632,6 +632,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `org_price_usd(uuid)`
 - function `org_reader(uuid)`
 - function `org_service(uuid, text)`
+- function `org_solo_lectura()`
 - function `org_storage_mb(uuid)`
 - function `org_writable(uuid)`
 - function `owner_of_branch(uuid)`

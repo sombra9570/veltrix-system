@@ -821,6 +821,15 @@ $$;
 -- TRIGGER: store_order_messages live_store_order_messages
 CREATE TRIGGER live_store_order_messages AFTER INSERT ON public.store_order_messages FOR EACH ROW EXECUTE FUNCTION public.live_ping_msg();
 
+-- TRIGGER: store_headings zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.store_headings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: store_order_messages zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.store_order_messages FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: stores zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.stores FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================

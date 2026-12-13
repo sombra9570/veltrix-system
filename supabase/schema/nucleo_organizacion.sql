@@ -1070,6 +1070,26 @@ CREATE FUNCTION public.org_service(p_org uuid, p_key text) RETURNS boolean
     from organizations o where o.id = p_org;
 $$;
 
+-- FUNCTION: org_solo_lectura()
+CREATE FUNCTION public.org_solo_lectura() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_org uuid := case tg_op when 'DELETE' then old.org_id else new.org_id end;
+  v_rol text := coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
+                         nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role');
+begin
+  if v_org is null or v_rol is null or v_rol = 'service_role' then
+    return case tg_op when 'DELETE' then old else new end;
+  end if;
+  if not org_writable(v_org) and not is_platform_admin() then
+    raise exception 'Cuenta suspendida: solo lectura';
+  end if;
+  return case tg_op when 'DELETE' then old else new end;
+end;
+$$;
+
 -- FUNCTION: org_storage_mb(uuid)
 CREATE FUNCTION public.org_storage_mb(p_org uuid) RETURNS numeric
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1405,6 +1425,18 @@ CREATE TRIGGER trg_enforce_worker_slots BEFORE INSERT OR UPDATE OF role, custom_
 -- TRIGGER: companies trg_mark_street_org
 CREATE TRIGGER trg_mark_street_org AFTER INSERT OR UPDATE OF business_categories ON public.companies FOR EACH ROW EXECUTE FUNCTION public.mark_street_org();
 
+-- TRIGGER: branches zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.branches FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: companies zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.companies FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: memberships zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.memberships FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: org_modules zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.org_modules FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -1723,6 +1755,10 @@ GRANT ALL ON FUNCTION public.org_reader(p_org uuid) TO service_role;
 -- ACL: FUNCTION org_service(p_org uuid, p_key text)
 REVOKE ALL ON FUNCTION public.org_service(p_org uuid, p_key text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_service(p_org uuid, p_key text) TO service_role;
+
+-- ACL: FUNCTION org_solo_lectura()
+REVOKE ALL ON FUNCTION public.org_solo_lectura() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_solo_lectura() TO service_role;
 
 -- ACL: FUNCTION org_storage_mb(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_storage_mb(p_org uuid) FROM PUBLIC;

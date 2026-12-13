@@ -706,6 +706,12 @@ CREATE TRIGGER installments_scope BEFORE INSERT ON public.installments FOR EACH 
 -- TRIGGER: customers notice_customer
 CREATE TRIGGER notice_customer AFTER UPDATE OF deleted_at, name, phone, address, tax_id, credit_cap ON public.customers FOR EACH ROW EXECUTE FUNCTION public.trg_notice_customer();
 
+-- TRIGGER: customers zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.customers FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: installments zz_cuenta_solo_lectura
+CREATE TRIGGER zz_cuenta_solo_lectura BEFORE INSERT OR DELETE OR UPDATE ON public.installments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
