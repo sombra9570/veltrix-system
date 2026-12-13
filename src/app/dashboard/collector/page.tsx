@@ -25,6 +25,7 @@ import { getFile, delFile } from './offline-files';
 import { extFor } from '../_nucleo/datos/image';
 import { ExpenseList } from '../_rubros/cobranza/expense-list';
 import { ExpenseForm } from '../_rubros/cobranza/expense-form';
+import { DeleteButtons } from '../_rubros/cobranza/delete-buttons';
 import { Credits } from './credits';
 import { CustomerNames, CustomerProfile, FreqChips, ProfileTabs } from '../_nucleo/clientes/customer-profile';
 import { SettingsScreen } from './settings';
@@ -771,17 +772,10 @@ function DeleteActions({ c, canCredits, canCustomer, online, locked, onDone }: {
     } finally { setBusy(false); }
   };
   return (
-    <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+    <DeleteButtons credits={c.credits ?? []} canCredits={canCredits} canCustomer={canCustomer} disabled={busy || !online || locked}
+      onCredit={(id) => run('collector_delete_credit', { p_order: id })} onCustomer={() => run('collector_delete_customer', { p_customer: c.id })}>
       {err && <p className="text-xs font-semibold text-red-600 dark:text-red-400">{err}</p>}
-      {canCredits && (c.credits ?? []).map((k, i) => (
-        <button key={k.id} type="button" disabled={busy || !online || locked} onClick={() => run('collector_delete_credit', { p_order: k.id })}
-          className="w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCredit')} {(c.credits ?? []).length > 1 ? `#${i + 1}` : ''}</button>
-      ))}
-      {canCustomer && (
-        <button type="button" disabled={busy || !online || locked} onClick={() => run('collector_delete_customer', { p_customer: c.id })}
-          className="w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400">🗑️ {t('col.delCustomer')}</button>
-      )}
-    </div>
+    </DeleteButtons>
   );
 }
 

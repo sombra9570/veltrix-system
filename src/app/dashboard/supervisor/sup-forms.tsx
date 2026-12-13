@@ -4,6 +4,7 @@ import { rpc } from '../../../lib/supabase';
 import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { parseAmount } from '../_nucleo/datos/format';
+import { DeleteButtons } from '../_rubros/cobranza/delete-buttons';
 
 /* Inversión del supervisor en la ruta (el gasto de ruta es el mismo formulario del cobrador: _rubros/cobranza/expense-form) */
 export function SupInvestForm({ onDone }: { onDone: (amount: number, note: string) => void }) {
@@ -43,13 +44,9 @@ export function SupDeleteActions({ routeId, customerId, credits, canCredits, can
       onError(m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('AFTER_CLOSE') ? t('col.delClosed') : m.includes('CUSTOMER_HAS_DEBT') ? t('col.delDebt') : m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : m.includes('cobros') ? t('col.delPaid') : t('err.generic'));
     } finally { setBusy(false); }
   };
-  const cls = 'w-full rounded-xl border border-red-300 px-3 py-2 text-sm font-bold text-red-600 cursor-pointer disabled:opacity-50 dark:border-red-500/40 dark:text-red-400';
   return (
-    <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-      {canCredits && credits.map((k, i) => (
-        <button key={k.id} type="button" disabled={busy} onClick={() => run('sup_delete_credit', { p_route: routeId, p_order: k.id }, 'credit')} className={cls}>🗑️ {t('col.delCredit')} {credits.length > 1 ? i + 1 : ''}</button>
-      ))}
-      {canCustomer && <button type="button" disabled={busy} onClick={() => run('sup_delete_customer', { p_route: routeId, p_customer: customerId }, 'customer')} className={cls}>🗑️ {t('col.delCustomer')}</button>}
-    </div>
+    <DeleteButtons credits={credits} canCredits={canCredits} canCustomer={canCustomer} disabled={busy}
+      onCredit={(id) => run('sup_delete_credit', { p_route: routeId, p_order: id }, 'credit')}
+      onCustomer={() => run('sup_delete_customer', { p_route: routeId, p_customer: customerId }, 'customer')} />
   );
 }
