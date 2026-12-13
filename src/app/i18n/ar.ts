@@ -439,7 +439,6 @@ const ar: Record<DictKey, string> = {
   'col.settle': "تسليم",
   'col.noCustomers': "لا يوجد عملاء مدينون في هذا المسار.",
   'col.ofBalance': "من {amount}",
-  'col.dueToday': "اليوم",
   'col.nextDue': "القسط التالي: {date}",
   'col.call': "اتصال",
   'col.map': "الاتجاهات",

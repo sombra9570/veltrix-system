@@ -439,7 +439,6 @@ const ko: Record<DictKey, string> = {
   'col.settle': "정산",
   'col.noCustomers': "이 경로에 미수 고객이 없습니다.",
   'col.ofBalance': "잔액 {amount} 중",
-  'col.dueToday': "오늘",
   'col.nextDue': "다음 납기: {date}",
   'col.call': "전화",
   'col.map': "길찾기",

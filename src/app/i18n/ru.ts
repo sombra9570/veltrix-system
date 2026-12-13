@@ -439,7 +439,6 @@ const ru: Record<DictKey, string> = {
   'col.settle': "Сдать выручку",
   'col.noCustomers': "На этом маршруте нет должников.",
   'col.ofBalance': "из {amount}",
-  'col.dueToday': "Сегодня",
   'col.nextDue': "Следующий взнос: {date}",
   'col.call': "Позвонить",
   'col.map': "Маршрут",

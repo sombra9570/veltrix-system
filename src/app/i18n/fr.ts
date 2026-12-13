@@ -439,7 +439,6 @@ const fr: Record<DictKey, string> = {
   'col.settle': "Remettre",
   'col.noCustomers': "Aucun client endetté sur cette tournée.",
   'col.ofBalance': "sur {amount}",
-  'col.dueToday': "Aujourd’hui",
   'col.nextDue': "Prochaine échéance : {date}",
   'col.call': "Appeler",
   'col.map': "Itinéraire",

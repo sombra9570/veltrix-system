@@ -439,7 +439,6 @@ const it: Record<DictKey, string> = {
   'col.settle': "Rendiconta",
   'col.noCustomers': "Nessun cliente con debito in questo giro.",
   'col.ofBalance': "di {amount}",
-  'col.dueToday': "Oggi",
   'col.nextDue': "Prossima rata: {date}",
   'col.call': "Chiama",
   'col.map': "Indicazioni",

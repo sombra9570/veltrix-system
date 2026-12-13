@@ -439,7 +439,6 @@ const ja: Record<DictKey, string> = {
   'col.settle': "精算",
   'col.noCustomers': "このルートに未払いの顧客はいません。",
   'col.ofBalance': "{amount} 中",
-  'col.dueToday': "今日",
   'col.nextDue': "次回の期日：{date}",
   'col.call': "電話",
   'col.map': "道案内",

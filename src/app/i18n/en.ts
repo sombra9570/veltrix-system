@@ -439,7 +439,6 @@ const en: Record<DictKey, string> = {
   'col.settle': "Hand in",
   'col.noCustomers': "No customers with debt on this route.",
   'col.ofBalance': "of {amount}",
-  'col.dueToday': "Today",
   'col.nextDue': "Next installment: {date}",
   'col.call': "Call",
   'col.map': "Directions",

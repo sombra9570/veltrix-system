@@ -439,7 +439,6 @@ const zh: Record<DictKey, string> = {
   'col.settle': "交款",
   'col.noCustomers': "此路线没有欠款客户。",
   'col.ofBalance': "共 {amount}",
-  'col.dueToday': "今天",
   'col.nextDue': "下一期：{date}",
   'col.call': "打电话",
   'col.map': "导航",

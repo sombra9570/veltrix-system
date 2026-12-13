@@ -15,7 +15,7 @@ import { useDatoPorClave } from '../../../../lib/hooks';
    Lo único que cambia entre roles son los bloques extra (acciones) y la pestaña "Cambiar ubicación", que depende de permisos. */
 export type ProfCust = {
   id: string; name: string; phone: string | null; address: string | null; lat?: number | null; lng?: number | null;
-  balance: number; overdue: number; due_today?: number; next_due?: string | null; tax_id?: string | null; business?: string | null;
+  balance: number; overdue: number; next_due?: string | null; tax_id?: string | null; business?: string | null;
   g_name?: string | null; g_phone?: string | null; credits?: Credit[]; rating?: string;
 };
 export type ProfTab = 'info' | 'acc' | 'loc' | 'chg';
@@ -174,7 +174,7 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold dark:bg-slate-800">{t(`card.f.${freqOf(k)}` as DictKey)}</span>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.amount')}</p><p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(Number(k.total))}</p></div>
+                <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.amount')}</p><p className="font-extrabold text-blue-700 dark:text-blue-300">{k.principal == null ? '—' : fmt(Number(k.principal))}</p></div>
                 <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.debt')}</p><p className={`font-extrabold ${debt > 0 ? 'text-blue-700 dark:text-blue-300' : 'text-emerald-600 dark:text-emerald-400'}`}>{fmt(debt)}</p></div>
                 <div><p className={`text-[11px] ${ui.muted}`}>{t('cx.acc.paid')}</p><p className="font-extrabold text-blue-700 dark:text-blue-300">{paid}/{k.installments.length}</p></div>
               </div>
@@ -199,19 +199,9 @@ export function CustomerProfile({ c, fmt, tab, acct, onAcct, renderCards, extra,
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className={`rounded-xl p-2 ${ui.card}`}>
-          <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.overdue')}</p>
-          <p className={`font-extrabold ${Number(c.overdue) > 0 ? 'text-red-600 dark:text-red-400' : 'text-blue-700 dark:text-blue-300'}`}>{fmt(c.overdue)}</p>
-        </div>
-        <div className={`rounded-xl p-2 ${ui.card}`}>
-          <p className={`text-[11px] uppercase ${ui.muted}`}>{t('col.dueToday')}</p>
-          <p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(c.due_today ?? 0)}</p>
-        </div>
-        <div className={`rounded-xl p-2 ${ui.card}`}>
-          <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.balance')}</p>
-          <p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(c.balance)}</p>
-        </div>
+      <div className={`rounded-xl p-2 text-center ${ui.card}`}>
+        <p className={`text-[11px] uppercase ${ui.muted}`}>{t('cust.balance')}</p>
+        <p className="font-extrabold text-blue-700 dark:text-blue-300">{fmt(c.balance)}</p>
       </div>
       {c.next_due && <p className={`text-xs ${ui.muted}`}>{t('col.nextDue', { date: new Date(c.next_due + 'T12:00:00').toLocaleDateString(lang) })}</p>}
 

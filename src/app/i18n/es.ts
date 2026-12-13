@@ -449,7 +449,6 @@ const es = {
   'col.settle': "Rendir",
   'col.noCustomers': "No hay clientes con deuda en esta ruta.",
   'col.ofBalance': "de {amount}",
-  'col.dueToday': "Hoy",
   'col.nextDue': "Próxima cuota: {date}",
   'col.call': "Llamar",
   'col.map': "Cómo llegar",

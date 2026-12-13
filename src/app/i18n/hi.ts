@@ -439,7 +439,6 @@ const hi: Record<DictKey, string> = {
   'col.settle': "हिसाब दें",
   'col.noCustomers': "इस रूट पर कोई बकाया ग्राहक नहीं।",
   'col.ofBalance': "{amount} में से",
-  'col.dueToday': "आज",
   'col.nextDue': "अगली किस्त: {date}",
   'col.call': "कॉल करें",
   'col.map': "रास्ता",
