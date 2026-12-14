@@ -1021,8 +1021,8 @@ begin
   return v_status;
 end $$;
 
--- FUNCTION: create_sale(uuid, jsonb, text, numeric, timestamp with time zone)
-CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS uuid
+-- FUNCTION: create_sale(uuid, jsonb, text, numeric, timestamp with time zone, uuid)
+CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer uuid DEFAULT NULL::uuid) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1044,7 +1044,13 @@ begin
     if v_cap is not null and v_pct > v_cap then raise exception 'DISCOUNT_OVER_LIMIT:%', v_cap; end if;
   end if;
   select base_currency into v_cur from companies where id = b.company_id;
-  v_customer := walk_in_customer(b.id);
+  -- Cliente elegido en caja (de esta sucursal); sin cliente, Consumidor final
+  if p_customer is not null then
+    select id into v_customer from customers where id = p_customer and branch_id = b.id and deleted_at is null;
+    if v_customer is null then raise exception 'Cliente inexistente'; end if;
+  else
+    v_customer := walk_in_customer(b.id);
+  end if;
   perform ensure_default_warehouse(b.id);
   insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes)
   values (b.id, v_customer, auth.uid(), 'cash', v_cur, 'counter',
@@ -1091,8 +1097,8 @@ begin
   return v_order;
 end $$;
 
--- FUNCTION: create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid, public.payment_method, uuid, uuid)
-CREATE FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_type text DEFAULT NULL::text, p_table uuid DEFAULT NULL::uuid, p_pay_method public.payment_method DEFAULT NULL::public.payment_method, p_shift uuid DEFAULT NULL::uuid, p_pay_uuid uuid DEFAULT NULL::uuid) RETURNS uuid
+-- FUNCTION: create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid, public.payment_method, uuid, uuid, uuid)
+CREATE FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_type text DEFAULT NULL::text, p_table uuid DEFAULT NULL::uuid, p_pay_method public.payment_method DEFAULT NULL::public.payment_method, p_shift uuid DEFAULT NULL::uuid, p_pay_uuid uuid DEFAULT NULL::uuid, p_customer uuid DEFAULT NULL::uuid) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1107,7 +1113,7 @@ begin
     if ex.vendor_id <> auth.uid() then raise exception 'Sin permiso'; end if;
     v_order := ex.order_id;
   else
-    v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0), v_at);
+    v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0), v_at, p_customer);
     if p_type = 'takeaway' then
       update orders set order_type = 'takeaway' where id = v_order and order_type = 'counter';
     elsif p_table is not null then
@@ -2257,14 +2263,14 @@ REVOKE ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric)
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO service_role;
 
--- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone)
-REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone) TO service_role;
+-- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid)
+REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid) TO service_role;
 
--- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid)
-REVOKE ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) TO service_role;
+-- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid)
+REVOKE ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid) TO service_role;
 
 -- ACL: FUNCTION decide_reversal(p_reversal uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public.decide_reversal(p_reversal uuid, p_approve boolean) FROM PUBLIC;

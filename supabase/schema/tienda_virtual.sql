@@ -721,8 +721,10 @@ begin
   v_notes := concat_ws(' · ', case when r.kind = 'pickup' then 'Recojo: ' else 'Delivery: ' end || r.customer_name, 'Tel ' || r.phone, r.zone_name,
                        case when r.reference is not null then 'Ref: ' || r.reference end,
                        case when r.lat is not null then 'https://maps.google.com/?q=' || r.lat || ',' || r.lng end, r.notes);
+  -- El pedido queda en la ficha del cliente (por su teléfono)
   insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, delivery_address, notes)
-  values (r.branch_id, walk_in_customer(r.branch_id), auth.uid(), 'cash', v_cur, (case when r.kind = 'pickup' then 'counter' else 'delivery' end)::order_type, case when r.kind = 'pickup' then null else r.address end, v_notes)
+  values (r.branch_id, customer_by_phone(r.branch_id, r.customer_name, r.phone, case when r.kind = 'pickup' then null else r.address end),
+          auth.uid(), 'cash', v_cur, (case when r.kind = 'pickup' then 'counter' else 'delivery' end)::order_type, case when r.kind = 'pickup' then null else r.address end, v_notes)
   returning id into v_order;
   for it in select * from jsonb_array_elements(r.items) loop
     select * into pr from products where id = (it->>'product_id')::uuid and company_id = v_comp and is_active and is_sellable and deleted_at is null;

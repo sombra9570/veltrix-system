@@ -427,6 +427,15 @@ CREATE FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_
     where abs(q.acc - p_amount) < 0.005);
 $$;
 
+-- FUNCTION: phone_key(text)
+CREATE FUNCTION public.phone_key(p_phone text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when length(d) >= 8 then right(d, 8) when length(d) > 0 then d end
+    from (select regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') d) x
+$$;
+
 -- FUNCTION: price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)
 CREATE FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) RETURNS numeric[]
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -648,6 +657,11 @@ GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role
 -- ACL: FUNCTION fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric)
 REVOKE ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) TO service_role;
+
+-- ACL: FUNCTION phone_key(p_phone text)
+REVOKE ALL ON FUNCTION public.phone_key(p_phone text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phone_key(p_phone text) TO authenticated;
+GRANT ALL ON FUNCTION public.phone_key(p_phone text) TO service_role;
 
 -- ACL: FUNCTION price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone)
 REVOKE ALL ON FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) FROM PUBLIC;

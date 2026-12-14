@@ -296,6 +296,27 @@ CREATE FUNCTION public.cust_name(p uuid) RETURNS text
     SET search_path TO 'public'
     AS $$ select coalesce((select name from customers where id = p), 'un cliente') $$;
 
+-- FUNCTION: customer_by_phone(uuid, text, text, text)
+CREATE FUNCTION public.customer_by_phone(p_branch uuid, p_name text, p_phone text, p_address text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_key text := phone_key(p_phone); v_id uuid; v_name text := nullif(left(trim(coalesce(p_name, '')), 120), '');
+begin
+  if v_key is null or length(v_key) < 7 then return walk_in_customer(p_branch); end if;
+  -- Un pedido a la vez por teléfono y sucursal, para no crear dos fichas iguales
+  perform pg_advisory_xact_lock(hashtextextended(p_branch::text || ':' || v_key, 0));
+  select id into v_id from customers
+   where branch_id = p_branch and not is_walk_in and deleted_at is null and phone_key(phone) = v_key
+   order by created_at limit 1;
+  if v_id is null then
+    insert into customers (branch_id, name, phone, address, created_by)
+    values (p_branch, coalesce(v_name, trim(p_phone)), trim(p_phone), nullif(left(trim(coalesce(p_address, '')), 300), ''), auth.uid())
+    returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
 -- FUNCTION: customer_credit_cards(uuid)
 CREATE FUNCTION public.customer_credit_cards(p_customer uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -792,6 +813,10 @@ GRANT ALL ON FUNCTION public.credit_approvals() TO service_role;
 -- ACL: FUNCTION cust_name(p uuid)
 REVOKE ALL ON FUNCTION public.cust_name(p uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.cust_name(p uuid) TO service_role;
+
+-- ACL: FUNCTION customer_by_phone(p_branch uuid, p_name text, p_phone text, p_address text)
+REVOKE ALL ON FUNCTION public.customer_by_phone(p_branch uuid, p_name text, p_phone text, p_address text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.customer_by_phone(p_branch uuid, p_name text, p_phone text, p_address text) TO service_role;
 
 -- ACL: FUNCTION customer_credit_cards(p_customer uuid)
 REVOKE ALL ON FUNCTION public.customer_credit_cards(p_customer uuid) FROM PUBLIC;
