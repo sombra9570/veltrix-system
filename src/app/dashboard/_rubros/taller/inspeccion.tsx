@@ -12,7 +12,7 @@ import { compressImage } from '../../_nucleo/datos/image';
 import { uploadSaleFile, useSignedUrls } from '../../_nucleo/ventas/sale-files';
 import { photoErrorKey } from '../../_nucleo/interfaz/photo-picker';
 import { useOrgId } from '../../_nucleo/datos/live';
-import { INSPECTION, light, woError, type Call, type Detail, type Inspection, type Light, type Perms } from './tipos';
+import { INSPECTION, groupOf, light, woError, type Call, type Detail, type Inspection, type Light, type Perms } from './tipos';
 
 const LIGHTS: Light[] = ['green', 'yellow', 'red'];
 
@@ -26,7 +26,7 @@ export function InspectionCard({ d, perms, open, editable, busy, fmt, call }: {
   const kind = d.asset?.kind ?? 'other';
   const urls = useSignedUrls(d.inspection.map((i) => i.photo).filter((p): p is string => !!p));
   // Los puntos se guardan con su nombre (en el idioma de quien revisa); los ya revisados no se repiten en la lista
-  const catalog = (INSPECTION[kind] ?? []).map((k) => t(`shop.in.${k}` as DictKey)).filter((n) => !d.inspection.some((i) => i.item === n));
+  const catalog = INSPECTION[groupOf(kind)].map((k) => t(`shop.in.${k}` as DictKey)).filter((n) => !d.inspection.some((i) => i.item === n));
 
   const save = async () => {
     if (!edit) return;

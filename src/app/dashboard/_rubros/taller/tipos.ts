@@ -8,9 +8,22 @@ export type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_p
 export const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress', 'done', 'delivered', 'cancelled'];
 /** Estados en que se piden repuestos nuevos (la misma regla que aplica la base en wo_part_request) */
 export const PARTS_STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress'];
-export const KINDS = ['vehicle', 'motorcycle', 'equipment', 'device', 'other'] as const;
-/** Vehículos llevan kilometraje; equipos y celulares no */
-export const hasKm = (kind: string | null | undefined) => kind === 'vehicle' || kind === 'motorcycle';
+/** Lo que entra al taller. Cada tipo pertenece a un grupo, y del grupo salen el checklist, la inspección,
+ *  el kilometraje y el diagrama de daños. Qué tipos ve cada empresa lo decide la base según su rubro (workshop_kinds):
+ *  taller mecánico solo automotores; reparación técnica, celulares y equipos. 'vehicle' es Auto. */
+export type KindGroup = 'light' | 'heavy' | 'moto' | 'device' | 'equipment' | 'other';
+export const KIND_GROUP: Record<string, KindGroup> = {
+  vehicle: 'light', pickup: 'light', suv: 'light', motorcycle: 'moto',
+  truck: 'heavy', dump_truck: 'heavy', bus: 'heavy', minibus: 'heavy',
+  device: 'device', equipment: 'equipment', other: 'other',
+};
+/** Orden en que se muestran los tipos */
+export const KINDS = Object.keys(KIND_GROUP);
+export const groupOf = (kind: string | null | undefined): KindGroup => KIND_GROUP[kind ?? ''] ?? 'other';
+/** Automotores llevan kilometraje y combustible; equipos y celulares no */
+export const hasKm = (kind: string | null | undefined) => ['light', 'heavy', 'moto'].includes(groupOf(kind));
+/** Diagrama de golpes y rayones: autos, camionetas y pesados */
+export const hasDamageMap = (kind: string | null | undefined) => ['light', 'heavy'].includes(groupOf(kind));
 
 /** Lo que la persona puede hacer en el taller (permisos del administrador, uno por acción) */
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
@@ -21,9 +34,10 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
 export const FUEL = ['0', '1/4', '1/2', '3/4', '1'] as const;
-export const CHECKS: Record<string, string[]> = {
-  vehicle: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys'],
-  motorcycle: ['helmet', 'tools', 'documents', 'keys'],
+export const CHECKS: Record<KindGroup, string[]> = {
+  light: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys'],
+  heavy: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys', 'extinguisher', 'triangles'],
+  moto: ['helmet', 'tools', 'documents', 'keys'],
   device: ['charger', 'case', 'sim', 'memory'],
   equipment: ['charger', 'case'],
   other: [],
@@ -33,9 +47,10 @@ export type Damage = { x: number; y: number; t: 'dent' | 'scratch' | 'broken' };
 export const DAMAGES: Damage['t'][] = ['dent', 'scratch', 'broken'];
 
 /** Puntos de la inspección por semáforo según lo que entra; se guardan con su nombre en el idioma de quien revisa */
-export const INSPECTION: Record<string, string[]> = {
-  vehicle: ['brakes', 'tires', 'oil', 'battery', 'lights', 'suspension', 'coolant', 'belts', 'wipers', 'exhaust'],
-  motorcycle: ['brakes', 'tires', 'oil', 'battery', 'lights', 'chain'],
+export const INSPECTION: Record<KindGroup, string[]> = {
+  light: ['brakes', 'tires', 'oil', 'battery', 'lights', 'suspension', 'coolant', 'belts', 'wipers', 'exhaust'],
+  heavy: ['brakes', 'air_brakes', 'tires', 'oil', 'battery', 'lights', 'suspension', 'coolant', 'belts', 'wipers', 'exhaust', 'hydraulics'],
+  moto: ['brakes', 'tires', 'oil', 'battery', 'lights', 'chain'],
   device: ['screen', 'battery', 'port', 'camera', 'speaker', 'buttons'],
   equipment: ['power', 'cables', 'cleaning'],
   other: [],
@@ -112,6 +127,7 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_BAD_STEP/, key: 'shop.e.badStep' },
   { match: /WO_NO_LINES/, key: 'shop.e.noLines' },
   { match: /WO_CLOSED/, key: 'shop.e.closed' },
+  { match: /WO_KIND/, key: 'shop.e.kind' },
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

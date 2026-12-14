@@ -30,7 +30,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
   const [found, setFound] = useState<Found[]>([]);
   const [cust, setCust] = useState<Found | null>(null);
   const [asset, setAsset] = useState<FoundAsset | null>(null);
-  const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: 'vehicle', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '' });
+  const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: '', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '' });
   const [rec, setRec] = useState<Reception>({ checklist: {}, accessories: '', unlock: '' });
   const [warrantyOf, setWarrantyOf] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,9 +45,18 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
     return () => clearTimeout(id);
   }, [q, cust, branchId]);
 
+  // Tipos que recibe esta empresa según su rubro (los decide la base)
+  const [kinds, setKinds] = useState<string[]>([]);
+  useEffect(() => {
+    let alive = true;
+    rpc<string[]>('workshop_kinds', { p_branch: branchId }).then((k) => { if (alive) setKinds(k ?? []); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [branchId]);
+  const newKind = f.kind || kinds[0] || '';
+
   const pick = (c: Found, a: FoundAsset | null) => { setCust(c); setAsset(a); setFound([]); setWarrantyOf(''); };
   const clear = () => { setCust(null); setAsset(null); setQ(''); setWarrantyOf(''); };
-  const kind = asset?.kind ?? f.kind;
+  const kind = asset?.kind ?? newKind;
   const km = f.km.trim() === '' ? null : Math.round(parseAmount(f.km));
   const kmBad = km !== null && (Number.isNaN(km) || km < 0);
 
@@ -58,7 +67,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
     try {
       const id = await rpc<string>('wo_create', {
         p_branch: branchId, p_customer: cust?.id ?? null, p_customer_name: f.name, p_customer_phone: f.phone,
-        p_asset: asset?.id ?? null, p_kind: f.kind, p_brand: f.brand, p_model: f.model, p_identifier: f.identifier,
+        p_asset: asset?.id ?? null, p_kind: newKind || null, p_brand: f.brand, p_model: f.model, p_identifier: f.identifier,
         p_year: f.year ? Number(f.year) : null, p_color: f.color, p_odometer: hasKm(kind) ? km : null,
         p_problem: f.problem, p_technician: f.tech || null, p_promised_at: f.promised ? new Date(f.promised).toISOString() : null,
         p_checklist: rec.checklist, p_accessories: rec.accessories, p_unlock_code: kind === 'device' ? rec.unlock : null,
@@ -114,8 +123,8 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
         {!asset && <>
           <div>
             <label className={ui.label}>{t('shop.kind')}</label>
-            <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className={ui.input}>
-              {KINDS.map((k) => <option key={k} value={k}>{t(`shop.k.${k}` as DictKey)}</option>)}
+            <select value={newKind} onChange={(e) => setF({ ...f, kind: e.target.value })} className={ui.input}>
+              {KINDS.filter((k) => kinds.includes(k)).map((k) => <option key={k} value={k}>{t(`shop.k.${k}` as DictKey)}</option>)}
             </select>
           </div>
           <div><label className={ui.label}>{t('shop.identifier')}</label><input value={f.identifier} onChange={(e) => setF({ ...f, identifier: e.target.value })} className={`${ui.input} uppercase`} /></div>

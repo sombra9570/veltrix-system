@@ -6,13 +6,13 @@ import { useState } from 'react';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { ui } from '../../../site-header';
-import { CHECKS, DAMAGES, FUEL, hasKm, type Checklist, type Damage } from './tipos';
+import { CHECKS, DAMAGES, FUEL, groupOf, hasDamageMap, hasKm, type Checklist, type Damage } from './tipos';
 
 export type Reception = { checklist: Checklist; accessories: string; unlock: string };
 
 export function ChecklistFields({ kind, value, onChange }: { kind: string; value: Reception; onChange: (v: Reception) => void }) {
   const { t } = useT();
-  const items = CHECKS[kind] ?? [];
+  const items = CHECKS[groupOf(kind)];
   const set = (k: string, v: boolean | string) => onChange({ ...value, checklist: { ...value.checklist, [k]: v } });
   return (
     <fieldset className="space-y-3">
@@ -40,7 +40,7 @@ export function ChecklistFields({ kind, value, onChange }: { kind: string; value
           ))}
         </div>
       )}
-      {kind === 'vehicle' && (
+      {hasDamageMap(kind) && (
         <DamageMap damages={damagesOf(value.checklist)} onChange={(d) => onChange({ ...value, checklist: { ...value.checklist, damages: d } })} />
       )}
       <input value={value.accessories} onChange={(e) => onChange({ ...value, accessories: e.target.value })} maxLength={500}
@@ -56,7 +56,7 @@ export function ChecklistFields({ kind, value, onChange }: { kind: string; value
 /** Resumen de lo recibido, en una línea por grupo */
 export function ChecklistSummary({ kind, checklist, accessories, unlock }: { kind: string; checklist: Checklist; accessories: string | null; unlock?: string | null }) {
   const { t } = useT();
-  const items = (CHECKS[kind] ?? []).filter((k) => checklist[k] === true).map((k) => t(`shop.ck.${k}` as DictKey));
+  const items = (CHECKS[groupOf(kind)]).filter((k) => checklist[k] === true).map((k) => t(`shop.ck.${k}` as DictKey));
   const fuel = typeof checklist.fuel === 'string' ? checklist.fuel : null;
   const damages = damagesOf(checklist);
   if (!fuel && items.length === 0 && !accessories && !unlock && damages.length === 0) return null;

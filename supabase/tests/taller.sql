@@ -401,6 +401,16 @@ begin
   d := public_workshop_screen(scr);
   if d->>'name' is not null and public_workshop_screen('x') is null then oks := oks + 1; else nf := nf + 1; fails := fails || ' | pantalla de TV'; end if;
 
+  -- ---------- 34. Tipos según el rubro: el taller mecánico recibe solo automotores ----------
+  perform pg_temp.as_user(asesor);
+  if workshop_kinds(b) @> array['vehicle', 'pickup', 'suv', 'motorcycle', 'truck', 'dump_truck', 'bus', 'minibus'] and not ('device' = any(workshop_kinds(b))) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | tipos del taller mecánico: ' || array_to_string(workshop_kinds(b), ','); end if;
+  e := pg_temp.try(format('select wo_create(%L, null, %L, null, null, %L, %L, null, null, null, null, null, %L)', b, 'Cliente celular', 'device', 'Samsung', 'Pantalla rota'));
+  if e like '%WO_KIND%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | taller mecánico recibió un celular: ' || e; end if;
+  wo := wo_create(b, null, 'Transportes Prueba', null, null, 'dump_truck', 'Volvo', 'FMX', 'VOL 999', 2015, null, 300000, 'Falla en la tolva');
+  if (select kind from assets where id = (select asset_id from work_orders where id = wo)) = 'dump_truck' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | volqueta no quedó con su tipo'; end if;
+
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;
 rollback;
