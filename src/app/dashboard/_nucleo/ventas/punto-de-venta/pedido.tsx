@@ -55,6 +55,51 @@ export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: numb
   );
 }
 
+/**
+ * Cliente de la venta: se busca y elige de los clientes de la sucursal.
+ * A crédito es obligatorio; al contado es opcional (sin elegir, la venta queda como Consumidor final).
+ */
+export function CustomerPick({ customer, onCustomer, custQuery, onCustQuery, custs, fmt, credit = false }: {
+  customer: Cust | null; onCustomer: (c: Cust | null) => void;
+  custQuery: string; onCustQuery: (q: string) => void; custs: Cust[];
+  fmt: (n: number) => string;
+  /** A crédito: muestra saldo y límite, y la lista aunque no se haya escrito nada */
+  credit?: boolean;
+}) {
+  const { t } = useT();
+  if (customer) {
+    return (
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{customer.name}</p>
+          {credit && <p className={`text-xs ${ui.muted}`}>{t('cust.balance')}: {fmt(customer.balance)} · {t('cust.limit')}: {fmt(customer.credit_limit)}</p>}
+        </div>
+        <button type="button" onClick={() => onCustomer(null)} className={`text-xs font-semibold ${ui.muted} hover:underline cursor-pointer`}>{t('pos.change')}</button>
+      </div>
+    );
+  }
+  const list = credit || custQuery.trim() !== '';
+  return (
+    <div>
+      <label className={ui.label}>{t('cash.customer')}</label>
+      <input type="search" value={custQuery} onChange={(e) => onCustQuery(e.target.value)} placeholder={credit ? t('cust.search') : t('sales.walkIn')} className={ui.input} />
+      {list && (
+        <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+          {custs.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => onCustomer(c)} className="flex w-full justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white cursor-pointer dark:hover:bg-slate-800">
+                <span className="truncate">{c.name}</span>
+                <span className={`shrink-0 text-xs ${ui.muted}`}>{c.tax_id ?? ''}</span>
+              </button>
+            </li>
+          ))}
+          {custs.length === 0 && <li className={`px-2 text-xs ${ui.muted}`}>{t('pos.noCustomers')}</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Venta a crédito: cliente, cuotas, frecuencia y primer vencimiento */
 export function CreditForm({ customer, onCustomer, custQuery, onCustQuery, custs, count, onCount, every, onEvery, firstDue, onFirstDue, installment, fmt }: {
   customer: Cust | null; onCustomer: (c: Cust | null) => void;
@@ -69,31 +114,7 @@ export function CreditForm({ customer, onCustomer, custQuery, onCustQuery, custs
   const { t } = useT();
   return (
     <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-500/5">
-      {customer ? (
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="truncate font-semibold">{customer.name}</p>
-            <p className={`text-xs ${ui.muted}`}>{t('cust.balance')}: {fmt(customer.balance)} · {t('cust.limit')}: {fmt(customer.credit_limit)}</p>
-          </div>
-          <button type="button" onClick={() => onCustomer(null)} className={`text-xs font-semibold ${ui.muted} hover:underline cursor-pointer`}>{t('pos.change')}</button>
-        </div>
-      ) : (
-        <div>
-          <label className={ui.label}>{t('cash.customer')}</label>
-          <input type="search" value={custQuery} onChange={(e) => onCustQuery(e.target.value)} placeholder={t('cust.search')} className={ui.input} />
-          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto">
-            {custs.map((c) => (
-              <li key={c.id}>
-                <button type="button" onClick={() => onCustomer(c)} className="flex w-full justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white cursor-pointer dark:hover:bg-slate-800">
-                  <span className="truncate">{c.name}</span>
-                  <span className={`shrink-0 text-xs ${ui.muted}`}>{c.tax_id ?? ''}</span>
-                </button>
-              </li>
-            ))}
-            {custs.length === 0 && <li className={`px-2 text-xs ${ui.muted}`}>{t('pos.noCustomers')}</li>}
-          </ul>
-        </div>
-      )}
+      <CustomerPick customer={customer} onCustomer={onCustomer} custQuery={custQuery} onCustQuery={onCustQuery} custs={custs} fmt={fmt} credit />
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className={ui.label}>{t('pos.installments')}</label>

@@ -23,7 +23,7 @@ import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
 import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
-import { CartLines, CreditForm, OpenShiftHere, PayHere, ServeKind } from './pedido';
+import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, ServeKind } from './pedido';
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
@@ -176,7 +176,8 @@ export function PosScreen() {
 
   // Busca clientes registrados para vender a crédito
   useEffect(() => {
-    if (mode !== 'credit' || !branchId || customer) return;
+    // A crédito se lista siempre; al contado solo al buscar (el cliente es opcional)
+    if (!branchId || customer || (mode !== 'credit' && !custQuery.trim())) return;
     const id = setTimeout(() => {
       rpc<Cust[]>('customers_list', { p_branch: branchId, p_search: custQuery || null })
         .then((r) => setCusts((r ?? []).slice(0, 8)))
@@ -268,6 +269,8 @@ export function PosScreen() {
           ...(restaurant ? { type: serve, table: serve === 'counter' && serveTable ? serveTable : null } : {}),
           // Cobra en su propia caja: la venta y su cobro van juntos, en una sola operación
           ...(collect && myShift ? { pay: { method: payNow, shift: myShift, id: crypto.randomUUID() } } : {}),
+          // Cliente elegido al contado: la venta queda en su ficha
+          ...(customer ? { customer: customer.id } : {}),
         };
         try {
           const orderId = await rpc<string>('create_sale_idem', saleArgs(sale));
@@ -295,6 +298,8 @@ export function PosScreen() {
         }
       }
       setCart([]);
+      setCustomer(null);
+      setCustQuery('');
       setServe('counter');
       setServeTable('');
       setNotes('');
@@ -346,6 +351,9 @@ export function PosScreen() {
           </button>
         ))}
       </div>
+      {mode === 'cash' && cart.length > 0 && (
+        <CustomerPick customer={customer} onCustomer={setCustomer} custQuery={custQuery} onCustQuery={setCustQuery} custs={custs} fmt={fmt} />
+      )}
       {mode === 'credit' && (
         <CreditForm
           customer={customer} onCustomer={setCustomer} custQuery={custQuery} onCustQuery={setCustQuery} custs={custs}

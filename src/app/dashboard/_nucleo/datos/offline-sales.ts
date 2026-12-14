@@ -18,6 +18,8 @@ export type PendingSale = {
   table?: string | null;
   /** Cobrada en la caja de quien vende: se envía junto con la venta, en una sola operación */
   pay?: { method: string; shift: string; id: string };
+  /** Cliente elegido en la venta al contado (sin cliente, Consumidor final) */
+  customer?: string;
 };
 export type RejectedSale = PendingSale & { reason: string };
 
@@ -26,6 +28,7 @@ export const saleArgs = (s: PendingSale) => ({
   p_branch: s.branchId, p_items: s.items, p_notes: s.notes, p_discount: s.discount, p_uuid: s.id, p_at: s.at,
   p_type: s.type ?? null, p_table: s.table ?? null,
   p_pay_method: s.pay?.method ?? null, p_shift: s.pay?.shift ?? null, p_pay_uuid: s.pay?.id ?? null,
+  p_customer: s.customer ?? null,
 });
 
 const k = (user: string, what: string) => `vx_sales_${what}_${user}`;
