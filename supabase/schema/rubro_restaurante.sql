@@ -570,6 +570,18 @@ begin
   delete from modifier_groups where id = g.id;
 end $$;
 
+-- FUNCTION: dispatch_branches()
+CREATE FUNCTION public.dispatch_branches() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', b.id, 'name', b.name, 'company_id', c.id, 'company', c.legal_name, 'currency', c.base_currency)
+         order by c.legal_name, b.code), '[]'::jsonb)
+    from branches b join companies c on c.id = b.company_id
+   where b.deleted_at is null and b.is_active and c.deleted_at is null and can_dispatch(b.id);
+$$;
+
 -- FUNCTION: dispatch_mark(uuid, text)
 CREATE FUNCTION public.dispatch_mark(p_order uuid, p_note text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -579,7 +591,7 @@ declare o orders%rowtype; v_since timestamptz;
 begin
   select * into o from orders where id = p_order;
   if not found or o.status <> 'confirmed' then raise exception 'DISPATCH_INVALID'; end if;
-  if not (can_stock(o.branch_id) or has_branch_role(o.branch_id, '{delivery}')) then raise exception 'PERM_DENIED'; end if;
+  if not can_dispatch(o.branch_id) then raise exception 'PERM_DENIED'; end if;
   select dispatch_since into v_since from branches where id = o.branch_id;
   if v_since is null then raise exception 'DISPATCH_OFF'; end if;
   insert into order_dispatches (order_id, org_id, branch_id, delivered_by, note)
@@ -594,7 +606,7 @@ CREATE FUNCTION public.dispatch_queue(p_branch uuid, p_done boolean DEFAULT fals
     AS $$
 declare v_since timestamptz; v_sku boolean;
 begin
-  if not (can_stock(p_branch) or has_branch_role(p_branch, '{delivery}')) then raise exception 'PERM_DENIED'; end if;
+  if not can_dispatch(p_branch) then raise exception 'PERM_DENIED'; end if;
   select dispatch_since into v_since from branches where id = p_branch; v_sku := has_perm('products.see_code', p_branch);
   return jsonb_build_object(
     'enabled', v_since is not null,
@@ -2369,6 +2381,11 @@ GRANT ALL ON FUNCTION public.close_table_split(p_order uuid, p_items uuid[], p_t
 REVOKE ALL ON FUNCTION public.delete_modifier_group(p_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.delete_modifier_group(p_id uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.delete_modifier_group(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION dispatch_branches()
+REVOKE ALL ON FUNCTION public.dispatch_branches() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.dispatch_branches() TO authenticated;
+GRANT ALL ON FUNCTION public.dispatch_branches() TO service_role;
 
 -- ACL: FUNCTION dispatch_mark(p_order uuid, p_note text)
 REVOKE ALL ON FUNCTION public.dispatch_mark(p_order uuid, p_note text) FROM PUBLIC;

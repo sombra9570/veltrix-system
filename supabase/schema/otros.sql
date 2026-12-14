@@ -27,6 +27,40 @@ CREATE TABLE public.workshop_appointments (
     CONSTRAINT workshop_appointments_status_check CHECK ((status = ANY (ARRAY['scheduled'::text, 'arrived'::text, 'cancelled'::text, 'no_show'::text])))
 );
 
+-- TABLE: workshop_commission_payouts
+CREATE TABLE public.workshop_commission_payouts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    period_from date NOT NULL,
+    period_to date NOT NULL,
+    amount numeric(14,2) NOT NULL,
+    cash_movement_id uuid,
+    paid_by uuid,
+    paid_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workshop_commission_payouts_amount_check CHECK ((amount > (0)::numeric)),
+    CONSTRAINT workshop_commission_payouts_check CHECK ((period_to >= period_from))
+);
+
+-- TABLE: workshop_packages
+CREATE TABLE public.workshop_packages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    name text NOT NULL,
+    labor_desc text,
+    labor_price numeric(14,2) DEFAULT 0 NOT NULL,
+    std_hours numeric(6,2),
+    items jsonb DEFAULT '[]'::jsonb NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workshop_packages_labor_price_check CHECK ((labor_price >= (0)::numeric)),
+    CONSTRAINT workshop_packages_std_hours_check CHECK ((std_hours >= (0)::numeric))
+);
+
 -- TABLE: workshop_tech_rates
 CREATE TABLE public.workshop_tech_rates (
     branch_id uuid NOT NULL,
@@ -44,12 +78,26 @@ CREATE TABLE public.workshop_tech_rates (
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_pkey
+ALTER TABLE ONLY public.workshop_commission_payouts
+    ADD CONSTRAINT workshop_commission_payouts_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: workshop_packages workshop_packages_pkey
+ALTER TABLE ONLY public.workshop_packages
+    ADD CONSTRAINT workshop_packages_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: workshop_tech_rates workshop_tech_rates_pkey
 ALTER TABLE ONLY public.workshop_tech_rates
     ADD CONSTRAINT workshop_tech_rates_pkey PRIMARY KEY (branch_id, user_id);
 
 -- INDEX: workshop_appointments_day_idx
 CREATE INDEX workshop_appointments_day_idx ON public.workshop_appointments USING btree (branch_id, scheduled_at);
+
+-- INDEX: workshop_commission_payouts_idx
+CREATE INDEX workshop_commission_payouts_idx ON public.workshop_commission_payouts USING btree (branch_id, user_id, period_from);
+
+-- INDEX: workshop_packages_company_idx
+CREATE INDEX workshop_packages_company_idx ON public.workshop_packages USING btree (company_id) WHERE is_active;
 
 -- FK CONSTRAINT: workshop_appointments workshop_appointments_asset_id_fkey
 ALTER TABLE ONLY public.workshop_appointments
@@ -67,6 +115,30 @@ ALTER TABLE ONLY public.workshop_appointments
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id);
 
+-- FK CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_branch_id_fkey
+ALTER TABLE ONLY public.workshop_commission_payouts
+    ADD CONSTRAINT workshop_commission_payouts_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_cash_movement_id_fkey
+ALTER TABLE ONLY public.workshop_commission_payouts
+    ADD CONSTRAINT workshop_commission_payouts_cash_movement_id_fkey FOREIGN KEY (cash_movement_id) REFERENCES public.cash_movements(id);
+
+-- FK CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_paid_by_fkey
+ALTER TABLE ONLY public.workshop_commission_payouts
+    ADD CONSTRAINT workshop_commission_payouts_paid_by_fkey FOREIGN KEY (paid_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_user_id_fkey
+ALTER TABLE ONLY public.workshop_commission_payouts
+    ADD CONSTRAINT workshop_commission_payouts_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: workshop_packages workshop_packages_company_id_fkey
+ALTER TABLE ONLY public.workshop_packages
+    ADD CONSTRAINT workshop_packages_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+-- FK CONSTRAINT: workshop_packages workshop_packages_created_by_fkey
+ALTER TABLE ONLY public.workshop_packages
+    ADD CONSTRAINT workshop_packages_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
+
 -- FK CONSTRAINT: workshop_tech_rates workshop_tech_rates_branch_id_fkey
 ALTER TABLE ONLY public.workshop_tech_rates
     ADD CONSTRAINT workshop_tech_rates_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
@@ -79,6 +151,106 @@ ALTER TABLE ONLY public.workshop_tech_rates
 -- Funciones
 -- ======================================================================
 
+-- FUNCTION: _receive_purchase(uuid)
+CREATE FUNCTION public._receive_purchase(p_purchase uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pu purchases%rowtype; it record; v_total numeric; v_onhand numeric; v_cost numeric; v_terms int;
+begin
+  select * into pu from purchases where id = p_purchase for update;
+  if not found or pu.status <> 'draft' then raise exception 'Compra inexistente o ya recibida'; end if;
+  select coalesce(sum(line_total), 0) into v_total from purchase_items where purchase_id = pu.id;
+  if v_total <= 0 then raise exception 'La compra no tiene ítems'; end if;
+  for it in select product_id, qty, unit_cost from purchase_items where purchase_id = pu.id loop
+    -- Costo promedio ponderado de la empresa
+    select coalesce(sum(sl.qty), 0) into v_onhand
+      from stock_levels sl join warehouses w on w.id = sl.warehouse_id
+     where sl.product_id = it.product_id and w.company_id = pu.company_id and sl.qty > 0;
+    select cost into v_cost from products where id = it.product_id;
+    update products set cost = round((v_onhand * v_cost + it.qty * it.unit_cost) / (v_onhand + it.qty), 4), track_stock = true
+     where id = it.product_id;
+    perform post_stock(pu.branch_id, pu.warehouse_id, it.product_id, it.qty, 'purchase', it.unit_cost, 'purchases', pu.id);
+  end loop;
+  select payment_terms_days into v_terms from suppliers where id = pu.supplier_id;
+  update purchases set status = 'received', received_at = now(), total_amount = v_total,
+         due_date = coalesce(due_date, current_date + v_terms), updated_at = now()
+   where id = pu.id;
+end $$;
+
+
+SET default_tablespace = '';
+
+SET default_table_access_method = heap;
+
+-- FUNCTION: _stock_receive(uuid, uuid, jsonb, text, integer)
+CREATE FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_wh uuid; v_cur char(3); it jsonb; v_pid uuid; v_qty numeric; v_cost numeric;
+        v_total numeric := 0; v_purchase uuid; v_onhand numeric; v_old numeric; v_ref uuid := gen_random_uuid();
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found then raise exception 'Sucursal inexistente'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'Agregue productos';
+  end if;
+  if jsonb_array_length(p_items) > 200 then raise exception 'Demasiados ítems'; end if;
+  select base_currency into v_cur from companies where id = b.company_id;
+  v_wh := ensure_default_warehouse(b.id);
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_pid := (it->>'product_id')::uuid; v_qty := (it->>'qty')::numeric; v_cost := coalesce((it->>'cost')::numeric, 0);
+    if v_qty is null or v_qty <= 0 or v_cost < 0 then raise exception 'Cantidad o costo inválido'; end if;
+    if not exists (select 1 from products where id = v_pid and company_id = b.company_id and deleted_at is null
+                     and product_type in ('good', 'ingredient')) then
+      raise exception 'Producto inválido';
+    end if;
+  end loop;
+
+  if p_supplier is not null then
+    if not org_has_module(b.org_id, 'purchasing') then raise exception 'MODULE_PURCHASING'; end if;
+    if not exists (select 1 from suppliers where id = p_supplier and company_id = b.company_id and deleted_at is null) then
+      raise exception 'Proveedor inválido';
+    end if;
+    insert into purchases (org_id, company_id, branch_id, supplier_id, warehouse_id, currency, supplier_doc_ref, due_date, created_by)
+    values (b.org_id, b.company_id, b.id, p_supplier, v_wh, v_cur, nullif(trim(coalesce(p_doc_ref, '')), ''),
+            case when p_due_days is not null then current_date + greatest(p_due_days, 0) end, auth.uid())
+    returning id into v_purchase;
+    insert into purchase_items (org_id, purchase_id, product_id, qty, unit_cost)
+    select b.org_id, v_purchase, (x->>'product_id')::uuid, (x->>'qty')::numeric, coalesce((x->>'cost')::numeric, 0)
+      from jsonb_array_elements(p_items) x;
+    -- El vencimiento de cada producto viaja a los lotes que crea la recepción
+    perform set_config('veltrix.lot_expiries',
+      coalesce((select jsonb_object_agg(x->>'product_id', x->>'expires')::text
+                  from jsonb_array_elements(p_items) x
+                 where nullif(trim(coalesce(x->>'expires', '')), '') is not null), ''), true);
+    perform _receive_purchase(v_purchase);
+    perform set_config('veltrix.lot_expiries', '', true);
+    select total_amount into v_total from purchases where id = v_purchase;
+    return v_total;
+  end if;
+
+  for it in select * from jsonb_array_elements(p_items) loop
+    v_pid := (it->>'product_id')::uuid; v_qty := (it->>'qty')::numeric; v_cost := coalesce((it->>'cost')::numeric, 0);
+    select coalesce(sum(sl.qty), 0) into v_onhand
+      from stock_levels sl join warehouses w on w.id = sl.warehouse_id
+     where sl.product_id = v_pid and w.company_id = b.company_id and sl.qty > 0;
+    select cost into v_old from products where id = v_pid;
+    update products
+       set cost = case when v_cost > 0 then round((v_onhand * v_old + v_qty * v_cost) / (v_onhand + v_qty), 4) else cost end,
+           track_stock = true, updated_at = now()
+     where id = v_pid;
+    perform set_config('veltrix.lot_expiry', coalesce(nullif(trim(it->>'expires'), ''), ''), true);
+    perform post_stock(b.id, v_wh, v_pid, v_qty, 'purchase', v_cost, 'manual_entry', v_ref,
+                       nullif(left(trim(coalesce(p_doc_ref, '')), 120), ''));
+    perform set_config('veltrix.lot_expiry', '', true);
+    v_total := v_total + round(v_qty * v_cost, 2);
+  end loop;
+  return v_total;
+end $$;
+
 -- FUNCTION: _wo_check_advance(uuid)
 CREATE FUNCTION public._wo_check_advance(p_wo uuid) RETURNS void
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -89,6 +261,15 @@ begin
     raise exception 'WO_ADVANCE_EXCEEDS';
   end if;
 end $$;
+
+-- FUNCTION: _wo_clock_stop(uuid, uuid)
+CREATE FUNCTION public._wo_clock_stop(p_wo uuid, p_user uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update work_order_time set ended_at = now()
+   where ended_at is null and (p_wo is null or work_order_id = p_wo) and (p_user is null or user_id = p_user);
+$$;
 
 -- FUNCTION: _wo_for(uuid, text)
 CREATE FUNCTION public._wo_for(p_wo uuid, p_perm text) RETURNS public.work_orders
@@ -103,6 +284,64 @@ begin
   if p_perm is not null and not has_perm(p_perm, w.branch_id) then raise exception 'PERM_DENIED'; end if;
   return w;
 end $$;
+
+-- FUNCTION: _wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)
+CREATE FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric DEFAULT NULL::numeric) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o orders%rowtype; pr products%rowtype; v_price numeric; v_id uuid;
+begin
+  if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
+  select * into o from orders where id = w.order_id;
+  if o.status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
+  if p_qty is null or p_qty <= 0 or p_qty > 10000 then raise exception 'Cantidad inválida'; end if;
+  if p_product is not null then
+    select * into pr from products where id = p_product and company_id = o.company_id and is_active and deleted_at is null;
+    if not found then raise exception 'Producto no disponible'; end if;
+    v_price := coalesce(round(p_price, 2), case when w.warranty_of is not null then 0 else pr.unit_price end);
+    if v_price < 0 then raise exception 'Precio inválido'; end if;
+    insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate, item_kind)
+    values (o.org_id, o.id, pr.id, pr.name, p_qty, v_price, pr.tax_rate,
+            case when pr.product_type = 'service' then 'service' else 'product' end)
+    returning id into v_id;
+  else
+    if coalesce(trim(p_description), '') = '' then raise exception 'Describa el trabajo'; end if;
+    v_price := coalesce(round(p_price, 2), 0);
+    if v_price < 0 then raise exception 'Precio inválido'; end if;
+    -- La mano de obra va sin impuesto (la factura fiscal lo define después)
+    insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind, technician_id, std_hours)
+    values (o.org_id, o.id, left(trim(p_description), 200), p_qty, v_price, 0, 'labor', w.technician_id, p_std_hours)
+    returning id into v_id;
+  end if;
+  return v_id;
+end $$;
+
+-- FUNCTION: _wo_inspection_decide(uuid, boolean)
+CREATE FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare i work_order_inspections%rowtype; w work_orders%rowtype; v_line uuid;
+begin
+  select * into i from work_order_inspections where id = p_id for update;
+  if not found or i.status = 'green' or i.decision is not null then raise exception 'WO_BAD_STEP'; end if;
+  select * into w from work_orders where id = i.work_order_id;
+  if p_approve and coalesce(i.estimate, 0) > 0 then
+    v_line := _wo_insert_line(w, null, concat_ws(': ', i.item, i.note), 1, i.estimate);
+  end if;
+  update work_order_inspections set decision = case when p_approve then 'approved' else 'declined' end,
+         decided_at = now(), decided_by = auth.uid(), line_id = v_line, updated_at = now()
+   where id = i.id;
+end $$;
+
+-- FUNCTION: can_dispatch(uuid)
+CREATE FUNCTION public.can_dispatch(p_branch uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select can_stock(p_branch) or has_branch_role(p_branch, '{delivery}');
+$$;
 
 -- FUNCTION: companies_inv_format()
 CREATE FUNCTION public.companies_inv_format() RETURNS trigger
@@ -132,6 +371,21 @@ CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
    where extract(isodow from d) <> 7;
 $$;
 
+-- FUNCTION: public_workshop_screen(text)
+CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select (select jsonb_build_object('name', b.name,
+    'orders', (select coalesce(jsonb_agg(jsonb_build_object('no', upper(left(w.id::text, 8)), 'status', w.status,
+                 'asset', trim(concat_ws(' ', a.brand, a.model)), 'plate', a.identifier,
+                 'technician', (select split_part(full_name, ' ', 1) from profiles where id = w.technician_id),
+                 'promised_at', w.promised_at) order by w.received_at), '[]'::jsonb)
+                 from work_orders w left join assets a on a.id = w.asset_id
+                where w.branch_id = b.id and w.status not in ('delivered', 'cancelled')))
+    from branches b where b.screen_token = p_token and b.deleted_at is null and length(p_token) >= 20);
+$$;
+
 -- FUNCTION: workshop_offered_keys(text)
 CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     LANGUAGE sql IMMUTABLE
@@ -139,10 +393,11 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     AS $$
   select case
     when p_role in ('supervisor', 'manager') then workshop_perm_keys()
-    when p_role = 'reception' then array_remove(workshop_perm_keys(), 'workshop.advance')
+    when p_role = 'reception' then array_remove(array_remove(workshop_perm_keys(), 'workshop.advance'), 'workshop.pay_commission')
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
       'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order']
-    when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance']
+    when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit']
+    when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive']
     else '{}'::text[] end;
 $$;
 
@@ -159,6 +414,7 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
       'workshop.appointments', 'workshop.reminders')
     when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance')
+    when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive')
     else false end;
 $$;
 
@@ -170,7 +426,8 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
   select array['workshop.create', 'workshop.assign', 'workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor',
     'workshop.price', 'workshop.remove_line', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.invoice',
     'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.cancel', 'workshop.advance', 'workshop.parts_order',
-    'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports'];
+    'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
+    'workshop.parts_receive', 'workshop.skip_signature', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -178,21 +435,29 @@ CREATE FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) RE
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_tz text;
+declare v_tz text; v_cost boolean;
 begin
   if not can_work_shop(p_branch) or not has_perm('workshop.reports', p_branch) then raise exception 'PERM_DENIED'; end if;
   select coalesce(timezone, 'UTC') into v_tz from branches where id = p_branch;
+  v_cost := has_perm('inv.see_cost', p_branch) or is_branch_manager(p_branch);
   return (with
     inv as (  -- órdenes facturadas en el periodo
-      select w.id, w.technician_id, w.warranty_of, w.received_at, o.total_amount
+      select w.id, w.order_id, w.technician_id, o.total_amount
         from work_orders w join orders o on o.id = w.order_id
        where w.branch_id = p_branch and o.status = 'confirmed'
          and (coalesce(o.confirmed_at, o.updated_at) at time zone v_tz)::date between p_from and p_to),
-    lines as (select i.*, inv.technician_id as wo_tech from inv join work_orders w on w.id = inv.id join order_items i on i.order_id = w.order_id),
-    done as (  -- tiempo de reparación de las órdenes terminadas en el periodo
+    lines as (select i.*, inv.technician_id as wo_tech from inv join order_items i on i.order_id = inv.order_id),
+    done as (  -- órdenes terminadas en el periodo
       select e.work_order_id, max(e.at) as done_at from work_order_events e join work_orders w on w.id = e.work_order_id
        where w.branch_id = p_branch and e.to_status = 'done' and (e.at at time zone v_tz)::date between p_from and p_to
-       group by e.work_order_id)
+       group by e.work_order_id),
+    clock as (  -- horas del reloj de cada persona dentro del periodo
+      select t.user_id, sum(extract(epoch from (coalesce(t.ended_at, now()) - t.started_at)) / 3600) as h
+        from work_order_time t
+       where t.branch_id = p_branch and (t.started_at at time zone v_tz)::date between p_from and p_to
+       group by t.user_id),
+    surveys as (select survey_rating from work_orders where branch_id = p_branch and survey_at is not null
+                   and (survey_at at time zone v_tz)::date between p_from and p_to)
     select jsonb_build_object(
       'received', (select count(*) from work_orders w where w.branch_id = p_branch and (w.received_at at time zone v_tz)::date between p_from and p_to),
       'delivered', (select count(*) from work_orders w where w.branch_id = p_branch and w.status = 'delivered' and (w.delivered_at at time zone v_tz)::date between p_from and p_to),
@@ -200,20 +465,31 @@ begin
       'revenue', (select coalesce(sum(total_amount), 0) from inv),
       'labor', (select coalesce(sum(line_total), 0) from lines where item_kind = 'labor'),
       'parts', (select coalesce(sum(line_total), 0) from lines where item_kind <> 'labor'),
+      'parts_cost', case when v_cost then (select coalesce(round(sum(l.qty * coalesce(p.cost, 0)), 2), 0) from lines l join products p on p.id = l.product_id) end,
       'warranty_returns', (select count(*) from work_orders w where w.branch_id = p_branch and w.warranty_of is not null and (w.received_at at time zone v_tz)::date between p_from and p_to),
       'avg_days', (select round(avg(extract(epoch from (d.done_at - w.received_at)) / 86400)::numeric, 1) from done d join work_orders w on w.id = d.work_order_id),
+      'rating', (select round(avg(survey_rating)::numeric, 1) from surveys),
+      'ratings', (select count(*) from surveys),
       'open', (select jsonb_object_agg(s, n) from (select w.status::text s, count(*) n from work_orders w where w.branch_id = p_branch and w.status not in ('delivered', 'cancelled') group by 1) x),
       'technicians', (select coalesce(jsonb_agg(t order by t->>'name'), '[]'::jsonb) from (
         select jsonb_build_object('id', p.id, 'name', p.full_name,
           'orders', (select count(*) from done d join work_orders w on w.id = d.work_order_id where w.technician_id = p.id),
-          'hours', (select coalesce(sum(wo_repair_hours(d.work_order_id)), 0) from done d join work_orders w on w.id = d.work_order_id where w.technician_id = p.id),
-          'labor', (select coalesce(sum(l.line_total), 0) from lines l where l.item_kind = 'labor' and coalesce(l.technician_id, l.wo_tech) = p.id),
+          'hours', coalesce((select round(h::numeric, 2) from clock where user_id = p.id), 0),
+          'std_hours', (select coalesce(sum(l.std_hours * l.qty), 0) from lines l where l.item_kind = 'labor' and coalesce(l.technician_id, l.wo_tech) = p.id),
+          'labor', x.labor,
           'returns', (select count(*) from work_orders r join work_orders orig on orig.id = r.warranty_of
                        where r.branch_id = p_branch and orig.technician_id = p.id and (r.received_at at time zone v_tz)::date between p_from and p_to),
-          'pct', coalesce((select commission_pct from workshop_tech_rates where branch_id = p_branch and user_id = p.id), 0)) as t
+          'pct', x.pct,
+          'commission', round(x.labor * x.pct / 100, 2),
+          'paid', (select coalesce(sum(amount), 0) from workshop_commission_payouts c
+                    where c.branch_id = p_branch and c.user_id = p.id and c.period_from >= p_from and c.period_to <= p_to)) as t
           from memberships m join profiles p on p.id = m.user_id
+          cross join lateral (select
+              (select coalesce(sum(l.line_total), 0) from lines l where l.item_kind = 'labor' and coalesce(l.technician_id, l.wo_tech) = p.id) as labor,
+              coalesce((select commission_pct from workshop_tech_rates where branch_id = p_branch and user_id = p.id), 0) as pct) x
          where m.branch_id = p_branch and m.role = 'technician' and m.deleted_at is null) z),
-      'can_set_commission', is_branch_manager(p_branch)));
+      'can_set_commission', is_branch_manager(p_branch),
+      'can_pay', has_perm('workshop.pay_commission', p_branch)));
 end $$;
 
 -- ======================================================================
@@ -223,6 +499,12 @@ end $$;
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: workshop_commission_payouts
+ALTER TABLE public.workshop_commission_payouts ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: workshop_packages
+ALTER TABLE public.workshop_packages ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: workshop_tech_rates
 ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 
@@ -230,13 +512,37 @@ ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: FUNCTION _receive_purchase(p_purchase uuid)
+REVOKE ALL ON FUNCTION public._receive_purchase(p_purchase uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
+
+-- ACL: FUNCTION _stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer)
+REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
+
 -- ACL: FUNCTION _wo_check_advance(p_wo uuid)
 REVOKE ALL ON FUNCTION public._wo_check_advance(p_wo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_check_advance(p_wo uuid) TO service_role;
 
+-- ACL: FUNCTION _wo_clock_stop(p_wo uuid, p_user uuid)
+REVOKE ALL ON FUNCTION public._wo_clock_stop(p_wo uuid, p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_clock_stop(p_wo uuid, p_user uuid) TO service_role;
+
 -- ACL: FUNCTION _wo_for(p_wo uuid, p_perm text)
 REVOKE ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) TO service_role;
+
+-- ACL: FUNCTION _wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric)
+REVOKE ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric) TO service_role;
+
+-- ACL: FUNCTION _wo_inspection_decide(p_id uuid, p_approve boolean)
+REVOKE ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) TO service_role;
+
+-- ACL: FUNCTION can_dispatch(p_branch uuid)
+REVOKE ALL ON FUNCTION public.can_dispatch(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_dispatch(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION companies_inv_format()
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
@@ -246,6 +552,12 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
+
+-- ACL: FUNCTION public_workshop_screen(p_token text)
+REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO authenticated;
+GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO service_role;
+GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO anon;
 
 -- ACL: FUNCTION workshop_offered_keys(p_role text)
 REVOKE ALL ON FUNCTION public.workshop_offered_keys(p_role text) FROM PUBLIC;
@@ -267,6 +579,14 @@ GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to da
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;
 GRANT ALL ON TABLE public.workshop_appointments TO service_role;
+
+-- ACL: TABLE workshop_commission_payouts
+GRANT ALL ON TABLE public.workshop_commission_payouts TO authenticated;
+GRANT ALL ON TABLE public.workshop_commission_payouts TO service_role;
+
+-- ACL: TABLE workshop_packages
+GRANT ALL ON TABLE public.workshop_packages TO authenticated;
+GRANT ALL ON TABLE public.workshop_packages TO service_role;
 
 -- ACL: TABLE workshop_tech_rates
 GRANT ALL ON TABLE public.workshop_tech_rates TO authenticated;

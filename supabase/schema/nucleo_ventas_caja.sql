@@ -196,6 +196,7 @@ CREATE TABLE public.order_items (
     prep_at timestamp with time zone,
     station text,
     cancelled_at timestamp with time zone,
+    std_hours numeric(6,2),
     CONSTRAINT order_items_course_check CHECK (((course >= 1) AND (course <= 3))),
     CONSTRAINT order_items_item_kind_check CHECK ((item_kind = ANY (ARRAY['product'::text, 'service'::text, 'labor'::text]))),
     CONSTRAINT order_items_qty_check CHECK ((qty > (0)::numeric)),
@@ -730,11 +731,6 @@ CREATE FUNCTION public._order_paid(p_order uuid) RETURNS numeric
     AS $$
   select coalesce(sum(installment_paid(i.id)), 0) from installments i where i.order_id = p_order;
 $$;
-
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
 
 -- FUNCTION: _shift_expected_cash(uuid)
 CREATE FUNCTION public._shift_expected_cash(p_shift uuid) RETURNS numeric

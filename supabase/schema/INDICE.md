@@ -12,6 +12,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `close_table(uuid, numeric, numeric)`
 - function `close_table_split(uuid, uuid[], numeric, numeric)`
 - function `delete_modifier_group(uuid)`
+- function `dispatch_branches()`
 - function `dispatch_mark(uuid, text)`
 - function `dispatch_queue(uuid, boolean)`
 - function `dispatch_set(uuid, boolean)`
@@ -106,6 +107,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_work_shop(uuid)`
 - function `set_work_order_status(uuid, public.work_order_status)`
 - function `wo_add_line(uuid, uuid, text, numeric, numeric)`
+- function `wo_add_package(uuid, uuid)`
 - function `wo_advance_total(uuid)`
 - function `wo_appointment_save(uuid, uuid, uuid, uuid, text, text, text, timestamp with time zone, text)`
 - function `wo_appointment_set(uuid, text)`
@@ -113,24 +115,35 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_approve(uuid, uuid[], text, boolean)`
 - function `wo_asset_history(uuid)`
 - function `wo_cancel(uuid)`
+- function `wo_clock(uuid, boolean)`
 - function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid)`
 - function `wo_deliver(uuid, integer, integer, date, integer, text)`
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
 - function `wo_files(uuid)`
-- function `wo_invoice(uuid)`
+- function `wo_hours(uuid, uuid)`
+- function `wo_inspection_decide(uuid, boolean)`
+- function `wo_inspection_set(uuid, text, text, text, numeric, text)`
+- function `wo_invoice(uuid, integer)`
 - function `wo_lookup(uuid, text)`
 - function `wo_my_perms(uuid)`
+- function `wo_package_remove(uuid, uuid)`
+- function `wo_package_save(uuid, uuid, text, text, numeric, numeric, jsonb)`
+- function `wo_packages(uuid)`
+- function `wo_part_receive(uuid, uuid, numeric, text)`
 - function `wo_part_request(uuid, uuid, text, numeric, uuid)`
 - function `wo_part_request_set(uuid, text)`
+- function `wo_parts_pending(uuid)`
+- function `wo_pay_commission(uuid, uuid, date, date, numeric, boolean)`
 - function `wo_public(uuid)`
 - function `wo_public_approve(uuid)`
-- function `wo_public_signature(uuid)`
+- function `wo_public_file(uuid, uuid)`
+- function `wo_public_inspection_decide(uuid, uuid, boolean)`
+- function `wo_public_survey(uuid, integer, text)`
 - function `wo_quote_sent(uuid)`
 - function `wo_reminder_sent(uuid)`
 - function `wo_reminders(uuid)`
 - function `wo_remove_line(uuid)`
-- function `wo_repair_hours(uuid)`
 - function `wo_set_checklist(uuid, jsonb, text, text)`
 - function `wo_set_commission(uuid, uuid, numeric)`
 - function `wo_set_diagnosis(uuid, text)`
@@ -144,7 +157,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `work_order_advances`
 - table `work_order_events`
 - table `work_order_files`
+- table `work_order_inspections`
 - table `work_order_part_requests`
+- table `work_order_time`
 - table `work_orders`
 - type `work_order_status`
 
@@ -873,13 +888,22 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_receive_purchase(uuid)`
+- function `_stock_receive(uuid, uuid, jsonb, text, integer)`
 - function `_wo_check_advance(uuid)`
+- function `_wo_clock_stop(uuid, uuid)`
 - function `_wo_for(uuid, text)`
+- function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
+- function `_wo_inspection_decide(uuid, boolean)`
+- function `can_dispatch(uuid)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `public_workshop_screen(text)`
 - function `workshop_offered_keys(text)`
 - function `workshop_perm_default(text, text)`
 - function `workshop_perm_keys()`
 - function `workshop_report(uuid, date, date)`
 - table `workshop_appointments`
+- table `workshop_commission_payouts`
+- table `workshop_packages`
 - table `workshop_tech_rates`
