@@ -138,10 +138,6 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
         <InspectionCard d={d} perms={perms} open={open} editable={editable} busy={busy} fmt={fmt} call={call} />
       )}
 
-      {/* Firma del cliente al recibir: sin ella no se trabaja (salvo permiso) */}
-      {d.status === 'received' && !d.signed && !perms.skip_signature && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">✍️ {t('shop.sigMissing')}</p>
-      )}
       <WorkshopFiles woId={d.id} canEdit={open} onChanged={() => void onChanged()} />
 
       {/* Repuestos, mano de obra y total */}

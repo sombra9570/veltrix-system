@@ -15,7 +15,7 @@ export const hasKm = (kind: string | null | undefined) => kind === 'vehicle' || 
 /** Lo que la persona puede hacer en el taller (permisos del administrador, uno por acción) */
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
-  | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'skip_signature' | 'packages'
+  | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
@@ -117,7 +117,6 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },
   { match: /WO_BAD_DATE/, key: 'shop.e.date' },
   { match: /turno de caja/, key: 'shop.e.shift' },
-  { match: /WO_NO_SIGNATURE/, key: 'shop.e.signature' },
   { match: /WO_CREDIT_PENDING/, key: 'shop.e.creditPending' },
   { match: /WO_PART_PRODUCT/, key: 'shop.e.partProduct' },
   { match: /WO_DECIDED/, key: 'shop.e.decided' },

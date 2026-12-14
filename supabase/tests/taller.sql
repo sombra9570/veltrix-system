@@ -2,7 +2,7 @@
 -- PRUEBAS DEL TALLER
 --   fase 1: flujo de la orden, permisos por acción, cliente y vehículo reutilizables
 --   fase 2: checklist, historial de estados, adelanto, repuestos, garantía, citas, recordatorios, reportes y enlace del cliente
---   fase 3: firma al recibir, paquetes, inspección, reloj, repuestos al inventario, crédito, comisiones, encuesta y pantalla
+--   fase 3: firma opcional al recibir, paquetes, inspección, reloj, repuestos al inventario, crédito, comisiones, encuesta y pantalla
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el taller de demostración y crea personas de prueba (almacén, asesor, dos técnicos, cajero y gerente) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -286,18 +286,14 @@ begin
 
 
   -- ================= FASE 3 =================
-  -- ---------- 24. Firma obligatoria al recibir ----------
+  -- ---------- 24. Firma del cliente opcional: la orden avanza sin ella ----------
   perform pg_temp.as_user(asesor);
   wo5 := wo_create(b, v_cust, null, null, v_asset, 'vehicle', null, null, null, null, null, 86200,
                    'Ruido en la suspensión', tec, null, '{"fuel":"1/4","damages":[{"x":30,"y":40,"t":"dent"}]}'::jsonb, null, null, null, null);
   perform pg_temp.as_user(tec);
   e := pg_temp.try(format('select wo_set_diagnosis(%L, %L)', wo5, 'Amortiguador roto'));
-  if e like '%WO_NO_SIGNATURE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se trabajó sin firma: ' || e; end if;
-  perform pg_temp.as_user(asesor);
-  perform wo_file_add(wo5, 'signature', o || '/' || b || '/wo/firma5.png');
-  perform pg_temp.as_user(tec);
-  perform wo_set_diagnosis(wo5, 'Amortiguador roto');
-  if (select status from work_orders where id = wo5) = 'diagnosing' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | con firma no avanzó'; end if;
+  if e = '' and (select status from work_orders where id = wo5) = 'diagnosing' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sin firma no avanzó: ' || e; end if;
+  if not (wo_my_perms(b) ? 'skip_signature') then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sigue el permiso de saltar firma'; end if;
 
   -- ---------- 25. Paquete de servicio ----------
   perform pg_temp.as_user(asesor);
