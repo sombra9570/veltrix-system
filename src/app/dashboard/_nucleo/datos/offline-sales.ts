@@ -12,8 +12,8 @@ export type PendingSale = {
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];
-  /** Restaurante: para mesa (counter) o para llevar (takeaway) */
-  type?: 'counter' | 'takeaway';
+  /** Restaurante: para mesa (counter) o para llevar (takeaway) · Distribuidora: preventa (field_presale), se entrega después */
+  type?: 'counter' | 'takeaway' | 'field_presale';
   /** Para mesa: la mesa elegida (si no, el pedido lleva su N.º de ticket) */
   table?: string | null;
   /** Cobrada en la caja de quien vende: se envía junto con la venta, en una sola operación */

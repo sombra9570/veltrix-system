@@ -3064,6 +3064,17 @@ const ja: Record<DictKey, string> = {
   "perm.loans.backdate": "今日以外の日付での貸付",
   "perm.loans.backdate.d": "過去の貸付日を入力でき、ノートや他のシステムで管理していたルートを取り込めます。",
   "loan.e.backdate": "今日以外の日付を使用する権限がありません。",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "予約販売",
+  "perm.sales.presale.d": "お客様の注文を受けて後で届けます。注文は出荷に回り、配達員が届けます。",
+  "perm.sales.van_sale": "移動販売",
+  "perm.sales.van_sale.d": "同じ訪問で、販売員が持っている商品を売って渡します。",
+  "pos.sendPresale": "予約販売を送信",
+  "pos.saleKind": "販売方法",
+  "pos.presaleSent": "✅ {name} 様の予約販売 {amount} を出荷に送りました。",
+  "pos.presaleCustomer": "注文を届けるお客様を選んでください。",
+  "pos.e.presaleOff": "このユーザーには予約販売の注文を受ける権限がありません。",
+  "pos.e.vanSaleOff": "このユーザーにはその場で売って渡す（移動販売）権限がありません。",
 };
 
 export default ja;

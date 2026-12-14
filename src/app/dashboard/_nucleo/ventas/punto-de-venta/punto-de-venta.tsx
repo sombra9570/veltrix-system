@@ -21,9 +21,10 @@ import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
 import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
-import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product } from './tipos';
+import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
-import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, ServeKind } from './pedido';
+import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, SaleKind, ServeKind } from './pedido';
+import { useMyModules } from '../../organizacion/my-modules';
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
@@ -43,6 +44,13 @@ export function PosScreen() {
   // Restaurante: para mesa o para llevar (la cocina sirve o empaca)
   const restaurant = useRestaurant() === true;
   const [serve, setServe] = useState<'counter' | 'takeaway'>('counter');
+  // Distribuidora (Mixto): Autoventa o Preventa, según los permisos que el dueño da a quien vende
+  const distribution = useMyModules()?.includes('distribution') === true;
+  const [canSaleKind, setCanSaleKind] = useState<Record<SaleType, boolean>>({ counter: true, field_presale: false });
+  const kinds: SaleType[] = distribution ? (['counter', 'field_presale'] as const).filter((k) => canSaleKind[k]) : ['counter'];
+  const [kindPicked, setKind] = useState<SaleType>('counter');
+  const kind: SaleType = kinds.includes(kindPicked) ? kindPicked : (kinds[0] ?? 'counter');
+  const presale = kind === 'field_presale';
   // Para mesa: número de mesa (opcional); sin mesa, el pedido lleva su N.º de ticket
   const [posTables, setPosTables] = useState<{ id: string; name: string }[]>([]);
   const [serveTable, setServeTable] = useState('');
@@ -121,7 +129,10 @@ export function PosScreen() {
   useEffect(() => {
     if (!branchId) return;
     rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId })
-      .then((p) => { const ok = p?.['sales.credit'] !== false; setCanCredit(ok); if (!ok) setMode('cash'); })
+      .then((p) => {
+        const ok = p?.['sales.credit'] !== false; setCanCredit(ok); if (!ok) setMode('cash');
+        setCanSaleKind({ counter: p?.['sales.van_sale'] !== false, field_presale: p?.['sales.presale'] === true });
+      })
       .catch(() => {});
   }, [branchId]);
 
@@ -244,6 +255,7 @@ export function PosScreen() {
     if (soloLectura) return flash(false, t('err.suspended'));
     if (mode === 'credit' && !customer) return flash(false, t('pos.pickCustomer'));
     if (mode === 'credit' && !online) return flash(false, t('pos.creditOffline'));
+    if (presale && !customer) return flash(false, t('pos.presaleCustomer'));
     setBusy(true);
     try {
       // Cada ítem lleva el precio que vio el cajero: la venta se registra con ese precio (también si se envía más tarde)
@@ -254,7 +266,7 @@ export function PosScreen() {
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
           p_branch: branchId, p_customer: customer.id, p_items: items,
-          p_count: nInst, p_every_days: every, p_first_due: firstDue, p_notes: notes,
+          p_count: nInst, p_every_days: every, p_first_due: firstDue, p_notes: notes, p_type: kind,
         });
         flash(true, r.approval === 'pending_supervisor'
           ? t('pos.creditPending', { name: customer.name })
@@ -267,6 +279,8 @@ export function PosScreen() {
           id: crypto.randomUUID(), branchId, items, notes, discount: pct, at: new Date().toISOString(),
           total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.opts?.label ? `${l.product.name} · ${l.opts.label}` : l.product.name, qty: l.qty })),
           ...(restaurant ? { type: serve, table: serve === 'counter' && serveTable ? serveTable : null } : {}),
+          // Preventa: se entrega después, desde Despacho
+          ...(presale ? { type: 'field_presale' as const } : {}),
           // Cobra en su propia caja: la venta y su cobro van juntos, en una sola operación
           ...(collect && myShift ? { pay: { method: payNow, shift: myShift, id: crypto.randomUUID() } } : {}),
           // Cliente elegido al contado: la venta queda en su ficha
@@ -290,7 +304,8 @@ export function PosScreen() {
             flash(okProof, okProof ? ticket + t('pos.collectedOk', { amount: fmt(total) }) : t('qr.proofFailed'));
             setLastPaid({ id: orderId, total });
             setReceived('');
-          } else flash(true, ticket + t('pos.sent', { amount: fmt(total) }));
+          } else if (presale) flash(true, t('pos.presaleSent', { amount: fmt(total), name: customer?.name ?? '' }));
+          else flash(true, ticket + t('pos.sent', { amount: fmt(total) }));
         } catch (err) {
           if (!isNetworkError((err as Error).message)) throw err;
           offline.enqueue(sale);
@@ -327,6 +342,7 @@ export function PosScreen() {
         )}
       </div>
       {restaurant && svcPay?.qr_menu && <QrRequests branchId={branchId} currency={currency} onChanged={load} flash={flash} />}
+      {distribution && <SaleKind kinds={kinds} kind={kind} onKind={setKind} />}
       {restaurant && mode !== 'credit' && (
         <ServeKind serve={serve} onServe={setServe} tables={posTables} table={serveTable} onTable={setServeTable} />
       )}
@@ -380,18 +396,19 @@ export function PosScreen() {
         <span className="font-semibold">{t('pos.total')}</span>
         <span className="text-2xl font-extrabold">{fmt(total)}</span>
       </div>
-      {mode === 'cash' && myShift && online && (
+      {/* Preventa: se cobra al entregar, no aquí */}
+      {mode === 'cash' && !presale && myShift && online && (
         <PayHere methods={payMethods} method={payNow} onMethod={setPayNow} qr={shiftQr} proof={proof} onProof={setProof}
           received={received} onReceived={setReceived} total={total} busy={busy} disabled={busy || soloLectura || cart.length === 0}
           onCharge={() => send(true)} fmt={fmt} />
       )}
       {/* Sin caja abierta: se abre aquí para poder cobrar en el mismo punto de venta */}
-      {mode === 'cash' && !myShift && online && freeRegisters.length > 0 && (
+      {mode === 'cash' && !presale && !myShift && online && freeRegisters.length > 0 && (
         <OpenShiftHere registers={freeRegisters} register={openReg} onRegister={setOpenReg}
           cash={openCash} onCash={setOpenCash} busy={busy} onOpen={openShiftHere} />
       )}
-      <button type="button" disabled={busy || soloLectura || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>
-        {busy ? t('common.wait') : mode === 'credit' ? `${t('pos.sendCredit')} →` : `${t('pos.send')} →`}
+      <button type="button" disabled={busy || soloLectura || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' && !presale ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>
+        {busy ? t('common.wait') : mode === 'credit' ? `${t('pos.sendCredit')} →` : presale ? `${t('pos.sendPresale')} →` : `${t('pos.send')} →`}
       </button>
     </div>
   );

@@ -12,6 +12,8 @@ export type PosCat = { id: string; name: string };
 export type Line = { product: Product; qty: number; opts?: Picked | null };
 export type Cust = { id: string; name: string; tax_id: string | null; credit_status: string; balance: number; credit_limit: number };
 export type PayMethod = 'cash' | 'qr_transfer' | 'card';
+/** Distribuidora: Autoventa (counter, se entrega en la visita) o Preventa (field_presale, se entrega desde Despacho) */
+export type SaleType = 'counter' | 'field_presale';
 
 /** Renglón del pedido: mismo producto con las mismas opciones */
 export const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}`;
@@ -34,6 +36,12 @@ export const addDays = (d: number) => {
 
 
 /** Errores propios de vender (además de los comunes) */
-export const POS_ERRORS: ErrorRule[] = MODS_ERRORS;
+export const POS_ERRORS: ErrorRule[] = [
+  ...MODS_ERRORS,
+  // Distribuidora: Preventa y Autoventa, según los permisos del vendedor
+  { match: 'PRESALE_OFF', key: 'pos.e.presaleOff' },
+  { match: 'PRESALE_CUSTOMER', key: 'pos.presaleCustomer' },
+  { match: 'VAN_SALE_OFF', key: 'pos.e.vanSaleOff' },
+];
 /** Mensaje claro para cada error que devuelve la base al vender */
 export const posError = (msg: string, t: Translate) => friendlyError(msg, t, POS_ERRORS);

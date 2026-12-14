@@ -3064,6 +3064,17 @@ const en: Record<DictKey, string> = {
   "perm.loans.backdate": "Loan with a date other than today",
   "perm.loans.backdate.d": "Lets the collector set a past loan date, to load routes that already existed in a notebook or another system.",
   "loan.e.backdate": "You are not allowed to use a date other than today.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Pre-sale",
+  "perm.sales.presale.d": "Take the customer's order to deliver later: the order goes to Dispatch and the delivery person delivers it.",
+  "perm.sales.van_sale": "Van sale",
+  "perm.sales.van_sale.d": "Sell and deliver in the same visit, with the goods the seller carries.",
+  "pos.sendPresale": "Send pre-sale",
+  "pos.saleKind": "Sale type",
+  "pos.presaleSent": "✅ Pre-sale of {amount} for {name} sent to Dispatch.",
+  "pos.presaleCustomer": "Pick the customer the order is delivered to.",
+  "pos.e.presaleOff": "Your user isn't allowed to take pre-sale orders.",
+  "pos.e.vanSaleOff": "Your user isn't allowed to sell and deliver on the spot (van sale).",
 };
 
 export default en;

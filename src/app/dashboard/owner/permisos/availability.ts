@@ -20,6 +20,8 @@ export function keyAvailable(key: string, modules: string[]): boolean {
   if (key === 'store.portions') return modules.includes('restaurant');
   if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');
   if (/^workshop\./.test(key)) return modules.includes('workshop');
+  // Distribuidora: Preventa y Autoventa del vendedor
+  if (key === 'sales.presale' || key === 'sales.van_sale') return modules.includes('distribution');
   if (/^(inv|products)\./.test(key) && key !== 'products.see_code') return modules.includes('inventory');
   return true;
 }

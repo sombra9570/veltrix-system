@@ -3064,6 +3064,17 @@ const de: Record<DictKey, string> = {
   "perm.loans.backdate": "Kredit mit anderem Datum als heute",
   "perm.loans.backdate.d": "Erlaubt ein Kreditdatum in der Vergangenheit, um Routen zu übernehmen, die bereits im Heft oder in einem anderen System geführt wurden.",
   "loan.e.backdate": "Sie dürfen kein anderes Datum als heute verwenden.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Vorverkauf",
+  "perm.sales.presale.d": "Die Bestellung des Kunden aufnehmen und später liefern: Sie geht an die Ausgabe und der Fahrer liefert sie.",
+  "perm.sales.van_sale": "Tourenverkauf",
+  "perm.sales.van_sale.d": "Beim selben Besuch verkaufen und liefern, mit der Ware, die der Verkäufer dabei hat.",
+  "pos.sendPresale": "Vorverkauf senden",
+  "pos.saleKind": "Verkaufsart",
+  "pos.presaleSent": "✅ Vorverkauf über {amount} für {name} an die Ausgabe gesendet.",
+  "pos.presaleCustomer": "Wähle den Kunden, an den geliefert wird.",
+  "pos.e.presaleOff": "Dein Benutzer darf keine Vorverkaufsbestellungen aufnehmen.",
+  "pos.e.vanSaleOff": "Dein Benutzer darf nicht sofort verkaufen und liefern (Tourenverkauf).",
 };
 
 export default de;

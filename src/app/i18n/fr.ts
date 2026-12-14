@@ -3064,6 +3064,17 @@ const fr: Record<DictKey, string> = {
   "perm.loans.backdate": "Crédit à une date autre qu'aujourd'hui",
   "perm.loans.backdate.d": "Permet de mettre une date de prêt passée, pour charger des tournées déjà tenues sur cahier ou dans un autre système.",
   "loan.e.backdate": "Vous n'avez pas l'autorisation d'utiliser une date autre qu'aujourd'hui.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Prévente",
+  "perm.sales.presale.d": "Prendre la commande du client pour la livrer plus tard : la commande passe à l'Expédition et le livreur la livre.",
+  "perm.sales.van_sale": "Vente en tournée",
+  "perm.sales.van_sale.d": "Vendre et livrer lors de la même visite, avec la marchandise du vendeur.",
+  "pos.sendPresale": "Envoyer la prévente",
+  "pos.saleKind": "Type de vente",
+  "pos.presaleSent": "✅ Prévente de {amount} pour {name} envoyée à l'Expédition.",
+  "pos.presaleCustomer": "Choisissez le client à qui la commande est livrée.",
+  "pos.e.presaleOff": "Votre utilisateur n'a pas l'autorisation de prendre des commandes en prévente.",
+  "pos.e.vanSaleOff": "Votre utilisateur n'a pas l'autorisation de vendre et livrer sur place (vente en tournée).",
 };
 
 export default fr;

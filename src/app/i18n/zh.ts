@@ -3064,6 +3064,17 @@ const zh: Record<DictKey, string> = {
   "perm.loans.backdate": "使用非今日日期的贷款",
   "perm.loans.backdate.d": "允许填写过去的放款日期，用于录入已在笔记本或其他系统中的线路。",
   "loan.e.backdate": "您无权使用今天以外的日期。",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "预售",
+  "perm.sales.presale.d": "接下客户订单，稍后送达：订单进入发货，由配送员送达。",
+  "perm.sales.van_sale": "车销",
+  "perm.sales.van_sale.d": "同一次拜访中用业务员随车的货物销售并交货。",
+  "pos.sendPresale": "发送预售",
+  "pos.saleKind": "销售方式",
+  "pos.presaleSent": "✅ {name} 的 {amount} 预售已发送到发货。",
+  "pos.presaleCustomer": "请选择收货的客户。",
+  "pos.e.presaleOff": "您的用户没有接预售订单的权限。",
+  "pos.e.vanSaleOff": "您的用户没有当场销售并交货（车销）的权限。",
 };
 
 export default zh;
