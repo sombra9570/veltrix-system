@@ -1322,7 +1322,7 @@ begin
     if v_ok then
       v_url := case when is_org_owner(r.org_id) then '/dashboard/owner/mesas'
                     when m.role in ('supervisor', 'manager') then '/dashboard/supervisor/mesas'
-                    when m.role = 'cashier' then '/dashboard/cashier'
+                    when m.role = 'cashier' then '/dashboard/cashier/vender'
                     when m.role = 'waiter' then '/dashboard/waiter'
                     else '/dashboard' end;
       for s in select endpoint, p256dh, auth, lang from push_subscriptions where user_id = m.user_id loop
@@ -1929,8 +1929,7 @@ CREATE FUNCTION public.table_check(p_order public.orders, p_key text DEFAULT NUL
     AS $$
 begin
   if not can_serve_tables(p_order.branch_id) then raise exception 'Sin permiso'; end if;
-  if p_order.vendor_id is distinct from auth.uid() and not is_branch_manager(p_order.branch_id)
-     and not has_perm('tables.others', p_order.branch_id) then
+  if p_order.vendor_id is distinct from auth.uid() and not has_perm('tables.others', p_order.branch_id) then
     raise exception 'TABLE_NOT_YOURS';
   end if;
   if p_key is not null and not has_perm(p_key, p_order.branch_id) then raise exception 'PERM_DENIED'; end if;
@@ -2014,6 +2013,7 @@ begin
   select * into r from table_requests where id = p_request for update;
   if not found then raise exception 'REQUEST_NOT_FOUND'; end if;
   if not can_serve_tables(r.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if not has_perm(case when p_accept then 'tables.qr_accept' else 'tables.qr_reject' end, r.branch_id) then raise exception 'PERM_DENIED'; end if;
   if r.status <> 'pending' then raise exception 'REQUEST_NOT_PENDING'; end if;
   if p_accept then
     v_order := open_table_order(r.table_id, null);
