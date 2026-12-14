@@ -78,6 +78,28 @@ CREATE TYPE public.shift_status AS ENUM (
 -- Tablas
 -- ======================================================================
 
+-- TABLE: register_shifts
+CREATE TABLE public.register_shifts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    register_id uuid NOT NULL,
+    cashier_id uuid NOT NULL,
+    opened_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_at timestamp with time zone,
+    opening_cash numeric(14,2) NOT NULL,
+    expected_cash numeric(14,2),
+    declared_cash numeric(14,2),
+    difference numeric(14,2),
+    status public.shift_status DEFAULT 'open'::public.shift_status NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT register_shifts_check CHECK (((status = 'open'::public.shift_status) = (closed_at IS NULL))),
+    CONSTRAINT register_shifts_check1 CHECK (((status = 'open'::public.shift_status) OR ((expected_cash IS NOT NULL) AND (declared_cash IS NOT NULL)))),
+    CONSTRAINT register_shifts_opening_cash_check CHECK ((opening_cash >= (0)::numeric))
+);
+
 -- TABLE: orders
 CREATE TABLE public.orders (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -283,28 +305,6 @@ CREATE TABLE public.payments (
     CONSTRAINT payments_kind_check CHECK ((kind = ANY (ARRAY['installment'::text, 'partial'::text])))
 );
 
--- TABLE: register_shifts
-CREATE TABLE public.register_shifts (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    branch_id uuid NOT NULL,
-    register_id uuid NOT NULL,
-    cashier_id uuid NOT NULL,
-    opened_at timestamp with time zone DEFAULT now() NOT NULL,
-    closed_at timestamp with time zone,
-    opening_cash numeric(14,2) NOT NULL,
-    expected_cash numeric(14,2),
-    declared_cash numeric(14,2),
-    difference numeric(14,2),
-    status public.shift_status DEFAULT 'open'::public.shift_status NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT register_shifts_check CHECK (((status = 'open'::public.shift_status) = (closed_at IS NULL))),
-    CONSTRAINT register_shifts_check1 CHECK (((status = 'open'::public.shift_status) OR ((expected_cash IS NOT NULL) AND (declared_cash IS NOT NULL)))),
-    CONSTRAINT register_shifts_opening_cash_check CHECK ((opening_cash >= (0)::numeric))
-);
-
 -- ======================================================================
 -- Restricciones e índices
 -- ======================================================================
@@ -486,7 +486,7 @@ CREATE INDEX offline_sales_vendor_idx ON public.offline_sales USING btree (vendo
 CREATE UNIQUE INDEX one_open_order_per_table ON public.orders USING btree (table_id) WHERE ((status = 'draft'::public.order_status) AND (table_id IS NOT NULL));
 
 -- INDEX: one_open_shift_per_cashier
-CREATE UNIQUE INDEX one_open_shift_per_cashier ON public.register_shifts USING btree (cashier_id) WHERE (status = 'open'::public.shift_status);
+CREATE UNIQUE INDEX one_open_shift_per_cashier ON public.register_shifts USING btree (cashier_id, org_id) WHERE (status = 'open'::public.shift_status);
 
 -- INDEX: one_open_shift_per_register
 CREATE UNIQUE INDEX one_open_shift_per_register ON public.register_shifts USING btree (register_id) WHERE (status = 'open'::public.shift_status);
@@ -754,7 +754,7 @@ CREATE FUNCTION public.add_cash_movement(p_type public.cash_movement_type, p_amo
     AS $$
 declare s register_shifts%rowtype; v_id uuid; v_cur char(3);
 begin
-  select * into s from register_shifts where cashier_id = auth.uid() and status = 'open';
+  s := my_open_shift();
   if s.id is null then raise exception 'Necesita un turno de caja abierto'; end if;
   if p_type = 'withdrawal' and not company_allows_withdrawals(s.company_id) then
     raise exception 'En este rubro no hay retiros: registre un gasto';
@@ -841,12 +841,12 @@ CREATE FUNCTION public.cash_movement_types() RETURNS text[]
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b uuid; v_company uuid;
+declare s register_shifts%rowtype;
 begin
-  select branch_id, company_id into b, v_company from register_shifts where cashier_id = auth.uid() and status = 'open' limit 1;
-  if b is null then return '{}'; end if;
+  s := my_open_shift();
+  if s.branch_id is null then return '{}'; end if;
   return array(select t from (values ('expense','cash.expense'),('withdrawal','cash.withdraw'),('deposit','cash.deposit'),('change_fund','cash.change_fund')) v(t,k)
-                where has_perm(k, b) and (t <> 'withdrawal' or company_allows_withdrawals(v_company)));
+                where has_perm(k, s.branch_id) and (t <> 'withdrawal' or company_allows_withdrawals(s.company_id)));
 end $$;
 
 -- FUNCTION: cash_overview(uuid)
@@ -900,9 +900,8 @@ CREATE FUNCTION public.cashier_find_debtors(p_search text) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_branch uuid; q text := nullif(lower(trim(coalesce(p_search, ''))), '');
+declare v_branch uuid := (my_open_shift()).branch_id; q text := nullif(lower(trim(coalesce(p_search, ''))), '');
 begin
-  select branch_id into v_branch from register_shifts where cashier_id = auth.uid() and status = 'open';
   if v_branch is null then raise exception 'Necesita un turno de caja abierto'; end if;
   if q is null or length(q) < 2 then return '[]'::jsonb; end if;
   return (
@@ -924,7 +923,7 @@ CREATE FUNCTION public.cashier_home() RETURNS jsonb
     AS $$
 declare s register_shifts%rowtype;
 begin
-  select * into s from register_shifts where cashier_id = auth.uid() and status = 'open';
+  s := my_open_shift();
 
   return jsonb_build_object(
     'shift', case when s.id is null then null else jsonb_build_object(
@@ -965,6 +964,7 @@ begin
                                 'currency', (select base_currency from companies where id = x.company_id))
         from register_shifts x
        where x.cashier_id = auth.uid() and x.status <> 'open'
+         and x.org_id = (select p.org_id from profiles p where p.id = auth.uid())
        order by x.closed_at desc limit 1)
   );
 end $$;
@@ -981,7 +981,7 @@ CREATE FUNCTION public.cashier_order_items_v2(p_order uuid) RETURNS TABLE(descri
     left join products pr on pr.id = i.product_id
    where o.id = p_order
      and o.status = 'confirmed'
-     and o.branch_id in (select branch_id from register_shifts where cashier_id = auth.uid() and status = 'open')
+     and o.branch_id = (my_open_shift()).branch_id
      and i.kitchen_status is distinct from 'cancelled'
    order by i.created_at;
 $$;
@@ -1201,7 +1201,7 @@ CREATE FUNCTION public.get_cashier_queue() RETURNS TABLE(order_id uuid, customer
     join profiles pv on pv.id = o.vendor_id
    where o.status = 'confirmed' and o.payment_condition = 'cash'
      and o.approval_status in ('auto_approved','approved')
-     and o.branch_id in (select branch_id from register_shifts where cashier_id = auth.uid() and status = 'open')
+     and o.branch_id = (my_open_shift()).branch_id
      and o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0) > 0
      and (has_branch_role(o.branch_id, '{cashier}') or owner_of_branch(o.branch_id) or is_branch_manager(o.branch_id)
           or (o.table_id is not null and can_charge_tables(o.branch_id)
@@ -2293,6 +2293,10 @@ GRANT ALL ON FUNCTION public.get_cashier_queue() TO service_role;
 REVOKE ALL ON FUNCTION public.guard_payment_update() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.guard_payment_update() TO service_role;
 
+-- ACL: TABLE register_shifts
+GRANT ALL ON TABLE public.register_shifts TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.register_shifts TO authenticated;
+
 -- ACL: FUNCTION my_sales(p_branch uuid, p_from date, p_to date, p_search text)
 REVOKE ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_search text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_sales(p_branch uuid, p_from date, p_to date, p_search text) TO authenticated;
@@ -2460,10 +2464,6 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.payment_reversals TO authenticated;
 -- ACL: TABLE payments
 GRANT ALL ON TABLE public.payments TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.payments TO authenticated;
-
--- ACL: TABLE register_shifts
-GRANT ALL ON TABLE public.register_shifts TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.register_shifts TO authenticated;
 
 -- ======================================================================
 -- Comentarios

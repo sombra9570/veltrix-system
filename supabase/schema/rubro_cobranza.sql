@@ -1634,7 +1634,7 @@ CREATE FUNCTION public.get_pending_settlements() RETURNS TABLE(settlement_id uui
     join collection_routes r on r.id = st.route_id
     join profiles p on p.id = st.collector_id
    where st.status = 'pending_delivery'
-     and st.branch_id in (select branch_id from register_shifts where cashier_id = auth.uid() and status = 'open')
+     and st.branch_id = (my_open_shift()).branch_id
    order by st.created_at;
 $$;
 
@@ -1884,17 +1884,16 @@ CREATE FUNCTION public.receive_settlement(p_settlement uuid, p_declared_cash num
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare st route_settlements%rowtype; v_shift uuid;
+declare st route_settlements%rowtype; s register_shifts%rowtype;
 begin
   select * into st from route_settlements where id = p_settlement for update;
   if not found or st.status <> 'pending_delivery' then raise exception 'Rendición inexistente o ya recibida'; end if;
-  select id into v_shift from register_shifts
-   where cashier_id = auth.uid() and status = 'open' and branch_id = st.branch_id;
-  if v_shift is null then raise exception 'Necesita un turno de caja abierto en esta sucursal'; end if;
+  s := my_open_shift();
+  if s.id is null or s.branch_id <> st.branch_id then raise exception 'Necesita un turno de caja abierto en esta sucursal'; end if;
   if p_declared_cash is null or p_declared_cash < 0 then raise exception 'Declare el efectivo contado'; end if;
 
   update route_settlements
-     set received_by_shift_id = v_shift, received_at = now(),
+     set received_by_shift_id = s.id, received_at = now(),
          declared_cash_delivered = p_declared_cash,
          difference = p_declared_cash - expected_cash_delivery,
          status = 'received_in_pos'

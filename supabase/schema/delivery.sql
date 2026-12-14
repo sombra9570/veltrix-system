@@ -441,17 +441,17 @@ CREATE FUNCTION public.delivery_cash_receive(p_order uuid, p_counted numeric) RE
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare dc delivery_cash%rowtype; o orders%rowtype; v_shift uuid;
+declare dc delivery_cash%rowtype; o orders%rowtype; s register_shifts%rowtype;
 begin
   select * into dc from delivery_cash where order_id = p_order for update;
   if not found or dc.status <> 'with_driver' then raise exception 'CASH_NOT_PENDING'; end if;
   if not can_delivery(dc.branch_id, 'delivery.cash') then raise exception 'PERM_DENIED'; end if;
   if p_counted is null or p_counted < 0 then raise exception 'CASH_INVALID'; end if;
   select * into o from orders where id = p_order;
-  select id into v_shift from register_shifts where cashier_id = auth.uid() and status = 'open' and branch_id = dc.branch_id;
-  if v_shift is null then raise exception 'SHIFT_REQUIRED'; end if;
+  s := my_open_shift();
+  if s.id is null or s.branch_id <> dc.branch_id then raise exception 'SHIFT_REQUIRED'; end if;
   if p_counted > 0 then
-    perform register_payment(o.customer_id, 'pos_counter', 'cash', round(p_counted, 2), v_shift, null, null, null, now(), o.id);
+    perform register_payment(o.customer_id, 'pos_counter', 'cash', round(p_counted, 2), s.id, null, null, null, now(), o.id);
   end if;
   update delivery_cash set status = 'received', received_by = auth.uid(), received_at = now(),
          counted = round(p_counted, 2), difference = round(p_counted, 2) - amount where order_id = p_order;

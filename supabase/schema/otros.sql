@@ -529,6 +529,16 @@ begin
   end if;
 end $$;
 
+-- FUNCTION: my_open_shift()
+CREATE FUNCTION public.my_open_shift() RETURNS public.register_shifts
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select s.* from register_shifts s
+   where s.cashier_id = auth.uid() and s.status = 'open'
+     and s.org_id = (select p.org_id from profiles p where p.id = auth.uid());
+$$;
+
 -- FUNCTION: phone_key(text)
 CREATE FUNCTION public.phone_key(p_phone text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -813,6 +823,11 @@ GRANT ALL ON TABLE public.business_events TO service_role;
 -- ACL: FUNCTION handle_business_event(e public.business_events)
 REVOKE ALL ON FUNCTION public.handle_business_event(e public.business_events) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.handle_business_event(e public.business_events) TO service_role;
+
+-- ACL: FUNCTION my_open_shift()
+REVOKE ALL ON FUNCTION public.my_open_shift() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_open_shift() TO authenticated;
+GRANT ALL ON FUNCTION public.my_open_shift() TO service_role;
 
 -- ACL: FUNCTION phone_key(p_phone text)
 REVOKE ALL ON FUNCTION public.phone_key(p_phone text) FROM PUBLIC;

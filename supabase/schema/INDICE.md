@@ -905,6 +905,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `emit_payment_event()`
 - function `fits_whole_installments(uuid, uuid, numeric)`
 - function `handle_business_event(public.business_events)`
+- function `my_open_shift()`
 - function `phone_key(text)`
 - function `price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)`
 - function `process_business_events(integer)`
