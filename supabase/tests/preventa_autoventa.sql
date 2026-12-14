@@ -46,7 +46,8 @@ begin
   -- Una tienda no usa estos permisos: vende como siempre y no tiene preventa
   update companies set business_categories = array['clothing'] where id = c;
   perform pg_temp.as_user(vd);
-  r := r || ' | tienda sin autoventa: ' || (select order_type from orders where id = create_sale_idem(br, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)), null, 0, gen_random_uuid()));
+  s := create_sale_idem(br, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)), null, 0, gen_random_uuid());
+  r := r || ' | tienda sin autoventa: ' || (select order_type from orders where id = s);
   r := r || ' | tienda preventa: ' || pg_temp.try(format('select create_sale_idem(%L, %L::jsonb, null, 0, gen_random_uuid(), null, %L, null, null, null, null, %L)', br,
             jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)), 'field_presale', cu));
   perform set_config('prueba.resultado', 'R: ' || r, true);
