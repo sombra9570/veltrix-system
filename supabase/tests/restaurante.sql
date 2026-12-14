@@ -57,6 +57,11 @@ begin
   insert into t_res values ('mozo por defecto: anular enviado y descuento OFF',
     not (j->'roles'->'waiter'->>'tables.void_sent')::boolean and not (j->'roles'->'waiter'->>'tables.discount')::boolean, null);
   insert into t_res values ('cocina por defecto: agotado ON', (j->'roles'->'kitchen'->>'kitchen.sold_out')::boolean, null);
+  insert into t_res values ('panel: gerente con mesas, cocina e insumos', (j->'offered'->'manager') ?& array['tables.others','tables.close','kitchen.sold_out','supplies.create'], j->'offered'->>'manager');
+  insert into t_res values ('mozo y cajero por defecto: aceptar y rechazar pedidos QR ON',
+    (j->'roles'->'waiter'->>'tables.qr_accept')::boolean and (j->'roles'->'waiter'->>'tables.qr_reject')::boolean
+    and (j->'roles'->'cashier'->>'tables.qr_accept')::boolean and (j->'roles'->'cashier'->>'tables.qr_reject')::boolean, null);
+  insert into t_res values ('cocina por defecto: ver costos OFF', (j->'offered'->'kitchen') ? 'inv.see_cost' and not (j->'roles'->'kitchen'->>'inv.see_cost')::boolean, null);
 
   -- Mozo 1 abre la Mesa 1 y pide
   perform pg_temp.as_user(w1);

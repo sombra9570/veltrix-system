@@ -79,6 +79,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   cashier: [
   { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
+  { href: '/dashboard/cashier/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant' },
   { href: '/dashboard/cashier/tienda', icon: '🛍️', label: 'nav.store' },
   { href: '/dashboard/cashier/delivery', icon: '🛵', label: 'nav.delivery', delivery: true },
   { href: '/dashboard/cashier/ia', icon: '✨', label: 'nav.ai', ai: true },
@@ -95,7 +96,7 @@ export const ROLE_NAV = {
   delivery: [
   { href: '/dashboard/collector/entregas', icon: '🛵', label: 'dl.nav' },
   { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection', also: ['/dashboard/collector/info'] },
-  { href: '/dashboard/collector/despacho', icon: '🚚', label: 'nav.dispatch' },
+  { href: '/dashboard/collector/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail' },
   { href: '/dashboard/collector/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/collector/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],

@@ -94,6 +94,12 @@ export default function InventoryPage() {
     if (!branchId) return;
     rpc<unknown[]>('inv_transfer_targets', { p_branch: branchId }).then((r) => setCanTransfer((r ?? []).length > 0)).catch(() => setCanTransfer(false));
   }, [branchId]);
+  // Agregar insumo: solo quien tiene ese permiso en la sucursal elegida
+  const [canAddSupply, setCanAddSupply] = useState(false);
+  useEffect(() => {
+    if (!branchId) return;
+    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setCanAddSupply(!!p?.['supplies.create'])).catch(() => setCanAddSupply(false));
+  }, [branchId]);
   const { accounts, reload: reloadAccounts } = useAccounts(tab === 'suppliers' ? branch?.company_id : undefined);
   const fmt = (n: number) => money(Number(n), data?.currency ?? branch?.currency ?? 'USD', lang);
   const qtyFmt = (n: number) => Number(n).toLocaleString(lang, { maximumFractionDigits: 3 });
@@ -209,7 +215,7 @@ export default function InventoryPage() {
           <h1 className="text-xl font-extrabold sm:text-2xl">{foodOnly === null ? '\u00a0' : foodOnly ? `🥕 ${t('nav.supplies')}` : `🗃️ ${t('nav.inventory')}`}</h1>
           <p className={`text-sm ${ui.muted}`}>{foodOnly === null ? '\u00a0' : foodOnly ? t('supl.subtitle') : t('inv.subtitle')}</p>
         </div>
-        {(foodOnly || modules.includes('restaurant')) && !readOnly && <button type="button" disabled={!branchId} onClick={() => setAddSupply(true)} className={`${ui.btnPrimary} shrink-0`}>+ {t('supl.add')}</button>}
+        {(foodOnly || modules.includes('restaurant')) && !readOnly && canAddSupply && <button type="button" disabled={!branchId} onClick={() => setAddSupply(true)} className={`${ui.btnPrimary} shrink-0`}>+ {t('supl.add')}</button>}
       </div>
       {addSupply && <SupplyForm branchId={branchId} showCost={!!s && s.value != null} onClose={() => setAddSupply(false)}
         onSaved={async () => { flash(true, t('supl.added')); await load(); }} />}

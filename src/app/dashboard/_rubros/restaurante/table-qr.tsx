@@ -1,6 +1,6 @@
 'use client';
 import { publicUrl } from '../../../copy';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
@@ -15,7 +15,7 @@ type Req = {
   items: { name: string; qty: number; price: number; notes: string | null }[]; total: number;
 };
 
-/** Pedidos que los clientes envían desde el QR de su mesa: caja, recepción o administración los acepta o rechaza. */
+/** Pedidos que los clientes envían desde el QR de su mesa: quien tiene el permiso los acepta o los rechaza. */
 export function QrRequests({ branchId, currency, onChanged, flash }: {
   branchId: string; currency: string; onChanged: () => Promise<void> | void; flash: (ok: boolean, text: string) => void;
 }) {
@@ -31,6 +31,14 @@ export function QrRequests({ branchId, currency, onChanged, flash }: {
   useLoadOnOpen(load);
   useSync(load, 0);
   useLive('tables', load);
+  // Aceptar y rechazar: cada uno con su propio permiso
+  const [perms, setPerms] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!branchId) return;
+    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setPerms(p ?? {})).catch(() => setPerms({}));
+  }, [branchId]);
+  const canAccept = !!perms['tables.qr_accept'];
+  const canReject = !!perms['tables.qr_reject'];
 
   const accept = async (r: Req, pay: 'qr' | 'cash') => {
     setBusy(r.id);
@@ -73,11 +81,11 @@ export function QrRequests({ branchId, currency, onChanged, flash }: {
             </ul>
             {r.notes && <p className={`mt-1 text-sm ${ui.muted}`}>📝 {r.notes}</p>}
             <p className={`mt-1 text-xs ${ui.muted}`}>{r.pay_pref === 'qr' ? `📲 ${t('tq.prefQr')}` : `💵 ${t('tq.prefCash')}`}</p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            {canAccept && <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" disabled={busy === r.id} onClick={() => accept(r, 'qr')} className={`${ui.btnPrimary} !py-2 text-sm`}>✅ {t('tq.chargeQr')}</button>
               <button type="button" disabled={busy === r.id} onClick={() => accept(r, 'cash')} className={`${ui.btnPrimary} !py-2 text-sm`}>✅ {t('tq.chargeCash')}</button>
-            </div>
-            <button type="button" disabled={busy === r.id} onClick={() => reject(r)} className={`${ui.btnGhost} mt-2 w-full !py-1.5 text-sm`}>✖ {t('tq.reject')}</button>
+            </div>}
+            {canReject && <button type="button" disabled={busy === r.id} onClick={() => reject(r)} className={`${ui.btnGhost} mt-2 w-full !py-1.5 text-sm`}>✖ {t('tq.reject')}</button>}
           </li>
         ))}
       </ul>
