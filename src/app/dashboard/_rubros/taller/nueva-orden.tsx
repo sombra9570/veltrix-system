@@ -9,6 +9,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { IconClose } from '../../../icons';
+import type { PerfilTaller } from './perfil';
 import { KINDS, hasKm, woError, type Appointment, type Perms, type Tech } from './tipos';
 import { ChecklistFields, type Reception } from './checklist';
 
@@ -20,8 +21,10 @@ type Found = { id: string; name: string; phone: string | null; assets: FoundAsse
 
 const assetName = (a: Pick<FoundAsset, 'brand' | 'model' | 'identifier'>) => [a.brand, a.model, a.identifier].filter(Boolean).join(' · ');
 
-export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreated, flash }: {
+export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, onCancel, onCreated, flash }: {
   branchId: string; technicians: Tech[]; perms: Perms; from?: Appointment | null;
+  /** Perfil del rubro y tipos que recibe la sucursal (workshop_setup) */
+  perfil: PerfilTaller; kinds: string[];
   onCancel: () => void; onCreated: (id: string) => Promise<void>; flash: (ok: boolean, text: string) => void;
 }) {
   const { t, lang } = useT();
@@ -30,7 +33,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
   const [found, setFound] = useState<Found[]>([]);
   const [cust, setCust] = useState<Found | null>(null);
   const [asset, setAsset] = useState<FoundAsset | null>(null);
-  const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: '', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '' });
+  const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: '', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '', fee: '' });
   const [rec, setRec] = useState<Reception>({ checklist: {}, accessories: '', unlock: '' });
   const [warrantyOf, setWarrantyOf] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,13 +48,6 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
     return () => clearTimeout(id);
   }, [q, cust, branchId]);
 
-  // Tipos que recibe esta empresa según su rubro (los decide la base)
-  const [kinds, setKinds] = useState<string[]>([]);
-  useEffect(() => {
-    let alive = true;
-    rpc<string[]>('workshop_kinds', { p_branch: branchId }).then((k) => { if (alive) setKinds(k ?? []); }).catch(() => undefined);
-    return () => { alive = false; };
-  }, [branchId]);
   const newKind = f.kind || kinds[0] || '';
 
   const pick = (c: Found, a: FoundAsset | null) => { setCust(c); setAsset(a); setFound([]); setWarrantyOf(''); };
@@ -59,10 +55,13 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
   const kind = asset?.kind ?? newKind;
   const km = f.km.trim() === '' ? null : Math.round(parseAmount(f.km));
   const kmBad = km !== null && (Number.isNaN(km) || km < 0);
+  // Cobro de revisión: se cobra solo si el cliente no aprueba la reparación
+  const fee = f.fee.trim() === '' ? 0 : parseAmount(f.fee);
+  const feeBad = Number.isNaN(fee) || fee < 0;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (kmBad) return;
+    if (kmBad || feeBad) return;
     setBusy(true);
     try {
       const id = await rpc<string>('wo_create', {
@@ -73,6 +72,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
         p_checklist: rec.checklist, p_accessories: rec.accessories, p_unlock_code: kind === 'device' ? rec.unlock : null,
         p_warranty_of: warrantyOf || null, p_appointment: from?.id ?? null,
       });
+      if (fee > 0) await rpc('wo_set_fee', { p_wo: id, p_fee: fee });
       await onCreated(id);
     } catch (err) { flash(false, woError((err as Error).message, t)); } finally { setBusy(false); }
   };
@@ -87,7 +87,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
           <div className="flex items-start justify-between gap-2 rounded-xl bg-blue-50 p-3 sm:col-span-2 dark:bg-blue-500/10">
             <div className="min-w-0 text-sm">
               <p className="truncate font-bold">{cust.name}{cust.phone ? ` · ${cust.phone}` : ''}</p>
-              {asset ? <p className="truncate">🔧 {assetName(asset)}{asset.visits > 0 ? ` · ${t('shop.visits', { n: asset.visits })}` : ''}</p>
+              {asset ? <p className="truncate">{perfil.icono} {assetName(asset)}{asset.visits > 0 ? ` · ${t('shop.visits', { n: asset.visits })}` : ''}</p>
                 : <p className={ui.muted}>{t('shop.otherAsset')}</p>}
             </div>
             <button type="button" onClick={clear} aria-label={t('pos.close')} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
@@ -103,7 +103,7 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
                     <div className="mt-2 flex flex-wrap gap-2">
                       {c.assets.map((a) => (
                         <button key={a.id} type="button" onClick={() => pick(c, a)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>
-                          🔧 {assetName(a) || t(`shop.k.${a.kind}` as DictKey)}{a.visits > 0 ? ` · ${t('shop.visits', { n: a.visits })}` : ''}
+                          {perfil.icono} {assetName(a) || t(`shop.k.${a.kind}` as DictKey)}{a.visits > 0 ? ` · ${t('shop.visits', { n: a.visits })}` : ''}
                         </button>
                       ))}
                       <button type="button" onClick={() => pick(c, null)} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>+ {t('shop.otherAsset')}</button>
@@ -127,10 +127,10 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
               {KINDS.filter((k) => kinds.includes(k)).map((k) => <option key={k} value={k}>{t(`shop.k.${k}` as DictKey)}</option>)}
             </select>
           </div>
-          <div><label className={ui.label}>{t('shop.identifier')}</label><input value={f.identifier} onChange={(e) => setF({ ...f, identifier: e.target.value })} className={`${ui.input} uppercase`} /></div>
+          <div><label className={ui.label}>{t(perfil.identificador)}</label><input value={f.identifier} onChange={(e) => setF({ ...f, identifier: e.target.value })} className={`${ui.input} uppercase`} /></div>
           <div><label className={ui.label}>{t('shop.brand')}</label><input value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} className={ui.input} /></div>
           <div><label className={ui.label}>{t('shop.model')}</label><input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} className={ui.input} /></div>
-          <div><label className={ui.label}>{t('shop.year')}</label><input inputMode="numeric" maxLength={4} value={f.year} onChange={(e) => setF({ ...f, year: e.target.value.replace(/\D/g, '') })} className={ui.input} /></div>
+          {hasKm(kind) && <div><label className={ui.label}>{t('shop.year')}</label><input inputMode="numeric" maxLength={4} value={f.year} onChange={(e) => setF({ ...f, year: e.target.value.replace(/\D/g, '') })} className={ui.input} /></div>}
           <div><label className={ui.label}>{t('shop.color')}</label><input value={f.color} onChange={(e) => setF({ ...f, color: e.target.value })} className={ui.input} /></div>
         </>}
 
@@ -163,11 +163,18 @@ export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreat
             </select>
           </div>
         )}
+        {perms.diag_fee && (
+          <div>
+            <label className={ui.label}>{t('shop.fee')}</label>
+            <input inputMode="decimal" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} placeholder="0" className={ui.input} />
+            <p className={`mt-1 text-xs ${feeBad ? 'font-semibold text-red-600 dark:text-red-400' : ui.muted}`}>{t('shop.feeHint')}</p>
+          </div>
+        )}
         <div><label className={ui.label}>{t('shop.promised')}</label><input type="datetime-local" value={f.promised} onChange={(e) => setF({ ...f, promised: e.target.value })} className={ui.input} /></div>
         <div className="sm:col-span-2"><ChecklistFields kind={kind} value={rec} onChange={setRec} /></div>
         <div className="flex gap-2 sm:col-span-2 sm:justify-end">
           <button type="button" onClick={onCancel} className={`${ui.btnGhost} max-sm:flex-1`}>{t('prod.cancel')}</button>
-          <button type="submit" disabled={busy || kmBad} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('shop.create')}</button>
+          <button type="submit" disabled={busy || kmBad || feeBad} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('shop.create')}</button>
         </div>
       </form>
     </Card>

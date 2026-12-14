@@ -6,6 +6,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner } from '../owner-context';
+import { usePerfilTaller } from '../../_rubros/taller/perfil';
 import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-credit';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
@@ -49,12 +50,13 @@ function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: 
 export default function PermissionsPage() {
   const { t } = useT();
   const { orgId, modules, cobranza, teamRoles, storeEnabled, manager, deliveryOn, refreshTeamRoles, overview, categories } = useOwner();
+  const perfilT = usePerfilTaller();
   // El gerente solo maneja los permisos de cobradores y supervisores (nunca los suyos ni los del administrador)
   const mgrRole = (role: string) => !manager || role === 'collector' || role === 'supervisor';
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
   const credit = useOrgCredit(); // al cambiarlo aquí se publica y todas las pantallas se enteran
   const services = useOrgServices();
-  const keyOk = (x: string) => keyAvailable(x, modules) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
+  const keyOk = (x: string) => keyAvailable(x, modules, perfilT.pruebas) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
     && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (!['tables.qr_alert', 'tables.qr_accept', 'tables.qr_reject'].includes(x) || !!services?.qr_menu)
     // Fotos del documento del cliente: solo donde se vende a crédito o se cobra en calle
     && (!(x === 'customers.view_docs' || x === 'customers.upload_docs') || credit === true || cobranza || modules.includes('field_collection'));

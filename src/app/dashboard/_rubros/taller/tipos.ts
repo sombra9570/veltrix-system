@@ -9,7 +9,7 @@ export const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval',
 /** Estados en que se piden repuestos nuevos (la misma regla que aplica la base en wo_part_request) */
 export const PARTS_STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress'];
 /** Lo que entra al taller. Cada tipo pertenece a un grupo, y del grupo salen el checklist, la inspección,
- *  el kilometraje y el diagrama de daños. Qué tipos ve cada empresa lo decide la base según su rubro (workshop_kinds):
+ *  el kilometraje y el diagrama de daños. Qué tipos ve cada empresa lo decide la base según su rubro (workshop_setup, en perfil.ts):
  *  taller mecánico solo automotores; reparación técnica, celulares y equipos. 'vehicle' es Auto. */
 export type KindGroup = 'light' | 'heavy' | 'moto' | 'device' | 'equipment' | 'other';
 export const KIND_GROUP: Record<string, KindGroup> = {
@@ -29,7 +29,7 @@ export const hasDamageMap = (kind: string | null | undefined) => ['light', 'heav
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
-  | 'invoice_credit' | 'pay_commission', boolean>;
+  | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -38,7 +38,7 @@ export const CHECKS: Record<KindGroup, string[]> = {
   light: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys'],
   heavy: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys', 'extinguisher', 'triangles'],
   moto: ['helmet', 'tools', 'documents', 'keys'],
-  device: ['charger', 'case', 'sim', 'memory'],
+  device: ['powers_on', 'screen_broken', 'wet', 'back_broken', 'charger', 'case', 'sim', 'memory'],
   equipment: ['charger', 'case'],
   other: [],
 };
@@ -74,6 +74,11 @@ export type WO = {
 };
 export type Board = { perms: Perms; manager: boolean; technicians: Tech[]; orders: WO[]; clock: { work_order_id: string; since: string } | null };
 export type Line = { id: string; kind: string; description: string; qty: number; price: number; total: number };
+/** Prueba de funciones del equipo: cada punto ok, falla o no aplica; antes de reparar y después */
+export type TestResult = 'ok' | 'fail' | 'na';
+export type Tests = { before?: Record<string, TestResult>; after?: Record<string, TestResult> };
+export const TESTS = ['touch', 'display', 'charge', 'battery', 'camera', 'speaker', 'mic', 'wifi', 'signal', 'biometric', 'buttons'] as const;
+export type Repair = { fee: number; tests: Tests; declined: boolean };
 export type Detail = {
   id: string; branch_id: string; status: Status; problem: string; diagnosis: string | null; received_at: string; promised_at: string | null;
   delivered_at: string | null; odometer: number | null; odometer_out: number | null; warranty_days: number;
@@ -88,6 +93,8 @@ export type Detail = {
   advance: number;
   parts: Part[];
   signed: boolean; credit: boolean; credit_pending: boolean; customer_credit: boolean | null;
+  /** Servicio técnico: cobro de revisión, prueba de funciones y si el cliente no aprobó la reparación */
+  repair: Repair;
   survey: { rating: number; comment: string | null } | null;
   cost: number | null; hours: number; std_hours: number | null;
   clock: { user: string; running: boolean; mine: boolean; hours: number; since: string }[];
@@ -128,6 +135,7 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_NO_LINES/, key: 'shop.e.noLines' },
   { match: /WO_CLOSED/, key: 'shop.e.closed' },
   { match: /WO_KIND/, key: 'shop.e.kind' },
+  { match: /WO_TESTS/, key: 'shop.e.tests' },
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

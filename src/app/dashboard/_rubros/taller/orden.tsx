@@ -13,6 +13,8 @@ import { useAhora, useAlCambiar } from '../../../../lib/hooks';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
 import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type Detail, type Perms, type Status, type Tech } from './tipos';
 import { PartsOrder } from './repuestos';
+import { RepairFee, FunctionTests } from './servicio';
+import type { PerfilTaller } from './perfil';
 import { useCatalog } from './catalogo';
 import { InspectionCard } from './inspeccion';
 import { PackagePicker } from './paquetes';
@@ -20,8 +22,8 @@ import { ChecklistFields, ChecklistSummary, type Reception } from './checklist';
 
 type Visit = { id: string; status: Status; received_at: string; problem: string; diagnosis: string | null; odometer: number | null; total: number | null };
 
-export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onChanged, flash }: {
-  d: Detail; technicians: Tech[]; perms: Perms; branchId: string; fmt: (n: number) => string;
+export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onClose, onChanged, flash }: {
+  d: Detail; perfil: PerfilTaller; technicians: Tech[]; perms: Perms; branchId: string; fmt: (n: number) => string;
   onClose: () => void; onChanged: () => Promise<void>; flash: (ok: boolean, text: string) => void;
 }) {
   const { t, lang } = useT();
@@ -106,6 +108,12 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
       {/* Lo que se recibió: checklist, accesorios y clave del equipo */}
       <ReceptionCard d={d} canEdit={perms.create && open} busy={busy} call={call} />
 
+      {/* Cobro de revisión y "el cliente no aprobó" */}
+      <RepairFee d={d} perms={perms} busy={busy} fmt={fmt} call={call} />
+
+      {/* Servicio técnico: prueba de funciones antes y después de reparar */}
+      {perfil.pruebas && <FunctionTests d={d} perms={perms} busy={busy} call={call} />}
+
       {/* Técnico y diagnóstico */}
       {(perms.assign || perms.diagnose || d.diagnosis) && (
         <Card className="space-y-3">
@@ -134,7 +142,7 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
       )}
 
       {/* Inspección por semáforo y trabajos recomendados de visitas anteriores */}
-      {(perms.diagnose || d.inspection.length > 0 || d.recommended.length > 0) && (
+      {perfil.inspeccion && (perms.diagnose || d.inspection.length > 0 || d.recommended.length > 0) && (
         <InspectionCard d={d} perms={perms} open={open} editable={editable} busy={busy} fmt={fmt} call={call} />
       )}
 
@@ -161,7 +169,7 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
       {perms.progress && <Progress d={d} busy={busy} call={call} onReady={phone ? () => wa(statusText('done')) : undefined} />}
 
       {/* Facturar, cobro y entrega */}
-      <Closing d={d} perms={perms} busy={busy} fmt={fmt} dt={dt} call={call} />
+      <Closing d={d} perms={perms} mantenimiento={perfil.mantenimiento} busy={busy} fmt={fmt} dt={dt} call={call} />
 
       {/* Cancelar: solo antes de facturar */}
       {perms.cancel && editable && <CancelOrder busy={busy} onCancel={() => call('wo_cancel', { p_wo: d.id }, t('shop.cancelled'))} />}
@@ -369,8 +377,8 @@ function Progress({ d, busy, call, onReady }: { d: Detail; busy: boolean; call: 
 }
 
 /** Facturar y enviar a caja, saldo por cobrar y entrega al cliente */
-function Closing({ d, perms, busy, fmt, dt, call }: {
-  d: Detail; perms: Perms; busy: boolean; fmt: (n: number) => string; dt: (s: string) => string; call: Call;
+function Closing({ d, perms, mantenimiento, busy, fmt, dt, call }: {
+  d: Detail; perms: Perms; mantenimiento: boolean; busy: boolean; fmt: (n: number) => string; dt: (s: string) => string; call: Call;
 }) {
   const { t, lang } = useT();
   const [km, setKm] = useState('');
@@ -449,7 +457,8 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
             <input inputMode="numeric" value={warranty} onChange={(e) => setWarranty(e.target.value.replace(/\D/g, ''))} className={ui.input} />
           </div>
         </div>
-        <fieldset className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2 dark:border-slate-800">
+        {/* Próximo servicio: mantenimiento de automotores (en servicio técnico no aplica) */}
+        {mantenimiento && <fieldset className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2 dark:border-slate-800">
           <legend className={`${ui.label} pt-3`}>🔔 {t('shop.nextService')}</legend>
           <div>
             <label className={ui.label}>{t('shop.nextDate')}</label>
@@ -463,7 +472,7 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
             </div>
           )}
           <input value={next.note} onChange={(e) => setNext({ ...next, note: e.target.value })} maxLength={200} placeholder={t('shop.nextNote')} className={`${ui.input} sm:col-span-2`} />
-        </fieldset>
+        </fieldset>}
         <button type="button" disabled={busy || kmBad || nextKmBad}
           onClick={() => call('wo_deliver', { p_wo: d.id, p_odometer_out: kmOut, p_warranty_days: days, p_next_date: next.date || null, p_next_km: nextKm, p_next_note: next.note }, t('shop.deliveredOk'))}
           className={`${ui.btnPrimary} w-full py-3`}>

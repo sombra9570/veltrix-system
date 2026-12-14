@@ -12,7 +12,8 @@ import { ui } from '../../site-header';
 import { money } from '../../dashboard/_nucleo/datos/format';
 import { orgLogoUrl } from '../../dashboard/_nucleo/organizacion/branding';
 import { ChecklistSummary } from '../../dashboard/_rubros/taller/checklist';
-import { light, type Checklist, type Inspection, type Status } from '../../dashboard/_rubros/taller/tipos';
+import { light, type Checklist, type Inspection, type Repair, type Status } from '../../dashboard/_rubros/taller/tipos';
+import { TestsSummary } from '../../dashboard/_rubros/taller/servicio';
 import { Spinner } from '../../spinner';
 import { useLoadOnOpen } from '../../../lib/hooks';
 
@@ -27,6 +28,7 @@ type Orden = {
   customer: string;
   asset: { kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null } | null;
   lines: { kind: string; description: string; qty: number; price: number; total: number }[];
+  repair: Repair;
 };
 
 /** Archivo privado de la orden (firma o foto de la inspección), firmado por el servidor por unos minutos */
@@ -167,6 +169,15 @@ export function OrdenCliente({ token }: { token: string }) {
             <ChecklistSummary kind={a?.kind ?? 'other'} checklist={o.checklist} accessories={o.accessories} />
           </div>
         </section>
+
+        {/* Servicio técnico: cobro de revisión, "no aprobó" y prueba de funciones del equipo */}
+        {(o.repair.declined || (o.repair.fee > 0 && !o.invoiced) || o.repair.tests.before || o.repair.tests.after) && (
+          <section className={`space-y-2 rounded-2xl p-4 text-sm print:border print:border-slate-300 ${ui.card}`}>
+            {o.repair.declined ? <p className="font-semibold">🚫 {t(o.repair.fee > 0 ? 'shop.declinedFee' : 'shop.declinedFree', { fee: fmt(o.repair.fee) })}</p>
+              : o.repair.fee > 0 && !o.invoiced ? <p><b>{t('shop.fee')}:</b> {fmt(o.repair.fee)} <span className={ui.muted}>· {t('shop.feeHint')}</span></p> : null}
+            <TestsSummary tests={o.repair.tests} />
+          </section>
+        )}
 
         {/* Inspección por semáforo: el cliente decide cada punto */}
         {o.inspection.length > 0 && (

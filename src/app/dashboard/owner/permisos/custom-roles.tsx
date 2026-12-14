@@ -7,6 +7,7 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner } from '../owner-context';
+import { usePerfilTaller } from '../../_rubros/taller/perfil';
 import { roleAvailable, keyAvailable } from './availability';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
@@ -21,6 +22,7 @@ const BASE_ROLES = ['cashier', 'vendor', 'supervisor', 'collector', 'waiter', 't
 export function CustomRoles({ keys }: { keys: string[] }) {
   const { t } = useT();
   const { orgId, modules, teamRoles } = useOwner();
+  const perfilT = usePerfilTaller();
   const baseRoles = BASE_ROLES.filter((r) => roleAvailable(r, modules) && (teamRoles.length === 0 || teamRoles.includes(r)));
   const k = (key: string) => t(key as DictKey);
   const [list, setList] = useState<CustomRole[]>([]);
@@ -123,7 +125,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
               <p className={ui.label}>{t('roles.perms')}</p>
               <p className={`mb-2 text-xs ${ui.muted}`}>{t('roles.permsHint')}</p>
               <ul className="space-y-3">
-                {keys.filter((x) => keyAvailable(x, modules)).map((key) => {
+                {keys.filter((x) => keyAvailable(x, modules, perfilT.pruebas)).map((key) => {
                   const own = edit.perms[key];
                   const val = own === undefined ? 'inherit' : own ? 'yes' : 'no';
                   return (

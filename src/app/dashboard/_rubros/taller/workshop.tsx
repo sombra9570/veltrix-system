@@ -20,6 +20,7 @@ import { PartsPending } from './repuestos';
 import { WorkshopPackages } from './paquetes';
 import { useLive } from '../../_nucleo/datos/live';
 import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
+import { useWorkshopSetup, usePerfilTaller } from './perfil';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
 
 type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'reports';
@@ -46,6 +47,11 @@ export function WorkshopScreen() {
     rpc<Branch[]>('workshop_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
   const branch = branches?.find((b) => b.id === branchId);
+  // Perfil del rubro (taller mecánico o servicio técnico) y tipos que recibe la sucursal
+  // (el de la empresa ya lo cargó el menú: el título sale bien desde el primer dibujo)
+  const setup = useWorkshopSetup(branchId);
+  const perfilEmpresa = usePerfilTaller();
+  const perfil = setup?.perfil ?? perfilEmpresa;
   const fmt = useCallback((n: number, cur?: string) => money(Number(n), cur ?? branch?.currency ?? 'USD', lang), [branch?.currency, lang]);
 
   const load = useCallback(async () => {
@@ -70,7 +76,7 @@ export function WorkshopScreen() {
   // Secciones según permisos; el almacén (solo repuestos) no ve órdenes
   const tabs: Tab[] = !p ? [] : ([
     (p.create || p.view_all || p.progress || p.diagnose || p.invoice || p.deliver || p.quote) && 'orders',
-    p.appointments && 'appointments', p.reminders && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
+    p.appointments && 'appointments', p.reminders && perfil.mantenimiento && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
     p.packages && 'packages', p.reports && 'reports',
   ].filter(Boolean) as Tab[]);
   const current: Tab | null = tab && tabs.includes(tab) ? tab : tabs[0] ?? null;
@@ -82,8 +88,8 @@ export function WorkshopScreen() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-extrabold sm:text-2xl">🔧 {t('shop.title')}</h1>
-          <p className={`text-sm ${ui.muted}`}>{t('shop.subtitle')}</p>
+          <h1 className="text-xl font-extrabold sm:text-2xl">{perfil.icono} {t(perfil.nombre)}</h1>
+          <p className={`text-sm ${ui.muted}`}>{t(perfil.subtitulo)}</p>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
           {branches.length > 1 && (
@@ -125,8 +131,9 @@ export function WorkshopScreen() {
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 
       {current === 'orders' && <>
-        {creating && board && (
+        {creating && board && setup && (
           <NewOrder key={from?.id ?? 'new'} branchId={branchId} technicians={board.technicians} perms={board.perms} from={from}
+            perfil={setup.perfil} kinds={setup.kinds}
             onCancel={() => { setCreating(false); setFrom(null); }}
             onCreated={async (id) => { flash(true, t('shop.created')); setFrom(null); await load(); await open(id); }} flash={flash} />
         )}
@@ -170,7 +177,7 @@ export function WorkshopScreen() {
 
           {detail && board && (
             <div className="min-w-0 desk:col-span-3">
-              <OrderDetail d={detail} technicians={board.technicians} perms={board.perms} branchId={branchId} fmt={(n) => fmt(n, detail.currency)}
+              <OrderDetail d={detail} perfil={perfil} technicians={board.technicians} perms={board.perms} branchId={branchId} fmt={(n) => fmt(n, detail.currency)}
                 onClose={() => setDetail(null)}
                 onChanged={async () => { await open(detail.id); await load(); }} flash={flash} />
             </div>

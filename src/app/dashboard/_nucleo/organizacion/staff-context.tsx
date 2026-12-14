@@ -12,6 +12,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOrgCredit } from './org-credit';
 import { useModoEntrega, conModoEntrega } from '../../_rubros/delivery/modo-entrega';
+import { usePerfilTaller, conPerfilTaller } from '../../_rubros/taller/perfil';
 
 type Ctx = { userId: string; userName: string; modules: string[] | null };
 const StaffContext = createContext<Ctx | null>(null);
@@ -46,6 +47,7 @@ export function StaffProvider({
   // Clientes y créditos: solo si el negocio vende a crédito
   const usesCredit = useOrgCredit();
   const modo = useModoEntrega();
+  const perfilT = usePerfilTaller();
   const uid = session?.userId;
   const cid = session?.companyId;
   // Gerente de cobranza en calle: la gestión que el administrador le permitió (se abre en el panel del administrador)
@@ -125,6 +127,7 @@ export function StaffProvider({
   const backToOwner: NavItem[] = session.role === 'owner' ? [{ href: '/dashboard/owner', icon: '🏠', label: 'role.owner' } as NavItem] : [];
   const menu = [...backToOwner, ...mgrItems, ...menuRaw].filter((n) => navHas(modules, n.module)).filter((n) => !n.href.endsWith('/tienda') || storeOk).filter((n) => !n.ai || aiOk).filter((n) => !n.supplies || suppliesOk).filter((n) => !n.charge || chargeOk).filter((n) => !n.delivery || deliveryOk).filter((n) => !n.href.endsWith('/clientes') || usesCredit === true)
     .map((n) => conModoEntrega(n, modo))
+    .map((n) => conPerfilTaller(n, perfilT))
     .map((n) => (n.label === 'nav.inventory' && modules && modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m)) ? { ...n, icon: '🥕', label: 'nav.supplies' as DictKey } : n))
     // Cada rol ve solo lo de su rubro. Supervisor de cobranza en calle: únicamente sus rutas, reportes, mensajes y ajustes
     // (lista cerrada, no de exclusión: así nada de otros rubros se cuela, ni siquiera mientras carga el rubro).

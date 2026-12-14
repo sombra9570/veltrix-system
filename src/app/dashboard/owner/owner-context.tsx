@@ -1,6 +1,7 @@
 'use client';
 import { useOrgServices } from '../_nucleo/organizacion/org-services';
 import { modoEntrega, conModoEntrega } from '../_rubros/delivery/modo-entrega';
+import { usePerfilTaller, conPerfilTaller } from '../_rubros/taller/perfil';
 import Link from 'next/link';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -147,6 +148,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   const orgSvc = useOrgServices();
   const svcDelivery = orgSvc?.delivery;
   const modo = modoEntrega(orgSvc);
+  const perfilT = usePerfilTaller();
   // Clientes y créditos: solo si el negocio vende a crédito (se enciende en Permisos)
   const usesCredit = useOrgCredit();
   const [teamRoles, setTeamRoles] = useState<string[]>([]);
@@ -335,6 +337,7 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
           // Negocio solo de comida: el inventario son los insumos de la cocina
           .map((n) => (n.href.endsWith('/inventario') && ((modules.includes('restaurant') && !modules.some((m) => ['retail', 'distribution', 'workshop'].includes(m))) || allFoodCategories(categories)) ? { ...n, icon: '🥕', label: 'nav.supplies' as const } : n))
           .map((n) => conModoEntrega(n, modo))
+          .map((n) => conPerfilTaller(n, perfilT))
           .map((n) => (cobranza && n.group === 'nav.g.sell' ? { ...n, group: 'nav.g.routesSup' as const } : n))
           , ownRoles)}
         orgName={o?.name ?? ''}
