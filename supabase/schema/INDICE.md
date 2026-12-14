@@ -106,26 +106,45 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_work_shop(uuid)`
 - function `set_work_order_status(uuid, public.work_order_status)`
 - function `wo_add_line(uuid, uuid, text, numeric, numeric)`
+- function `wo_advance_total(uuid)`
+- function `wo_appointment_save(uuid, uuid, uuid, uuid, text, text, text, timestamp with time zone, text)`
+- function `wo_appointment_set(uuid, text)`
+- function `wo_appointments(uuid, date, date)`
 - function `wo_approve(uuid, uuid[], text, boolean)`
 - function `wo_asset_history(uuid)`
 - function `wo_cancel(uuid)`
-- function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone)`
-- function `wo_deliver(uuid, integer, integer)`
+- function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid)`
+- function `wo_deliver(uuid, integer, integer, date, integer, text)`
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
 - function `wo_files(uuid)`
 - function `wo_invoice(uuid)`
 - function `wo_lookup(uuid, text)`
 - function `wo_my_perms(uuid)`
+- function `wo_part_request(uuid, uuid, text, numeric, uuid)`
+- function `wo_part_request_set(uuid, text)`
+- function `wo_public(uuid)`
+- function `wo_public_approve(uuid)`
+- function `wo_public_signature(uuid)`
 - function `wo_quote_sent(uuid)`
+- function `wo_reminder_sent(uuid)`
+- function `wo_reminders(uuid)`
 - function `wo_remove_line(uuid)`
+- function `wo_repair_hours(uuid)`
+- function `wo_set_checklist(uuid, jsonb, text, text)`
+- function `wo_set_commission(uuid, uuid, numeric)`
 - function `wo_set_diagnosis(uuid, text)`
 - function `wo_set_line_price(uuid, numeric)`
 - function `wo_set_status(uuid, public.work_order_status)`
 - function `wo_set_technician(uuid, uuid)`
+- function `wo_suppliers(uuid)`
+- function `wo_take_advance(uuid, public.payment_method, numeric)`
 - function `wo_visible(public.work_orders)`
 - function `workshop_board(uuid)`
+- table `work_order_advances`
+- table `work_order_events`
 - table `work_order_files`
+- table `work_order_part_requests`
 - table `work_orders`
 - type `work_order_status`
 
@@ -854,7 +873,13 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_wo_check_advance(uuid)`
 - function `_wo_for(uuid, text)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `workshop_offered_keys(text)`
 - function `workshop_perm_default(text, text)`
+- function `workshop_perm_keys()`
+- function `workshop_report(uuid, date, date)`
+- table `workshop_appointments`
+- table `workshop_tech_rates`
