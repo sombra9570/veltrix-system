@@ -238,7 +238,7 @@ begin
   if (select next_service_km from work_orders where id = wo3) = 91000 and (d->>'paid')::boolean is not true
      and (wo_detail(wo3)->>'paid')::boolean then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | entrega con próximo servicio'; end if;
-  if (select count(*) from work_order_events where work_order_id = wo3) >= 5 and wo_repair_hours(wo3) >= 0 then oks := oks + 1;
+  if (select count(*) from work_order_events where work_order_id = wo3) >= 5 and wo_hours(wo3) >= 0 then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | historial de estados incompleto'; end if;
 
   -- ---------- 20. Recordatorio de mantenimiento ----------
