@@ -1,5 +1,6 @@
 'use client';
 import { createClient } from '@supabase/supabase-js';
+import { avisarError, marcarVisto } from './avisar-error';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -30,8 +31,15 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
     const code = (error as { code?: string }).code ?? '';
     if (!code || /^(5|PGRST0|08)/.test(code) || /fetch|network|timeout/i.test(error.message)) {
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('veltrix:net-error'));
+    } else if (code !== 'P0001' && !/^(28|PGRST3)/.test(code)) {
+      // Falla de la base (función que no existe, dato inválido, columna que no está…), no un rechazo de negocio:
+      // se avisa a la campana de la plataforma
+      const e = error as { details?: string | null; hint?: string | null };
+      avisarError('base', `${fn}: ${error.message}`, [`código ${code}`, e.details, e.hint].filter(Boolean).join('\n'));
     }
-    throw new Error(error.message);
+    // Lo que la pantalla no atrape no se vuelve a avisar: el rechazo de negocio y la falta de señal no son fallas,
+    // y la falla de la base ya se avisó arriba
+    throw marcarVisto(new Error(error.message));
   }
   return data as T;
 }

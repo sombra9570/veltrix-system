@@ -7,7 +7,7 @@ import { BellPanel } from '../_nucleo/interfaz/bell-panel';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { useNotificationPermission } from '../../push-client';
 
-type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
+type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request' | 'app_error'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
 type Inbox = { unread: number; items: Ev[] };
 
 const KIND = {
@@ -15,6 +15,7 @@ const KIND = {
   company: { icon: '🏢', label: 'Empresa nueva', href: '/dashboard/admin' },
   ai_request: { icon: '✨', label: 'Solicita Veltrix IA', href: '/dashboard/admin' },
   support_msg: { icon: '💬', label: 'Mensaje de un cliente', href: '/dashboard/admin/soporte' },
+  app_error: { icon: '⚠️', label: 'Error en la app', href: '/dashboard/admin' },
 } as const;
 
 const ago = (iso: string) => {
@@ -25,7 +26,7 @@ const ago = (iso: string) => {
   return `hace ${Math.round(m / 1440)} d`;
 };
 
-/** Campanita del equipo de la plataforma: solicitudes de ayuda, empresas nuevas y mensajes de clientes.
+/** Campanita del equipo de la plataforma: solicitudes de ayuda, empresas nuevas, mensajes de clientes y errores de la app.
  *  Se actualiza por aviso en vivo (sin consultar por reloj). */
 export function PlatformBell() {
   const [inbox, setInbox] = useState<Inbox>({ unread: 0, items: [] });
