@@ -12,6 +12,7 @@ import { Spinner } from '../../spinner';
 import { allFoodCategories } from '../_nucleo/organizacion/rubro-comida';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
+import { POS_NAV, conPuntoDeVenta, esCobranza } from '../_nucleo/organizacion/rubro-modulos';
 import { useLoadOnOpen, useAhora } from '../../../lib/hooks';
 
 export type Overview = {
@@ -65,7 +66,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner', icon: '🏠', label: 'nav.home', group: 'nav.g.today' },
   { href: '/dashboard/owner/mensajes', icon: '💬', label: 'nav.messages', group: 'nav.g.today' },
   { href: '/dashboard/owner/ia', icon: '✨', label: 'nav.ai', group: 'nav.g.today' },
-  { href: '/dashboard/owner/vender', icon: '🛒', label: 'nav.pos', module: 'retail,restaurant,workshop', group: 'nav.g.sell' },
+  { href: '/dashboard/owner/vender', icon: '🛒', label: 'nav.pos', module: POS_NAV, group: 'nav.g.sell' },
   { href: '/dashboard/owner/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/owner/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/owner/entregas', icon: '🛵', label: 'nav.delivery', module: 'restaurant,retail', group: 'nav.g.sell', delivery: true },
@@ -76,7 +77,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner/prestamos', icon: '💸', label: 'nav.loans', module: 'field_collection', group: 'nav.g.sell' },
   { href: '/dashboard/owner/mi-caja', icon: '🧮', label: 'nav.myCash', group: 'nav.g.sell' },
   { href: '/dashboard/owner/caja', icon: '💵', label: 'nav.cash', group: 'nav.g.sell' },
-  { href: '/dashboard/owner/ventas', icon: '🧾', label: 'nav.sales', module: 'retail,restaurant,workshop', group: 'nav.g.sell' },
+  { href: '/dashboard/owner/ventas', icon: '🧾', label: 'nav.sales', module: POS_NAV, group: 'nav.g.sell' },
   { href: '/dashboard/owner/clientes', icon: '🤝', label: 'nav.customers', group: 'nav.g.sell' },
   { href: '/dashboard/owner/productos', icon: '📦', label: 'nav.products', module: 'inventory', group: 'nav.g.business' },
   { href: '/dashboard/owner/inventario', icon: '🗃️', label: 'nav.inventory', module: 'inventory', group: 'nav.g.business' },
@@ -189,10 +190,10 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
   useLoadOnOpen(refreshTeamRoles);
 
   // Rutas de cobro activas: se despliegan debajo de "Rutas de cobro" en el menú
-  const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
+  const cobranza = esCobranza(modules);
   const fixedHome = cobranza && pathname === '/dashboard/owner';
   const planStrip = pathname === '/dashboard/owner' && !fixedHome;
-  const posInside = !isMgr && modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
+  const posInside = !isMgr && conPuntoDeVenta(modules);
   useEffect(() => {
     if (!orgId || !modules.includes('field_collection')) return;
     const load = () => rpc<{ id: string; name: string }[]>('owner_routes', { p_org: orgId }).then((r) => setRoutes(r ?? [])).catch(() => setRoutes([]));

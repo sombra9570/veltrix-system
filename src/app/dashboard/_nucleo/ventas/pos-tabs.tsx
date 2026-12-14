@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwnerOptional } from '../../owner/owner-context';
 import { useModoEntrega, conModoEntrega } from '../../_rubros/delivery/modo-entrega';
+import { conPuntoDeVenta } from '../organizacion/rubro-modulos';
 
 type Tab = { href: string; icon: string; label: DictKey; module?: string; delivery?: boolean };
 
@@ -28,8 +29,6 @@ const VENDOR_TABS: Tab[] = [
   { href: '/dashboard/vendor', icon: '🛒', label: 'pos.tabSell' },
   { href: '/dashboard/vendor/ventas', icon: '🧾', label: 'nav.mySales' },
 ];
-/** Rubros con punto de venta */
-export const POS_MODULES = ['retail', 'restaurant', 'workshop'];
 
 export function PosTabs() {
   const { t } = useT();
@@ -39,7 +38,7 @@ export function PosTabs() {
   const modules: string[] = owner?.modules ?? [];
   let tabs: Tab[] = [];
   if (OWNER_POS_TABS.some((x) => x.href === pathname)) {
-    if (owner?.manager || !modules.some((m) => POS_MODULES.includes(m))) return null;
+    if (owner?.manager || !conPuntoDeVenta(modules)) return null;
     tabs = OWNER_POS_TABS.filter((x) => (!x.module || modules.includes(x.module)) && (!x.delivery || owner?.deliveryOn));
   } else if (CASHIER_TABS.some((x) => x.href === pathname)) tabs = CASHIER_TABS;
   else if (VENDOR_TABS.some((x) => x.href === pathname)) tabs = VENDOR_TABS;

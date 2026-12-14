@@ -19,6 +19,7 @@ import { IconClose } from '../../icons';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox } from '../_nucleo/interfaz/aviso';
+import { esCobranza } from '../_nucleo/organizacion/rubro-modulos';
 
 // Panel del supervisor: cajas de ruta de sus sucursales, cobrado y prestado por día,
 // cierre de caja e inversión según los permisos que le dio el administrador.
@@ -142,6 +143,6 @@ function RouteCard({ r, b, onChanged, onError }: { r: SRoute; b: SBranch; onChan
 export default function SupervisorHome() {
   const { modules } = useStaff();
   if (modules === null) return <Loading />;
-  const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
+  const cobranza = esCobranza(modules);
   return cobranza ? <SupPanel /> : <BranchBoard />;
 }

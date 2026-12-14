@@ -1,5 +1,6 @@
 // Menú de cada rol: una sola fuente. Un rol propio suma al suyo las pantallas de los roles que cubre.
 import type { NavItem } from '../interfaz/shell';
+import { POS_NAV } from './rubro-modulos';
 
 export const ROLE_NAV = {
   vendor: [
@@ -23,7 +24,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/supervisor/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/delivery', icon: '🛵', label: 'nav.delivery', group: 'nav.g.sell', delivery: true },
   { href: '/dashboard/supervisor/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
-  { href: '/dashboard/supervisor/ventas', icon: '🧾', label: 'nav.sales', module: 'retail,restaurant,workshop', group: 'nav.g.sell' },
+  { href: '/dashboard/supervisor/ventas', icon: '🧾', label: 'nav.sales', module: POS_NAV, group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/caja', icon: '💵', label: 'nav.cash', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/clientes', icon: '🤝', label: 'nav.customers', group: 'nav.g.sell' },

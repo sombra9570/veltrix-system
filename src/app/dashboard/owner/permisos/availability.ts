@@ -1,4 +1,5 @@
 // Qué módulo necesita cada rol y cada permiso: lo que el negocio no tiene activo no se muestra
+import { conPuntoDeVenta } from '../../_nucleo/organizacion/rubro-modulos';
 const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory' };
 
 export function roleAvailable(role: string, modules: string[]): boolean {
@@ -10,7 +11,7 @@ export function keyAvailable(key: string, modules: string[]): boolean {
   if (modules.length === 0) return true;
   if (/^(loans|routes|collector|payments\.record)/.test(key)) return modules.includes('field_collection');
   // Retiros de caja: solo en rubros con caja (en microfinanzas y cobranza en calle todo egreso es un gasto)
-  if (key === 'cash.withdraw') return modules.some((m) => ['retail', 'distribution', 'restaurant', 'workshop'].includes(m));
+  if (key === 'cash.withdraw') return conPuntoDeVenta(modules);
   // Permisos de gestión de supervisores: solo en cobranza en calle
   if (key === 'perms.manage' || key === 'reports.supervisors') return modules.includes('field_collection');
   // Delivery: restaurante o tienda (cada negocio decide si lo enciende)

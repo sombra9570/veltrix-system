@@ -7,6 +7,7 @@ import { useStaff } from '../../_nucleo/organizacion/staff-context';
 import OwnerReports from '../../owner/reportes/page';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { Loading } from '../../_nucleo/interfaz/fit';
+import { esCobranza } from '../../_nucleo/organizacion/rubro-modulos';
 
 function SupReports() {
   const { t } = useT();
@@ -23,6 +24,6 @@ function SupReports() {
 export default function Page() {
   const { modules } = useStaff();
   if (modules === null) return <Loading />;
-  const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
+  const cobranza = esCobranza(modules);
   return cobranza ? <SupReports /> : <OwnerReports />;
 }

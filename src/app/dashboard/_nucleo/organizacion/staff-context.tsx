@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useVeltrixAuth, homeForRole, UserRole } from '../../../auth-system';
 import { AppShell, NavItem, navHas } from '../interfaz/shell';
 import { ROLE_NAV } from './role-nav';
+import { conPuntoDeVenta, esCobranza } from './rubro-modulos';
 import { Spinner, NoAccess } from '../../../spinner';
 export { Spinner, NoAccess };
 import { useT } from '../../../i18n';
@@ -130,11 +131,11 @@ export function StaffProvider({
     .filter((n) => {
       if (role !== 'supervisor' && session.role !== 'supervisor' && session.role !== 'manager') return true;
       if (modules === null) return false;
-      const cobranza = modules.includes('field_collection') && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m));
+      const cobranza = esCobranza(modules);
       return !cobranza || ['/dashboard/supervisor', '/dashboard/supervisor/reportes', '/dashboard/supervisor/ia', '/dashboard/supervisor/mensajes', '/dashboard/supervisor/ajustes', '/dashboard/owner', '/dashboard/owner/rutas', '/dashboard/owner/supervisores', '/dashboard/owner/permisos'].includes(n.href);
 
     })
-    .map((n) => ((role === 'supervisor' || session.role === 'supervisor' || session.role === 'manager') && n.label === 'sup.navRoutes' && modules && !modules.some((m) => ['retail', 'restaurant', 'workshop'].includes(m)) ? { ...n, label: 'sup.navRoutesOnly' as DictKey } : n));
+    .map((n) => ((role === 'supervisor' || session.role === 'supervisor' || session.role === 'manager') && n.label === 'sup.navRoutes' && modules && !conPuntoDeVenta(modules) ? { ...n, label: 'sup.navRoutesOnly' as DictKey } : n));
 
   const company = companies.find((c) => c.id === session.companyId);
   return (
