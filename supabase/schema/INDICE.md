@@ -562,6 +562,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `fx_sync()`
 - function `money_txt(numeric)`
 - function `owner_overview(uuid)`
+- function `report_app_error(text, text, text, text, text)`
 - function `report_review(uuid, boolean, text)`
 - function `report_save(uuid, uuid, text, text, text, date, date, text, jsonb, boolean)`
 - function `report_summary(uuid, uuid, date, date)`
@@ -895,6 +896,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_for(uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
+- function `app_errors_cleanup()`
 - function `can_dispatch(uuid)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
@@ -904,6 +906,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `workshop_perm_default(text, text)`
 - function `workshop_perm_keys()`
 - function `workshop_report(uuid, date, date)`
+- table `app_errors`
 - table `workshop_appointments`
 - table `workshop_commission_payouts`
 - table `workshop_packages`

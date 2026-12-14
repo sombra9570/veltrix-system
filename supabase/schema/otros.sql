@@ -6,6 +6,23 @@
 -- Tablas
 -- ======================================================================
 
+-- TABLE: app_errors
+CREATE TABLE public.app_errors (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    fingerprint text NOT NULL,
+    source text NOT NULL,
+    message text NOT NULL,
+    detail text,
+    path text,
+    user_id uuid,
+    release text,
+    hits integer DEFAULT 1 NOT NULL,
+    first_seen timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen timestamp with time zone DEFAULT now() NOT NULL,
+    notified_at timestamp with time zone,
+    CONSTRAINT app_errors_source_check CHECK ((source = ANY (ARRAY['pantalla'::text, 'servidor'::text, 'base'::text])))
+);
+
 -- TABLE: workshop_appointments
 CREATE TABLE public.workshop_appointments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -74,6 +91,14 @@ CREATE TABLE public.workshop_tech_rates (
 -- Restricciones e índices
 -- ======================================================================
 
+-- CONSTRAINT: app_errors app_errors_fingerprint_key
+ALTER TABLE ONLY public.app_errors
+    ADD CONSTRAINT app_errors_fingerprint_key UNIQUE (fingerprint);
+
+-- CONSTRAINT: app_errors app_errors_pkey
+ALTER TABLE ONLY public.app_errors
+    ADD CONSTRAINT app_errors_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
@@ -89,6 +114,12 @@ ALTER TABLE ONLY public.workshop_packages
 -- CONSTRAINT: workshop_tech_rates workshop_tech_rates_pkey
 ALTER TABLE ONLY public.workshop_tech_rates
     ADD CONSTRAINT workshop_tech_rates_pkey PRIMARY KEY (branch_id, user_id);
+
+-- INDEX: app_errors_first_seen
+CREATE INDEX app_errors_first_seen ON public.app_errors USING btree (first_seen DESC);
+
+-- INDEX: app_errors_last_seen
+CREATE INDEX app_errors_last_seen ON public.app_errors USING btree (last_seen);
 
 -- INDEX: workshop_appointments_day_idx
 CREATE INDEX workshop_appointments_day_idx ON public.workshop_appointments USING btree (branch_id, scheduled_at);
@@ -335,6 +366,14 @@ begin
    where id = i.id;
 end $$;
 
+-- FUNCTION: app_errors_cleanup()
+CREATE FUNCTION public.app_errors_cleanup() RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  delete from app_errors where last_seen < now() - interval '90 days';
+$$;
+
 -- FUNCTION: can_dispatch(uuid)
 CREATE FUNCTION public.can_dispatch(p_branch uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -507,6 +546,9 @@ end $$;
 -- Seguridad por fila (RLS)
 -- ======================================================================
 
+-- ROW SECURITY: app_errors
+ALTER TABLE public.app_errors ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
 
@@ -551,6 +593,10 @@ GRANT ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uui
 REVOKE ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) TO service_role;
 
+-- ACL: FUNCTION app_errors_cleanup()
+REVOKE ALL ON FUNCTION public.app_errors_cleanup() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
+
 -- ACL: FUNCTION can_dispatch(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_dispatch(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_dispatch(p_branch uuid) TO service_role;
@@ -592,6 +638,9 @@ REVOKE ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to d
 GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) TO authenticated;
 GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) TO service_role;
 
+-- ACL: TABLE app_errors
+GRANT ALL ON TABLE public.app_errors TO service_role;
+
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;
 GRANT ALL ON TABLE public.workshop_appointments TO service_role;
@@ -607,3 +656,10 @@ GRANT ALL ON TABLE public.workshop_packages TO service_role;
 -- ACL: TABLE workshop_tech_rates
 GRANT ALL ON TABLE public.workshop_tech_rates TO authenticated;
 GRANT ALL ON TABLE public.workshop_tech_rates TO service_role;
+
+-- ======================================================================
+-- Comentarios
+-- ======================================================================
+
+-- COMMENT: TABLE app_errors
+COMMENT ON TABLE public.app_errors IS 'Errores de la app agrupados por tipo. Solo se escribe con report_app_error; lo lee el equipo de la plataforma.';

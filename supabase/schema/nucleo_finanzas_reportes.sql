@@ -648,6 +648,55 @@ begin
   return v;
 end $$;
 
+-- FUNCTION: report_app_error(text, text, text, text, text)
+CREATE FUNCTION public.report_app_error(p_source text, p_message text, p_detail text DEFAULT NULL::text, p_path text DEFAULT NULL::text, p_release text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_source text := case when p_source in ('pantalla', 'servidor', 'base') then p_source else 'pantalla' end;
+  v_msg text := left(btrim(coalesce(p_message, '')), 500);
+  -- Solo la dirección, sin lo que va después de '?' y sin códigos largos (enlaces de mesa, tienda o taller)
+  v_path text := nullif(left(regexp_replace(split_part(btrim(coalesce(p_path, '')), '?', 1), '(?=[A-Za-z_-]*[0-9])[A-Za-z0-9_-]{16,}', ':codigo', 'g'), 300), '');
+  v_key text;
+  r app_errors%rowtype;
+  v_where text;
+begin
+  if v_msg = '' then return; end if;
+  -- Solo la clave de servicio (las rutas del servidor) informa errores del servidor
+  if v_source = 'servidor' and coalesce(auth.role(), '') <> 'service_role' then v_source := 'pantalla'; end if;
+
+  -- El mismo error con otros números o identificadores es el mismo tipo de error
+  v_key := md5(v_source || '|'
+    || regexp_replace(regexp_replace(v_msg, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', ':id', 'g'), '[0-9]+', '#', 'g')
+    || '|' || regexp_replace(regexp_replace(coalesce(v_path, ''), '[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}', ':id', 'g'), '[0-9]+', '#', 'g'));
+
+  -- Tope: como mucho 100 tipos de error nuevos por hora (evita que alguien llene la tabla o la campana)
+  if not exists (select 1 from app_errors where fingerprint = v_key)
+     and (select count(*) from app_errors where first_seen > now() - interval '1 hour') >= 100 then
+    return;
+  end if;
+
+  insert into app_errors (fingerprint, source, message, detail, path, user_id, release)
+  values (v_key, v_source, v_msg, nullif(left(btrim(coalesce(p_detail, '')), 4000), ''), v_path, auth.uid(), nullif(left(btrim(coalesce(p_release, '')), 60), ''))
+  on conflict (fingerprint) do update
+    set hits = app_errors.hits + 1, last_seen = now(),
+        message = excluded.message, detail = coalesce(excluded.detail, app_errors.detail),
+        path = coalesce(excluded.path, app_errors.path), user_id = coalesce(excluded.user_id, app_errors.user_id),
+        release = coalesce(excluded.release, app_errors.release)
+  returning * into r;
+
+  -- Aviso en la campana: la primera vez, y de nuevo si sigue pasando un día después del último aviso
+  if r.notified_at is null or r.notified_at < now() - interval '1 day' then
+    update app_errors set notified_at = now() where id = r.id;
+    v_where := case r.source when 'servidor' then 'Servidor' when 'base' then 'Base de datos' else 'Pantalla' end;
+    insert into platform_events (kind, ref_id, title, detail)
+    values ('app_error', r.id, left(r.message, 140),
+            concat_ws(' · ', v_where, r.path, r.hits || case when r.hits = 1 then ' vez' else ' veces' end));
+    perform realtime.send('{}'::jsonb, 'ping', 'plat:inbox', false);
+  end if;
+end $$;
+
 -- FUNCTION: report_review(uuid, boolean, text)
 CREATE FUNCTION public.report_review(p_id uuid, p_approve boolean, p_note text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1069,6 +1118,12 @@ GRANT ALL ON FUNCTION public.money_txt(p numeric) TO service_role;
 REVOKE ALL ON FUNCTION public.owner_overview(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.owner_overview(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.owner_overview(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION report_app_error(p_source text, p_message text, p_detail text, p_path text, p_release text)
+REVOKE ALL ON FUNCTION public.report_app_error(p_source text, p_message text, p_detail text, p_path text, p_release text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.report_app_error(p_source text, p_message text, p_detail text, p_path text, p_release text) TO authenticated;
+GRANT ALL ON FUNCTION public.report_app_error(p_source text, p_message text, p_detail text, p_path text, p_release text) TO service_role;
+GRANT ALL ON FUNCTION public.report_app_error(p_source text, p_message text, p_detail text, p_path text, p_release text) TO anon;
 
 -- ACL: FUNCTION report_review(p_id uuid, p_approve boolean, p_note text)
 REVOKE ALL ON FUNCTION public.report_review(p_id uuid, p_approve boolean, p_note text) FROM PUBLIC;

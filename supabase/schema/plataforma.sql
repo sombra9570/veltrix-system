@@ -107,7 +107,7 @@ CREATE TABLE public.platform_events (
     detail text,
     read_at timestamp with time zone,
     read_by uuid,
-    CONSTRAINT platform_events_kind_check CHECK ((kind = ANY (ARRAY['lead'::text, 'company'::text, 'support_msg'::text, 'ai_request'::text])))
+    CONSTRAINT platform_events_kind_check CHECK ((kind = ANY (ARRAY['lead'::text, 'company'::text, 'support_msg'::text, 'ai_request'::text, 'app_error'::text])))
 );
 
 -- TABLE: platform_messages
