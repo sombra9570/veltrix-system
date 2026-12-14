@@ -15,7 +15,7 @@ import { useLoadOnOpen } from '../datos/sync';
 type MBranch = { id: string; name: string; company: string };
 type DOrder = {
   id: string; at: string; total: number; currency: string; customer: string | null; phone: string | null;
-  vendor: string; notes: string | null; items: { description: string; qty: number; sku?: string | null }[];
+  vendor: string; notes: string | null; presale?: boolean; items: { description: string; qty: number; sku?: string | null }[];
   delivered_at: string | null; delivered_by: string | null; note: string | null;
 };
 type Queue = { enabled: boolean; manager: boolean; orders: DOrder[] };
@@ -105,6 +105,7 @@ export function DispatchScreen() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="font-bold">#{o.id.slice(0, 8).toUpperCase()} · {o.customer ?? t('dsp.walkIn')}</p>
+                          {o.presale && <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">📝 {t('perm.sales.presale')}</p>}
                           <p className={`text-xs ${ui.muted}`}>{when(o.at)}{o.vendor ? ` · ${t('rc.vendor')}: ${o.vendor}` : ''}</p>
                         </div>
                         <p className="shrink-0 font-bold">{money(Number(o.total), o.currency, lang)}</p>

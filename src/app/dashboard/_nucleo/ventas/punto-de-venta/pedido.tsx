@@ -3,7 +3,7 @@ import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import type { DictKey } from '../../../../i18n/es';
 import { QrPayBox, type useShiftQr } from '../sale-files';
-import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod } from './tipos';
+import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod, type SaleType } from './tipos';
 import { parseAmount } from '../../datos/format';
 
 /** Piezas del pedido del punto de venta. Solo muestran y avisan: las decisiones las toma PosScreen. */
@@ -28,6 +28,24 @@ export function ServeKind({ serve, onServe, tables, table, onTable }: {
           {tables.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       )}
+    </div>
+  );
+}
+
+/** Distribuidora: Autoventa (se entrega en la visita) o Preventa (se entrega después, desde Despacho) */
+export function SaleKind({ kinds, kind, onKind }: {
+  kinds: SaleType[]; kind: SaleType; onKind: (v: SaleType) => void;
+}) {
+  const { t } = useT();
+  if (kinds.length < 2) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('pos.saleKind')}>
+      {kinds.map((v) => (
+        <button key={v} type="button" aria-pressed={kind === v} onClick={() => onKind(v)}
+          className={`rounded-xl px-2 py-2.5 text-sm font-bold cursor-pointer ${kind === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+          {v === 'counter' ? `🚚 ${t('perm.sales.van_sale')}` : `📝 ${t('perm.sales.presale')}`}
+        </button>
+      ))}
     </div>
   );
 }

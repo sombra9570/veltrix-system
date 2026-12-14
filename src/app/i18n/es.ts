@@ -3074,6 +3074,17 @@ const es = {
   "perm.loans.backdate": "Crédito con fecha distinta a hoy",
   "perm.loans.backdate.d": "Permite poner la fecha del préstamo en una fecha pasada, para cargar rutas que ya existían en cuaderno u otro sistema.",
   "loan.e.backdate": "No tiene permiso para poner una fecha distinta a la de hoy.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Preventa",
+  "perm.sales.presale.d": "Tomar el pedido del cliente para entregarlo después: el pedido pasa a Despacho y lo entrega el repartidor.",
+  "perm.sales.van_sale": "Autoventa",
+  "perm.sales.van_sale.d": "Vender y entregar en la misma visita, con la mercadería que lleva el vendedor.",
+  "pos.sendPresale": "Enviar preventa",
+  "pos.saleKind": "Forma de venta",
+  "pos.presaleSent": "✅ Preventa de {amount} para {name} enviada a Despacho.",
+  "pos.presaleCustomer": "Seleccione el cliente al que se le entrega el pedido.",
+  "pos.e.presaleOff": "Tu usuario no tiene permiso para tomar pedidos en preventa.",
+  "pos.e.vanSaleOff": "Tu usuario no tiene permiso para vender y entregar en el momento (autoventa).",
 };
 
 export default es;

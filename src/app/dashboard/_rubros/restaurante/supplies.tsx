@@ -11,6 +11,7 @@ import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
+import { useMyModules } from '../../_nucleo/organizacion/my-modules';
 
 // Insumos del restaurante: lo que se usa para preparar los platos.
 // Cada acción pide su propio permiso (ver, agregar, ingreso, merma); el administrador los tiene todos.
@@ -28,24 +29,15 @@ const SUPPLY_ERRORS: ErrorRule[] = [
 ];
 const supplyError = (m: string, t: Translate) => friendlyError(m, t, SUPPLY_ERRORS);
 
-/** Negocio solo de comida (restaurante sin tienda, distribución ni taller): Inventario se llama Insumos */
-let modsCache: string[] | null = null;
 /** El negocio tiene restaurante (null mientras carga) */
 export function useRestaurant(): boolean | null {
-  const [mods, setMods] = useState<string[] | null>(modsCache);
-  useEffect(() => {
-    if (modsCache) return;
-    rpc<string[]>('my_modules').then((m) => { modsCache = m ?? []; setMods(modsCache); }).catch(() => setMods([]));
-  }, []);
+  const mods = useMyModules();
   return mods ? mods.includes('restaurant') : null;
 }
-/** null mientras se sabe el rubro (para no mostrar un título y cambiarlo después) */
+/** Negocio solo de comida (restaurante sin tienda, distribución ni taller): Inventario se llama Insumos.
+ *  null mientras se sabe el rubro (para no mostrar un título y cambiarlo después) */
 export function useFoodOnly(): boolean | null {
-  const [mods, setMods] = useState<string[] | null>(modsCache);
-  useEffect(() => {
-    if (modsCache) return;
-    rpc<string[]>('my_modules').then((m) => { modsCache = m ?? []; setMods(modsCache); }).catch(() => setMods([]));
-  }, []);
+  const mods = useMyModules();
   if (!mods) return null;
   return mods.includes('restaurant') && !mods.some((m) => ['retail', 'distribution', 'workshop'].includes(m));
 }

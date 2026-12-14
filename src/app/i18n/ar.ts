@@ -3064,6 +3064,17 @@ const ar: Record<DictKey, string> = {
   "perm.loans.backdate": "قرض بتاريخ غير تاريخ اليوم",
   "perm.loans.backdate.d": "يسمح بوضع تاريخ قرض سابق لإدخال مسارات كانت موجودة في دفتر أو نظام آخر.",
   "loan.e.backdate": "ليس لديك إذن لاستخدام تاريخ غير تاريخ اليوم.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "البيع المسبق",
+  "perm.sales.presale.d": "تسجيل طلب العميل لتسليمه لاحقًا: يذهب الطلب إلى التسليم ويسلّمه المندوب.",
+  "perm.sales.van_sale": "البيع المباشر",
+  "perm.sales.van_sale.d": "البيع والتسليم في نفس الزيارة من البضاعة التي يحملها البائع.",
+  "pos.sendPresale": "إرسال البيع المسبق",
+  "pos.saleKind": "طريقة البيع",
+  "pos.presaleSent": "✅ أُرسل بيع مسبق بقيمة {amount} إلى {name} إلى التسليم.",
+  "pos.presaleCustomer": "اختر العميل الذي يُسلَّم إليه الطلب.",
+  "pos.e.presaleOff": "لا يملك المستخدم صلاحية تسجيل طلبات البيع المسبق.",
+  "pos.e.vanSaleOff": "لا يملك المستخدم صلاحية البيع والتسليم فورًا (البيع المباشر).",
 };
 
 export default ar;

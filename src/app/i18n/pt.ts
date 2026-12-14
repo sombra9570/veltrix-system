@@ -3064,6 +3064,17 @@ const pt: Record<DictKey, string> = {
   "perm.loans.backdate": "Crédito com data diferente de hoje",
   "perm.loans.backdate.d": "Permite colocar a data do empréstimo no passado, para carregar rotas que já existiam em caderno ou outro sistema.",
   "loan.e.backdate": "Você não tem permissão para usar uma data diferente da de hoje.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Pré-venda",
+  "perm.sales.presale.d": "Anotar o pedido do cliente para entregar depois: o pedido vai para Expedição e o entregador o entrega.",
+  "perm.sales.van_sale": "Autovenda",
+  "perm.sales.van_sale.d": "Vender e entregar na mesma visita, com a mercadoria que o vendedor leva.",
+  "pos.sendPresale": "Enviar pré-venda",
+  "pos.saleKind": "Forma de venda",
+  "pos.presaleSent": "✅ Pré-venda de {amount} para {name} enviada para Expedição.",
+  "pos.presaleCustomer": "Selecione o cliente que recebe o pedido.",
+  "pos.e.presaleOff": "Seu usuário não tem permissão para tirar pedidos em pré-venda.",
+  "pos.e.vanSaleOff": "Seu usuário não tem permissão para vender e entregar na hora (autovenda).",
 };
 
 export default pt;

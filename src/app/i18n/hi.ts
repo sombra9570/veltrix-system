@@ -3064,6 +3064,17 @@ const hi: Record<DictKey, string> = {
   "perm.loans.backdate": "आज के अलावा अन्य तारीख़ का ऋण",
   "perm.loans.backdate.d": "ऋण की पिछली तारीख़ डालने देता है, ताकि कॉपी या किसी अन्य सिस्टम में पहले से मौजूद रूट लोड किए जा सकें।",
   "loan.e.backdate": "आपको आज के अलावा अन्य तारीख़ इस्तेमाल करने की अनुमति नहीं है।",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "प्री-सेल",
+  "perm.sales.presale.d": "ग्राहक का ऑर्डर लेकर बाद में देना: ऑर्डर डिस्पैच में जाता है और डिलीवरी वाला पहुँचाता है।",
+  "perm.sales.van_sale": "वैन सेल",
+  "perm.sales.van_sale.d": "उसी विज़िट में बेचना और देना, विक्रेता के साथ के माल से।",
+  "pos.sendPresale": "प्री-सेल भेजें",
+  "pos.saleKind": "बिक्री का तरीका",
+  "pos.presaleSent": "✅ {name} के लिए {amount} की प्री-सेल डिस्पैच को भेजी गई।",
+  "pos.presaleCustomer": "वह ग्राहक चुनें जिसे ऑर्डर पहुँचाना है।",
+  "pos.e.presaleOff": "आपके यूज़र को प्री-सेल ऑर्डर लेने की अनुमति नहीं है।",
+  "pos.e.vanSaleOff": "आपके यूज़र को तुरंत बेचने और देने (वैन सेल) की अनुमति नहीं है।",
 };
 
 export default hi;

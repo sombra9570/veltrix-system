@@ -3064,6 +3064,17 @@ const ko: Record<DictKey, string> = {
   "perm.loans.backdate": "오늘이 아닌 날짜의 대출",
   "perm.loans.backdate.d": "과거 대출 날짜를 입력할 수 있어, 노트나 다른 시스템에 있던 경로를 불러올 수 있습니다.",
   "loan.e.backdate": "오늘이 아닌 날짜를 사용할 권한이 없습니다.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "선주문 판매",
+  "perm.sales.presale.d": "고객 주문을 받아 나중에 배송합니다. 주문은 출고로 가고 배송 기사가 전달합니다.",
+  "perm.sales.van_sale": "차량 판매",
+  "perm.sales.van_sale.d": "같은 방문에서 판매원이 가진 상품으로 판매하고 바로 전달합니다.",
+  "pos.sendPresale": "선주문 보내기",
+  "pos.saleKind": "판매 방식",
+  "pos.presaleSent": "✅ {name}님의 선주문 {amount}을(를) 출고로 보냈습니다.",
+  "pos.presaleCustomer": "주문을 받을 고객을 선택하세요.",
+  "pos.e.presaleOff": "이 사용자는 선주문을 받을 권한이 없습니다.",
+  "pos.e.vanSaleOff": "이 사용자는 즉시 판매·전달(차량 판매) 권한이 없습니다.",
 };
 
 export default ko;

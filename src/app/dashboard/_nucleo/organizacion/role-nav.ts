@@ -26,7 +26,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/supervisor/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/ventas', icon: '🧾', label: 'nav.sales', module: POS_NAV, group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/caja', icon: '💵', label: 'nav.cash', group: 'nav.g.sell' },
-  { href: '/dashboard/supervisor/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail', group: 'nav.g.sell' },
+  { href: '/dashboard/supervisor/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail,distribution', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/clientes', icon: '🤝', label: 'nav.customers', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/tienda', icon: '🛍️', label: 'nav.store', module: 'retail,restaurant', group: 'nav.g.business' },
   { href: '/dashboard/supervisor/inventario', icon: '📦', label: 'nav.inventory', module: 'inventory', group: 'nav.g.business' },
@@ -42,7 +42,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   storekeeper: [
   { href: '/dashboard/storekeeper', icon: '📦', label: 'nav.inventory' },
-  { href: '/dashboard/storekeeper/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail' },
+  { href: '/dashboard/storekeeper/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail,distribution' },
   { href: '/dashboard/storekeeper/productos', icon: '🏷️', label: 'nav.products' },
   { href: '/dashboard/storekeeper/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
   { href: '/dashboard/storekeeper/tienda', icon: '🛍️', label: 'nav.store' },
@@ -99,7 +99,7 @@ export const ROLE_NAV = {
   delivery: [
   { href: '/dashboard/collector/entregas', icon: '🛵', label: 'dl.nav' },
   { href: '/dashboard/collector', icon: '🛵', label: 'nav.route', module: 'field_collection', also: ['/dashboard/collector/info'] },
-  { href: '/dashboard/collector/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail' },
+  { href: '/dashboard/collector/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail,distribution' },
   { href: '/dashboard/collector/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/collector/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],

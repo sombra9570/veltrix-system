@@ -3064,6 +3064,17 @@ const it: Record<DictKey, string> = {
   "perm.loans.backdate": "Credito con data diversa da oggi",
   "perm.loans.backdate.d": "Consente di impostare una data del prestito passata, per caricare percorsi già esistenti su quaderno o in un altro sistema.",
   "loan.e.backdate": "Non hai il permesso di usare una data diversa da oggi.",
+  // Distribuidora: Preventa y Autoventa
+  "perm.sales.presale": "Prevendita",
+  "perm.sales.presale.d": "Prendere l'ordine del cliente per consegnarlo dopo: l'ordine passa alle Spedizioni e lo consegna il fattorino.",
+  "perm.sales.van_sale": "Autovendita",
+  "perm.sales.van_sale.d": "Vendere e consegnare nella stessa visita, con la merce che porta il venditore.",
+  "pos.sendPresale": "Invia prevendita",
+  "pos.saleKind": "Tipo di vendita",
+  "pos.presaleSent": "✅ Prevendita di {amount} per {name} inviata alle Spedizioni.",
+  "pos.presaleCustomer": "Scegli il cliente a cui si consegna l'ordine.",
+  "pos.e.presaleOff": "Il tuo utente non ha il permesso di prendere ordini in prevendita.",
+  "pos.e.vanSaleOff": "Il tuo utente non ha il permesso di vendere e consegnare subito (autovendita).",
 };
 
 export default it;
