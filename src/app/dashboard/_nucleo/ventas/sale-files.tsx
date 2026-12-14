@@ -163,10 +163,11 @@ export function ShiftProofs({ shiftId, currency }: { shiftId: string; currency: 
   );
 }
 
-/* ---------------- Taller: fotos de recepción y firma ---------------- */
-type WoFiles = { org_id: string; branch_id: string; files: { id: string; kind: 'photo' | 'signature'; path: string; at: string }[] };
+/* ---------------- Taller: fotos de recepción con firma, y fotos de salida ---------------- */
+type WoFiles = { org_id: string; branch_id: string; files: { id: string; kind: 'photo' | 'photo_out' | 'signature'; path: string; at: string }[] };
 
-export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolean }) {
+/** stage 'in': estado en que llega (fotos y firma del cliente); 'out': estado en que se entrega */
+export function WorkshopFiles({ woId, canEdit, stage = 'in' }: { woId: string; canEdit: boolean; stage?: 'in' | 'out' }) {
   const { t, lang } = useT();
   const [data, setData] = useState<WoFiles | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -179,10 +180,11 @@ export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolea
   }, [woId]);
   useLoadOnOpen(load);
   const urls = useSignedUrls((data?.files ?? []).map((f) => f.path));
-  const photos = (data?.files ?? []).filter((f) => f.kind === 'photo');
+  const photoKind = stage === 'out' ? 'photo_out' : 'photo';
+  const photos = (data?.files ?? []).filter((f) => f.kind === photoKind);
   const sig = (data?.files ?? []).find((f) => f.kind === 'signature');
 
-  const add = async (kind: 'photo' | 'signature', blob: Blob) => {
+  const add = async (kind: 'photo' | 'photo_out' | 'signature', blob: Blob) => {
     if (!data) return;
     setBusy(true); setErr(null);
     try {
@@ -196,15 +198,15 @@ export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolea
   };
   const addPhoto = async () => {
     if (!photo) return;
-    try { await add('photo', await compressImage(photo)); } catch (e) { setErr(t(photoErrorKey((e as Error).message))); }
+    try { await add(photoKind, await compressImage(photo)); } catch (e) { setErr(t(photoErrorKey((e as Error).message))); }
   };
 
   if (!data) return null;
   return (
     <Card className="space-y-3">
       <div>
-        <h3 className="font-bold">📸 {t('wof.title')}</h3>
-        <p className={`text-xs ${ui.muted}`}>{t('wof.hint')}</p>
+        <h3 className="font-bold">📸 {t(stage === 'out' ? 'wof.titleOut' : 'wof.title')}</h3>
+        <p className={`text-xs ${ui.muted}`}>{t(stage === 'out' ? 'wof.hintOut' : 'wof.hint')}</p>
       </div>
       {photos.length > 0 && (
         <ul className="grid grid-cols-4 gap-2">
@@ -225,7 +227,7 @@ export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolea
         </div>
       )}
 
-      <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
+      {stage === 'in' && <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
         <p className={ui.label}>✍️ {t('wof.signature')}</p>
         {sig && urls[sig.path] && !signing && (
           <div>
@@ -237,7 +239,7 @@ export function WorkshopFiles({ woId, canEdit }: { woId: string; canEdit: boolea
         {canEdit && (signing
           ? <SignaturePad busy={busy} onCancel={() => setSigning(false)} onSave={(b) => add('signature', b)} />
           : <button type="button" onClick={() => setSigning(true)} className={`${ui.btnGhost} mt-2 w-full`}>{sig ? t('wof.resign') : t('wof.sign')}</button>)}
-      </div>
+      </div>}
       {err && <p className="text-sm font-semibold text-red-600 dark:text-red-400">{err}</p>}
     </Card>
   );

@@ -81,6 +81,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
   { href: '/dashboard/cashier/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant' },
   { href: '/dashboard/cashier/tienda', icon: '🛍️', label: 'nav.store' },
+  { href: '/dashboard/cashier/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
   { href: '/dashboard/cashier/delivery', icon: '🛵', label: 'nav.delivery', delivery: true },
   { href: '/dashboard/cashier/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/cashier/mensajes', icon: '💬', label: 'nav.messages' },

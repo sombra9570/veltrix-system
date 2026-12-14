@@ -38,6 +38,8 @@ type Home = {
 };
 type QueueRow = {
   order_id: string; customer_id: string; customer_name: string; vendor_name: string;
+  /** Orden de taller: vehículo o equipo (marca, modelo, placa) */
+  detail?: string | null;
   total: number; balance: number; created_at: string;
 };
 type Settlement = { settlement_id: string; route_name: string; collector_name: string; created_at: string };
@@ -458,6 +460,7 @@ function QueueTab({
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate font-bold">{q.customer_name}</p>
+                {q.detail && <p className="truncate text-xs font-semibold">🔧 {q.detail}</p>}
                 <p className={`truncate text-xs ${ui.muted}`}>
                   {shortTime(q.created_at, lang)} · {t('cash.soldBy', { name: q.vendor_name })}
                 </p>
@@ -474,6 +477,7 @@ function QueueTab({
             <div className="min-w-0">
               <p className={`text-xs font-semibold uppercase tracking-wide ${ui.muted}`}>{t('cash.customer')}</p>
               <p className="truncate text-lg font-bold">{active.customer_name}</p>
+              {active.detail && <p className="truncate text-sm font-semibold">🔧 {active.detail}</p>}
             </div>
             <button type="button" onClick={() => setActive(null)} aria-label={t('cash.cancel')} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
           </div>
