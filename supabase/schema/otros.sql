@@ -665,7 +665,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.price', 'workshop.remove_line', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.invoice',
     'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.cancel', 'workshop.advance', 'workshop.parts_order',
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
-    'workshop.parts_receive', 'workshop.skip_signature', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission'];
+    'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)

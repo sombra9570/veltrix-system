@@ -372,12 +372,6 @@ begin
     or (w.status = 'done' and p_status = 'in_progress' and not v_invoiced)
     or (w.status = 'done' and p_status = 'delivered' and v_invoiced)
   ) then raise exception 'WO_BAD_STEP'; end if;
-  -- El vehículo o equipo se trabaja solo con la firma del cliente en la recepción (salvo permiso)
-  if w.status = 'received' and p_status <> 'cancelled'
-     and not exists (select 1 from work_order_files where work_order_id = w.id and kind = 'signature')
-     and not has_perm('workshop.skip_signature', w.branch_id) then
-    raise exception 'WO_NO_SIGNATURE';
-  end if;
   -- Reparar exige la aprobación del cliente anotada
   if p_status in ('waiting_parts', 'in_progress') and w.approved_at is null then raise exception 'WO_NOT_APPROVED'; end if;
   if p_status = 'cancelled' and v_invoiced then raise exception 'La orden ya fue facturada'; end if;
