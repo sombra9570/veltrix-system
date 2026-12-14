@@ -899,6 +899,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `companies_inv_format()`
 - function `days_late(date, date)`
 - function `public_workshop_screen(text)`
+- function `workshop_branches()`
 - function `workshop_offered_keys(text)`
 - function `workshop_perm_default(text, text)`
 - function `workshop_perm_keys()`

@@ -386,6 +386,17 @@ CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
     from branches b where b.screen_token = p_token and b.deleted_at is null and length(p_token) >= 20);
 $$;
 
+-- FUNCTION: workshop_branches()
+CREATE FUNCTION public.workshop_branches() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'company', c.legal_name, 'currency', c.base_currency)
+           order by c.legal_name, b.code), '[]'::jsonb)
+    from branches b join companies c on c.id = b.company_id
+   where b.deleted_at is null and b.is_active and c.deleted_at is null and can_work_shop(b.id);
+$$;
+
 -- FUNCTION: workshop_offered_keys(text)
 CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     LANGUAGE sql IMMUTABLE
@@ -558,6 +569,11 @@ REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO authenticated;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO service_role;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO anon;
+
+-- ACL: FUNCTION workshop_branches()
+REVOKE ALL ON FUNCTION public.workshop_branches() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.workshop_branches() TO authenticated;
+GRANT ALL ON FUNCTION public.workshop_branches() TO service_role;
 
 -- ACL: FUNCTION workshop_offered_keys(p_role text)
 REVOKE ALL ON FUNCTION public.workshop_offered_keys(p_role text) FROM PUBLIC;
