@@ -395,7 +395,7 @@ CREATE FUNCTION public.customer_rating(p_customer uuid) RETURNS text
   ), s as (
     select count(*) filter (where due_date < today) as due_n,
            count(*) filter (where due_date < today and paid >= amount and last_pay <= due_date) as on_time,
-           coalesce(max(today - due_date) filter (where due_date < today and paid < amount), 0) as late_days
+           coalesce(max(days_late(due_date, today)) filter (where due_date < today and paid < amount), 0) as late_days
       from i
   )
   select case when due_n = 0 then 'new'
@@ -558,7 +558,7 @@ begin
   if not exists (
     select 1 from installments i join orders o on o.id = i.order_id
      where o.customer_id = c.id and o.status = 'confirmed' and o.approval_status in ('auto_approved','approved')
-       and i.due_date <= branch_today(o.branch_id) - 180
+       and days_late(i.due_date, branch_today(o.branch_id)) >= 180
        and i.amount - installment_paid(i.id) > 0
   ) then raise exception 'WRITEOFF_TOO_EARLY'; end if;
 

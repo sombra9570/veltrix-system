@@ -845,3 +845,4 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
 - function `companies_inv_format()`
+- function `days_late(date, date)`

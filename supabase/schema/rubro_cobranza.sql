@@ -922,7 +922,8 @@ begin
     insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
     values (r.org_id, v_order, pr.id, pr.name, v_qty, pr.unit_price, pr.tax_rate);
   end loop;
-  perform generate_installments(v_order, p_count, p_every_days, p_first_due, false);
+  -- Cobranza en calle: el domingo no es día de pago; una cuota que cae en domingo pasa al lunes
+  perform generate_installments(v_order, p_count, p_every_days, p_first_due, true);
   update orders set status = 'confirmed' where id = v_order;
   select approval_status into v_status from orders where id = v_order;
   return jsonb_build_object('order_id', v_order, 'approval', v_status,
@@ -1535,7 +1536,8 @@ begin
   returning id into v_order;
   insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
   values (r.org_id, v_order, null, 'Préstamo', 1, v_total, 0);
-  perform generate_installments(v_order, p_count, p_every_days, p_first_due, false);
+  -- Cobranza en calle: el domingo no es día de pago; una cuota que cae en domingo pasa al lunes
+  perform generate_installments(v_order, p_count, p_every_days, p_first_due, true);
 
   insert into loans (order_id, org_id, branch_id, customer_id, route_id, collector_id, principal, interest_pct,
                      installments, every_days, first_due, pending_reasons, created_at)

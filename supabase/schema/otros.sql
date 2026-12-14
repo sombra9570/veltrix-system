@@ -23,6 +23,17 @@ begin
   return new;
 end $$;
 
+-- FUNCTION: days_late(date, date)
+CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  -- Días desde el vencimiento hasta hoy, sin contar los domingos (0 si todavía no vence)
+  select count(*)::integer
+    from generate_series(p_due + 1, p_today, interval '1 day') d
+   where extract(isodow from d) <> 7;
+$$;
+
 -- ======================================================================
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
@@ -30,3 +41,8 @@ end $$;
 -- ACL: FUNCTION companies_inv_format()
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
 GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
+
+-- ACL: FUNCTION days_late(p_due date, p_today date)
+REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
+GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
