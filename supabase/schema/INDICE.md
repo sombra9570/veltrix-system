@@ -217,7 +217,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `public_street_plan()`
 - function `receive_settlement(uuid, numeric)`
 - function `reschedule_loan(uuid, integer, integer)`
-- function `route_activity_notice(uuid, text)`
+- function `route_activity_notice(uuid, text, uuid)`
 - function `route_allows(public.collection_routes, text)`
 - function `route_customers(uuid)`
 - function `route_customers_admin(uuid)`
@@ -279,7 +279,6 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `trg_notice_fund_move()`
 - function `trg_notice_liquidation()`
 - function `trg_notice_loan()`
-- function `trg_notice_payment()`
 - function `trg_notice_permissions()`
 - function `trg_notice_route_change()`
 - function `trg_street_reconcile()`
@@ -898,12 +897,17 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
 - function `app_errors_cleanup()`
+- function `business_events_cleanup()`
 - function `can_dispatch(uuid)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `emit_order_event()`
+- function `emit_payment_event()`
 - function `fits_whole_installments(uuid, uuid, numeric)`
+- function `handle_business_event(public.business_events)`
 - function `phone_key(text)`
 - function `price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)`
+- function `process_business_events(integer)`
 - function `public_workshop_screen(text)`
 - function `workshop_branches()`
 - function `workshop_offered_keys(text)`
@@ -911,6 +915,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `workshop_perm_keys()`
 - function `workshop_report(uuid, date, date)`
 - table `app_errors`
+- table `business_events`
 - table `workshop_appointments`
 - table `workshop_commission_payouts`
 - table `workshop_packages`

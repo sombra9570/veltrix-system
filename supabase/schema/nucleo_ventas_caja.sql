@@ -2006,9 +2006,6 @@ CREATE TRIGGER live_orders AFTER INSERT OR UPDATE ON public.orders FOR EACH ROW 
 -- TRIGGER: cash_movements notice_expense
 CREATE TRIGGER notice_expense AFTER INSERT OR DELETE ON public.cash_movements FOR EACH ROW EXECUTE FUNCTION public.trg_notice_expense();
 
--- TRIGGER: payments notice_payment
-CREATE TRIGGER notice_payment AFTER INSERT ON public.payments FOR EACH ROW EXECUTE FUNCTION public.trg_notice_payment();
-
 -- TRIGGER: order_items order_items_draft
 CREATE TRIGGER order_items_draft BEFORE INSERT OR DELETE OR UPDATE ON public.order_items FOR EACH ROW EXECUTE FUNCTION public.guard_draft_children();
 
@@ -2029,6 +2026,9 @@ CREATE TRIGGER order_items_scope BEFORE INSERT ON public.order_items FOR EACH RO
 
 -- TRIGGER: orders orders_audit
 CREATE TRIGGER orders_audit AFTER INSERT OR DELETE OR UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: orders orders_events
+CREATE TRIGGER orders_events AFTER UPDATE OF status ON public.orders FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION public.emit_order_event();
 
 -- TRIGGER: orders orders_lifecycle
 CREATE TRIGGER orders_lifecycle BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.order_lifecycle();
@@ -2062,6 +2062,9 @@ CREATE TRIGGER payment_reversals_scope BEFORE INSERT OR UPDATE OF branch_id ON p
 
 -- TRIGGER: payments payments_audit
 CREATE TRIGGER payments_audit AFTER INSERT OR DELETE OR UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: payments payments_events
+CREATE TRIGGER payments_events AFTER INSERT ON public.payments FOR EACH ROW EXECUTE FUNCTION public.emit_payment_event();
 
 -- TRIGGER: payments payments_immutable
 CREATE TRIGGER payments_immutable BEFORE UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.guard_payment_update();

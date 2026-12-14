@@ -6,6 +6,24 @@
 -- Tablas
 -- ======================================================================
 
+-- TABLE: business_events
+CREATE TABLE public.business_events (
+    id bigint NOT NULL,
+    org_id uuid NOT NULL,
+    branch_id uuid,
+    kind text NOT NULL,
+    ref_id uuid NOT NULL,
+    actor_id uuid,
+    payload jsonb DEFAULT '{}'::jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    next_at timestamp with time zone DEFAULT now() NOT NULL,
+    done_at timestamp with time zone,
+    failed_at timestamp with time zone,
+    last_error text,
+    CONSTRAINT business_events_kind_check CHECK ((kind = ANY (ARRAY['sale_completed'::text, 'sale_cancelled'::text, 'payment_received'::text, 'payment_reversed'::text])))
+);
+
 -- TABLE: app_errors
 CREATE TABLE public.app_errors (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -21,6 +39,16 @@ CREATE TABLE public.app_errors (
     last_seen timestamp with time zone DEFAULT now() NOT NULL,
     notified_at timestamp with time zone,
     CONSTRAINT app_errors_source_check CHECK ((source = ANY (ARRAY['pantalla'::text, 'servidor'::text, 'base'::text])))
+);
+
+-- SEQUENCE: business_events_id_seq
+ALTER TABLE public.business_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.business_events_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 -- TABLE: workshop_appointments
@@ -99,6 +127,10 @@ ALTER TABLE ONLY public.app_errors
 ALTER TABLE ONLY public.app_errors
     ADD CONSTRAINT app_errors_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: business_events business_events_pkey
+ALTER TABLE ONLY public.business_events
+    ADD CONSTRAINT business_events_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
@@ -120,6 +152,12 @@ CREATE INDEX app_errors_first_seen ON public.app_errors USING btree (first_seen 
 
 -- INDEX: app_errors_last_seen
 CREATE INDEX app_errors_last_seen ON public.app_errors USING btree (last_seen);
+
+-- INDEX: business_events_org
+CREATE INDEX business_events_org ON public.business_events USING btree (org_id, created_at);
+
+-- INDEX: business_events_pending
+CREATE INDEX business_events_pending ON public.business_events USING btree (next_at, id) WHERE ((done_at IS NULL) AND (failed_at IS NULL));
 
 -- INDEX: workshop_appointments_day_idx
 CREATE INDEX workshop_appointments_day_idx ON public.workshop_appointments USING btree (branch_id, scheduled_at);
@@ -374,6 +412,15 @@ CREATE FUNCTION public.app_errors_cleanup() RETURNS void
   delete from app_errors where last_seen < now() - interval '90 days';
 $$;
 
+-- FUNCTION: business_events_cleanup()
+CREATE FUNCTION public.business_events_cleanup() RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  delete from business_events where coalesce(done_at, failed_at) < now() - interval '90 days';
+  delete from cron.job_run_details where end_time < now() - interval '7 days';
+$$;
+
 -- FUNCTION: can_dispatch(uuid)
 CREATE FUNCTION public.can_dispatch(p_branch uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -410,6 +457,42 @@ CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
    where extract(isodow from d) <> 7;
 $$;
 
+-- FUNCTION: emit_order_event()
+CREATE FUNCTION public.emit_order_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_kind text;
+begin
+  if new.status = 'confirmed' then v_kind := 'sale_completed';
+  elsif old.status = 'confirmed' and new.status = 'cancelled' then v_kind := 'sale_cancelled';
+  else return null; end if;
+  insert into business_events (org_id, branch_id, kind, ref_id, actor_id, payload)
+  values (new.org_id, new.branch_id, v_kind, new.id, auth.uid(),
+          jsonb_build_object('customer_id', new.customer_id, 'total', new.total_amount, 'currency', new.currency,
+                             'condition', new.payment_condition, 'type', new.order_type, 'ticket', new.ticket_no,
+                             'route_id', new.route_id,
+                             'cascade', coalesce(current_setting('veltrix.cascade_delete', true), '') = '1'));
+  return null;
+end $$;
+
+-- FUNCTION: emit_payment_event()
+CREATE FUNCTION public.emit_payment_event() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  insert into business_events (org_id, branch_id, kind, ref_id, actor_id, payload)
+  values (new.org_id, new.branch_id,
+          case when new.reverses_payment_id is null then 'payment_received' else 'payment_reversed' end,
+          new.id, auth.uid(),
+          jsonb_build_object('customer_id', new.customer_id, 'amount', new.amount, 'currency', new.currency,
+                             'method', new.method, 'origin', new.origin_type, 'route_id', new.route_id,
+                             'shift_id', new.shift_id, 'reverses', new.reverses_payment_id,
+                             'cascade', coalesce(current_setting('veltrix.cascade_delete', true), '') = '1'));
+  return null;
+end $$;
+
 -- FUNCTION: fits_whole_installments(uuid, uuid, numeric)
 CREATE FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) RETURNS boolean
     LANGUAGE sql STABLE
@@ -426,6 +509,25 @@ CREATE FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_
     ) q
     where abs(q.acc - p_amount) < 0.005);
 $$;
+
+-- FUNCTION: handle_business_event(public.business_events)
+CREATE FUNCTION public.handle_business_event(e public.business_events) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_route uuid := (e.payload->>'route_id')::uuid; v_amount numeric := (e.payload->>'amount')::numeric;
+begin
+  if e.kind in ('payment_received', 'payment_reversed') then
+    -- Aviso al cobrador cuando el administrador o el gerente toca cobros de su ruta
+    if v_route is not null and not coalesce((e.payload->>'cascade')::boolean, false) then
+      if e.kind = 'payment_received' then
+        perform route_activity_notice(v_route, 'registró un cobro de ' || money_txt(v_amount) || ' a ' || cust_name((e.payload->>'customer_id')::uuid) || '.', e.actor_id);
+      else
+        perform route_activity_notice(v_route, 'borró un cobro de ' || money_txt(abs(v_amount)) || ' de ' || cust_name((e.payload->>'customer_id')::uuid) || '.', e.actor_id);
+      end if;
+    end if;
+  end if;
+end $$;
 
 -- FUNCTION: phone_key(text)
 CREATE FUNCTION public.phone_key(p_phone text) RETURNS text
@@ -453,6 +555,38 @@ CREATE FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p
        and a.action = 'UPDATE' and a.new_data ? p_col
   ) x where v is not null
 $$;
+
+-- FUNCTION: process_business_events(integer)
+CREATE FUNCTION public.process_business_events(p_limit integer DEFAULT 200) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare e business_events%rowtype; v_err text; v_n int := 0;
+begin
+  for e in
+    select * from business_events
+     where done_at is null and failed_at is null and next_at <= now()
+     order by next_at, id limit p_limit
+     for update skip locked
+  loop
+    begin
+      perform handle_business_event(e);
+      update business_events set done_at = now(), attempts = attempts + 1, last_error = null where id = e.id;
+      v_n := v_n + 1;
+    exception when others then
+      get stacked diagnostics v_err = message_text;
+      if e.attempts + 1 >= 8 then
+        update business_events set attempts = attempts + 1, last_error = left(v_err, 1000), failed_at = now() where id = e.id;
+        perform report_app_error('base', 'Evento sin atender: ' || e.kind, left(v_err, 1000) || ' · evento ' || e.id);
+      else
+        update business_events set attempts = attempts + 1, last_error = left(v_err, 1000),
+               next_at = now() + make_interval(mins => least(power(2, e.attempts)::int, 60))
+         where id = e.id;
+      end if;
+    end;
+  end loop;
+  return v_n;
+end $$;
 
 -- FUNCTION: public_workshop_screen(text)
 CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
@@ -593,6 +727,9 @@ end $$;
 -- ROW SECURITY: app_errors
 ALTER TABLE public.app_errors ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: business_events
+ALTER TABLE public.business_events ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
 
@@ -641,6 +778,10 @@ GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public.app_errors_cleanup() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
 
+-- ACL: FUNCTION business_events_cleanup()
+REVOKE ALL ON FUNCTION public.business_events_cleanup() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.business_events_cleanup() TO service_role;
+
 -- ACL: FUNCTION can_dispatch(p_branch uuid)
 REVOKE ALL ON FUNCTION public.can_dispatch(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_dispatch(p_branch uuid) TO service_role;
@@ -654,9 +795,24 @@ REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
 
+-- ACL: FUNCTION emit_order_event()
+REVOKE ALL ON FUNCTION public.emit_order_event() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.emit_order_event() TO service_role;
+
+-- ACL: FUNCTION emit_payment_event()
+REVOKE ALL ON FUNCTION public.emit_payment_event() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.emit_payment_event() TO service_role;
+
 -- ACL: FUNCTION fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric)
 REVOKE ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) TO service_role;
+
+-- ACL: TABLE business_events
+GRANT ALL ON TABLE public.business_events TO service_role;
+
+-- ACL: FUNCTION handle_business_event(e public.business_events)
+REVOKE ALL ON FUNCTION public.handle_business_event(e public.business_events) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.handle_business_event(e public.business_events) TO service_role;
 
 -- ACL: FUNCTION phone_key(p_phone text)
 REVOKE ALL ON FUNCTION public.phone_key(p_phone text) FROM PUBLIC;
@@ -666,6 +822,10 @@ GRANT ALL ON FUNCTION public.phone_key(p_phone text) TO service_role;
 -- ACL: FUNCTION price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone)
 REVOKE ALL ON FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) TO service_role;
+
+-- ACL: FUNCTION process_business_events(p_limit integer)
+REVOKE ALL ON FUNCTION public.process_business_events(p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.process_business_events(p_limit integer) TO service_role;
 
 -- ACL: FUNCTION public_workshop_screen(p_token text)
 REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;
@@ -697,6 +857,10 @@ GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to da
 
 -- ACL: TABLE app_errors
 GRANT ALL ON TABLE public.app_errors TO service_role;
+
+-- ACL: SEQUENCE business_events_id_seq
+GRANT ALL ON SEQUENCE public.business_events_id_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.business_events_id_seq TO service_role;
 
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;

@@ -1923,21 +1923,27 @@ begin
   return n;
 end $$;
 
--- FUNCTION: route_activity_notice(uuid, text)
-CREATE FUNCTION public.route_activity_notice(p_route uuid, p_text text) RETURNS void
+-- FUNCTION: route_activity_notice(uuid, text, uuid)
+CREATE FUNCTION public.route_activity_notice(p_route uuid, p_text text, p_actor uuid DEFAULT auth.uid()) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare r collection_routes; who text;
 begin
-  if p_route is null or auth.uid() is null then return; end if;
+  if p_route is null or p_actor is null then return; end if;
   select * into r from collection_routes where id = p_route;
-  if not found or not street_org(r.org_id) or r.collector_id is null or r.collector_id = auth.uid() then return; end if;
-  if is_org_owner(r.org_id) then who := 'El administrador';
-  elsif is_org_manager(r.org_id) then who := 'El gerente';
+  if not found or not street_org(r.org_id) or r.collector_id is null or r.collector_id = p_actor then return; end if;
+  if exists (select 1 from memberships m join profiles p on p.id = m.user_id
+              where m.user_id = p_actor and m.org_id = r.org_id and m.role = 'owner'
+                and m.is_active and m.deleted_at is null and p.is_active) then
+    who := 'El administrador';
+  elsif exists (select 1 from memberships m
+                 where m.user_id = p_actor and m.org_id = r.org_id and m.role = 'manager'
+                   and m.is_active and m.deleted_at is null) then
+    who := 'El gerente';
   else return; end if;
   insert into route_notices (org_id, route_id, kind, body, created_by)
-  values (r.org_id, r.id, 'activity', who || ' ' || p_text, auth.uid());
+  values (r.org_id, r.id, 'activity', who || ' ' || p_text, p_actor);
 end $$;
 
 -- FUNCTION: route_allows(public.collection_routes, text)
@@ -3170,21 +3176,6 @@ begin
   return new;
 end $$;
 
--- FUNCTION: trg_notice_payment()
-CREATE FUNCTION public.trg_notice_payment() RETURNS trigger
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public'
-    AS $$
-begin
-  if new.route_id is null or coalesce(current_setting('veltrix.cascade_delete', true), '') = '1' then return new; end if;
-  if new.reverses_payment_id is null then
-    perform route_activity_notice(new.route_id, 'registró un cobro de ' || money_txt(new.amount) || ' a ' || cust_name(new.customer_id) || '.');
-  else
-    perform route_activity_notice(new.route_id, 'borró un cobro de ' || money_txt(abs(new.amount)) || ' de ' || cust_name(new.customer_id) || '.');
-  end if;
-  return new;
-end $$;
-
 -- FUNCTION: trg_notice_permissions()
 CREATE FUNCTION public.trg_notice_permissions() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -3690,9 +3681,9 @@ REVOKE ALL ON FUNCTION public.reschedule_loan(p_order uuid, p_days integer, p_fr
 GRANT ALL ON FUNCTION public.reschedule_loan(p_order uuid, p_days integer, p_from_number integer) TO authenticated;
 GRANT ALL ON FUNCTION public.reschedule_loan(p_order uuid, p_days integer, p_from_number integer) TO service_role;
 
--- ACL: FUNCTION route_activity_notice(p_route uuid, p_text text)
-REVOKE ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text) TO service_role;
+-- ACL: FUNCTION route_activity_notice(p_route uuid, p_text text, p_actor uuid)
+REVOKE ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text, p_actor uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.route_activity_notice(p_route uuid, p_text text, p_actor uuid) TO service_role;
 
 -- ACL: FUNCTION route_allows(p_route public.collection_routes, p_key text)
 REVOKE ALL ON FUNCTION public.route_allows(p_route public.collection_routes, p_key text) FROM PUBLIC;
@@ -3978,10 +3969,6 @@ GRANT ALL ON FUNCTION public.trg_notice_liquidation() TO service_role;
 -- ACL: FUNCTION trg_notice_loan()
 REVOKE ALL ON FUNCTION public.trg_notice_loan() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.trg_notice_loan() TO service_role;
-
--- ACL: FUNCTION trg_notice_payment()
-REVOKE ALL ON FUNCTION public.trg_notice_payment() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.trg_notice_payment() TO service_role;
 
 -- ACL: FUNCTION trg_notice_permissions()
 REVOKE ALL ON FUNCTION public.trg_notice_permissions() FROM PUBLIC;
