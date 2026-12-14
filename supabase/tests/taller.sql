@@ -2,8 +2,9 @@
 -- PRUEBAS DEL TALLER
 --   fase 1: flujo de la orden, permisos por acción, cliente y vehículo reutilizables
 --   fase 2: checklist, historial de estados, adelanto, repuestos, garantía, citas, recordatorios, reportes y enlace del cliente
+--   fase 3: firma al recibir, paquetes, inspección, reloj, repuestos al inventario, crédito, comisiones, encuesta y pantalla
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
--- Usa el taller de demostración y crea personas de prueba (asesor, dos técnicos, cajero y gerente) que se borran al final.
+-- Usa el taller de demostración y crea personas de prueba (almacén, asesor, dos técnicos, cajero y gerente) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
 -- ============================================================================================
 begin;
@@ -12,7 +13,7 @@ declare
   adm uuid := (select user_id from platform_admins limit 1);
   o uuid; co uuid; b uuid; asesor uuid := gen_random_uuid(); tec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); tec2 uuid := gen_random_uuid(); sup uuid := gen_random_uuid();
   prod uuid; wo uuid; wo2 uuid; wo3 uuid; wo4 uuid; ln uuid; ln2 uuid; d jsonb; e text; v_asset uuid; v_cust uuid; shift uuid; reg uuid; p jsonb;
-  adv uuid; pr uuid; ap uuid; tok uuid;
+  adv uuid; pr uuid; ap uuid; tok uuid; wo5 uuid; pk uuid; ins uuid; alm uuid := gen_random_uuid(); n int; scr text;
   fails text := ''; oks int := 0; nf int := 0;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
@@ -28,11 +29,11 @@ begin
   select id into o from organizations where is_demo and demo_niche = 'mechanic' and deleted_at is null;
   select id into co from companies where org_id = o and deleted_at is null order by created_at limit 1;
   select id into b from branches where org_id = o and deleted_at is null order by created_at limit 1;
-  insert into auth.users (id, email) values (asesor, asesor || '@prueba.test'), (tec, tec || '@prueba.test'), (caja, caja || '@prueba.test'), (tec2, tec2 || '@prueba.test'), (sup, sup || '@prueba.test');
-  insert into profiles (id, org_id, full_name) values (asesor, o, 'Asesor prueba'), (tec, o, 'Técnico prueba'), (caja, o, 'Cajero prueba'), (tec2, o, 'Técnico 2 prueba'), (sup, o, 'Gerente prueba')
+  insert into auth.users (id, email) values (alm, alm || '@prueba.test'), (asesor, asesor || '@prueba.test'), (tec, tec || '@prueba.test'), (caja, caja || '@prueba.test'), (tec2, tec2 || '@prueba.test'), (sup, sup || '@prueba.test');
+  insert into profiles (id, org_id, full_name) values (alm, o, 'Almacén prueba'), (asesor, o, 'Asesor prueba'), (tec, o, 'Técnico prueba'), (caja, o, 'Cajero prueba'), (tec2, o, 'Técnico 2 prueba'), (sup, o, 'Gerente prueba')
     on conflict (id) do update set org_id = excluded.org_id;
   insert into memberships (org_id, user_id, company_id, branch_id, role) values
-    (o, asesor, co, b, 'reception'), (o, tec, co, b, 'technician'), (o, caja, co, b, 'cashier'), (o, tec2, co, b, 'technician'), (o, sup, co, b, 'manager');
+    (o, alm, co, b, 'storekeeper'), (o, asesor, co, b, 'reception'), (o, tec, co, b, 'technician'), (o, caja, co, b, 'cashier'), (o, tec2, co, b, 'technician'), (o, sup, co, b, 'manager');
   insert into products (org_id, company_id, sku, name, unit_price, currency) values (o, co, 'PRUEBA-FILTRO', 'Filtro de aceite (prueba)', 50, (select base_currency from companies where id = co)) returning id into prod;
 
   -- ---------- 1. Permisos por defecto ----------
@@ -55,6 +56,7 @@ begin
   perform pg_temp.as_user(asesor);
   wo := wo_create(b, null, 'Juan Pérez', '70000001', null, 'vehicle', 'Toyota', 'Hilux', 'abc 123', 2018, 'Blanco', 85000, 'Ruido al frenar', tec, null);
   select asset_id into v_asset from work_orders where id = wo;
+  perform wo_file_add(wo, 'signature', o || '/' || b || '/wo/firma.png');
   if (select identifier from assets where id = v_asset) = 'ABC123' and (select odometer from work_orders where id = wo) = 85000 then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | placa o kilometraje mal guardados'; end if;
 
@@ -194,6 +196,7 @@ begin
 
   -- ---------- 17. Adelanto: lo cobra caja, no puede pasar el total, se aplica al facturar ----------
   perform pg_temp.as_user(asesor);
+  perform wo_file_add(wo3, 'signature', o || '/' || b || '/wo/firma3.png');
   perform wo_add_line(wo3, null, 'Alineado y balanceo', 1, 200);
   perform wo_quote_sent(wo3);
   perform pg_temp.as_user(caja);
@@ -280,6 +283,127 @@ begin
   perform pg_temp.as_user(asesor);
   e := pg_temp.try(format('select wo_set_commission(%L, %L, 50)', b, tec));
   if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | asesor cambió comisión: ' || e; end if;
+
+
+  -- ================= FASE 3 =================
+  -- ---------- 24. Firma obligatoria al recibir ----------
+  perform pg_temp.as_user(asesor);
+  wo5 := wo_create(b, v_cust, null, null, v_asset, 'vehicle', null, null, null, null, null, 86200,
+                   'Ruido en la suspensión', tec, null, '{"fuel":"1/4","damages":[{"x":30,"y":40,"t":"dent"}]}'::jsonb, null, null, null, null);
+  perform pg_temp.as_user(tec);
+  e := pg_temp.try(format('select wo_set_diagnosis(%L, %L)', wo5, 'Amortiguador roto'));
+  if e like '%WO_NO_SIGNATURE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se trabajó sin firma: ' || e; end if;
+  perform pg_temp.as_user(asesor);
+  perform wo_file_add(wo5, 'signature', o || '/' || b || '/wo/firma5.png');
+  perform pg_temp.as_user(tec);
+  perform wo_set_diagnosis(wo5, 'Amortiguador roto');
+  if (select status from work_orders where id = wo5) = 'diagnosing' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | con firma no avanzó'; end if;
+
+  -- ---------- 25. Paquete de servicio ----------
+  perform pg_temp.as_user(asesor);
+  e := pg_temp.try(format('select wo_package_save(null, %L, %L, %L, 80, 1.5, %L::jsonb)', b, 'Cambio de aceite', 'Mano de obra', jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1))));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | asesor creó paquete: ' || e; end if;
+  perform pg_temp.as_user(sup);
+  pk := wo_package_save(null, b, 'Cambio de aceite', 'Mano de obra cambio de aceite', 80, 1.5, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)));
+  perform pg_temp.as_user(tec);
+  perform wo_add_package(wo5, pk);
+  if (select count(*) from order_items where order_id = (select order_id from work_orders where id = wo5)) = 2
+     and (wo_detail(wo5)->>'std_hours')::numeric = 1.5 and (wo_detail(wo5)->>'total')::numeric = 130 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | paquete: ' || (wo_detail(wo5)->>'total'); end if;
+
+  -- ---------- 26. Inspección por semáforo ----------
+  ins := wo_inspection_set(wo5, 'Frenos', 'red', 'Pastillas al 10%', 150, null);
+  perform wo_inspection_set(wo5, 'Llantas', 'yellow', 'Desgaste parejo', 400, null);
+  perform wo_inspection_set(wo5, 'Luces', 'green', null, null, null);
+  perform pg_temp.as_user(asesor);
+  perform wo_inspection_decide(ins, true);
+  if (select decision from work_order_inspections where id = ins) = 'approved'
+     and exists (select 1 from order_items where order_id = (select order_id from work_orders where id = wo5) and description like 'Frenos%' and unit_price = 150) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aprobar punto de inspección'; end if;
+  select public_token into tok from work_orders where id = wo5;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  perform wo_public_inspection_decide(tok, (select id from work_order_inspections where work_order_id = wo5 and item = 'Llantas'), false);
+  d := wo_public(tok);
+  if (select decision from work_order_inspections where work_order_id = wo5 and item = 'Llantas') = 'declined'
+     and jsonb_array_length(d->'inspection') = 3 and d->'checklist'->'damages'->0->>'t' = 'dent' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | decisión del cliente en línea'; end if;
+  e := pg_temp.try(format('select wo_public_inspection_decide(%L, %L, true)', tok, ins));
+  if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se decidió dos veces: ' || e; end if;
+  -- Lo que no aprobó en una visita anterior aparece como recomendado
+  insert into work_order_inspections (org_id, branch_id, work_order_id, item, status, note, estimate, decision)
+  values (o, b, wo3, 'Batería', 'yellow', 'Carga baja', 300, 'declined');
+  perform pg_temp.as_user(asesor);
+  if wo_detail(wo5)->'recommended' @> '[{"item":"Batería"}]'::jsonb then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recomendados de visitas anteriores'; end if;
+
+  -- ---------- 27. Repuesto pedido: llega al inventario (compra) y a la orden ----------
+  perform wo_approve(wo5, null, null, false);
+  pr := wo_part_request(wo5, prod, null, 2, (select id from suppliers where company_id = co and name = 'Repuestos Prueba'));
+  e := pg_temp.try(format('select wo_part_receive(%L, null, 30, null)', pr));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | asesor recibió al inventario sin permiso: ' || e; end if;
+  perform pg_temp.as_user(alm);
+  if jsonb_array_length(wo_parts_pending(b)) >= 1 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | almacén no ve repuestos por llegar'; end if;
+  select count(*) into n from stock_movements where product_id = prod;
+  perform wo_part_receive(pr, null, 30, 'F-123');
+  if (select status from work_order_part_requests where id = pr) = 'received'
+     and (select count(*) from stock_movements where product_id = prod) > n
+     and (select count(*) from order_items where order_id = (select order_id from work_orders where id = wo5) and product_id = prod) = 2 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | repuesto no entró al inventario o a la orden'; end if;
+
+  -- ---------- 28. Reloj del técnico ----------
+  perform pg_temp.as_user(tec);
+  perform wo_clock(wo5, true);
+  if exists (select 1 from work_order_time where work_order_id = wo5 and user_id = tec and ended_at is null) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | el reloj no arrancó'; end if;
+  perform wo_set_status(wo5, 'done');
+  if not exists (select 1 from work_order_time where work_order_id = wo5 and ended_at is null) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | el reloj no se detuvo al terminar'; end if;
+
+  -- ---------- 29. Costo y margen solo para quien ve costos ----------
+  perform pg_temp.as_user(sup);
+  if (wo_detail(wo5)->>'cost') is not null then oks := oks + 1; else nf := nf + 1; fails := fails || ' | gerente no ve costo'; end if;
+  perform pg_temp.as_user(tec);
+  if (wo_detail(wo5)->>'cost') is null then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico ve costo'; end if;
+
+  -- ---------- 30. Crédito a empresa: factura a 30 días y se entrega sin pagar ----------
+  perform pg_temp.as_user(sup);
+  update organizations set uses_credit = true where id = o;
+  update customers set credit_status = 'approved', credit_limit = 100000 where id = v_cust;
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select wo_invoice(%L, 30)', wo5));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero facturó a crédito sin permiso: ' || e; end if;
+  perform pg_temp.as_user(sup);
+  -- Entrada manual de inventario (inv_receive usa la misma recepción que los repuestos del taller)
+  perform inv_receive(b, null, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 5, 'cost', 30)), null, null);
+  perform wo_invoice(wo5, 30);
+  perform wo_deliver(wo5, 86300, 30, null, null, null);
+  if (select status from work_orders where id = wo5) = 'delivered'
+     and (select payment_condition from orders where id = (select order_id from work_orders where id = wo5)) = 'credit' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | crédito a empresa'; end if;
+
+  -- ---------- 31. Pago de comisión ----------
+  perform pg_temp.as_user(asesor);
+  e := pg_temp.try(format('select wo_pay_commission(%L, %L, current_date, current_date, 10, false)', b, tec));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | asesor pagó comisión: ' || e; end if;
+  perform pg_temp.as_user(sup);
+  perform wo_pay_commission(b, tec, current_date, current_date, 10, false);
+  d := workshop_report(b, current_date, current_date);
+  if exists (select 1 from jsonb_array_elements(d->'technicians') t where t->>'id' = tec::text and (t->>'paid')::numeric = 10
+              and (t->>'std_hours')::numeric = 1.5 and (t->>'commission')::numeric > 0) and (d->>'parts_cost') is not null then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | reporte con pago y tiempo estándar: ' || d::text; end if;
+
+  -- ---------- 32. Encuesta del cliente ----------
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  perform wo_public_survey(tok, 5, 'Excelente');
+  e := pg_temp.try(format('select wo_public_survey(%L, 1, null)', tok));
+  if e like '%WO_BAD_STEP%' and (select survey_rating from work_orders where id = wo5) = 5 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | encuesta: ' || e; end if;
+  perform pg_temp.as_user(sup);
+  if (workshop_report(b, current_date, current_date)->>'rating')::numeric = 5 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | promedio de encuesta'; end if;
+
+  -- ---------- 33. Pantalla del taller para la TV ----------
+  scr := ready_screen_info(b, false);
+  d := public_workshop_screen(scr);
+  if d->>'name' is not null and public_workshop_screen('x') is null then oks := oks + 1; else nf := nf + 1; fails := fails || ' | pantalla de TV'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;
