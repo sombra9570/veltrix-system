@@ -84,7 +84,9 @@ begin
   perform pg_temp.as_user(w1);
   select id into it from order_items where order_id = o1 and product_id = bebida order by created_at limit 1;
   e := pg_temp.try(format('select remove_table_item(%L)', it));
-  insert into t_res values ('mozo: quitar un ítem que no pasó por cocina', e = '' and not exists (select 1 from order_items where id = it), e);
+  insert into t_res values ('mozo: quitar un ítem que no pasó por cocina lo deja anulado, con registro',
+    e = '' and (select kitchen_status from order_items where id = it) = 'cancelled'
+    and exists (select 1 from audit_log where row_id = it and action = 'item_void'), e);
   perform pg_temp.as_user(ki);
   select id into it from order_items where order_id = o1 and product_id = plato;
   e := pg_temp.try(format('select set_kitchen_item_status(%L, ''preparing'')', it));

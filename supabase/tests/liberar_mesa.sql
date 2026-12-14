@@ -1,5 +1,5 @@
 -- Liberar mesa (se deshace sola). Esperado:
--- mozo release=true caja release=true encargado release=true | vacía: ok libre=true | sin preparar: ok libre=true platos=0 |
+-- mozo release=true caja release=true encargado release=true | vacía: ok libre=true | sin preparar: ok libre=true platos=1 anulados=1 |
 -- en cocina, mozo: PERM_DENIED sigue=draft | dueño: ok estado=cancelled anulados=1 libre=true | cobrada: libre=true
 begin;
 do $t$
@@ -31,7 +31,8 @@ begin
   perform add_table_items(o1, jsonb_build_array(jsonb_build_object('product_id', a, 'qty', 2)), null);
   r := r || ' | sin preparar: ' || pg_temp.try(format('select release_table(%L)', o1));
   select (x->>'order_id') is null into free_ from jsonb_array_elements(tables_board(br)) x where (x->>'id')::uuid = t1;
-  r := r || ' libre=' || free_ || ' platos=' || (select count(*) from order_items where order_id = o1);
+  r := r || ' libre=' || free_ || ' platos=' || (select count(*) from order_items where order_id = o1)
+         || ' anulados=' || (select count(*) from order_items where order_id = o1 and kitchen_status = 'cancelled');
   o1 := open_table_order(t1, 2);
   perform add_table_items(o1, jsonb_build_array(jsonb_build_object('product_id', a, 'qty', 1)), null);
   update order_items set kitchen_status = 'preparing' where order_id = o1;
