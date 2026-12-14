@@ -404,6 +404,17 @@ begin
    where id = i.id;
 end $$;
 
+-- FUNCTION: _workshop_kinds(uuid)
+CREATE FUNCTION public._workshop_kinds(p_company uuid) RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when (select 'mechanic' = any(business_categories) from companies where id = p_company)
+      then array['vehicle', 'pickup', 'suv', 'motorcycle', 'truck', 'dump_truck', 'bus', 'minibus']
+    else array['device', 'equipment', 'other'] end;
+$$;
+
 -- FUNCTION: app_errors_cleanup()
 CREATE FUNCTION public.app_errors_cleanup() RETURNS void
     LANGUAGE sql SECURITY DEFINER
@@ -624,6 +635,18 @@ CREATE FUNCTION public.workshop_branches() RETURNS jsonb
    where b.deleted_at is null and b.is_active and c.deleted_at is null and can_work_shop(b.id);
 $$;
 
+-- FUNCTION: workshop_kinds(uuid)
+CREATE FUNCTION public.workshop_kinds(p_branch uuid) RETURNS text[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_company uuid;
+begin
+  if not can_work_shop(p_branch) then raise exception 'Sin permiso'; end if;
+  select company_id into v_company from branches where id = p_branch;
+  return _workshop_kinds(v_company);
+end $$;
+
 -- FUNCTION: workshop_offered_keys(text)
 CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     LANGUAGE sql IMMUTABLE
@@ -784,6 +807,10 @@ GRANT ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uui
 REVOKE ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) TO service_role;
 
+-- ACL: FUNCTION _workshop_kinds(p_company uuid)
+REVOKE ALL ON FUNCTION public._workshop_kinds(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._workshop_kinds(p_company uuid) TO service_role;
+
 -- ACL: FUNCTION app_errors_cleanup()
 REVOKE ALL ON FUNCTION public.app_errors_cleanup() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
@@ -852,6 +879,11 @@ GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO anon;
 REVOKE ALL ON FUNCTION public.workshop_branches() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.workshop_branches() TO authenticated;
 GRANT ALL ON FUNCTION public.workshop_branches() TO service_role;
+
+-- ACL: FUNCTION workshop_kinds(p_branch uuid)
+REVOKE ALL ON FUNCTION public.workshop_kinds(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.workshop_kinds(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.workshop_kinds(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION workshop_offered_keys(p_role text)
 REVOKE ALL ON FUNCTION public.workshop_offered_keys(p_role text) FROM PUBLIC;

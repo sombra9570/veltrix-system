@@ -20,7 +20,13 @@ CREATE TYPE public.asset_kind AS ENUM (
     'motorcycle',
     'equipment',
     'device',
-    'other'
+    'other',
+    'pickup',
+    'suv',
+    'truck',
+    'dump_truck',
+    'bus',
+    'minibus'
 );
 
 -- TYPE: financial_account_type

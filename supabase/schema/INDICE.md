@@ -896,6 +896,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_for(uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
+- function `_workshop_kinds(uuid)`
 - function `app_errors_cleanup()`
 - function `business_events_cleanup()`
 - function `can_dispatch(uuid)`
@@ -911,6 +912,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `process_business_events(integer)`
 - function `public_workshop_screen(text)`
 - function `workshop_branches()`
+- function `workshop_kinds(uuid)`
 - function `workshop_offered_keys(text)`
 - function `workshop_perm_default(text, text)`
 - function `workshop_perm_keys()`

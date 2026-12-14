@@ -618,6 +618,8 @@ begin
            year = coalesce(p_year, year), color = coalesce(nullif(trim(coalesce(p_color, '')), ''), color)
      where id = v_asset;
   elsif v_ident is not null or coalesce(trim(p_brand), '') <> '' or coalesce(trim(p_model), '') <> '' then
+    -- El tipo debe ser de los del rubro de la empresa
+    if not (coalesce(p_kind, 'other')::text = any(_workshop_kinds(b.company_id))) then raise exception 'WO_KIND'; end if;
     insert into assets (org_id, company_id, branch_id, customer_id, kind, brand, model, identifier, year, color)
     values (b.org_id, b.company_id, b.id, v_cust, coalesce(p_kind, 'other'),
             nullif(trim(coalesce(p_brand, '')), ''), nullif(trim(coalesce(p_model, '')), ''), v_ident,
