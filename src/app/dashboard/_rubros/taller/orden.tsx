@@ -9,10 +9,13 @@ import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
 import { IconClose } from '../../../icons';
-import { useAlCambiar } from '../../../../lib/hooks';
-import { hasKm, pill, statusLabel, woError, type Detail, type Perms, type Status, type Tech } from './tipos';
+import { useAhora, useAlCambiar } from '../../../../lib/hooks';
+import { isoDay } from '../../_nucleo/interfaz/sheet';
+import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Detail, type Part, type Perms, type Status, type Tech } from './tipos';
+import { ChecklistFields, ChecklistSummary, type Reception } from './checklist';
 
 type Product = { id: string; name: string; price: number; stock: number | null; type: string };
+type Supplier = { id: string; name: string; phone: string | null };
 type Visit = { id: string; status: Status; received_at: string; problem: string; diagnosis: string | null; odometer: number | null; total: number | null };
 
 export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onChanged, flash }: {
@@ -38,17 +41,20 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
   const editable = open && !d.invoiced;
   const quoting = ['received', 'diagnosing', 'waiting_approval'].includes(d.status);
   const what = a ? [t(`shop.k.${a.kind}` as DictKey), a.brand, a.model, a.identifier].filter(Boolean).join(' · ') : '';
-  const phone = (d.customer.phone ?? '').replace(/\D/g, '');
-  const wa = (text: string) => window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  const phone = d.customer.phone?.trim() || null;
+  const wa = (text: string) => openWa(phone, text);
+  const link = publicLink(d.public_token);
 
   // Estado de la orden por WhatsApp
-  const statusText = () => {
+  // Estado de la orden (o el que está por tomar: al marcar terminado sale el aviso de "listo para retirar")
+  const statusText = (st: Status = d.status) => {
     const L: string[] = [`*${t('shop.waTitle')}* · ${t('rc.no')} ${d.id.slice(0, 8).toUpperCase()}`, t('shop.waHello', { name: d.customer.name })];
     if (what) L.push(`🔧 ${what}`);
-    L.push(`📌 ${t('shop.status')}: *${t(statusLabel(d.status))}*`);
+    L.push(`📌 ${t('shop.status')}: *${t(statusLabel(st))}*`);
     if (d.diagnosis) L.push(`📝 ${t('shop.diagnosis')}: ${d.diagnosis}`);
-    if (d.promised_at && open && d.status !== 'done') L.push(`📅 ${t('shop.promisedAt', { date: dt(d.promised_at) })}`);
-    if (d.status === 'done') L.push(`✅ ${t('shop.waReady')}`);
+    if (d.promised_at && open && st !== 'done') L.push(`📅 ${t('shop.promisedAt', { date: dt(d.promised_at) })}`);
+    if (st === 'done') L.push(`✅ ${t('shop.waReady')}`);
+    L.push('', `🔗 ${t('shop.waLink')} ${link}`);
     return L.join('\n');
   };
   // Proforma: repuestos, mano de obra y total, para que el cliente apruebe
@@ -58,7 +64,7 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
     if (d.diagnosis) L.push(`📝 ${t('shop.diagnosis')}: ${d.diagnosis}`);
     L.push('');
     for (const l of d.lines) L.push(`${Number(l.qty)} × ${l.description} — ${fmt(l.total)}`);
-    L.push(`*${t('rc.total')}: ${fmt(d.total)}*`, '', `❓ ${t('shop.waApprove')}`);
+    L.push(`*${t('rc.total')}: ${fmt(d.total)}*`, '', `❓ ${t('shop.waApprove')}`, `🔗 ${t('shop.waApproveLink')} ${link}`);
     return L.join('\n');
   };
   // WhatsApp se abre al tocar (el celular no deja abrirlo después de esperar al servidor) y la orden queda esperando aprobación
@@ -78,10 +84,14 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
           <div className="flex shrink-0 gap-2">
             {d.customer.phone && <a href={`tel:${d.customer.phone}`} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>📞</a>}
             {phone && <button type="button" onClick={() => wa(statusText())} title={t('shop.waSend')} aria-label={t('shop.waSend')} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>💬</button>}
+            <a href={`${link}?imprimir=1`} target="_blank" rel="noopener" title={t('shop.print')} aria-label={t('shop.print')} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🖨️</a>
             <button type="button" onClick={onClose} aria-label={t('pos.close')} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
           </div>
         </div>
-        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${pill[d.status]}`}>{t(statusLabel(d.status))}</span>
+        <div className="flex flex-wrap gap-2">
+          <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${pill[d.status]}`}>{t(statusLabel(d.status))}</span>
+          {d.warranty_of && <span className="inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">🛡️ {t('shop.warrantyOf', { date: d.warranty_of_at ? new Date(d.warranty_of_at).toLocaleDateString(lang) : '' })}</span>}
+        </div>
         <p className="text-sm"><b>{t('shop.problem')}:</b> {d.problem}</p>
         <p className={`text-xs ${ui.muted}`}>
           {t('shop.receivedAt', { date: dt(d.received_at) })}
@@ -89,7 +99,11 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
           {d.odometer != null ? ` · ${t('shop.kmIn')}: ${d.odometer.toLocaleString(lang)}` : ''}
         </p>
         {a && a.visits > 0 && <History assetId={a.id} currentId={d.id} fmt={fmt} />}
+        <Events d={d} dt={dt} />
       </Card>
+
+      {/* Lo que se recibió: checklist, accesorios y clave del equipo */}
+      <ReceptionCard d={d} canEdit={perms.create && open} busy={busy} call={call} />
 
       {/* Técnico y diagnóstico */}
       {(perms.assign || perms.diagnose || d.diagnosis) && (
@@ -123,6 +137,12 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
       {/* Repuestos, mano de obra y total */}
       <Lines d={d} perms={perms} editable={editable} branchId={branchId} busy={busy} fmt={fmt} call={call} />
 
+      {/* Repuestos pedidos al proveedor */}
+      {perms.parts_order && (open || d.parts.length > 0) && <PartsOrder d={d} branchId={branchId} open={open} busy={busy} call={call} />}
+
+      {/* Adelanto del cliente: se cobra en caja y se descuenta al facturar */}
+      {(d.advance > 0 || (perms.advance && editable && d.lines.length > 0)) && <Advance d={d} canTake={perms.advance && editable} busy={busy} fmt={fmt} call={call} />}
+
       {/* Proforma y aprobación del cliente */}
       {perms.quote && editable && quoting && d.lines.length > 0 && (
         <Approval d={d} busy={busy} fmt={fmt} dt={dt} onSendQuote={sendQuote} call={call} />
@@ -132,7 +152,7 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
       )}
 
       {/* Avance del trabajo */}
-      {perms.progress && <Progress d={d} busy={busy} call={call} />}
+      {perms.progress && <Progress d={d} busy={busy} call={call} onReady={phone ? () => wa(statusText('done')) : undefined} />}
 
       {/* Facturar, cobro y entrega */}
       <Closing d={d} perms={perms} busy={busy} fmt={fmt} dt={dt} call={call} />
@@ -304,7 +324,7 @@ function Approval({ d, busy, fmt, dt, onSendQuote, call }: {
 }
 
 /** Botones de avance según el estado: solo los pasos que corresponden */
-function Progress({ d, busy, call }: { d: Detail; busy: boolean; call: Call }) {
+function Progress({ d, busy, call, onReady }: { d: Detail; busy: boolean; call: Call; onReady?: () => void }) {
   const { t } = useT();
   const steps: { to: Status; label: DictKey }[] =
     d.status === 'received' ? [{ to: 'diagnosing', label: 'shop.toDiagnosis' }]
@@ -316,7 +336,8 @@ function Progress({ d, busy, call }: { d: Detail; busy: boolean; call: Call }) {
   return (
     <div className={`grid gap-2 ${steps.length > 1 ? 'grid-cols-2' : ''}`}>
       {steps.map((s) => (
-        <button key={s.to} type="button" disabled={busy} onClick={() => call('wo_set_status', { p_wo: d.id, p_status: s.to }, t('shop.saved'))}
+        <button key={s.to} type="button" disabled={busy}
+          onClick={() => { if (s.to === 'done') onReady?.(); void call('wo_set_status', { p_wo: d.id, p_status: s.to }, t(s.to === 'done' && onReady ? 'shop.readySent' : 'shop.saved')); }}
           className={s.to === 'done' || (s.to === 'in_progress' && d.status === 'waiting_parts') ? `${ui.btnPrimary} py-3` : `${ui.btnGhost} py-3`}>
           {t(s.label)}
         </button>
@@ -335,6 +356,11 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
   const kmOut = km.trim() === '' ? null : Math.round(parseAmount(km));
   const kmBad = kmOut !== null && (Number.isNaN(kmOut) || kmOut < 0 || (d.odometer != null && kmOut < d.odometer));
   const days = warranty.trim() === '' ? null : Math.round(parseAmount(warranty));
+  // Próximo servicio: con fecha aparece en Recordatorios para avisarle al cliente (desde mañana)
+  const ahora = useAhora();
+  const [next, setNext] = useState({ date: '', km: '', note: '' });
+  const nextKm = next.km.trim() === '' ? null : Math.round(parseAmount(next.km));
+  const nextKmBad = nextKm !== null && (Number.isNaN(nextKm) || nextKm <= (kmOut ?? d.odometer ?? -1));
 
   if (d.status === 'delivered') {
     return (
@@ -343,6 +369,10 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
         {d.odometer_out != null && <p className={`text-xs ${ui.muted}`}>{t('shop.kmOut')}: {d.odometer_out.toLocaleString(lang)}</p>}
         {d.warranty_days > 0 && d.delivered_at && (
           <p className={`text-xs ${ui.muted}`}>{t('shop.warrantyUntil', { date: new Date(new Date(d.delivered_at).getTime() + d.warranty_days * 864e5).toLocaleDateString(lang) })}</p>
+        )}
+        {(d.next_service_date || d.next_service_km) && (
+          <p className={`text-xs ${ui.muted}`}>🔔 {t('shop.nextService')}: {[d.next_service_date && new Date(`${d.next_service_date}T12:00`).toLocaleDateString(lang),
+            d.next_service_km != null && `${d.next_service_km.toLocaleString(lang)} km`, d.next_service_note].filter(Boolean).join(' · ')}</p>
         )}
       </Card>
     );
@@ -376,7 +406,23 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
             <input inputMode="numeric" value={warranty} onChange={(e) => setWarranty(e.target.value.replace(/\D/g, ''))} className={ui.input} />
           </div>
         </div>
-        <button type="button" disabled={busy || kmBad} onClick={() => call('wo_deliver', { p_wo: d.id, p_odometer_out: kmOut, p_warranty_days: days }, t('shop.deliveredOk'))}
+        <fieldset className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2 dark:border-slate-800">
+          <legend className={`${ui.label} pt-3`}>🔔 {t('shop.nextService')}</legend>
+          <div>
+            <label className={ui.label}>{t('shop.nextDate')}</label>
+            <input type="date" value={next.date} min={ahora ? isoDay(new Date(ahora + 864e5)) : undefined} onChange={(e) => setNext({ ...next, date: e.target.value })} className={ui.input} />
+          </div>
+          {hasKm(d.asset?.kind) && (
+            <div>
+              <label className={ui.label}>{t('shop.nextKm')}</label>
+              <input inputMode="numeric" value={next.km} onChange={(e) => setNext({ ...next, km: e.target.value })} className={ui.input} />
+              {nextKmBad && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.km')}</p>}
+            </div>
+          )}
+          <input value={next.note} onChange={(e) => setNext({ ...next, note: e.target.value })} maxLength={200} placeholder={t('shop.nextNote')} className={`${ui.input} sm:col-span-2`} />
+        </fieldset>
+        <button type="button" disabled={busy || kmBad || nextKmBad}
+          onClick={() => call('wo_deliver', { p_wo: d.id, p_odometer_out: kmOut, p_warranty_days: days, p_next_date: next.date || null, p_next_km: nextKm, p_next_note: next.note }, t('shop.deliveredOk'))}
           className={`${ui.btnPrimary} w-full py-3`}>
           🚗 {d.paid ? t('shop.deliver') : t('shop.deliverUnpaid')}
         </button>
@@ -398,5 +444,151 @@ function CancelOrder({ busy, onCancel }: { busy: boolean; onCancel: () => void }
     </Card>
   ) : (
     <button type="button" onClick={() => setAsk(true)} className={`w-full text-center text-sm font-semibold text-red-600 cursor-pointer dark:text-red-400`}>{t('shop.cancelOrder')}</button>
+  );
+}
+
+/** Historial de estados: quién movió la orden y cuándo */
+function Events({ d, dt }: { d: Detail; dt: (s: string) => string }) {
+  const { t } = useT();
+  const [show, setShow] = useState(false);
+  if (d.events.length < 2) return null;
+  return (
+    <div>
+      <button type="button" onClick={() => setShow(!show)} className={`${ui.btnGhost} w-full !py-2 text-xs`}>🕘 {t('shop.events')}</button>
+      {show && (
+        <ol className="mt-2 space-y-1 text-xs">
+          {d.events.map((e, i) => (
+            <li key={i} className="flex justify-between gap-2">
+              <span className="font-semibold">{t(statusLabel(e.to))}</span>
+              <span className={`text-right ${ui.muted}`}>{dt(e.at)}{e.by ? ` · ${e.by}` : ` · ${t('shop.byCustomer')}`}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** Recepción: lo que entró con el vehículo o equipo; se puede corregir mientras la orden está abierta */
+function ReceptionCard({ d, canEdit, busy, call }: { d: Detail; canEdit: boolean; busy: boolean; call: Call }) {
+  const { t } = useT();
+  const kind = d.asset?.kind ?? 'other';
+  const [edit, setEdit] = useState<Reception | null>(null);
+  const empty = Object.keys(d.checklist).length === 0 && !d.accessories && !d.unlock_code;
+  if (empty && !canEdit) return null;
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-bold">📋 {t('shop.checklist')}</h3>
+        {canEdit && !edit && <button type="button" onClick={() => setEdit({ checklist: d.checklist, accessories: d.accessories ?? '', unlock: d.unlock_code ?? '' })} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}>✏️ {t('prod.edit')}</button>}
+      </div>
+      {edit ? (
+        <>
+          <ChecklistFields kind={kind} value={edit} onChange={setEdit} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setEdit(null)} className={ui.btnGhost}>{t('prod.cancel')}</button>
+            <button type="button" disabled={busy}
+              onClick={async () => { if (await call('wo_set_checklist', { p_wo: d.id, p_checklist: edit.checklist, p_accessories: edit.accessories, p_unlock_code: kind === 'device' ? edit.unlock : null }, t('shop.saved'))) setEdit(null); }}
+              className={ui.btnPrimary}>{t('prod.save')}</button>
+          </div>
+        </>
+      ) : empty ? <p className={`text-sm ${ui.muted}`}>{t('shop.checklistEmpty')}</p>
+        : <ChecklistSummary kind={kind} checklist={d.checklist} accessories={d.accessories} unlock={d.unlock_code} />}
+    </Card>
+  );
+}
+
+/** Adelanto: lo cobra caja con su turno abierto; se descuenta solo al facturar */
+function Advance({ d, canTake, busy, fmt, call }: { d: Detail; canTake: boolean; busy: boolean; fmt: (n: number) => string; call: Call }) {
+  const { t } = useT();
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<'cash' | 'qr_transfer'>('cash');
+  const n = parseAmount(amount);
+  const left = Math.max(Number(d.total) - Number(d.advance), 0);
+  const bad = amount.trim() !== '' && (Number.isNaN(n) || n <= 0 || n > left + 0.004);
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-bold">💵 {t('shop.advance')}</h3>
+        {d.advance > 0 && <span className="font-extrabold">{fmt(d.advance)}</span>}
+      </div>
+      {d.advance > 0 && !d.invoiced && <p className={`text-xs ${ui.muted}`}>{t('shop.advanceHint')}</p>}
+      {canTake && left > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={fmt(left)} className={`${ui.input} min-w-0 flex-1`} />
+          <select value={method} onChange={(e) => setMethod(e.target.value as 'cash' | 'qr_transfer')} className={`${ui.input} !w-auto`}>
+            <option value="cash">{t('cash.m.cash')}</option>
+            <option value="qr_transfer">{t('cash.m.qr_transfer')}</option>
+          </select>
+          <button type="button" disabled={busy || bad || amount.trim() === ''}
+            onClick={async () => { if (await call('wo_take_advance', { p_wo: d.id, p_method: method, p_amount: n }, t('shop.advanceOk'))) setAmount(''); }}
+            className={`${ui.btnPrimary} max-sm:w-full`}>{t('shop.advanceTake')}</button>
+          {bad && <p className="w-full text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.advance')}</p>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Repuestos que faltan: se piden al proveedor por WhatsApp y se sigue su estado */
+function PartsOrder({ d, branchId, open, busy, call }: { d: Detail; branchId: string; open: boolean; busy: boolean; call: Call }) {
+  const { t } = useT();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [desc, setDesc] = useState('');
+  const [qty, setQty] = useState('1');
+  const [sup, setSup] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    rpc<Supplier[]>('wo_suppliers', { p_branch: branchId }).then((r) => setSuppliers(r ?? [])).catch(() => setSuppliers([]));
+  }, [branchId, open]);
+  const a = d.asset;
+  const vehicle = a ? [a.brand, a.model, a.year].filter(Boolean).join(' ') : '';
+  // Pedido al proveedor: se abre WhatsApp al tocar y queda anotado
+  const ask = (p: { description: string; qty: number }, phone: string | null) =>
+    openWa(phone, [t('shop.partsWaHello'), `• ${Number(p.qty)} × ${p.description}`, vehicle ? `🔧 ${vehicle}` : ''].filter(Boolean).join('\n'));
+  const add = async () => {
+    const supplier = suppliers.find((x) => x.id === sup) ?? null;
+    const q = parseAmount(qty) || 1;
+    if (supplier?.phone) ask({ description: desc, qty: q }, supplier.phone);
+    const ok = await call('wo_part_request', { p_wo: d.id, p_product: null, p_description: desc, p_qty: q, p_supplier: sup || null }, t('shop.partsAsked'));
+    if (ok) { setDesc(''); setQty('1'); }
+  };
+  const next: Record<Part['status'], Part['status'] | null> = { requested: 'ordered', ordered: 'received', received: null };
+  return (
+    <Card className="space-y-3">
+      <h3 className="font-bold">📦 {t('shop.partsOrder')}</h3>
+      {d.parts.length > 0 && (
+        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {d.parts.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="min-w-0 flex-1 truncate">{Number(p.qty)} × {p.description}{p.supplier ? <span className={`text-xs ${ui.muted}`}> · {p.supplier.name}</span> : null}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold dark:bg-slate-800">{t(`shop.ps.${p.status}` as DictKey)}</span>
+              {open && p.supplier?.phone && p.status === 'requested' && (
+                <button type="button" onClick={() => ask(p, p.supplier!.phone)} aria-label={t('shop.waSend')} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>💬</button>
+              )}
+              {open && next[p.status] && (
+                <button type="button" disabled={busy} onClick={() => call('wo_part_request_set', { p_request: p.id, p_status: next[p.status] })} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>
+                  {t(`shop.pa.${next[p.status]}` as DictKey)}
+                </button>
+              )}
+              {open && p.status !== 'received' && (
+                <button type="button" disabled={busy} onClick={() => call('wo_part_request_set', { p_request: p.id, p_status: 'cancelled' })} aria-label={t('shop.removeLine')} className={`text-xs ${ui.muted} hover:text-red-600 cursor-pointer`}><IconClose /></button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <div className="grid gap-2 sm:grid-cols-[1fr_4rem_auto_auto]">
+          <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} placeholder={t('shop.partDesc')} className={ui.input} />
+          <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label={t('shop.qty')} className={ui.input} />
+          <select value={sup} onChange={(e) => setSup(e.target.value)} className={ui.input}>
+            <option value="">{t('shop.noSupplier')}</option>
+            {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+          <button type="button" disabled={busy || !desc.trim()} onClick={add} className={ui.btnPrimary}>{t('shop.partsAsk')}</button>
+        </div>
+      )}
+    </Card>
   );
 }

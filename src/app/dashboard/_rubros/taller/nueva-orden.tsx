@@ -1,5 +1,6 @@
 'use client';
 // Taller: recepción del vehículo o equipo. Busca al cliente por placa, teléfono o nombre para no cargarlo de nuevo.
+// Anota el checklist de recepción, puede abrir un retorno en garantía y, si viene de una cita, la marca como atendida.
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -8,23 +9,30 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { IconClose } from '../../../icons';
-import { KINDS, hasKm, woError, type Perms, type Tech } from './tipos';
+import { KINDS, hasKm, woError, type Appointment, type Perms, type Tech } from './tipos';
+import { ChecklistFields, type Reception } from './checklist';
 
-type FoundAsset = { id: string; kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null; visits: number; last_odometer: number | null };
+type FoundAsset = {
+  id: string; kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null;
+  visits: number; last_odometer: number | null; in_warranty: { id: string; delivered_at: string; problem: string }[];
+};
 type Found = { id: string; name: string; phone: string | null; assets: FoundAsset[] };
 
 const assetName = (a: Pick<FoundAsset, 'brand' | 'model' | 'identifier'>) => [a.brand, a.model, a.identifier].filter(Boolean).join(' · ');
 
-export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, flash }: {
-  branchId: string; technicians: Tech[]; perms: Perms;
+export function NewOrder({ branchId, technicians, perms, from, onCancel, onCreated, flash }: {
+  branchId: string; technicians: Tech[]; perms: Perms; from?: Appointment | null;
   onCancel: () => void; onCreated: (id: string) => Promise<void>; flash: (ok: boolean, text: string) => void;
 }) {
-  const { t } = useT();
-  const [q, setQ] = useState('');
+  const { t, lang } = useT();
+  // Si viene de una cita: se busca a ese cliente y se trae el motivo como falla
+  const [q, setQ] = useState(from ? (from.phone ?? from.customer) : '');
   const [found, setFound] = useState<Found[]>([]);
   const [cust, setCust] = useState<Found | null>(null);
   const [asset, setAsset] = useState<FoundAsset | null>(null);
-  const [f, setF] = useState({ name: '', phone: '', kind: 'vehicle', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: '', tech: '', promised: '' });
+  const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: 'vehicle', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '' });
+  const [rec, setRec] = useState<Reception>({ checklist: {}, accessories: '', unlock: '' });
+  const [warrantyOf, setWarrantyOf] = useState('');
   const [busy, setBusy] = useState(false);
 
   // Búsqueda mientras se escribe (placa, teléfono o nombre)
@@ -37,8 +45,8 @@ export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, fl
     return () => clearTimeout(id);
   }, [q, cust, branchId]);
 
-  const pick = (c: Found, a: FoundAsset | null) => { setCust(c); setAsset(a); setFound([]); };
-  const clear = () => { setCust(null); setAsset(null); setQ(''); };
+  const pick = (c: Found, a: FoundAsset | null) => { setCust(c); setAsset(a); setFound([]); setWarrantyOf(''); };
+  const clear = () => { setCust(null); setAsset(null); setQ(''); setWarrantyOf(''); };
   const kind = asset?.kind ?? f.kind;
   const km = f.km.trim() === '' ? null : Math.round(parseAmount(f.km));
   const kmBad = km !== null && (Number.isNaN(km) || km < 0);
@@ -53,6 +61,8 @@ export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, fl
         p_asset: asset?.id ?? null, p_kind: f.kind, p_brand: f.brand, p_model: f.model, p_identifier: f.identifier,
         p_year: f.year ? Number(f.year) : null, p_color: f.color, p_odometer: hasKm(kind) ? km : null,
         p_problem: f.problem, p_technician: f.tech || null, p_promised_at: f.promised ? new Date(f.promised).toISOString() : null,
+        p_checklist: rec.checklist, p_accessories: rec.accessories, p_unlock_code: kind === 'device' ? rec.unlock : null,
+        p_warranty_of: warrantyOf || null, p_appointment: from?.id ?? null,
       });
       await onCreated(id);
     } catch (err) { flash(false, woError((err as Error).message, t)); } finally { setBusy(false); }
@@ -61,7 +71,7 @@ export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, fl
   return (
     <Card>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-        <h2 className="font-bold sm:col-span-2">{t('shop.new')}</h2>
+        <h2 className="font-bold sm:col-span-2">{t('shop.new')}{from ? ` · 📅 ${from.customer}` : ''}</h2>
 
         {/* Cliente y vehículo: elegido de la búsqueda o nuevo */}
         {cust ? (
@@ -123,6 +133,17 @@ export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, fl
             {kmBad && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.km')}</p>}
           </div>
         )}
+        {/* Retorno en garantía: el vehículo tiene un servicio entregado que sigue en garantía */}
+        {perms.warranty && asset && asset.in_warranty.length > 0 && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 sm:col-span-2 dark:border-amber-500/40 dark:bg-amber-500/10">
+            <label className={ui.label}>🛡️ {t('shop.warrantyReturn')}</label>
+            <select value={warrantyOf} onChange={(e) => setWarrantyOf(e.target.value)} className={ui.input}>
+              <option value="">{t('shop.notWarranty')}</option>
+              {asset.in_warranty.map((w) => <option key={w.id} value={w.id}>{t('shop.warrantyOf', { date: new Date(w.delivered_at).toLocaleDateString(lang) })} · {w.problem}</option>)}
+            </select>
+            {warrantyOf && <p className={`mt-1 text-xs ${ui.muted}`}>{t('shop.warrantyHint')}</p>}
+          </div>
+        )}
         <div className="sm:col-span-2"><label className={ui.label}>{t('shop.problem')}</label><textarea required rows={2} value={f.problem} onChange={(e) => setF({ ...f, problem: e.target.value })} className={ui.input} /></div>
         {perms.assign && (
           <div>
@@ -134,6 +155,7 @@ export function NewOrder({ branchId, technicians, perms, onCancel, onCreated, fl
           </div>
         )}
         <div><label className={ui.label}>{t('shop.promised')}</label><input type="datetime-local" value={f.promised} onChange={(e) => setF({ ...f, promised: e.target.value })} className={ui.input} /></div>
+        <div className="sm:col-span-2"><ChecklistFields kind={kind} value={rec} onChange={setRec} /></div>
         <div className="flex gap-2 sm:col-span-2 sm:justify-end">
           <button type="button" onClick={onCancel} className={`${ui.btnGhost} max-sm:flex-1`}>{t('prod.cancel')}</button>
           <button type="submit" disabled={busy || kmBad} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('shop.create')}</button>
