@@ -11,11 +11,12 @@ import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
 import { IconClose } from '../../../icons';
 import { useAhora, useAlCambiar } from '../../../../lib/hooks';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
-import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Detail, type Part, type Perms, type Status, type Tech } from './tipos';
+import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type CatalogItem, type Detail, type Perms, type Status, type Tech } from './tipos';
+import { PartsOrder } from './repuestos';
+import { InspectionCard } from './inspeccion';
+import { PackagePicker } from './paquetes';
 import { ChecklistFields, ChecklistSummary, type Reception } from './checklist';
 
-type Product = { id: string; name: string; price: number; stock: number | null; type: string };
-type Supplier = { id: string; name: string; phone: string | null };
 type Visit = { id: string; status: Status; received_at: string; problem: string; diagnosis: string | null; odometer: number | null; total: number | null };
 
 export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onChanged, flash }: {
@@ -45,7 +46,6 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
   const wa = (text: string) => openWa(phone, text);
   const link = publicLink(d.public_token);
 
-  // Estado de la orden por WhatsApp
   // Estado de la orden (o el que está por tomar: al marcar terminado sale el aviso de "listo para retirar")
   const statusText = (st: Status = d.status) => {
     const L: string[] = [`*${t('shop.waTitle')}* · ${t('rc.no')} ${d.id.slice(0, 8).toUpperCase()}`, t('shop.waHello', { name: d.customer.name })];
@@ -132,13 +132,22 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
         </Card>
       )}
 
-      <WorkshopFiles woId={d.id} canEdit={open} />
+      {/* Inspección por semáforo y trabajos recomendados de visitas anteriores */}
+      {(perms.diagnose || d.inspection.length > 0 || d.recommended.length > 0) && (
+        <InspectionCard d={d} perms={perms} open={open} editable={editable} busy={busy} fmt={fmt} call={call} />
+      )}
+
+      {/* Firma del cliente al recibir: sin ella no se trabaja (salvo permiso) */}
+      {d.status === 'received' && !d.signed && !perms.skip_signature && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">✍️ {t('shop.sigMissing')}</p>
+      )}
+      <WorkshopFiles woId={d.id} canEdit={open} onChanged={() => void onChanged()} />
 
       {/* Repuestos, mano de obra y total */}
       <Lines d={d} perms={perms} editable={editable} branchId={branchId} busy={busy} fmt={fmt} call={call} />
 
       {/* Repuestos pedidos al proveedor */}
-      {perms.parts_order && (open || d.parts.length > 0) && <PartsOrder d={d} branchId={branchId} open={open} busy={busy} call={call} />}
+      {(perms.parts_order || perms.parts_receive) && (open || d.parts.length > 0) && <PartsOrder d={d} branchId={branchId} perms={perms} open={open} busy={busy} call={call} />}
 
       {/* Adelanto del cliente: se cobra en caja y se descuenta al facturar */}
       {(d.advance > 0 || (perms.advance && editable && d.lines.length > 0)) && <Advance d={d} canTake={perms.advance && editable} busy={busy} fmt={fmt} call={call} />}
@@ -148,7 +157,7 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
         <Approval d={d} busy={busy} fmt={fmt} dt={dt} onSendQuote={sendQuote} call={call} />
       )}
       {d.approved_at && (
-        <p className={`text-xs ${ui.muted}`}>✅ {t('shop.approvedBy', { name: d.approved_by ?? '', date: dt(d.approved_at) })}{d.approval_note ? ` · ${d.approval_note}` : ''}</p>
+        <p className={`text-xs ${ui.muted}`}>✅ {t('shop.approvedBy', { name: d.approved_by ?? t('shop.byCustomer'), date: dt(d.approved_at) })}{d.approval_note ? ` · ${d.approval_note}` : ''}</p>
       )}
 
       {/* Avance del trabajo */}
@@ -163,7 +172,6 @@ export function OrderDetail({ d, technicians, perms, branchId, fmt, onClose, onC
   );
 }
 
-type Call = (fn: string, args: Record<string, unknown>, ok?: string) => Promise<boolean>;
 
 /** Historial de servicios del vehículo o equipo */
 function History({ assetId, currentId, fmt }: { assetId: string; currentId: string; fmt: (n: number) => string }) {
@@ -196,7 +204,7 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
   d: Detail; perms: Perms; editable: boolean; branchId: string; busy: boolean; fmt: (n: number) => string; call: Call;
 }) {
   const { t } = useT();
-  const [catalog, setCatalog] = useState<Product[]>([]);
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [part, setPart] = useState('');
   const [partQty, setPartQty] = useState('1');
   const [partPrice, setPartPrice] = useState('');
@@ -205,7 +213,7 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
   const [edit, setEdit] = useState<{ id: string; price: string } | null>(null);
   useEffect(() => {
     if (!editable || !perms.add_parts) return;
-    rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
+    rpc<CatalogItem[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
   }, [branchId, editable, perms.add_parts]);
   const listPrice = catalog.find((p) => p.id === part)?.price;
 
@@ -237,6 +245,7 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
 
       {editable && (perms.add_parts || perms.add_labor) && (
         <div className="grid gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
+          {perms.add_parts && perms.add_labor && <PackagePicker branchId={branchId} busy={busy} fmt={fmt} onPick={(id) => call('wo_add_package', { p_wo: d.id, p_package: id }, t('shop.pk.added'))} />}
           {perms.add_parts && (
             <div className="flex flex-wrap gap-2">
               <select value={part} onChange={(e) => { setPart(e.target.value); setPartPrice(''); }} className={`${ui.input} min-w-0 flex-1`}>
@@ -269,6 +278,10 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
         <span className="font-semibold">{t('pos.total')}</span>
         <span className="text-2xl font-extrabold">{fmt(d.total)}</span>
       </div>
+      {/* Costo de los repuestos y margen: solo para quien ve costos */}
+      {d.cost != null && d.lines.length > 0 && (
+        <p className={`text-right text-xs ${ui.muted}`}>{t('shop.costMargin', { cost: fmt(d.cost), margin: fmt(Number(d.total) - Number(d.cost)) })}</p>
+      )}
     </Card>
   );
 }
@@ -332,16 +345,32 @@ function Progress({ d, busy, call, onReady }: { d: Detail; busy: boolean; call: 
     : d.status === 'in_progress' ? [{ to: 'waiting_parts', label: 'shop.waitParts' }, { to: 'done', label: 'shop.finish' }]
     : d.status === 'done' && !d.invoiced ? [{ to: 'in_progress', label: 'shop.reopen' }]
     : [];
-  if (steps.length === 0) return null;
+  const running = d.clock.some((c) => c.mine && c.running);
+  if (steps.length === 0 && d.clock.length === 0) return null;
   return (
-    <div className={`grid gap-2 ${steps.length > 1 ? 'grid-cols-2' : ''}`}>
-      {steps.map((s) => (
-        <button key={s.to} type="button" disabled={busy}
-          onClick={() => { if (s.to === 'done') onReady?.(); void call('wo_set_status', { p_wo: d.id, p_status: s.to }, t(s.to === 'done' && onReady ? 'shop.readySent' : 'shop.saved')); }}
-          className={s.to === 'done' || (s.to === 'in_progress' && d.status === 'waiting_parts') ? `${ui.btnPrimary} py-3` : `${ui.btnGhost} py-3`}>
-          {t(s.label)}
-        </button>
-      ))}
+    <div className="space-y-2">
+      {/* Reloj del técnico: horas trabajadas contra el tiempo estándar */}
+      {(d.status === 'in_progress' || d.clock.length > 0) && (
+        <Card className="flex items-center gap-3 !p-3">
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="font-bold">⏱️ {t('shop.clock.hours', { h: Number(d.hours).toLocaleString() })}{d.std_hours ? <span className={`font-normal ${ui.muted}`}> · {t('shop.clock.std', { h: Number(d.std_hours).toLocaleString() })}</span> : null}</p>
+            {d.clock.some((c) => c.running) && <p className={`truncate text-xs ${ui.muted}`}>{d.clock.filter((c) => c.running).map((c) => c.user).join(', ')} · {t('shop.clock.running')}</p>}
+          </div>
+          {d.status === 'in_progress' && (
+            <button type="button" disabled={busy} onClick={() => call('wo_clock', { p_wo: d.id, p_on: !running })}
+              className={`${running ? ui.btnGhost : ui.btnPrimary} shrink-0 !py-2 text-xs`}>{running ? `⏸ ${t('shop.clock.stop')}` : `▶ ${t('shop.clock.start')}`}</button>
+          )}
+        </Card>
+      )}
+      {steps.length > 0 && <div className={`grid gap-2 ${steps.length > 1 ? 'grid-cols-2' : ''}`}>
+        {steps.map((s) => (
+          <button key={s.to} type="button" disabled={busy}
+            onClick={() => { if (s.to === 'done') onReady?.(); void call('wo_set_status', { p_wo: d.id, p_status: s.to }, t(s.to === 'done' && onReady ? 'shop.readySent' : 'shop.saved')); }}
+            className={s.to === 'done' || (s.to === 'in_progress' && d.status === 'waiting_parts') ? `${ui.btnPrimary} py-3` : `${ui.btnGhost} py-3`}>
+            {t(s.label)}
+          </button>
+        ))}
+      </div>}
     </div>
   );
 }
@@ -361,6 +390,8 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
   const [next, setNext] = useState({ date: '', km: '', note: '' });
   const nextKm = next.km.trim() === '' ? null : Math.round(parseAmount(next.km));
   const nextKmBad = nextKm !== null && (Number.isNaN(nextKm) || nextKm <= (kmOut ?? d.odometer ?? -1));
+  // A crédito (empresas y flotas con cuenta aprobada): plazo en días
+  const [creditDays, setCreditDays] = useState<number | null>(null);
 
   if (d.status === 'delivered') {
     return (
@@ -374,22 +405,41 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
           <p className={`text-xs ${ui.muted}`}>🔔 {t('shop.nextService')}: {[d.next_service_date && new Date(`${d.next_service_date}T12:00`).toLocaleDateString(lang),
             d.next_service_km != null && `${d.next_service_km.toLocaleString(lang)} km`, d.next_service_note].filter(Boolean).join(' · ')}</p>
         )}
+        {d.survey && <p className="text-sm">{'⭐'.repeat(d.survey.rating)}{d.survey.comment ? <span className={`text-xs ${ui.muted}`}> · {d.survey.comment}</span> : null}</p>}
       </Card>
     );
   }
   if (d.status === 'cancelled') return null;
   if (!d.invoiced) {
-    return perms.invoice && d.status === 'done' ? (
-      <button type="button" disabled={busy || d.lines.length === 0} onClick={() => call('wo_invoice', { p_wo: d.id }, t('shop.invoiced'))} className={`${ui.btnPrimary} w-full py-3`}>
-        🧾 {t('shop.invoice')}
-      </button>
-    ) : null;
+    if (!perms.invoice || d.status !== 'done') return null;
+    return (
+      <div className="space-y-2">
+        {perms.invoice_credit && d.customer_credit && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">🏢 {t('shop.cr.title')}</span>
+            {[null, 15, 30, 45, 60].map((n) => (
+              <button key={n ?? 0} type="button" onClick={() => setCreditDays(n)}
+                className={`rounded-full px-3 py-1 text-xs font-bold cursor-pointer ${creditDays === n ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                {n === null ? t('shop.cr.cash') : t('shop.cr.days', { n })}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="button" disabled={busy || d.lines.length === 0} onClick={() => call('wo_invoice', { p_wo: d.id, p_credit_days: creditDays }, t('shop.invoiced'))} className={`${ui.btnPrimary} w-full py-3`}>
+          🧾 {creditDays ? t('shop.cr.invoice', { n: creditDays }) : t('shop.invoice')}
+        </button>
+      </div>
+    );
   }
-  const canDeliver = perms.deliver && d.status === 'done' && (d.paid || perms.deliver_unpaid);
+  // A crédito aprobado se entrega sin cobrar en caja; si espera aprobación del supervisor, todavía no
+  const credited = d.credit && !d.credit_pending;
+  const canDeliver = perms.deliver && d.status === 'done' && (d.paid || credited || perms.deliver_unpaid);
   if (d.paid && !canDeliver) return null;
   return (
     <Card className="space-y-3">
-      {!d.paid && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">🧾 {t('shop.waitingPayment')}{d.due != null ? ` · ${fmt(d.due)}` : ''}</p>}
+      {d.credit_pending && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">🏢 {t('shop.e.creditPending')}</p>}
+      {d.credit && !d.credit_pending && !d.paid && <p className="text-center text-sm font-semibold text-blue-700 dark:text-blue-300">🏢 {t('shop.cr.onAccount')}{d.due != null ? ` · ${fmt(d.due)}` : ''}</p>}
+      {!d.credit && !d.paid && <p className="text-center text-sm font-semibold text-amber-700 dark:text-amber-300">🧾 {t('shop.waitingPayment')}{d.due != null ? ` · ${fmt(d.due)}` : ''}</p>}
       {canDeliver && <>
         <h3 className="font-bold">🚗 {t('shop.deliver')}</h3>
         <WorkshopFiles woId={d.id} canEdit stage="out" />
@@ -424,7 +474,7 @@ function Closing({ d, perms, busy, fmt, dt, call }: {
         <button type="button" disabled={busy || kmBad || nextKmBad}
           onClick={() => call('wo_deliver', { p_wo: d.id, p_odometer_out: kmOut, p_warranty_days: days, p_next_date: next.date || null, p_next_km: nextKm, p_next_note: next.note }, t('shop.deliveredOk'))}
           className={`${ui.btnPrimary} w-full py-3`}>
-          🚗 {d.paid ? t('shop.deliver') : t('shop.deliverUnpaid')}
+          🚗 {d.paid || credited ? t('shop.deliver') : t('shop.deliverUnpaid')}
         </button>
       </>}
     </Card>
@@ -524,69 +574,6 @@ function Advance({ d, canTake, busy, fmt, call }: { d: Detail; canTake: boolean;
             onClick={async () => { if (await call('wo_take_advance', { p_wo: d.id, p_method: method, p_amount: n }, t('shop.advanceOk'))) setAmount(''); }}
             className={`${ui.btnPrimary} max-sm:w-full`}>{t('shop.advanceTake')}</button>
           {bad && <p className="w-full text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.advance')}</p>}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-/** Repuestos que faltan: se piden al proveedor por WhatsApp y se sigue su estado */
-function PartsOrder({ d, branchId, open, busy, call }: { d: Detail; branchId: string; open: boolean; busy: boolean; call: Call }) {
-  const { t } = useT();
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const [desc, setDesc] = useState('');
-  const [qty, setQty] = useState('1');
-  const [sup, setSup] = useState('');
-  useEffect(() => {
-    if (!open) return;
-    rpc<Supplier[]>('wo_suppliers', { p_branch: branchId }).then((r) => setSuppliers(r ?? [])).catch(() => setSuppliers([]));
-  }, [branchId, open]);
-  const a = d.asset;
-  const vehicle = a ? [a.brand, a.model, a.year].filter(Boolean).join(' ') : '';
-  // Pedido al proveedor: se abre WhatsApp al tocar y queda anotado
-  const ask = (p: { description: string; qty: number }, phone: string | null) =>
-    openWa(phone, [t('shop.partsWaHello'), `• ${Number(p.qty)} × ${p.description}`, vehicle ? `🔧 ${vehicle}` : ''].filter(Boolean).join('\n'));
-  const add = async () => {
-    const supplier = suppliers.find((x) => x.id === sup) ?? null;
-    const q = parseAmount(qty) || 1;
-    if (supplier?.phone) ask({ description: desc, qty: q }, supplier.phone);
-    const ok = await call('wo_part_request', { p_wo: d.id, p_product: null, p_description: desc, p_qty: q, p_supplier: sup || null }, t('shop.partsAsked'));
-    if (ok) { setDesc(''); setQty('1'); }
-  };
-  const next: Record<Part['status'], Part['status'] | null> = { requested: 'ordered', ordered: 'received', received: null };
-  return (
-    <Card className="space-y-3">
-      <h3 className="font-bold">📦 {t('shop.partsOrder')}</h3>
-      {d.parts.length > 0 && (
-        <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-          {d.parts.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
-              <span className="min-w-0 flex-1 truncate">{Number(p.qty)} × {p.description}{p.supplier ? <span className={`text-xs ${ui.muted}`}> · {p.supplier.name}</span> : null}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold dark:bg-slate-800">{t(`shop.ps.${p.status}` as DictKey)}</span>
-              {open && p.supplier?.phone && p.status === 'requested' && (
-                <button type="button" onClick={() => ask(p, p.supplier!.phone)} aria-label={t('shop.waSend')} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>💬</button>
-              )}
-              {open && next[p.status] && (
-                <button type="button" disabled={busy} onClick={() => call('wo_part_request_set', { p_request: p.id, p_status: next[p.status] })} className={`${ui.btnGhost} !px-2 !py-1 text-xs`}>
-                  {t(`shop.pa.${next[p.status]}` as DictKey)}
-                </button>
-              )}
-              {open && p.status !== 'received' && (
-                <button type="button" disabled={busy} onClick={() => call('wo_part_request_set', { p_request: p.id, p_status: 'cancelled' })} aria-label={t('shop.removeLine')} className={`text-xs ${ui.muted} hover:text-red-600 cursor-pointer`}><IconClose /></button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && (
-        <div className="grid gap-2 sm:grid-cols-[1fr_4rem_auto_auto]">
-          <input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} placeholder={t('shop.partDesc')} className={ui.input} />
-          <input inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} aria-label={t('shop.qty')} className={ui.input} />
-          <select value={sup} onChange={(e) => setSup(e.target.value)} className={ui.input}>
-            <option value="">{t('shop.noSupplier')}</option>
-            {suppliers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-          <button type="button" disabled={busy || !desc.trim()} onClick={add} className={ui.btnPrimary}>{t('shop.partsAsk')}</button>
         </div>
       )}
     </Card>

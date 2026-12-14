@@ -1,6 +1,5 @@
 'use client';
 import { pushNotify } from '../../../../push-client';
-import { copyText, publicUrl } from '../../../../copy';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { supabase, rpc } from '../../../../../lib/supabase';
 import { Card } from '../../../_nucleo/interfaz/shell';
@@ -12,10 +11,9 @@ import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { useLive } from '../../../_nucleo/datos/live';
 import { SkuTag } from '../../../_nucleo/interfaz/sku-tag';
 import { Loading } from '../../../_nucleo/interfaz/fit';
-import { Sheet } from '../../../_nucleo/interfaz/sheet';
+import { ScreenLinkSheet } from '../../../_nucleo/interfaz/screen-link';
 import { KItem, kitchenHead, kitchenSort, packs, printComanda } from './comanda';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
-import { IconCheck, EN_LINEA } from '../../../../icons';
 
 export function KitchenScreen() {
   const { t, lang } = useT();
@@ -42,7 +40,6 @@ export function KitchenScreen() {
   const svcK = useOrgServices();
   const [screen, setScreen] = useState<string | null>(null);
   const [screenErr, setScreenErr] = useState(false);
-  const [screenCopied, setScreenCopied] = useState<'ok' | 'no' | null>(null);
   const openScreen = async () => {
     try { setScreen(await rpc<string>('ready_screen_info', { p_branch: branchId, p_regenerate: false })); } catch { setScreenErr(true); }
   };
@@ -198,23 +195,7 @@ export function KitchenScreen() {
           )}
         </Card>
       )}
-      {screen && (
-        <Sheet onClose={() => setScreen(null)} label={t('pos.close')}>
-          <div className="space-y-3">
-            <h2 className="text-lg font-extrabold">📺 {t('scr.button')}</h2>
-            <p className={`text-sm ${ui.muted}`}>{t('scr.hintTv')}</p>
-            {/* Al tocarlo queda todo seleccionado, por si el navegador no deja copiar con el botón */}
-            <input readOnly value={publicUrl(`/pantalla/${screen}`)} onFocus={(e) => e.currentTarget.select()} aria-label={t('scr.button')}
-              className="w-full rounded-xl border border-slate-200 bg-transparent p-3 font-mono text-sm dark:border-slate-800" />
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={async () => { setScreenCopied(await copyText(publicUrl(`/pantalla/${screen}`)) ? 'ok' : 'no'); setTimeout(() => setScreenCopied(null), 3000); }}
-                className={screenCopied === 'ok' ? `${ui.btnPrimary} !bg-emerald-600` : ui.btnGhost}>{screenCopied === 'ok' ? <><IconCheck className={EN_LINEA} /> {t('sh.copied')}</> : t('sh.copy')}</button>
-              <a href={`/pantalla/${screen}`} target="_blank" rel="noreferrer" className={`${ui.btnPrimary} text-center`}>{t('scr.open')}</a>
-            </div>
-            {screenCopied === 'no' && <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">{t('sh.copyManual')}</p>}
-          </div>
-        </Sheet>
-      )}
+      {screen && <ScreenLinkSheet path={`/pantalla/${screen}`} onClose={() => setScreen(null)} />}
       {groups.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('rest.kitchenEmpty')}</p></Card>}
       {/* Pedidos en cuadrícula: 1 tarjeta en celular, 2 en tableta y hasta 4 en pantalla grande; todo queda a la vista sin deslizar */}
       {groups.length > 0 && (

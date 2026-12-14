@@ -16,14 +16,19 @@ import { OrderDetail } from './orden';
 import { WorkshopAppointments } from './citas';
 import { WorkshopReminders } from './recordatorios';
 import { WorkshopReports } from './reportes';
+import { PartsPending } from './repuestos';
+import { WorkshopPackages } from './paquetes';
+import { useLive } from '../../_nucleo/datos/live';
+import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
 
-type Tab = 'orders' | 'appointments' | 'reminders' | 'reports';
+type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'reports';
 
 type Branch = { id: string; name: string; currency: string };
 
-/** Taller: órdenes de trabajo, citas, recordatorios de mantenimiento y reportes.
- *  Lo usan el asesor de servicio, el técnico, el cajero y el administrador; cada uno ve y hace según sus permisos. */
+/** Taller: órdenes de trabajo, citas, recordatorios de mantenimiento, repuestos por llegar, paquetes y reportes.
+ *  Lo usan el asesor de servicio, el técnico, el cajero, el almacén y el administrador; cada uno ve y hace según sus permisos.
+ *  La lista se actualiza sola cuando alguien cambia una orden (aviso en vivo "workshop"). */
 export function WorkshopScreen() {
   const { t, lang } = useT();
   const [branches, setBranches] = useState<Branch[] | null>(null);
@@ -33,11 +38,12 @@ export function WorkshopScreen() {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [creating, setCreating] = useState(false);
   const [from, setFrom] = useState<Appointment | null>(null); // cita que se está recibiendo
-  const [tab, setTab] = useState<Tab>('orders');
+  const [tab, setTab] = useState<Tab | null>(null);
+  const [screen, setScreen] = useState<string | null>(null); // enlace de la pantalla de TV
   const [msg, , flash] = useNotice();
 
   useEffect(() => {
-    rpc<Branch[]>('seller_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
+    rpc<Branch[]>('workshop_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
   const branch = branches?.find((b) => b.id === branchId);
   const fmt = useCallback((n: number, cur?: string) => money(Number(n), cur ?? branch?.currency ?? 'USD', lang), [branch?.currency, lang]);
@@ -52,14 +58,23 @@ export function WorkshopScreen() {
     try { setDetail(await rpc<Detail>('wo_detail', { p_wo: id })); setCreating(false); } catch { flash(false, t('err.generic')); }
   };
 
+  // Otro cambió una orden: se recarga la lista y la orden abierta
+  useLive('workshop', () => { void load(); if (detail) void open(detail.id); });
+
   const orders = useMemo(() => (board?.orders ?? []).filter((o) =>
     filter === 'open' ? !['delivered', 'cancelled'].includes(o.status) : o.status === filter), [board, filter]);
 
   // En celular la orden reemplaza a la lista: empieza arriba y al cerrarla se vuelve al mismo punto
   const desk = useDesk();
-  useScrollMemory(tab !== 'orders' ? tab : !desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
   const p = board?.perms;
-  const tabs: Tab[] = p ? (['orders', ...(p.appointments ? ['appointments'] : []), ...(p.reminders ? ['reminders'] : []), ...(p.reports ? ['reports'] : [])] as Tab[]) : ['orders'];
+  // Secciones según permisos; el almacén (solo repuestos) no ve órdenes
+  const tabs: Tab[] = !p ? [] : ([
+    (p.create || p.view_all || p.progress || p.diagnose || p.invoice || p.deliver || p.quote) && 'orders',
+    p.appointments && 'appointments', p.reminders && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
+    p.packages && 'packages', p.reports && 'reports',
+  ].filter(Boolean) as Tab[]);
+  const current: Tab | null = tab && tabs.includes(tab) ? tab : tabs[0] ?? null;
+  useScrollMemory(current !== 'orders' ? current ?? 'list' : !desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
   if (branches === null) return <Loading />;
   if (branches.length === 0) return <Card><p className={`text-sm ${ui.muted}`}>{t('pos.noBranches')}</p></Card>;
 
@@ -76,16 +91,20 @@ export function WorkshopScreen() {
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
           )}
-          {board?.perms.create && tab === 'orders' && <button type="button" onClick={() => { setCreating(true); setFrom(null); setDetail(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>+ {t('shop.new')}</button>}
+          {board?.manager && (
+            <button type="button" onClick={async () => { try { setScreen(await rpc<string>('ready_screen_info', { p_branch: branchId, p_regenerate: false })); } catch { flash(false, t('err.generic')); } }}
+              className={`${ui.btnGhost} max-sm:w-full`}>📺 {t('scr.button')}</button>
+          )}
+          {board?.perms.create && current === 'orders' && <button type="button" onClick={() => { setCreating(true); setFrom(null); setDetail(null); }} className={`${ui.btnPrimary} max-sm:w-full`}>+ {t('shop.new')}</button>}
         </div>
       </div>
 
       {/* Secciones del taller (solo las que la persona puede usar) */}
       {tabs.length > 1 && (
-        <div className={`grid gap-1.5 ${tabs.length === 4 ? 'grid-cols-4' : tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`grid gap-1.5 ${tabs.length === 2 ? 'grid-cols-2' : tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} ${tabs.length > 4 ? 'sm:grid-cols-6' : ''}`}>
           {tabs.map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)}
-              className={`rounded-xl px-1 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${tab === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+              className={`rounded-xl px-1 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${current === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
               {t(`shop.tab.${k}` as DictKey)}
             </button>
           ))}
@@ -94,14 +113,18 @@ export function WorkshopScreen() {
 
       <NoticeBox msg={msg} />
 
-      {tab === 'appointments' && (
+      {screen && <ScreenLinkSheet path={`/taller/pantalla/${screen}`} onClose={() => setScreen(null)} />}
+
+      {current === 'appointments' && (
         <WorkshopAppointments branchId={branchId} canReceive={!!p?.create} flash={flash}
           onReceive={(a) => { setFrom(a); setCreating(true); setDetail(null); setTab('orders'); }} />
       )}
-      {tab === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
-      {tab === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
+      {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
+      {current === 'packages' && <WorkshopPackages branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 
-      {tab === 'orders' && <>
+      {current === 'orders' && <>
         {creating && board && (
           <NewOrder key={from?.id ?? 'new'} branchId={branchId} technicians={board.technicians} perms={board.perms} from={from}
             onCancel={() => { setCreating(false); setFrom(null); }}

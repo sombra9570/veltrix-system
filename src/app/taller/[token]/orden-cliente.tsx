@@ -1,5 +1,6 @@
 'use client';
-// Enlace del cliente de una orden de taller: sigue el estado, ve la proforma y la aprueba en línea.
+// Enlace del cliente de una orden de taller: sigue el estado, ve la proforma y la aprueba en línea, decide cada punto
+// de la inspección y, al recibir su vehículo, califica el servicio.
 // La misma página es la orden impresa (o guardada en PDF desde el navegador) con logo, vehículo, lo recibido y la firma.
 // No necesita cuenta. Con ?imprimir=1 abre directo el diálogo de impresión.
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ import { ui } from '../../site-header';
 import { money } from '../../dashboard/_nucleo/datos/format';
 import { orgLogoUrl } from '../../dashboard/_nucleo/organizacion/branding';
 import { ChecklistSummary } from '../../dashboard/_rubros/taller/checklist';
-import type { Checklist, Status } from '../../dashboard/_rubros/taller/tipos';
+import { light, type Checklist, type Inspection, type Status } from '../../dashboard/_rubros/taller/tipos';
 import { Spinner } from '../../spinner';
 import { useLoadOnOpen } from '../../../lib/hooks';
 
@@ -21,11 +22,18 @@ type Orden = {
   checklist: Checklist; accessories: string | null; warranty: boolean;
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   currency: string; invoiced: boolean; total: number; advance: number; due: number | null; can_approve: boolean; signed: boolean;
+  can_decide: boolean; survey: number | null; inspection: (Omit<Inspection, 'photo'> & { photo: boolean })[];
   business: { name: string; logo: string | null; address: string | null };
   customer: string;
   asset: { kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null } | null;
   lines: { kind: string; description: string; qty: number; price: number; total: number }[];
 };
+
+/** Archivo privado de la orden (firma o foto de la inspección), firmado por el servidor por unos minutos */
+async function privateUrl(token: string, inspection?: string): Promise<string | null> {
+  const q = new URLSearchParams({ token, ...(inspection ? { inspeccion: inspection } : {}) });
+  try { const r = await fetch(`/api/taller/archivo?${q}`); return r.ok ? ((await r.json()) as { url?: string }).url ?? null : null; } catch { return null; }
+}
 
 /** Pasos que ve el cliente (los estados internos se agrupan) */
 const STEPS: { key: DictKey; at: Status[] }[] = [
@@ -54,9 +62,31 @@ export function OrdenCliente({ token }: { token: string }) {
   // La firma está guardada en privado: el servidor la entrega firmada por unos minutos
   useEffect(() => {
     if (!o?.signed || firma) return;
-    fetch(`/api/taller/firma?token=${encodeURIComponent(token)}`).then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (j?.url) setFirma(j.url); }).catch(() => { /* */ });
+    void privateUrl(token).then((u) => { if (u) setFirma(u); });
   }, [o?.signed, firma, token]);
+  // Fotos de la inspección
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const withPhoto = (o?.inspection ?? []).filter((i) => i.photo && !photos[i.id]).map((i) => i.id).join(',');
+  useEffect(() => {
+    if (!withPhoto) return;
+    void Promise.all(withPhoto.split(',').map(async (id) => [id, await privateUrl(token, id)] as const))
+      .then((r) => setPhotos((p) => ({ ...p, ...Object.fromEntries(r.filter((x): x is readonly [string, string] => !!x[1])) })));
+  }, [withPhoto, token]);
+
+  const decide = async (id: string, approve: boolean) => {
+    setBusy(true); setErr('');
+    const { error } = await supabase.rpc('wo_public_inspection_decide', { p_token: token, p_id: id, p_approve: approve });
+    setBusy(false);
+    if (error) setErr(t('shop.e.badStep')); else await load();
+  };
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState('');
+  const rate = async () => {
+    setBusy(true); setErr('');
+    const { error } = await supabase.rpc('wo_public_survey', { p_token: token, p_rating: stars, p_comment: comment });
+    setBusy(false);
+    if (error) setErr(t('shop.e.badStep')); else await load();
+  };
 
   // Impresión: cuando ya están los datos (y la firma, si la hay)
   const listo = !!o && (!o.signed || !!firma);
@@ -138,6 +168,33 @@ export function OrdenCliente({ token }: { token: string }) {
           </div>
         </section>
 
+        {/* Inspección por semáforo: el cliente decide cada punto */}
+        {o.inspection.length > 0 && (
+          <section className={`space-y-2 rounded-2xl p-4 print:border print:border-slate-300 ${ui.card}`}>
+            <h2 className="font-bold">🚦 {t('shop.ins.title')}</h2>
+            <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800 print:divide-slate-300">
+              {o.inspection.map((i) => (
+                <li key={i.id} className="space-y-1.5 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-3 w-3 shrink-0 rounded-full ${light[i.status]}`} aria-label={t(`shop.ins.${i.status}` as DictKey)} />
+                    <span className="min-w-0 flex-1"><b>{i.item}</b>{i.note ? <span className={ui.muted}> · {i.note}</span> : null}</span>
+                    {i.estimate != null && <span className="shrink-0 font-semibold">{fmt(i.estimate)}</span>}
+                    {i.decision && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold dark:bg-slate-800">{t(`shop.ins.d.${i.decision}` as DictKey)}</span>}
+                  </div>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {photos[i.id] && <img src={photos[i.id]} alt={i.item} className="h-28 w-28 rounded-lg object-cover" />}
+                  {o.can_decide && i.status !== 'green' && !i.decision && (
+                    <div className="grid grid-cols-2 gap-2 print:hidden">
+                      <button type="button" disabled={busy} onClick={() => decide(i.id, false)} className={`${ui.btnGhost} !py-1.5 text-xs`}>{t('shop.ins.decline')}</button>
+                      <button type="button" disabled={busy} onClick={() => decide(i.id, true)} className={`${ui.btnPrimary} !py-1.5 text-xs`}>{t('shop.ins.approve')}</button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Proforma o detalle */}
         {o.lines.length > 0 && (
           <section className={`space-y-2 rounded-2xl p-4 print:border print:border-slate-300 ${ui.card}`}>
@@ -172,7 +229,6 @@ export function OrdenCliente({ token }: { token: string }) {
               </div>
             )}
             {o.approved_at && <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 print:text-black">✅ {t('shop.pub.approvedAt', { date: dt(o.approved_at) })}</p>}
-            {err && <p className="text-sm font-semibold text-red-600">{err}</p>}
           </section>
         )}
 
@@ -185,6 +241,24 @@ export function OrdenCliente({ token }: { token: string }) {
               <p>🔔 {t('shop.nextService')}: {[o.next_service_date && new Date(`${o.next_service_date}T12:00`).toLocaleDateString(lang),
                 o.next_service_km != null && `${o.next_service_km.toLocaleString(lang)} km`, o.next_service_note].filter(Boolean).join(' · ')}</p>
             )}
+          </section>
+        )}
+
+        {/* Encuesta: al recibir el vehículo, una calificación y un comentario */}
+        {o.status === 'delivered' && (
+          <section className={`space-y-2 rounded-2xl p-4 text-center print:hidden ${ui.card}`}>
+            {o.survey ? <p className="font-semibold">{'⭐'.repeat(o.survey)} · {t('shop.sv.thanks')}</p> : <>
+              <p className="font-bold">{t('shop.sv.ask')}</p>
+              <div className="flex justify-center gap-1 text-3xl">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button key={n} type="button" onClick={() => setStars(n)} aria-label={String(n)} className={`cursor-pointer ${n <= stars ? '' : 'opacity-30 grayscale'}`}>⭐</button>
+                ))}
+              </div>
+              {stars > 0 && <>
+                <input value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} placeholder={t('shop.sv.comment')} className={ui.input} />
+                <button type="button" disabled={busy} onClick={rate} className={`${ui.btnPrimary} w-full`}>{t('shop.sv.send')}</button>
+              </>}
+            </>}
           </section>
         )}
 
@@ -202,6 +276,7 @@ export function OrdenCliente({ token }: { token: string }) {
         </section>
         <p className={`text-center text-[11px] ${ui.muted} print:text-black`}>{t('shop.pub.terms')}</p>
 
+        {err && <p className="text-center text-sm font-semibold text-red-600 print:hidden">{err}</p>}
         <button type="button" onClick={() => window.print()} className={`${ui.btnGhost} w-full print:hidden`}>🖨️ {t('shop.print')}</button>
       </div>
     </main>

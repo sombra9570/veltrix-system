@@ -26,6 +26,7 @@ export const esCuentaSuspendida = (msg: string) => CUENTA_SUSPENDIDA.test(msg);
 
 /** Reglas comunes a todos los rubros (el orden importa: la primera que coincide gana) */
 export const COMMON_ERRORS: ErrorRule[] = [
+  { match: /Stock insuficiente/i, key: 'pos.noStock' },
   { match: 'CREDIT_OFF', key: 'err.creditOff' },
   { match: 'SERVICE_OFF', key: 'err.serviceOff' },
   { match: 'DELIVERY_OFF', key: 'err.serviceOff' },

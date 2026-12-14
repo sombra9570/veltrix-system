@@ -34,6 +34,6 @@ export const addDays = (d: number) => {
 
 
 /** Errores propios de vender (además de los comunes) */
-export const POS_ERRORS: ErrorRule[] = [...MODS_ERRORS, { match: /Stock insuficiente/i, key: 'pos.noStock' }];
+export const POS_ERRORS: ErrorRule[] = MODS_ERRORS;
 /** Mensaje claro para cada error que devuelve la base al vender */
 export const posError = (msg: string, t: Translate) => friendlyError(msg, t, POS_ERRORS);

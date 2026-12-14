@@ -167,7 +167,8 @@ export function ShiftProofs({ shiftId, currency }: { shiftId: string; currency: 
 type WoFiles = { org_id: string; branch_id: string; files: { id: string; kind: 'photo' | 'photo_out' | 'signature'; path: string; at: string }[] };
 
 /** stage 'in': estado en que llega (fotos y firma del cliente); 'out': estado en que se entrega */
-export function WorkshopFiles({ woId, canEdit, stage = 'in' }: { woId: string; canEdit: boolean; stage?: 'in' | 'out' }) {
+/** onChanged: avisa a la orden que cambió (p. ej. ya hay firma del cliente) */
+export function WorkshopFiles({ woId, canEdit, stage = 'in', onChanged }: { woId: string; canEdit: boolean; stage?: 'in' | 'out'; onChanged?: () => void }) {
   const { t, lang } = useT();
   const [data, setData] = useState<WoFiles | null>(null);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -190,7 +191,7 @@ export function WorkshopFiles({ woId, canEdit, stage = 'in' }: { woId: string; c
     try {
       const path = await uploadSaleFile(data.org_id, data.branch_id, 'wo', blob);
       await rpc('wo_file_add', { p_wo: woId, p_kind: kind, p_path: path });
-      setPhoto(null); setSigning(false); await load();
+      setPhoto(null); setSigning(false); await load(); onChanged?.();
     } catch (e) {
       const m = (e as Error).message;
       setErr(m.includes('WO_PHOTO_LIMIT') ? t('wof.limit') : m.startsWith('PHOTO') ? t(photoErrorKey(m)) : t('err.generic'));

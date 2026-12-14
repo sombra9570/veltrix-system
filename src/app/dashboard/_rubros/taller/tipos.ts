@@ -2,6 +2,7 @@
 import type { DictKey } from '../../../i18n/es';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { whatsappLink } from '../../_nucleo/datos/format';
+import { publicUrl } from '../../../copy';
 
 export type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
 export const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress', 'done', 'delivered', 'cancelled'];
@@ -12,10 +13,11 @@ export const hasKm = (kind: string | null | undefined) => kind === 'vehicle' || 
 /** Lo que la persona puede hacer en el taller (permisos del administrador, uno por acción) */
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
-  | 'warranty' | 'appointments' | 'reminders' | 'reports', boolean>;
+  | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'skip_signature' | 'packages'
+  | 'invoice_credit' | 'pay_commission', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
-export type Checklist = Record<string, boolean | string>;
+export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
 export const FUEL = ['0', '1/4', '1/2', '3/4', '1'] as const;
 export const CHECKS: Record<string, string[]> = {
   vehicle: ['spare', 'jack', 'tools', 'radio', 'documents', 'keys'],
@@ -24,19 +26,39 @@ export const CHECKS: Record<string, string[]> = {
   equipment: ['charger', 'case'],
   other: [],
 };
+/** Daños marcados en el diagrama del vehículo al recibirlo (posición en % del dibujo) */
+export type Damage = { x: number; y: number; t: 'dent' | 'scratch' | 'broken' };
+export const DAMAGES: Damage['t'][] = ['dent', 'scratch', 'broken'];
+
+/** Puntos de la inspección por semáforo según lo que entra; se guardan con su nombre en el idioma de quien revisa */
+export const INSPECTION: Record<string, string[]> = {
+  vehicle: ['brakes', 'tires', 'oil', 'battery', 'lights', 'suspension', 'coolant', 'belts', 'wipers', 'exhaust'],
+  motorcycle: ['brakes', 'tires', 'oil', 'battery', 'lights', 'chain'],
+  device: ['screen', 'battery', 'port', 'camera', 'speaker', 'buttons'],
+  equipment: ['power', 'cables', 'cleaning'],
+  other: [],
+};
+export type Light = 'green' | 'yellow' | 'red';
+export type Inspection = { id: string; item: string; status: Light; note: string | null; estimate: number | null; photo: string | null; decision: 'approved' | 'declined' | null };
+export const light: Record<Light, string> = { green: 'bg-emerald-500', yellow: 'bg-amber-400', red: 'bg-red-500' };
+
 /** Enlace del cliente: seguimiento, proforma con aprobación en línea y orden para imprimir */
-export const publicLink = (token: string) => `${window.location.origin}/taller/${token}`;
+export const publicLink = (token: string) => publicUrl(`/taller/${token}`);
 
 export type Tech = { id: string; name: string };
+/** Producto del catálogo de la sucursal (pos_catalog) */
+export type CatalogItem = { id: string; name: string; price: number; stock: number | null; type: string };
+/** Acción sobre la orden: llama a la base, avisa y vuelve a cargar; devuelve si salió bien */
+export type Call = (fn: string, args: Record<string, unknown>, ok?: string) => Promise<boolean>;
 export type WO = {
   id: string; status: Status; problem: string; received_at: string; promised_at: string | null;
   customer: string; phone: string | null; asset: string; plate: string | null; kind: string | null; technician: string | null;
   total: number; invoiced: boolean; paid: boolean; warranty: boolean;
 };
-export type Board = { perms: Perms; technicians: Tech[]; orders: WO[] };
+export type Board = { perms: Perms; manager: boolean; technicians: Tech[]; orders: WO[]; clock: { work_order_id: string; since: string } | null };
 export type Line = { id: string; kind: string; description: string; qty: number; price: number; total: number };
 export type Detail = {
-  id: string; status: Status; problem: string; diagnosis: string | null; received_at: string; promised_at: string | null;
+  id: string; branch_id: string; status: Status; problem: string; diagnosis: string | null; received_at: string; promised_at: string | null;
   delivered_at: string | null; odometer: number | null; odometer_out: number | null; warranty_days: number;
   quote_sent_at: string | null; approved_at: string | null; approved_by: string | null; approval_note: string | null;
   technician_id: string | null; currency: string; invoiced: boolean; total: number; due: number | null; paid: boolean;
@@ -48,6 +70,12 @@ export type Detail = {
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   advance: number;
   parts: Part[];
+  signed: boolean; credit: boolean; credit_pending: boolean; customer_credit: boolean | null;
+  survey: { rating: number; comment: string | null } | null;
+  cost: number | null; hours: number; std_hours: number | null;
+  clock: { user: string; running: boolean; mine: boolean; hours: number; since: string }[];
+  inspection: Inspection[];
+  recommended: { item: string; status: Light; note: string | null; estimate: number | null; at: string }[];
   events: { from: Status | null; to: Status; at: string; by: string | null }[];
 };
 /** Cita del taller */
@@ -60,7 +88,7 @@ export type Appointment = {
 export const openWa = (phone: string | null | undefined, text: string) =>
   window.open(`${phone?.trim() ? whatsappLink(phone) : 'https://wa.me/'}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
 
-export type Part = { id: string; description: string; qty: number; status: 'requested' | 'ordered' | 'received'; supplier: { name: string; phone: string | null } | null; at: string };
+export type Part = { id: string; description: string; qty: number; status: 'requested' | 'ordered' | 'received'; product_id: string | null; supplier: { name: string; phone: string | null } | null; at: string };
 
 export const pill: Record<Status, string> = {
   received: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -87,6 +115,10 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },
   { match: /WO_BAD_DATE/, key: 'shop.e.date' },
   { match: /turno de caja/, key: 'shop.e.shift' },
+  { match: /WO_NO_SIGNATURE/, key: 'shop.e.signature' },
+  { match: /WO_CREDIT_PENDING/, key: 'shop.e.creditPending' },
+  { match: /WO_PART_PRODUCT/, key: 'shop.e.partProduct' },
+  { match: /WO_DECIDED/, key: 'shop.e.decided' },
   { match: /facturada/i, key: 'shop.alreadyInvoiced' },
   { match: /factura|confirma/i, key: 'shop.invoiceFirst' },
 ];

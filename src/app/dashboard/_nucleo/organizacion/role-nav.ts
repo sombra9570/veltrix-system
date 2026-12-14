@@ -43,6 +43,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/storekeeper', icon: '📦', label: 'nav.inventory' },
   { href: '/dashboard/storekeeper/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail' },
   { href: '/dashboard/storekeeper/productos', icon: '🏷️', label: 'nav.products' },
+  { href: '/dashboard/storekeeper/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
   { href: '/dashboard/storekeeper/tienda', icon: '🛍️', label: 'nav.store' },
   { href: '/dashboard/storekeeper/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/storekeeper/mensajes', icon: '💬', label: 'nav.messages' },
