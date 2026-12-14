@@ -309,7 +309,14 @@ CREATE FUNCTION public.customer_credit_cards(p_customer uuid) RETURNS jsonb
       'every_days', (select i2.due_date - i1.due_date from installments i1 join installments i2
                        on i2.order_id = i1.order_id and i2.number = i1.number + 1
                       where i1.order_id = o.id order by i1.number limit 1),
-      'i', (select jsonb_agg(jsonb_build_array(i.number, i.due_date, i.amount, coalesce(t.paid, 0), t.last_at) order by i.number)
+      -- Cada cuota: número, vencimiento, monto, pagado, último cobro y si se completó con abono
+      -- (está pagada y el último cobro que la tocó fue un abono)
+      'i', (select jsonb_agg(jsonb_build_array(i.number, i.due_date, i.amount, coalesce(t.paid, 0), t.last_at,
+                coalesce(t.paid, 0) >= i.amount - 0.004 and coalesce((
+                  select pp.kind = 'partial' from payment_allocations al join payments pp on pp.id = al.payment_id
+                   where al.installment_id = i.id and al.amount > 0 and pp.reverses_payment_id is null
+                     and not exists (select 1 from payments x where x.reverses_payment_id = pp.id)
+                   order by pp.collected_at desc, al.created_at desc limit 1), false)) order by i.number)
               from installments i left join installment_totals t on t.installment_id = i.id where i.order_id = o.id)
     ) as x
       from orders o

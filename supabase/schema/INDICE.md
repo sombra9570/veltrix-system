@@ -496,8 +496,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `cashier_order_items_v2(uuid)`
 - function `check_order_module()`
 - function `close_shift(uuid, numeric)`
-- function `create_sale(uuid, jsonb, text, numeric)`
-- function `create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid)`
+- function `create_sale(uuid, jsonb, text, numeric, timestamp with time zone)`
+- function `create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid, public.payment_method, uuid, uuid)`
 - function `decide_reversal(uuid, boolean)`
 - function `fill_org_from_payment()`
 - function `get_cashier_queue()`
@@ -513,7 +513,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `pos_categories(uuid)`
 - function `receipt_data(uuid)`
 - function `refund_sale(uuid, text)`
-- function `register_payment(uuid, public.payment_origin, public.payment_method, numeric, uuid, uuid, uuid[], uuid, timestamp with time zone, uuid)`
+- function `register_payment(uuid, public.payment_origin, public.payment_method, numeric, uuid, uuid, uuid[], uuid, timestamp with time zone, uuid, text)`
 - function `request_cancel_sale(uuid, text)`
 - function `request_reversal(uuid, text)`
 - function `sale_detail(uuid)`
@@ -900,6 +900,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_dispatch(uuid)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `fits_whole_installments(uuid, uuid, numeric)`
+- function `price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)`
 - function `public_workshop_screen(text)`
 - function `workshop_branches()`
 - function `workshop_offered_keys(text)`

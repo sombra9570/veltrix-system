@@ -410,6 +410,41 @@ CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
    where extract(isodow from d) <> 7;
 $$;
 
+-- FUNCTION: fits_whole_installments(uuid, uuid, numeric)
+CREATE FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select exists (
+    select 1 from (
+      select sum(i.amount) over (order by i.due_date, o.created_at, i.number rows between unbounded preceding and current row) as acc
+        from installments i join orders o on o.id = i.order_id
+       where o.customer_id = p_customer and o.status = 'confirmed'
+         and o.approval_status in ('auto_approved', 'approved')
+         and (p_order is null or o.id = p_order)
+         and i.amount - installment_paid(i.id) > 0
+    ) q
+    where abs(q.acc - p_amount) < 0.005);
+$$;
+
+-- FUNCTION: price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)
+CREATE FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) RETURNS numeric[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select array_agg(distinct v) from (
+    select p_current as v
+    union all
+    select (a.old_data->>p_col)::numeric from audit_log a
+     where a.org_id = p_org and a.created_at >= p_since and a.table_name = p_table and a.row_id = p_row
+       and a.action = 'UPDATE' and a.old_data ? p_col
+    union all
+    select (a.new_data->>p_col)::numeric from audit_log a
+     where a.org_id = p_org and a.created_at >= p_since and a.table_name = p_table and a.row_id = p_row
+       and a.action = 'UPDATE' and a.new_data ? p_col
+  ) x where v is not null
+$$;
+
 -- FUNCTION: public_workshop_screen(text)
 CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -609,6 +644,14 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
+
+-- ACL: FUNCTION fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric)
+REVOKE ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) TO service_role;
+
+-- ACL: FUNCTION price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone)
+REVOKE ALL ON FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.price_seen_values(p_org uuid, p_table text, p_row uuid, p_col text, p_current numeric, p_since timestamp with time zone) TO service_role;
 
 -- ACL: FUNCTION public_workshop_screen(p_token text)
 REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;

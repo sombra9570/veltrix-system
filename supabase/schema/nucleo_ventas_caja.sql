@@ -274,11 +274,13 @@ CREATE TABLE public.payments (
     review_note text,
     collected_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text,
     CONSTRAINT payments_amount_check CHECK ((amount <> (0)::numeric)),
     CONSTRAINT payments_check CHECK ((((origin_type = 'pos_counter'::public.payment_origin) AND (shift_id IS NOT NULL) AND (route_id IS NULL)) OR ((origin_type = 'field_route'::public.payment_origin) AND (route_id IS NOT NULL) AND (shift_id IS NULL)))),
     CONSTRAINT payments_check1 CHECK (((method = 'cash'::public.payment_method) = (custody_status <> 'direct_to_account'::public.custody_status))),
     CONSTRAINT payments_check2 CHECK (((custody_status <> 'in_collector_hands'::public.custody_status) OR (origin_type = 'field_route'::public.payment_origin))),
-    CONSTRAINT payments_check3 CHECK (((amount > (0)::numeric) = (reverses_payment_id IS NULL)))
+    CONSTRAINT payments_check3 CHECK (((amount > (0)::numeric) = (reverses_payment_id IS NULL))),
+    CONSTRAINT payments_kind_check CHECK ((kind = ANY (ARRAY['installment'::text, 'partial'::text])))
 );
 
 -- TABLE: register_shifts
@@ -1019,14 +1021,17 @@ begin
   return v_status;
 end $$;
 
--- FUNCTION: create_sale(uuid, jsonb, text, numeric)
-CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0) RETURNS uuid
+-- FUNCTION: create_sale(uuid, jsonb, text, numeric, timestamp with time zone)
+CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare b branches%rowtype; v_cur char(3); v_order uuid; v_customer uuid; it jsonb; pr products%rowtype; v_qty numeric;
   v_pct numeric := coalesce(p_discount, 0); v_cap numeric; v_full numeric := 0; v_net numeric := 0; v_price numeric;
   v_opt jsonb; v_base numeric; v_item uuid;
+  -- Desde cuándo un precio cuenta como visto: una semana antes de la venta
+  v_since timestamptz := least(coalesce(p_at, now()), now()) - interval '7 days';
+  v_unit numeric; v_delta numeric; v_seen numeric; v_lo numeric; v_hi numeric;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found then raise exception 'Sucursal inexistente'; end if;
@@ -1051,7 +1056,23 @@ begin
     select * into pr from products where id = (it->>'product_id')::uuid and company_id = b.company_id and is_active and is_sellable and deleted_at is null;
     if not found then raise exception 'Producto no disponible'; end if;
     v_opt := item_options_check(pr.id, it->'options');
-    v_base := pr.unit_price + (v_opt->>'delta')::numeric;
+    -- Precio del producto: el que vio el cajero, si fue real; si no, el actual
+    v_unit := pr.unit_price;
+    if jsonb_typeof(it->'price') = 'number' then
+      v_seen := (it->>'price')::numeric;
+      if v_seen = any(price_seen_values(pr.org_id, 'products', pr.id, 'unit_price', pr.unit_price, v_since)) then v_unit := v_seen; end if;
+    end if;
+    -- Opciones: lo que sumaron al verlas, si está entre lo mínimo y lo máximo que pudieron sumar; si no, lo actual
+    v_delta := (v_opt->>'delta')::numeric;
+    if jsonb_typeof(it->'delta') = 'number' and jsonb_array_length(v_opt->'ids') > 0 then
+      v_seen := (it->>'delta')::numeric;
+      select coalesce(sum((select min(x) from unnest(s.vals) x)), 0), coalesce(sum((select max(x) from unnest(s.vals) x)), 0)
+        into v_lo, v_hi
+        from (select price_seen_values(mo.org_id, 'modifier_options', mo.id, 'price_delta', mo.price_delta, v_since) vals
+                from modifier_options mo where mo.id in (select x::uuid from jsonb_array_elements_text(v_opt->'ids') x)) s;
+      if v_seen between v_lo and v_hi then v_delta := v_seen; end if;
+    end if;
+    v_base := v_unit + v_delta;
     v_price := round(v_base * (1 - v_pct / 100), 2);
     v_full := v_full + v_qty * v_base; v_net := v_net + v_qty * v_price;
     insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
@@ -1070,31 +1091,44 @@ begin
   return v_order;
 end $$;
 
--- FUNCTION: create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid)
-CREATE FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_type text DEFAULT NULL::text, p_table uuid DEFAULT NULL::uuid) RETURNS uuid
+-- FUNCTION: create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid, public.payment_method, uuid, uuid)
+CREATE FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_type text DEFAULT NULL::text, p_table uuid DEFAULT NULL::uuid, p_pay_method public.payment_method DEFAULT NULL::public.payment_method, p_shift uuid DEFAULT NULL::uuid, p_pay_uuid uuid DEFAULT NULL::uuid) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_order uuid; v_org uuid; ex offline_sales%rowtype;
+declare v_order uuid; v_org uuid; ex offline_sales%rowtype; v_at timestamptz; v_customer uuid; v_balance numeric;
 begin
   if p_uuid is null then raise exception 'Identificador de venta faltante'; end if;
+  if p_pay_method is not null and p_pay_uuid is null then raise exception 'Identificador de cobro faltante'; end if;
   perform pg_advisory_xact_lock(hashtextextended(p_uuid::text, 0));
+  v_at := case when p_at is null then null else greatest(least(p_at, now()), now() - interval '30 days') end;
   select * into ex from offline_sales where uuid = p_uuid;
   if found then
     if ex.vendor_id <> auth.uid() then raise exception 'Sin permiso'; end if;
-    return ex.order_id;
+    v_order := ex.order_id;
+  else
+    v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0), v_at);
+    if p_type = 'takeaway' then
+      update orders set order_type = 'takeaway' where id = v_order and order_type = 'counter';
+    elsif p_table is not null then
+      if not exists (select 1 from dining_tables where id = p_table and branch_id = p_branch and is_active) then raise exception 'Mesa inexistente'; end if;
+      update orders set service_table_id = p_table where id = v_order;
+    end if;
+    select org_id into v_org from orders where id = v_order;
+    insert into offline_sales (uuid, org_id, order_id, vendor_id, client_at)
+    values (p_uuid, v_org, v_order, auth.uid(), v_at);
   end if;
-  v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0));
-  if p_type = 'takeaway' then
-    update orders set order_type = 'takeaway' where id = v_order and order_type = 'counter';
-  elsif p_table is not null then
-    if not exists (select 1 from dining_tables where id = p_table and branch_id = p_branch and is_active) then raise exception 'Mesa inexistente'; end if;
-    update orders set service_table_id = p_table where id = v_order;
+
+  -- Cobro en la misma operación: el saldo exacto de esta venta, en la caja de quien vende
+  if p_pay_method is not null and not exists (select 1 from payments where offline_uuid = p_pay_uuid) then
+    select o.customer_id, coalesce(sum(i.amount - installment_paid(i.id)), 0) into v_customer, v_balance
+      from orders o left join installments i on i.order_id = o.id
+     where o.id = v_order group by o.customer_id;
+    if v_balance > 0 then
+      perform register_payment(v_customer, 'pos_counter', p_pay_method, v_balance, p_shift, null, null, p_pay_uuid,
+                               coalesce(v_at, now()), v_order);
+    end if;
   end if;
-  select org_id into v_org from orders where id = v_order;
-  insert into offline_sales (uuid, org_id, order_id, vendor_id, client_at)
-  values (p_uuid, v_org, v_order, auth.uid(),
-          case when p_at is null then null else greatest(least(p_at, now()), now() - interval '30 days') end);
   return v_order;
 end $$;
 
@@ -1466,8 +1500,8 @@ begin
           jsonb_build_object('reason', left(trim(p_reason), 300), 'total', o.total_amount));
 end $$;
 
--- FUNCTION: register_payment(uuid, public.payment_origin, public.payment_method, numeric, uuid, uuid, uuid[], uuid, timestamp with time zone, uuid)
-CREATE FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid DEFAULT NULL::uuid, p_route uuid DEFAULT NULL::uuid, p_installment_ids uuid[] DEFAULT NULL::uuid[], p_offline_uuid uuid DEFAULT NULL::uuid, p_collected_at timestamp with time zone DEFAULT now(), p_order uuid DEFAULT NULL::uuid) RETURNS uuid
+-- FUNCTION: register_payment(uuid, public.payment_origin, public.payment_method, numeric, uuid, uuid, uuid[], uuid, timestamp with time zone, uuid, text)
+CREATE FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid DEFAULT NULL::uuid, p_route uuid DEFAULT NULL::uuid, p_installment_ids uuid[] DEFAULT NULL::uuid[], p_offline_uuid uuid DEFAULT NULL::uuid, p_collected_at timestamp with time zone DEFAULT now(), p_order uuid DEFAULT NULL::uuid, p_kind text DEFAULT NULL::text) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1496,6 +1530,11 @@ begin
     raise exception 'Para consumidor final indique el pedido que se cobra';
   end if;
 
+  -- Tipo de cobro de la tarjeta de cuotas: cuota completa o abono. La cuota completa son cuotas enteras desde la
+  -- primera pendiente; lo abonado en esa cuota pasa a la siguiente (un abono solo se completa con abono).
+  if p_kind is not null and p_kind not in ('installment', 'partial') then raise exception 'Tipo de cobro inválido'; end if;
+  if p_kind = 'installment' and not fits_whole_installments(c.id, p_order, p_amount) then raise exception 'INSTALLMENT_WHOLE_ONLY'; end if;
+
   -- Permisos según origen
   if p_origin = 'pos_counter' then
     perform 1 from register_shifts s where s.id = p_shift and s.cashier_id = auth.uid()
@@ -1518,9 +1557,9 @@ begin
   select base_currency into v_currency from companies where id = c.company_id;
 
   insert into payments (branch_id, customer_id, origin_type, shift_id, route_id, collected_by,
-                        method, amount, currency, custody_status, offline_uuid, collected_at)
+                        method, amount, currency, custody_status, offline_uuid, collected_at, kind)
   values (c.branch_id, c.id, p_origin, p_shift, p_route, auth.uid(),
-          p_method, p_amount, v_currency, v_custody, p_offline_uuid, p_collected_at)
+          p_method, p_amount, v_currency, v_custody, p_offline_uuid, p_collected_at, p_kind)
   returning id into v_id;
 
   -- Aplicación a cuotas (más antigua primero). Cada cuota se bloquea mientras se cobra,
@@ -2218,14 +2257,14 @@ REVOKE ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric)
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO service_role;
 
--- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric)
-REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric) TO service_role;
+-- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone)
+REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone) TO service_role;
 
--- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid)
-REVOKE ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid) TO service_role;
+-- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid)
+REVOKE ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid) TO service_role;
 
 -- ACL: FUNCTION decide_reversal(p_reversal uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public.decide_reversal(p_reversal uuid, p_approve boolean) FROM PUBLIC;
@@ -2299,10 +2338,10 @@ REVOKE ALL ON FUNCTION public.refund_sale(p_order uuid, p_reason text) FROM PUBL
 GRANT ALL ON FUNCTION public.refund_sale(p_order uuid, p_reason text) TO authenticated;
 GRANT ALL ON FUNCTION public.refund_sale(p_order uuid, p_reason text) TO service_role;
 
--- ACL: FUNCTION register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid)
-REVOKE ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid) TO service_role;
+-- ACL: FUNCTION register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid, p_kind text)
+REVOKE ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid, p_kind text) TO authenticated;
+GRANT ALL ON FUNCTION public.register_payment(p_customer uuid, p_origin public.payment_origin, p_method public.payment_method, p_amount numeric, p_shift uuid, p_route uuid, p_installment_ids uuid[], p_offline_uuid uuid, p_collected_at timestamp with time zone, p_order uuid, p_kind text) TO service_role;
 
 -- ACL: FUNCTION request_cancel_sale(p_order uuid, p_reason text)
 REVOKE ALL ON FUNCTION public.request_cancel_sale(p_order uuid, p_reason text) FROM PUBLIC;
@@ -2416,3 +2455,10 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.payments TO authenticated;
 -- ACL: TABLE register_shifts
 GRANT ALL ON TABLE public.register_shifts TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.register_shifts TO authenticated;
+
+-- ======================================================================
+-- Comentarios
+-- ======================================================================
+
+-- COMMENT: COLUMN payments.kind
+COMMENT ON COLUMN public.payments.kind IS 'Tipo de cobro en la tarjeta de cuotas: installment (cuota completa) o partial (abono). Vacío en cobros de caja y en los anteriores a este cambio.';

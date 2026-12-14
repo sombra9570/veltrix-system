@@ -2771,10 +2771,12 @@ begin
   end if;
   select * into c from customers where id = p_customer and deleted_at is null and route_id = r.id;
   if not found then raise exception 'Cliente inexistente'; end if;
+  -- Cuota completa: cuotas enteras desde la primera pendiente; lo abonado pasa a la siguiente (un abono solo se completa con abono)
+  if p_kind = 'installment' and not fits_whole_installments(c.id, p_order, p_amount) then raise exception 'INSTALLMENT_WHOLE_ONLY'; end if;
   v_custody := case when p_method <> 'cash' then 'direct_to_account' else 'in_collector_hands' end;
   select base_currency into v_cur from companies where id = c.company_id;
-  insert into payments (branch_id, customer_id, origin_type, route_id, collected_by, method, amount, currency, custody_status, offline_uuid, collected_at)
-  values (c.branch_id, c.id, 'field_route', r.id, auth.uid(), p_method, p_amount, v_cur, v_custody, p_offline_uuid, now())
+  insert into payments (branch_id, customer_id, origin_type, route_id, collected_by, method, amount, currency, custody_status, offline_uuid, collected_at, kind)
+  values (c.branch_id, c.id, 'field_route', r.id, auth.uid(), p_method, p_amount, v_cur, v_custody, p_offline_uuid, now(), p_kind)
   returning id into v_id;
   v_left := p_amount;
   for v_r in
