@@ -336,13 +336,13 @@ CREATE INDEX reports_org_idx ON public.reports USING btree (org_id, created_at D
 ALTER TABLE ONLY public.approval_requests
     ADD CONSTRAINT approval_requests_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
 
--- FK CONSTRAINT: assets assets_org_id_branch_id_customer_id_fkey
-ALTER TABLE ONLY public.assets
-    ADD CONSTRAINT assets_org_id_branch_id_customer_id_fkey FOREIGN KEY (org_id, branch_id, customer_id) REFERENCES public.customers(org_id, branch_id, id);
-
 -- FK CONSTRAINT: assets assets_org_id_company_id_branch_id_fkey
 ALTER TABLE ONLY public.assets
     ADD CONSTRAINT assets_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: assets assets_org_id_company_id_customer_id_fkey
+ALTER TABLE ONLY public.assets
+    ADD CONSTRAINT assets_org_id_company_id_customer_id_fkey FOREIGN KEY (org_id, company_id, customer_id) REFERENCES public.customers(org_id, company_id, id);
 
 -- FK CONSTRAINT: attendance attendance_org_id_company_id_branch_id_fkey
 ALTER TABLE ONLY public.attendance

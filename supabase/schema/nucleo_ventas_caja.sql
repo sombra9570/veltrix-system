@@ -135,7 +135,6 @@ CREATE TABLE public.orders (
     service_table_id uuid,
     CONSTRAINT orders_check CHECK (((status <> 'confirmed'::public.order_status) OR (approval_status IS NOT NULL))),
     CONSTRAINT orders_check1 CHECK (((order_type <> 'dine_in'::public.order_type) OR (table_id IS NOT NULL))),
-    CONSTRAINT orders_check2 CHECK (((order_type <> 'field_presale'::public.order_type) OR (route_id IS NOT NULL))),
     CONSTRAINT orders_guests_check CHECK ((guests > 0)),
     CONSTRAINT orders_tip_amount_check CHECK ((tip_amount >= (0)::numeric))
 );
@@ -614,10 +613,6 @@ ALTER TABLE ONLY public.order_items
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.profiles(id);
 
--- FK CONSTRAINT: orders orders_org_id_branch_id_customer_id_fkey
-ALTER TABLE ONLY public.orders
-    ADD CONSTRAINT orders_org_id_branch_id_customer_id_fkey FOREIGN KEY (org_id, branch_id, customer_id) REFERENCES public.customers(org_id, branch_id, id);
-
 -- FK CONSTRAINT: orders orders_org_id_branch_id_route_id_fkey
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_org_id_branch_id_route_id_fkey FOREIGN KEY (org_id, branch_id, route_id) REFERENCES public.collection_routes(org_id, branch_id, id);
@@ -633,6 +628,10 @@ ALTER TABLE ONLY public.orders
 -- FK CONSTRAINT: orders orders_org_id_company_id_branch_id_fkey
 ALTER TABLE ONLY public.orders
     ADD CONSTRAINT orders_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: orders orders_org_id_company_id_customer_id_fkey
+ALTER TABLE ONLY public.orders
+    ADD CONSTRAINT orders_org_id_company_id_customer_id_fkey FOREIGN KEY (org_id, company_id, customer_id) REFERENCES public.customers(org_id, company_id, id);
 
 -- FK CONSTRAINT: orders orders_service_table_id_fkey
 ALTER TABLE ONLY public.orders
@@ -686,10 +685,6 @@ ALTER TABLE ONLY public.payment_reversals
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_collected_by_fkey FOREIGN KEY (collected_by) REFERENCES public.profiles(id);
 
--- FK CONSTRAINT: payments payments_org_id_branch_id_customer_id_fkey
-ALTER TABLE ONLY public.payments
-    ADD CONSTRAINT payments_org_id_branch_id_customer_id_fkey FOREIGN KEY (org_id, branch_id, customer_id) REFERENCES public.customers(org_id, branch_id, id);
-
 -- FK CONSTRAINT: payments payments_org_id_branch_id_route_id_fkey
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_org_id_branch_id_route_id_fkey FOREIGN KEY (org_id, branch_id, route_id) REFERENCES public.collection_routes(org_id, branch_id, id);
@@ -705,6 +700,10 @@ ALTER TABLE ONLY public.payments
 -- FK CONSTRAINT: payments payments_org_id_company_id_branch_id_fkey
 ALTER TABLE ONLY public.payments
     ADD CONSTRAINT payments_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: payments payments_org_id_company_id_customer_id_fkey
+ALTER TABLE ONLY public.payments
+    ADD CONSTRAINT payments_org_id_company_id_customer_id_fkey FOREIGN KEY (org_id, company_id, customer_id) REFERENCES public.customers(org_id, company_id, id);
 
 -- FK CONSTRAINT: payments payments_reverses_payment_id_fkey
 ALTER TABLE ONLY public.payments
@@ -900,17 +899,18 @@ CREATE FUNCTION public.cashier_find_debtors(p_search text) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_branch uuid := (my_open_shift()).branch_id; q text := nullif(lower(trim(coalesce(p_search, ''))), '');
+declare v_branch uuid := (my_open_shift()).branch_id; q text := nullif(lower(trim(coalesce(p_search, ''))), ''); v_company uuid;
 begin
   if v_branch is null then raise exception 'Necesita un turno de caja abierto'; end if;
   if q is null or length(q) < 2 then return '[]'::jsonb; end if;
+  select company_id into v_company from branches where id = v_branch;
   return (
     select coalesce(jsonb_agg(x), '[]'::jsonb) from (
       select jsonb_build_object('id', c.id, 'name', c.name,
                'doc', case when c.tax_id is null then null else '•••' || right(c.tax_id, 3) end,
                'balance', customer_open_balance(c.id), 'overdue', customer_overdue(c.id)) as x
         from customers c
-       where c.branch_id = v_branch and not c.is_walk_in and c.deleted_at is null
+       where c.company_id = v_company and not c.is_walk_in and c.deleted_at is null
          and (lower(c.name) like '%' || q || '%' or lower(coalesce(c.tax_id, '')) = q)
          and customer_open_balance(c.id) > 0
        order by c.name limit 20) t);
@@ -1021,8 +1021,8 @@ begin
   return v_status;
 end $$;
 
--- FUNCTION: create_sale(uuid, jsonb, text, numeric, timestamp with time zone, uuid)
-CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer uuid DEFAULT NULL::uuid) RETURNS uuid
+-- FUNCTION: create_sale(uuid, jsonb, text, numeric, timestamp with time zone, uuid, public.order_type)
+CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer uuid DEFAULT NULL::uuid, p_type public.order_type DEFAULT 'counter'::public.order_type) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1044,16 +1044,18 @@ begin
     if v_cap is not null and v_pct > v_cap then raise exception 'DISCOUNT_OVER_LIMIT:%', v_cap; end if;
   end if;
   select base_currency into v_cur from companies where id = b.company_id;
-  -- Cliente elegido en caja (de esta sucursal); sin cliente, Consumidor final
+  -- Cliente elegido en caja (de la empresa); sin cliente, Consumidor final
   if p_customer is not null then
-    select id into v_customer from customers where id = p_customer and branch_id = b.id and deleted_at is null;
+    select id into v_customer from customers
+     where id = p_customer and company_id = b.company_id and (not is_walk_in or branch_id = b.id) and deleted_at is null;
     if v_customer is null then raise exception 'Cliente inexistente'; end if;
-  else
-    v_customer := walk_in_customer(b.id);
   end if;
+  -- Preventa o venta en el momento: según los permisos de quien vende
+  perform check_sale_type(b.id, coalesce(p_type, 'counter'), v_customer);
+  if v_customer is null then v_customer := walk_in_customer(b.id); end if;
   perform ensure_default_warehouse(b.id);
   insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes)
-  values (b.id, v_customer, auth.uid(), 'cash', v_cur, 'counter',
+  values (b.id, v_customer, auth.uid(), 'cash', v_cur, coalesce(p_type, 'counter'),
           nullif(concat_ws(' · ', nullif(trim(coalesce(p_notes, '')), ''), case when v_pct > 0 then 'Descuento ' || v_pct || '%' end), ''))
   returning id into v_order;
   for it in select * from jsonb_array_elements(p_items) loop
@@ -1113,7 +1115,8 @@ begin
     if ex.vendor_id <> auth.uid() then raise exception 'Sin permiso'; end if;
     v_order := ex.order_id;
   else
-    v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0), v_at, p_customer);
+    v_order := create_sale(p_branch, p_items, p_notes, coalesce(p_discount, 0), v_at, p_customer,
+                           case when p_type = 'field_presale' then 'field_presale' else 'counter' end::order_type);
     if p_type = 'takeaway' then
       update orders set order_type = 'takeaway' where id = v_order and order_type = 'counter';
     elsif p_table is not null then
@@ -1513,7 +1516,7 @@ CREATE FUNCTION public.register_payment(p_customer uuid, p_origin public.payment
     AS $$
 declare
   v_id uuid; c customers%rowtype; v_currency char(3); v_custody custody_status;
-  v_left numeric := p_amount; v_take numeric; v_bal numeric; v_r record;
+  v_left numeric := p_amount; v_take numeric; v_bal numeric; v_r record; v_branch uuid;
 begin
   perform assert_route_open(p_route);
   perform assert_route_open((select route_id from customers where id = p_customer));
@@ -1543,9 +1546,11 @@ begin
 
   -- Permisos según origen
   if p_origin = 'pos_counter' then
-    perform 1 from register_shifts s where s.id = p_shift and s.cashier_id = auth.uid()
-                     and s.status = 'open' and s.branch_id = c.branch_id for share;
-    if not found then
+    select s.branch_id into v_branch
+      from register_shifts s join branches sb on sb.id = s.branch_id
+     where s.id = p_shift and s.cashier_id = auth.uid() and s.status = 'open' and sb.company_id = c.company_id
+       for share of s;
+    if v_branch is null then
       raise exception 'Necesita un turno de caja abierto propio en esta sucursal';
     end if;
     p_route := null;
@@ -1554,6 +1559,7 @@ begin
                      and r.is_active and r.branch_id = c.branch_id) then
       raise exception 'Esta ruta no está asignada a usted';
     end if;
+    v_branch := c.branch_id;
     p_shift := null;
   end if;
 
@@ -1564,7 +1570,7 @@ begin
 
   insert into payments (branch_id, customer_id, origin_type, shift_id, route_id, collected_by,
                         method, amount, currency, custody_status, offline_uuid, collected_at, kind)
-  values (c.branch_id, c.id, p_origin, p_shift, p_route, auth.uid(),
+  values (v_branch, c.id, p_origin, p_shift, p_route, auth.uid(),
           p_method, p_amount, v_currency, v_custody, p_offline_uuid, p_collected_at, p_kind)
   returning id into v_id;
 
@@ -2266,9 +2272,9 @@ REVOKE ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric)
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.close_shift(p_shift uuid, p_declared_cash numeric) TO service_role;
 
--- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid)
-REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid) TO service_role;
+-- ACL: FUNCTION create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid, p_type public.order_type)
+REVOKE ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid, p_type public.order_type) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_at timestamp with time zone, p_customer uuid, p_type public.order_type) TO service_role;
 
 -- ACL: FUNCTION create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid)
 REVOKE ALL ON FUNCTION public.create_sale_idem(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric, p_uuid uuid, p_at timestamp with time zone, p_type text, p_table uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_customer uuid) FROM PUBLIC;

@@ -382,7 +382,7 @@ CREATE FUNCTION public.perm_catalog() RETURNS text[]
     'payments.record_installment', 'payments.record_partial', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses', 'perms.manage', 'routes.assign', 'reports.supervisors', 'collectors.rate', 'customers.photo_gallery', 'loans.set_cap', 'customers.change_location', 'collectors.lock',
     'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'kitchen.sold_out', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste', 'supplies.delete', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'org.branding', 'tables.qr_alert', 'tables.charge', 'kitchen.alert_new', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'kitchen.alert_void', 'tables.merge', 'tables.history',
     'tables.qr_accept', 'tables.qr_reject']
-    || workshop_perm_keys();
+    || workshop_perm_keys() || distribution_perm_keys();
 $$;
 
 -- FUNCTION: perm_default(text, text)
@@ -392,6 +392,7 @@ CREATE FUNCTION public.perm_default(p_role text, p_key text) RETURNS boolean
     AS $$
   select case
     when p_key = 'ai.use' then false
+    when p_key = any(distribution_perm_keys()) then true
     when p_role = 'manager' then perm_default_base('supervisor', p_key)
     when p_key like 'workshop.%' then workshop_perm_default(p_role, p_key)
     when p_key = 'tables.remove_item' then p_role = 'supervisor' or p_key = any(role_offered_keys(p_role))
@@ -548,7 +549,7 @@ CREATE FUNCTION public.role_offered_keys_base(p_role text) RETURNS text[]
     when 'technician' then array['customers.create','customers.edit','customers.view_docs','customers.upload_docs','products.see_code']
     when 'delivery' then array['products.see_code']
     when 'reception' then array['customers.create','customers.edit','customers.view_docs','customers.upload_docs','products.see_code','sales.cancel_request','store.orders','cash.expense','cash.withdraw','cash.deposit','cash.change_fund','payments.reverse','delivery.view','delivery.accept','delivery.assign','delivery.cash','tables.alert_togo','tables.qr_accept','tables.qr_reject']
-    else '{}'::text[] end) || workshop_offered_keys(p_role);
+    else '{}'::text[] end) || workshop_offered_keys(p_role) || distribution_offered_keys(p_role);
 $$;
 
 -- FUNCTION: role_plan_ok(uuid, public.app_role[])

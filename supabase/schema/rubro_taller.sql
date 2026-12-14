@@ -59,6 +59,10 @@ CREATE TABLE public.work_orders (
     survey_rating smallint,
     survey_comment text,
     survey_at timestamp with time zone,
+    diagnostic_fee numeric(12,2) DEFAULT 0 NOT NULL,
+    tests jsonb DEFAULT '{}'::jsonb NOT NULL,
+    declined_at timestamp with time zone,
+    CONSTRAINT work_orders_diagnostic_fee_check CHECK ((diagnostic_fee >= (0)::numeric)),
     CONSTRAINT work_orders_odometer_check CHECK ((((odometer IS NULL) OR (odometer >= 0)) AND ((odometer_out IS NULL) OR (odometer_out >= 0)))),
     CONSTRAINT work_orders_survey_rating_check CHECK (((survey_rating >= 1) AND (survey_rating <= 5))),
     CONSTRAINT work_orders_warranty_days_check CHECK ((warranty_days >= 0))
@@ -369,8 +373,9 @@ begin
     or (w.status = 'waiting_approval' and p_status in ('diagnosing', 'waiting_parts', 'in_progress', 'cancelled'))
     or (w.status = 'waiting_parts' and p_status in ('in_progress', 'cancelled'))
     or (w.status = 'in_progress' and p_status in ('waiting_parts', 'done', 'cancelled'))
-    or (w.status = 'done' and p_status = 'in_progress' and not v_invoiced)
+    or (w.status = 'done' and p_status = 'in_progress' and not v_invoiced and w.declined_at is null)
     or (w.status = 'done' and p_status = 'delivered' and v_invoiced)
+    or (w.declined_at is not null and w.status in ('received', 'diagnosing', 'waiting_approval') and p_status = 'done')
   ) then raise exception 'WO_BAD_STEP'; end if;
   -- Reparar exige la aprobación del cliente anotada
   if p_status in ('waiting_parts', 'in_progress') and w.approved_at is null then raise exception 'WO_NOT_APPROVED'; end if;
@@ -542,20 +547,8 @@ CREATE FUNCTION public.wo_cancel(p_wo uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare w work_orders%rowtype; p payments%rowtype; v_late boolean;
 begin
-  w := _wo_for(p_wo, 'workshop.cancel');
-  perform set_work_order_status(w.id, 'cancelled');
-  for p in select py.* from work_order_advances a join payments py on py.id = a.payment_id
-            where a.work_order_id = w.id and not exists (select 1 from payments r where r.reverses_payment_id = py.id) loop
-    v_late := exists (select 1 from register_shifts where id = p.shift_id and status <> 'open');
-    insert into payments (branch_id, customer_id, origin_type, shift_id, collected_by, method, amount, currency,
-                          custody_status, reverses_payment_id, needs_review, review_note, collected_at)
-    values (p.branch_id, p.customer_id, p.origin_type, p.shift_id, auth.uid(), p.method, -p.amount, p.currency,
-            p.custody_status, p.id, v_late,
-            case when v_late then 'Devolución de adelanto de taller después del cierre de caja' end, now());
-  end loop;
-  update orders set status = 'cancelled' where id = w.order_id and status = 'draft';
+  perform _wo_cancel(_wo_for(p_wo, 'workshop.cancel'));
 end $$;
 
 -- FUNCTION: wo_clock(uuid, boolean)
@@ -658,6 +651,28 @@ begin
   return v_wo;
 end $$;
 
+-- FUNCTION: wo_decline(uuid, text)
+CREATE FUNCTION public.wo_decline(p_wo uuid, p_label text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.decline');
+  if w.status not in ('received', 'diagnosing', 'waiting_approval') or w.declined_at is not null then raise exception 'WO_BAD_STEP'; end if;
+  if exists (select 1 from orders where id = w.order_id and status <> 'draft') then raise exception 'La orden ya fue facturada'; end if;
+  if wo_advance_total(w.id) > w.diagnostic_fee + 0.004 and w.diagnostic_fee > 0 then raise exception 'WO_ADVANCE_EXCEEDS'; end if;
+  update work_orders set declined_at = now(), approval_note = 'No aprobó la reparación', updated_at = now() where id = w.id;
+  select * into w from work_orders where id = w.id;
+  if w.diagnostic_fee > 0 then
+    delete from order_items where order_id = w.order_id;
+    perform _wo_insert_line(w, null, coalesce(nullif(trim(coalesce(p_label, '')), ''), 'Revisión'), 1, w.diagnostic_fee);
+    perform set_work_order_status(w.id, 'done');
+  else
+    perform _wo_cancel(w);
+  end if;
+end $$;
+
 -- FUNCTION: wo_deliver(uuid, integer, integer, date, integer, text)
 CREATE FUNCTION public.wo_deliver(p_wo uuid, p_odometer_out integer, p_warranty_days integer, p_next_date date DEFAULT NULL::date, p_next_km integer DEFAULT NULL::integer, p_next_note text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -746,6 +761,8 @@ begin
                 from work_order_inspections i join work_orders x on x.id = i.work_order_id
                where x.asset_id = w.asset_id and x.id <> w.id and x.status = 'delivered'
                  and i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined'),
+    -- Servicio técnico: cobro de revisión, prueba de funciones y si el cliente no aprobó la reparación
+    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
     'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.at,
                 'by', (select full_name from profiles where id = e.actor)) order by e.at), '[]'::jsonb)
                 from work_order_events e where e.work_order_id = w.id));
@@ -1119,6 +1136,7 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path is not null, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
+    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
     'lines', (select coalesce(jsonb_agg(jsonb_build_object('kind', i.item_kind, 'description', i.description, 'qty', i.qty,
                 'price', i.unit_price, 'total', i.line_total) order by i.created_at), '[]'::jsonb)
                 from order_items i where i.order_id = o.id));
@@ -1288,6 +1306,20 @@ begin
   end if;
 end $$;
 
+-- FUNCTION: wo_set_fee(uuid, numeric)
+CREATE FUNCTION public.wo_set_fee(p_wo uuid, p_fee numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.diag_fee');
+  if w.status in ('delivered', 'cancelled') or w.declined_at is not null then raise exception 'WO_CLOSED'; end if;
+  if exists (select 1 from orders where id = w.order_id and status <> 'draft') then raise exception 'La orden ya fue facturada'; end if;
+  if p_fee is null or p_fee < 0 then raise exception 'Monto inválido'; end if;
+  update work_orders set diagnostic_fee = round(p_fee, 2), updated_at = now() where id = w.id;
+end $$;
+
 -- FUNCTION: wo_set_line_price(uuid, numeric)
 CREATE FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1328,6 +1360,25 @@ begin
   if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
   if p_technician is not null then perform assert_staff(p_technician, w.branch_id, 'technician'); end if;
   update work_orders set technician_id = p_technician, updated_at = now() where id = w.id;
+end $$;
+
+-- FUNCTION: wo_set_tests(uuid, text, jsonb)
+CREATE FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.tests');
+  if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
+  if p_stage not in ('before', 'after') then raise exception 'WO_BAD_STEP'; end if;
+  if p_stage = 'after' and w.status not in ('in_progress', 'done') then raise exception 'WO_BAD_STEP'; end if;
+  if jsonb_typeof(coalesce(p_tests, '{}'::jsonb)) <> 'object'
+     or exists (select 1 from jsonb_each(coalesce(p_tests, '{}'::jsonb)) e where e.value not in ('"ok"', '"fail"', '"na"')) then
+    raise exception 'WO_TESTS';
+  end if;
+  update work_orders set tests = jsonb_set(coalesce(tests, '{}'::jsonb), array[p_stage], coalesce(p_tests, '{}'::jsonb)), updated_at = now()
+   where id = w.id;
 end $$;
 
 -- FUNCTION: wo_suppliers(uuid)
@@ -1550,6 +1601,11 @@ REVOKE ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_custom
 GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid) TO service_role;
 
+-- ACL: FUNCTION wo_decline(p_wo uuid, p_label text)
+REVOKE ALL ON FUNCTION public.wo_decline(p_wo uuid, p_label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_decline(p_wo uuid, p_label text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_decline(p_wo uuid, p_label text) TO service_role;
+
 -- ACL: FUNCTION wo_deliver(p_wo uuid, p_odometer_out integer, p_warranty_days integer, p_next_date date, p_next_km integer, p_next_note text)
 REVOKE ALL ON FUNCTION public.wo_deliver(p_wo uuid, p_odometer_out integer, p_warranty_days integer, p_next_date date, p_next_km integer, p_next_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_deliver(p_wo uuid, p_odometer_out integer, p_warranty_days integer, p_next_date date, p_next_km integer, p_next_note text) TO authenticated;
@@ -1701,6 +1757,11 @@ REVOKE ALL ON FUNCTION public.wo_set_diagnosis(p_wo uuid, p_diagnosis text) FROM
 GRANT ALL ON FUNCTION public.wo_set_diagnosis(p_wo uuid, p_diagnosis text) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_set_diagnosis(p_wo uuid, p_diagnosis text) TO service_role;
 
+-- ACL: FUNCTION wo_set_fee(p_wo uuid, p_fee numeric)
+REVOKE ALL ON FUNCTION public.wo_set_fee(p_wo uuid, p_fee numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_set_fee(p_wo uuid, p_fee numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_set_fee(p_wo uuid, p_fee numeric) TO service_role;
+
 -- ACL: FUNCTION wo_set_line_price(p_item uuid, p_price numeric)
 REVOKE ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) TO authenticated;
@@ -1715,6 +1776,11 @@ GRANT ALL ON FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order
 REVOKE ALL ON FUNCTION public.wo_set_technician(p_wo uuid, p_technician uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_set_technician(p_wo uuid, p_technician uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_set_technician(p_wo uuid, p_technician uuid) TO service_role;
+
+-- ACL: FUNCTION wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb)
+REVOKE ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) TO service_role;
 
 -- ACL: FUNCTION wo_suppliers(p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_suppliers(p_branch uuid) FROM PUBLIC;

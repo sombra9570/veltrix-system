@@ -777,6 +777,12 @@ tech_repair|Cambio de batería|120|0|s
 tech_repair|Formateo de PC|80|0|s
 tech_repair|Limpieza interna|60|0|s
 tech_repair|Instalación de software|50|0|s
+tech_repair|Funda de silicona|35|15|g
+tech_repair|Vidrio templado|25|8|g
+tech_repair|Cargador 20 W|80|45|g
+tech_repair|Cable USB-C|30|12|g
+tech_repair|Pantalla Samsung A52 (repuesto)|180|120|g
+tech_repair|Batería iPhone 11 (repuesto)|90|55|g
 beauty|Corte de cabello|40|0|s
 beauty|Tinte|120|0|s
 beauty|Manicure|50|0|s

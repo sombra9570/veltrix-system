@@ -597,6 +597,9 @@ begin
   insert into order_dispatches (order_id, org_id, branch_id, delivered_by, note)
   values (o.id, o.org_id, o.branch_id, auth.uid(), nullif(left(trim(coalesce(p_note, '')), 200), ''))
   on conflict (order_id) do nothing;
+  if o.order_type = 'field_presale' then
+    update orders set delivery_status = 'delivered' where id = o.id and delivery_status is distinct from 'delivered';
+  end if;
 end $$;
 
 -- FUNCTION: dispatch_queue(uuid, boolean)
@@ -618,6 +621,7 @@ begin
           'customer', case when c.is_walk_in then null else c.name end, 'phone', case when c.is_walk_in then null else c.phone end,
           'vendor', (select coalesce(p.full_name, '') from profiles p where p.id = o.vendor_id),
           'notes', o.notes,
+          'presale', o.order_type = 'field_presale',
           'items', (select coalesce(jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'sku', case when v_sku then pr.sku end) order by i.created_at), '[]'::jsonb)
                       from order_items i join products pr on pr.id = i.product_id
                      where i.order_id = o.id and pr.product_type in ('good', 'combo')),
@@ -628,7 +632,7 @@ begin
           left join customers c on c.id = o.customer_id
           left join order_dispatches d on d.order_id = o.id
          where o.branch_id = p_branch and o.status = 'confirmed' and o.deleted_at is null
-           and o.order_type in ('counter', 'takeaway')
+           and o.order_type in ('counter', 'takeaway', 'field_presale')
            and o.approval_status in ('auto_approved', 'approved')
            and coalesce(o.confirmed_at, o.created_at) >= v_since
            and (d.order_id is not null) = p_done

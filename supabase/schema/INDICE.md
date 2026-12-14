@@ -117,6 +117,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_cancel(uuid)`
 - function `wo_clock(uuid, boolean)`
 - function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid)`
+- function `wo_decline(uuid, text)`
 - function `wo_deliver(uuid, integer, integer, date, integer, text)`
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
@@ -147,9 +148,11 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_set_checklist(uuid, jsonb, text, text)`
 - function `wo_set_commission(uuid, uuid, numeric)`
 - function `wo_set_diagnosis(uuid, text)`
+- function `wo_set_fee(uuid, numeric)`
 - function `wo_set_line_price(uuid, numeric)`
 - function `wo_set_status(uuid, public.work_order_status)`
 - function `wo_set_technician(uuid, uuid)`
+- function `wo_set_tests(uuid, text, jsonb)`
 - function `wo_suppliers(uuid)`
 - function `wo_take_advance(uuid, public.payment_method, numeric)`
 - function `wo_visible(public.work_orders)`
@@ -449,7 +452,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_handle_customers(uuid)`
 - function `can_read_customers(uuid)`
 - function `can_upload_customer_file(text)`
-- function `create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text)`
+- function `create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text, public.order_type)`
 - function `credit_abonos(uuid)`
 - function `credit_approvals()`
 - function `cust_name(uuid)`
@@ -496,7 +499,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `cashier_order_items_v2(uuid)`
 - function `check_order_module()`
 - function `close_shift(uuid, numeric)`
-- function `create_sale(uuid, jsonb, text, numeric, timestamp with time zone, uuid)`
+- function `create_sale(uuid, jsonb, text, numeric, timestamp with time zone, uuid, public.order_type)`
 - function `create_sale_idem(uuid, jsonb, text, numeric, uuid, timestamp with time zone, text, uuid, public.payment_method, uuid, uuid, uuid)`
 - function `decide_reversal(uuid, boolean)`
 - function `fill_org_from_payment()`
@@ -891,17 +894,24 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_receive_purchase(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
+- function `_wo_cancel(public.work_orders)`
 - function `_wo_check_advance(uuid)`
 - function `_wo_clock_stop(uuid, uuid)`
 - function `_wo_for(uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
 - function `_workshop_kinds(uuid)`
+- function `_workshop_profile(uuid)`
 - function `app_errors_cleanup()`
 - function `business_events_cleanup()`
 - function `can_dispatch(uuid)`
+- function `can_handle_company_customers(uuid)`
+- function `can_read_company_customers(uuid)`
+- function `check_sale_type(uuid, public.order_type, uuid)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `distribution_offered_keys(text)`
+- function `distribution_perm_keys()`
 - function `emit_order_event()`
 - function `emit_payment_event()`
 - function `fits_whole_installments(uuid, uuid, numeric)`
@@ -917,6 +927,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `workshop_perm_default(text, text)`
 - function `workshop_perm_keys()`
 - function `workshop_report(uuid, date, date)`
+- function `workshop_setup(uuid)`
 - table `app_errors`
 - table `business_events`
 - table `workshop_appointments`

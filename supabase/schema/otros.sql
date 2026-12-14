@@ -320,6 +320,26 @@ begin
   return v_total;
 end $$;
 
+-- FUNCTION: _wo_cancel(public.work_orders)
+CREATE FUNCTION public._wo_cancel(w public.work_orders) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p payments%rowtype; v_late boolean;
+begin
+  perform set_work_order_status(w.id, 'cancelled');
+  for p in select py.* from work_order_advances a join payments py on py.id = a.payment_id
+            where a.work_order_id = w.id and not exists (select 1 from payments r where r.reverses_payment_id = py.id) loop
+    v_late := exists (select 1 from register_shifts where id = p.shift_id and status <> 'open');
+    insert into payments (branch_id, customer_id, origin_type, shift_id, collected_by, method, amount, currency,
+                          custody_status, reverses_payment_id, needs_review, review_note, collected_at)
+    values (p.branch_id, p.customer_id, p.origin_type, p.shift_id, auth.uid(), p.method, -p.amount, p.currency,
+            p.custody_status, p.id, v_late,
+            case when v_late then 'Devolución de adelanto de taller después del cierre de caja' end, now());
+  end loop;
+  update orders set status = 'cancelled' where id = w.order_id and status = 'draft';
+end $$;
+
 -- FUNCTION: _wo_check_advance(uuid)
 CREATE FUNCTION public._wo_check_advance(p_wo uuid) RETURNS void
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -409,10 +429,21 @@ CREATE FUNCTION public._workshop_kinds(p_company uuid) RETURNS text[]
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select case
-    when (select 'mechanic' = any(business_categories) from companies where id = p_company)
-      then array['vehicle', 'pickup', 'suv', 'motorcycle', 'truck', 'dump_truck', 'bus', 'minibus']
+  select case when _workshop_profile(p_company) = 'automotive'
+    then array['vehicle', 'pickup', 'suv', 'motorcycle', 'truck', 'dump_truck', 'bus', 'minibus']
     else array['device', 'equipment', 'other'] end;
+$$;
+
+-- FUNCTION: _workshop_profile(uuid)
+CREATE FUNCTION public._workshop_profile(p_company uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when 'mechanic' = any(c.business_categories) then 'automotive'
+    when 'tech_repair' = any(c.business_categories) then 'devices'
+    else 'general' end
+    from companies c where c.id = p_company;
 $$;
 
 -- FUNCTION: app_errors_cleanup()
@@ -440,6 +471,46 @@ CREATE FUNCTION public.can_dispatch(p_branch uuid) RETURNS boolean
   select can_stock(p_branch) or has_branch_role(p_branch, '{delivery}');
 $$;
 
+-- FUNCTION: can_handle_company_customers(uuid)
+CREATE FUNCTION public.can_handle_company_customers(p_company uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from branches b where b.company_id = p_company and b.deleted_at is null and can_handle_customers(b.id));
+$$;
+
+-- FUNCTION: can_read_company_customers(uuid)
+CREATE FUNCTION public.can_read_company_customers(p_company uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from branches b where b.company_id = p_company and b.deleted_at is null and can_read_customers(b.id));
+$$;
+
+-- FUNCTION: check_sale_type(uuid, public.order_type, uuid)
+CREATE FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_company uuid;
+begin
+  select company_id into v_company from branches where id = p_branch;
+  if p_type = 'field_presale' then
+    if not 'distribution' = any(company_modules(v_company)) or not has_perm('sales.presale', p_branch) then
+      raise exception 'PRESALE_OFF';
+    end if;
+    if p_customer is null or exists (select 1 from customers where id = p_customer and is_walk_in) then
+      raise exception 'PRESALE_CUSTOMER';
+    end if;
+  elsif p_type = 'counter' then
+    if 'distribution' = any(company_modules(v_company)) and not has_perm('sales.van_sale', p_branch) then
+      raise exception 'VAN_SALE_OFF';
+    end if;
+  else
+    raise exception 'Tipo de venta inválido';
+  end if;
+end $$;
+
 -- FUNCTION: companies_inv_format()
 CREATE FUNCTION public.companies_inv_format() RETURNS trigger
     LANGUAGE plpgsql
@@ -466,6 +537,22 @@ CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
   select count(*)::integer
     from generate_series(p_due + 1, p_today, interval '1 day') d
    where extract(isodow from d) <> 7;
+$$;
+
+-- FUNCTION: distribution_offered_keys(text)
+CREATE FUNCTION public.distribution_offered_keys(p_role text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when p_role in ('vendor', 'supervisor', 'manager') then distribution_perm_keys() else '{}'::text[] end;
+$$;
+
+-- FUNCTION: distribution_perm_keys()
+CREATE FUNCTION public.distribution_perm_keys() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select array['sales.presale', 'sales.van_sale'];
 $$;
 
 -- FUNCTION: emit_order_event()
@@ -656,7 +743,7 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role in ('supervisor', 'manager') then workshop_perm_keys()
     when p_role = 'reception' then array_remove(array_remove(workshop_perm_keys(), 'workshop.advance'), 'workshop.pay_commission')
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
-      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order']
+      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive']
     else '{}'::text[] end;
@@ -672,8 +759,8 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
     when p_role = 'reception' then p_key in ('workshop.create', 'workshop.assign', 'workshop.diagnose', 'workshop.add_parts',
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
-      'workshop.appointments', 'workshop.reminders')
-    when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress')
+      'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests')
+    when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance')
     when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive')
     else false end;
@@ -688,7 +775,8 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.price', 'workshop.remove_line', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.invoice',
     'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.cancel', 'workshop.advance', 'workshop.parts_order',
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
-    'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission'];
+    'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
+    'workshop.diag_fee', 'workshop.decline', 'workshop.tests'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -753,6 +841,18 @@ begin
       'can_pay', has_perm('workshop.pay_commission', p_branch)));
 end $$;
 
+-- FUNCTION: workshop_setup(uuid)
+CREATE FUNCTION public.workshop_setup(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_company uuid;
+begin
+  if not can_work_shop(p_branch) then raise exception 'Sin permiso'; end if;
+  select company_id into v_company from branches where id = p_branch;
+  return jsonb_build_object('profile', _workshop_profile(v_company), 'kinds', to_jsonb(_workshop_kinds(v_company)));
+end $$;
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -787,6 +887,10 @@ GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
 REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
 
+-- ACL: FUNCTION _wo_cancel(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_cancel(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_cancel(w public.work_orders) TO service_role;
+
 -- ACL: FUNCTION _wo_check_advance(p_wo uuid)
 REVOKE ALL ON FUNCTION public._wo_check_advance(p_wo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_check_advance(p_wo uuid) TO service_role;
@@ -811,6 +915,10 @@ GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public._workshop_kinds(p_company uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._workshop_kinds(p_company uuid) TO service_role;
 
+-- ACL: FUNCTION _workshop_profile(p_company uuid)
+REVOKE ALL ON FUNCTION public._workshop_profile(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._workshop_profile(p_company uuid) TO service_role;
+
 -- ACL: FUNCTION app_errors_cleanup()
 REVOKE ALL ON FUNCTION public.app_errors_cleanup() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
@@ -823,6 +931,20 @@ GRANT ALL ON FUNCTION public.business_events_cleanup() TO service_role;
 REVOKE ALL ON FUNCTION public.can_dispatch(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_dispatch(p_branch uuid) TO service_role;
 
+-- ACL: FUNCTION can_handle_company_customers(p_company uuid)
+REVOKE ALL ON FUNCTION public.can_handle_company_customers(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_handle_company_customers(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_handle_company_customers(p_company uuid) TO service_role;
+
+-- ACL: FUNCTION can_read_company_customers(p_company uuid)
+REVOKE ALL ON FUNCTION public.can_read_company_customers(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.can_read_company_customers(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.can_read_company_customers(p_company uuid) TO service_role;
+
+-- ACL: FUNCTION check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid)
+REVOKE ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) TO service_role;
+
 -- ACL: FUNCTION companies_inv_format()
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
 GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
@@ -831,6 +953,14 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
+
+-- ACL: FUNCTION distribution_offered_keys(p_role text)
+REVOKE ALL ON FUNCTION public.distribution_offered_keys(p_role text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.distribution_offered_keys(p_role text) TO service_role;
+
+-- ACL: FUNCTION distribution_perm_keys()
+REVOKE ALL ON FUNCTION public.distribution_perm_keys() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.distribution_perm_keys() TO service_role;
 
 -- ACL: FUNCTION emit_order_event()
 REVOKE ALL ON FUNCTION public.emit_order_event() FROM PUBLIC;
@@ -901,6 +1031,11 @@ GRANT ALL ON FUNCTION public.workshop_perm_keys() TO service_role;
 REVOKE ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) TO authenticated;
 GRANT ALL ON FUNCTION public.workshop_report(p_branch uuid, p_from date, p_to date) TO service_role;
+
+-- ACL: FUNCTION workshop_setup(p_branch uuid)
+REVOKE ALL ON FUNCTION public.workshop_setup(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.workshop_setup(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.workshop_setup(p_branch uuid) TO service_role;
 
 -- ACL: TABLE app_errors
 GRANT ALL ON TABLE public.app_errors TO service_role;

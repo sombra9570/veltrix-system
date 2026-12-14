@@ -86,6 +86,10 @@ CREATE TABLE public.installments (
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT customers_org_id_branch_id_id_key UNIQUE (org_id, branch_id, id);
 
+-- CONSTRAINT: customers customers_org_id_company_id_id_key
+ALTER TABLE ONLY public.customers
+    ADD CONSTRAINT customers_org_id_company_id_id_key UNIQUE (org_id, company_id, id);
+
 -- CONSTRAINT: customers customers_pkey
 ALTER TABLE ONLY public.customers
     ADD CONSTRAINT customers_pkey PRIMARY KEY (id);
@@ -155,7 +159,8 @@ CREATE FUNCTION public.can_access_customer_file(p_name text) RETURNS boolean
        and c.org_id::text = split_part(p_name, '/', 1)
        and c.deleted_at is null
        and (
-         ((is_branch_manager(c.branch_id) or has_branch_role(c.branch_id, '{supervisor,vendor}')) and has_perm('customers.view_docs', c.branch_id))
+         exists (select 1 from branches b where b.company_id = c.company_id and b.deleted_at is null
+                   and (is_branch_manager(b.id) or has_branch_role(b.id, '{supervisor,vendor}')) and has_perm('customers.view_docs', b.id))
          or exists (select 1 from collection_routes r where r.id = c.route_id and r.collector_id = auth.uid() and r.is_active and r.deleted_at is null
                       and has_perm('loans.customers', c.branch_id))
        ));
@@ -188,14 +193,15 @@ CREATE FUNCTION public.can_upload_customer_file(p_name text) RETURNS boolean
        and c.org_id::text = split_part(p_name, '/', 1)
        and c.deleted_at is null
        and (
-         ((is_branch_manager(c.branch_id) or has_branch_role(c.branch_id, '{supervisor,vendor}')) and has_perm('customers.upload_docs', c.branch_id))
+         exists (select 1 from branches b where b.company_id = c.company_id and b.deleted_at is null
+                   and (is_branch_manager(b.id) or has_branch_role(b.id, '{supervisor,vendor}')) and has_perm('customers.upload_docs', b.id))
          or exists (select 1 from collection_routes r where r.id = c.route_id and r.collector_id = auth.uid() and r.is_active and r.deleted_at is null
                       and has_perm('loans.customers', c.branch_id))
        ));
 $$;
 
--- FUNCTION: create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text)
-CREATE FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text DEFAULT NULL::text) RETURNS jsonb
+-- FUNCTION: create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text, public.order_type)
+CREATE FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text DEFAULT NULL::text, p_type public.order_type DEFAULT 'counter'::public.order_type) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -207,8 +213,10 @@ begin
   if not can_sell(b.id) or not can_handle_customers(b.id) then raise exception 'Sin permiso para vender a crédito'; end if;
   if not has_perm('sales.credit', b.id) then raise exception 'Tu usuario no tiene permiso para vender a crédito'; end if;
   if not org_uses_credit(b.org_id) then raise exception 'CREDIT_OFF'; end if;
-  select * into c from customers where id = p_customer and branch_id = b.id and deleted_at is null;
+  select * into c from customers where id = p_customer and company_id = b.company_id and deleted_at is null;
   if not found or c.is_walk_in then raise exception 'Elija un cliente registrado'; end if;
+  -- Preventa o venta en el momento: según los permisos de quien vende
+  perform check_sale_type(b.id, coalesce(p_type, 'counter'), c.id);
   if p_count is null or p_count < 1 or p_count > 120 then raise exception 'Número de cuotas inválido'; end if;
   if p_every_days is null or p_every_days < 1 or p_every_days > 92 then raise exception 'Frecuencia inválida'; end if;
   if p_first_due is null or p_first_due < branch_today(b.id) then raise exception 'Fecha de primera cuota inválida'; end if;
@@ -220,7 +228,7 @@ begin
   perform ensure_default_warehouse(b.id);
 
   insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes)
-  values (b.id, c.id, auth.uid(), 'credit', v_cur, 'counter', nullif(trim(coalesce(p_notes, '')), ''))
+  values (b.id, c.id, auth.uid(), 'credit', v_cur, coalesce(p_type, 'counter'), nullif(trim(coalesce(p_notes, '')), ''))
   returning id into v_order;
 
   for it in select * from jsonb_array_elements(p_items) loop
@@ -301,13 +309,15 @@ CREATE FUNCTION public.customer_by_phone(p_branch uuid, p_name text, p_phone tex
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_key text := phone_key(p_phone); v_id uuid; v_name text := nullif(left(trim(coalesce(p_name, '')), 120), '');
+declare v_key text := phone_key(p_phone); v_id uuid; v_company uuid;
+        v_name text := nullif(left(trim(coalesce(p_name, '')), 120), '');
 begin
   if v_key is null or length(v_key) < 7 then return walk_in_customer(p_branch); end if;
-  -- Un pedido a la vez por teléfono y sucursal, para no crear dos fichas iguales
-  perform pg_advisory_xact_lock(hashtextextended(p_branch::text || ':' || v_key, 0));
+  select company_id into v_company from branches where id = p_branch;
+  -- Un pedido a la vez por teléfono y empresa, para no crear dos fichas iguales
+  perform pg_advisory_xact_lock(hashtextextended(v_company::text || ':' || v_key, 0));
   select id into v_id from customers
-   where branch_id = p_branch and not is_walk_in and deleted_at is null and phone_key(phone) = v_key
+   where company_id = v_company and not is_walk_in and deleted_at is null and phone_key(phone) = v_key
    order by created_at limit 1;
   if v_id is null then
     insert into customers (branch_id, name, phone, address, created_by)
@@ -359,7 +369,7 @@ CREATE FUNCTION public.customer_detail(p_customer uuid) RETURNS jsonb
 declare c customers%rowtype;
 begin
   select * into c from customers where id = p_customer and deleted_at is null;
-  if not found or not can_read_customers(c.branch_id) then raise exception 'Sin permiso'; end if;
+  if not found or not can_read_company_customers(c.company_id) then raise exception 'Sin permiso'; end if;
   return jsonb_build_object(
     'customer', jsonb_build_object(
       'id', c.id, 'org_id', c.org_id, 'branch_id', c.branch_id, 'name', c.name, 'tax_id', c.tax_id,
@@ -439,9 +449,10 @@ CREATE FUNCTION public.customers_list(p_branch uuid, p_search text DEFAULT NULL:
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare q text := nullif(lower(trim(coalesce(p_search, ''))), ''); today date := branch_today(p_branch);
+declare q text := nullif(lower(trim(coalesce(p_search, ''))), ''); today date := branch_today(p_branch); v_company uuid;
 begin
   if not can_read_customers(p_branch) then raise exception 'Sin permiso'; end if;
+  select company_id into v_company from branches where id = p_branch;
   return (
     select coalesce(jsonb_agg(x order by x->>'name'), '[]'::jsonb) from (
       select jsonb_build_object('id', c.id, 'name', c.name, 'tax_id', c.tax_id, 'phone', c.phone,
@@ -449,7 +460,7 @@ begin
                'balance', coalesce(s.bal, 0), 'overdue', coalesce(s.ovd, 0),
                'has_doc', c.doc_photo_path is not null) as x
         from (select * from customers c0
-               where c0.branch_id = p_branch and not c0.is_walk_in and c0.deleted_at is null
+               where c0.company_id = v_company and not c0.is_walk_in and c0.deleted_at is null
                  and (q is null or lower(c0.name) like '%' || q || '%' or lower(coalesce(c0.tax_id, '')) like '%' || q || '%' or coalesce(c0.phone, '') like '%' || q || '%')
                limit 300) c
         left join lateral (
@@ -609,9 +620,9 @@ CREATE FUNCTION public.save_customer(p_id uuid, p_branch uuid, p_name text, p_ta
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_id uuid; v_org uuid;
+declare v_id uuid; v_org uuid; v_company uuid;
 begin
-  select org_id into v_org from branches where id = p_branch and deleted_at is null;
+  select org_id, company_id into v_org, v_company from branches where id = p_branch and deleted_at is null;
   if v_org is null then raise exception 'Sucursal inexistente'; end if;
   if not can_handle_customers(p_branch) then raise exception 'Sin permiso'; end if;
   if not has_perm(case when p_id is null then 'customers.create' else 'customers.edit' end, p_branch) then raise exception 'Tu usuario no tiene permiso para crear o editar clientes'; end if;
@@ -629,7 +640,7 @@ begin
            phone = nullif(trim(coalesce(p_phone, '')), ''), address = nullif(trim(coalesce(p_address, '')), ''),
            notes = nullif(trim(coalesce(p_notes, '')), ''),
            credit_limit = case when is_branch_manager(branch_id) then round(p_credit_limit, 2) else credit_limit end
-     where id = p_id and branch_id = p_branch and not is_walk_in and deleted_at is null
+     where id = p_id and company_id = v_company and not is_walk_in and deleted_at is null
     returning id into v_id;
     if v_id is null then raise exception 'Cliente inexistente'; end if;
   end if;
@@ -658,7 +669,7 @@ CREATE FUNCTION public.set_customer_files(p_customer uuid, p_doc_path text, p_ph
 declare c customers%rowtype;
 begin
   select * into c from customers where id = p_customer and deleted_at is null;
-  if not found or not can_handle_customers(c.branch_id) then raise exception 'Sin permiso'; end if;
+  if not found or not can_handle_company_customers(c.company_id) then raise exception 'Sin permiso'; end if;
   if p_doc_path is not null then
     if not coalesce(p_consent, false) then raise exception 'Falta el consentimiento del cliente'; end if;
     if split_part(p_doc_path, '/', 2) <> c.id::text then raise exception 'Ruta inválida'; end if;
@@ -748,7 +759,7 @@ ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
 CREATE POLICY customers_insert ON public.customers FOR INSERT TO authenticated WITH CHECK ((public.has_branch_role(branch_id, '{supervisor,vendor,technician}'::public.app_role[]) OR public.is_branch_manager(branch_id)));
 
 -- POLICY: customers customers_read
-CREATE POLICY customers_read ON public.customers FOR SELECT USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{vendor,technician}'::public.app_role[]) OR public.can_work_shop(branch_id) OR public.collector_sees_customer(id) OR (is_walk_in AND public.is_branch_member(branch_id))));
+CREATE POLICY customers_read ON public.customers FOR SELECT USING ((public.org_reader(org_id) OR public.branch_reader(branch_id) OR public.has_branch_role(branch_id, '{vendor,technician}'::public.app_role[]) OR public.can_work_shop(branch_id) OR public.collector_sees_customer(id) OR (is_walk_in AND public.is_branch_member(branch_id)) OR ((NOT is_walk_in) AND public.can_read_company_customers(company_id))));
 
 -- POLICY: customers customers_update
 CREATE POLICY customers_update ON public.customers FOR UPDATE USING ((public.has_branch_role(branch_id, '{supervisor,vendor,technician}'::public.app_role[]) OR public.is_branch_manager(branch_id) OR public.can_work_shop(branch_id))) WITH CHECK ((public.has_branch_role(branch_id, '{supervisor,vendor,technician}'::public.app_role[]) OR public.is_branch_manager(branch_id) OR public.can_work_shop(branch_id)));
@@ -795,10 +806,10 @@ REVOKE ALL ON FUNCTION public.can_upload_customer_file(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.can_upload_customer_file(p_name text) TO authenticated;
 GRANT ALL ON FUNCTION public.can_upload_customer_file(p_name text) TO service_role;
 
--- ACL: FUNCTION create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text)
-REVOKE ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO authenticated;
-GRANT ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text) TO service_role;
+-- ACL: FUNCTION create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_type public.order_type)
+REVOKE ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_type public.order_type) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_type public.order_type) TO authenticated;
+GRANT ALL ON FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_items jsonb, p_count integer, p_every_days integer, p_first_due date, p_notes text, p_type public.order_type) TO service_role;
 
 -- ACL: FUNCTION credit_abonos(p_order uuid)
 REVOKE ALL ON FUNCTION public.credit_abonos(p_order uuid) FROM PUBLIC;
