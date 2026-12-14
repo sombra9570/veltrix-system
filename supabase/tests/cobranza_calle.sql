@@ -11,7 +11,7 @@ declare
   v_org_name text := 'Credi app';
   o uuid; ownr uuid; mgr uuid; sup uuid; col uuid; r uuid; b uuid; c uuid; ord uuid;
   supm uuid; colm uuid; mgrm uuid; ownm uuid; r2 uuid; col2 uuid; c2 uuid;
-  ui jsonb; k text; srv boolean; d jsonb; ex uuid; cur text; n int; sc int; tmp uuid; e text;
+  ui jsonb; k text; srv boolean; d jsonb; ex uuid; cur text; n int; sc int; tmp uuid; e text; amt numeric; ab numeric;
   keys13 text[] := array['loans.customers','payments.record_installment','payments.record_partial','loans.create','loans.interest',
     'routes.invest','routes.liquidate','collector.expenses','collector.pay_out','collector.delete_installments',
     'collector.delete_credits','collector.delete_customers','collector.delete_expenses'];
@@ -238,6 +238,35 @@ begin
   insert into t_res values ('préstamo diario nuevo: ninguna cuota en domingo',
     e = '' and not exists (select 1 from installments where order_id = tmp and extract(isodow from due_date) = 7)
       and (select count(*) from installments where order_id = tmp) = 8, e);
+
+  -- ============ 10. Abonos en la tarjeta de cuotas ============
+  -- Un abono solo se completa con abono: la cuota completa son cuotas enteras y lo abonado pasa a la siguiente;
+  -- la cuota que se completa con abono queda marcada en la tarjeta.
+  perform pg_temp.as_user(ownr);
+  update collection_routes set locked_by = null, locked_at = null where id = r;
+  e := pg_temp.try(format('select create_street_loan(%L, %L, 400, null, 4, 1, branch_today(%L) + 1)', r, c, b));
+  select l.order_id into tmp from loans l where l.customer_id = c order by l.created_at desc limit 1;
+  select i.amount into amt from installments i where i.order_id = tmp order by i.number limit 1;
+  ab := round(amt * 0.4, 2);
+  -- el administrador cobra una cuota que no es entera: rechazada
+  e := e || pg_temp.try(format('select sup_register_payment(%L, %L, ''cash'', %s, ''installment'', %L, gen_random_uuid())', r, c, amt + 1, tmp));
+  insert into t_res values ('cuota completa: solo cuotas enteras', e like '%INSTALLMENT_WHOLE_ONLY%', e);
+  -- el cobrador: abono, luego cuota completa encima del abono, luego abono que completa la cuota siguiente
+  -- (con horas distintas, como pasa en la calle)
+  perform pg_temp.as_user(col);
+  perform pg_temp.try(format('select register_payment(%L, ''field_route'', ''cash'', %s, null, %L, null, gen_random_uuid(), now() - interval ''2 minutes'', %L, ''partial'')', c, ab, r, tmp));
+  e := pg_temp.try(format('select register_payment(%L, ''field_route'', ''cash'', %s, null, %L, null, gen_random_uuid(), now() - interval ''1 minute'', %L, ''installment'')', c, amt, r, tmp));
+  insert into t_res values ('cuota sobre un abono: el abono pasa a la siguiente',
+    e = '' and (select installment_paid(id) from installments where order_id = tmp and number = 1) = amt
+      and (select installment_paid(id) from installments where order_id = tmp and number = 2) = ab, e);
+  e := pg_temp.try(format('select register_payment(%L, ''field_route'', ''cash'', %s, null, %L, null, gen_random_uuid(), now(), %L, ''partial'')', c, amt - ab, r, tmp));
+  select k0 into d from jsonb_array_elements(customer_credit_cards(c)) k0 where k0->>'id' = tmp::text;
+  insert into t_res values ('cuota completada con abono: marcada en la tarjeta',
+    e = '' and (d->'i'->1->>5)::boolean and not (d->'i'->0->>5)::boolean and (d->'i'->1->>4) is not null, e);
+  insert into t_res values ('tipo de cobro inválido: rechazado',
+    pg_temp.try(format('select register_payment(%L, ''field_route'', ''cash'', 1, null, %L, null, gen_random_uuid(), now(), %L, ''x'')', c, r, tmp)) like '%Tipo de cobro%', null);
+  insert into t_res values ('cobro sin tipo (caja y versiones anteriores) sigue igual',
+    pg_temp.try(format('select register_payment(%L, ''field_route'', ''cash'', 7, null, %L, null, gen_random_uuid(), now(), %L)', c, r, tmp)) = '', null);
 
   -- ---------- resultado ----------
   select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;

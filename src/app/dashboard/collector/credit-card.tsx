@@ -12,20 +12,24 @@ import type { LoanPolicy } from './loan-form';
 /* ------------------------------------------------------------------
  * Tarjeta de cobro: una casilla por cuota, numeradas del 1 al total elegido al dar el crédito.
  *  - Se marcan en orden: tocar una casilla selecciona desde la primera pendiente hasta ella.
+ *  - Cuota completa: cuotas enteras. Si la primera pendiente tiene un abono, ese abono pasa a la casilla
+ *    siguiente, que queda esperando completarse (un abono solo se completa con abono).
  *  - Abono: un monto libre que llena las casillas en orden; la que queda a medias guarda lo abonado
  *    y se completa con el siguiente pago.
- *  - Cada casilla pagada muestra su número y la fecha en que se completó.
+ *  - Cada casilla pagada muestra su número y la fecha en que se completó; la que se completó con abono
+ *    muestra además el nombre Abono.
  * ------------------------------------------------------------------ */
-export type Inst = { id: string; n: number; due: string; amount: number; paid: number; last_at: string | null };
+/** ab: la cuota se completó con un abono */
+export type Inst = { id: string; n: number; due: string; amount: number; paid: number; last_at: string | null; ab?: boolean };
 /** principal: capital del crédito sin interés (en ventas a crédito, el precio). Puede faltar en datos guardados antes de tenerlo. */
 export type Credit = { id: string; created: string; total: number; principal?: number | null; every_days: number | null; installments: Inst[] };
-/** Tarjeta tal como llega del servidor: las cuotas compactas en `i` ([n, vence, monto, pagado, último pago]) */
-export type RawCredit = Omit<Credit, 'installments'> & { i?: [number, string, number, number, string | null][] };
+/** Tarjeta tal como llega del servidor: las cuotas compactas en `i` ([n, vence, monto, pagado, último pago, completada con abono]) */
+export type RawCredit = Omit<Credit, 'installments'> & { i?: [number, string, number, number, string | null, boolean?][] };
 
 /** Arma la tarjeta para la pantalla a partir de lo que envía el servidor */
 export const toCredit = (k: RawCredit): Credit => ({
   id: k.id, created: k.created, total: k.total, principal: k.principal == null ? null : Number(k.principal), every_days: k.every_days,
-  installments: (k.i ?? []).map(([n, due, amount, paid, last_at]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at })),
+  installments: (k.i ?? []).map(([n, due, amount, paid, last_at, ab]) => ({ id: `${k.id}:${n}`, n, due, amount: Number(amount), paid: Number(paid), last_at, ab: !!ab })),
 });
 export type Freq = 'daily' | 'weekly' | 'biweekly' | 'monthly';
 export type Method = 'cash' | 'qr_transfer' | 'card';
@@ -108,14 +112,15 @@ function useCuadricula(n: number) {
 /** Periodo de una cuota cobrada: cuántas liquidaciones ocurrieron antes de su cobro */
 const periodOf = (at: string, liqs: string[]) => { const t = new Date(at.length === 10 ? at + 'T12:00:00' : at).getTime(); return liqs.filter((l) => new Date(l).getTime() < t).length; };
 
-export function applyPayment(c: Credit, amount: number, at: string): Credit {
+/** Reparte un cobro en las casillas en orden (igual que el servidor). kind: tipo de cobro, para marcar la cuota que se completa con abono. */
+export function applyPayment(c: Credit, amount: number, at: string, kind?: 'installment' | 'partial'): Credit {
   let left = amount;
   const installments = [...c.installments].sort((a, b) => a.n - b.n).map((i) => {
     const b = bal(i);
     if (left <= 0 || b <= 0) return i;
     const take = Math.min(left, b);
     left = r2(left - take);
-    return { ...i, paid: r2(Number(i.paid) + take), last_at: at };
+    return { ...i, paid: r2(Number(i.paid) + take), last_at: at, ab: take >= b - 0.004 ? kind === 'partial' : i.ab };
   });
   return { ...c, installments };
 }
@@ -150,7 +155,9 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   };
 
   const open = list.reduce((s, i) => s + Math.max(0, bal(i)), 0);
-  const selAmount = upTo >= firstOpen && firstOpen >= 0 ? r2(list.slice(firstOpen, upTo + 1).reduce((s, i) => s + bal(i), 0)) : 0;
+  // Cuota completa: cuotas enteras. Lo abonado en la primera pendiente no se descuenta: pasa a la casilla siguiente
+  // (por eso la última casilla con abono no se completa con cuota: solo con abono).
+  const selAmount = upTo >= firstOpen && firstOpen >= 0 ? r2(list.slice(firstOpen, upTo + 1).reduce((s, i) => s + Number(i.amount), 0)) : 0;
   const abonoN = abono === null ? NaN : parseAmount(abono);
   const amount = abono !== null ? (Number.isNaN(abonoN) ? 0 : r2(abonoN)) : selAmount;
   const invalid = amount <= 0 || amount > r2(open);
@@ -158,7 +165,8 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
   // Letra de las casillas según el lado más corto, con tope para que no quede desproporcionada en casillas grandes
   const side = dim ? Math.min(dim.w, dim.h) : 0;
   const num = Math.min(40, Math.max(10, side * 0.4)), small = Math.min(16, Math.max(9, side * 0.2));
-  const preview = useMemo(() => (abono !== null && !invalid ? applyPayment(credit, amount, '') : null), [abono, invalid, credit, amount]);
+  // Cómo quedan las casillas con el cobro: en cuota completa muestra el abono que pasa a la casilla siguiente
+  const preview = useMemo(() => (!invalid ? applyPayment(credit, amount, '', abono !== null ? 'partial' : 'installment') : null), [abono, invalid, credit, amount]);
 
   const tap = (idx: number) => {
     if (readOnly || firstOpen < 0 || idx < firstOpen) return;
@@ -182,7 +190,7 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
           const was = bal(i) <= 0;
           const partial = !full && paid > 0;
           const selected = abono === null && firstOpen >= 0 && idx >= firstOpen && idx <= upTo;
-          const willFill = !!pv && !was && (full || paid > Number(i.paid));
+          const willFill = abono !== null && !!pv && !was && (full || paid > Number(i.paid));
           const late = !was && i.due < today;
           const cls = was && revSel.includes(i.n) ? 'border-red-500 bg-red-600 text-white'
             : was ? PAID_TONES[(liqs && i.last_at ? periodOf(i.last_at, liqs) : paidOrder) % PAID_TONES.length]
@@ -201,8 +209,10 @@ export function CreditCard({ credit, today, fmt, onSave, readOnly = false, onRev
                 <span className="absolute inset-x-0 bottom-0 bg-amber-300/60" style={{ height: `${(paid / Number(i.amount)) * 100}%` }} />
               )}
               <span className="relative font-extrabold" style={{ fontSize: num }}>{i.n}</span>
+              {/* Cuota completada con abono: el nombre Abono y la fecha en que se completó */}
+              {side >= 40 && was && i.ab && <span className="relative mt-0.5 font-semibold opacity-90" style={{ fontSize: small }}>{t('card.abono')}</span>}
               {side >= 26 && <span className="relative mt-0.5 font-semibold opacity-90" style={{ fontSize: small }}>
-                {was && i.last_at ? short(i.last_at) : partial && !willFill ? t('card.abono') : short(i.due)}
+                {was && i.last_at ? short(i.last_at) : partial && !willFill && !selected ? t('card.abono') : short(i.due)}
               </span>}
             </button>
           );

@@ -73,7 +73,7 @@ type Liquidation = { id: string; created_at: string; expected: number; counted: 
   op_expenses: number; payments_out: number; withdrawals: number };
 type Day = { generated_at: string; routes: Route[] };
 type Op =
-  | { kind: 'payment'; id: string; at: string; route: string; customer: string; method: Method; amount: number; order?: string; lat?: number; lng?: number }
+  | { kind: 'payment'; id: string; at: string; route: string; customer: string; method: Method; amount: number; order?: string; pay?: 'installment' | 'partial'; lat?: number; lng?: number }
   | { kind: 'visit'; id: string; at: string; route: string; customer: string; result: VisitResult; promise_date?: string; promise_amount?: number; notes?: string; lat?: number; lng?: number }
   | { kind: 'expense'; id: string; at: string; route: string; amount: number; description: string }
   | CustomerOp
@@ -265,6 +265,7 @@ export default function CollectorPage() {
             await rpc('register_payment', {
               p_customer: op.customer, p_origin: 'field_route', p_method: op.method, p_amount: op.amount,
               p_route: op.route, p_offline_uuid: op.id, p_collected_at: op.at, p_order: op.order ?? null,
+              p_kind: op.pay ?? null,
             });
             if (op.lat != null && op.lng != null) {
               await rpc('set_payment_geo', { p_offline_uuid: op.id, p_lat: op.lat, p_lng: op.lng }).catch(() => undefined);
@@ -413,7 +414,7 @@ export default function CollectorPage() {
               const paid = op.amount;
               let credits = c.credits;
               if (credits) {
-                if (op.order) credits = credits.map((k) => (k.id === op.order ? applyPayment(k, paid, op.at) : k));
+                if (op.order) credits = credits.map((k) => (k.id === op.order ? applyPayment(k, paid, op.at, op.pay) : k));
                 else {
                   let left = paid;
                   credits = credits.map((k) => {
@@ -474,11 +475,11 @@ export default function CollectorPage() {
   const merch = saleMode?.mode === 'merch';
   const canNew = merch ? !!saleMode?.can : !!route?.can_loan && !!route?.policy;
   // Registra el cobro al instante; la ubicación se adjunta apenas el teléfono la da (sin hacer esperar)
-  const pay = (customer: string, method: Method, amount: number, order?: string) => {
+  const pay = (customer: string, method: Method, amount: number, order?: string, kind?: 'installment' | 'partial') => {
     if (!route) return;
     const id = crypto.randomUUID();
     const at = new Date().toISOString();
-    enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order });
+    enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order, pay: kind });
     flash(true, online ? t('col.paySaved') : t('col.savedOffline'));
     if (geoOn) getPosition().then((pos) => {
       if (!pos) return;
@@ -499,7 +500,8 @@ export default function CollectorPage() {
     setPanel(null);
     if (route) await patch(route.id, { customers: customerId ? [customerId] : [], totals: true });
   };
-  const cardPay = (customer: string, order: string, amount: number, method: Method) => pay(customer, method, amount, order);
+  // Cobro desde la tarjeta: lleva su tipo (cuota completa o abono)
+  const cardPay = (customer: string, order: string, amount: number, method: Method, kind?: 'installment' | 'partial') => pay(customer, method, amount, order, kind);
   // La ficha abierta se mantiene al día con lo guardado (tarjetas marcadas)
   const selNow = sel ? route?.customers.find((x) => x.id === sel.id) ?? sel : null;
   const fmt = (n: number) => moneyWhole(Number(n), route?.currency ?? 'USD', lang);
@@ -686,7 +688,7 @@ export default function CollectorPage() {
                 canChange={!!route.can_change_loc && !blocked}
                 onSaveLoc={async (lat, lng) => { try { await rpc('collector_set_customer_location', { p_route: route.id, p_customer: sel.id, p_lat: lat, p_lng: lng }); await patch(route.id, { customers: [sel.id] }); flash(true, t('cx.loc.saved')); setSheetTab('loc'); } catch (e) { const m = (e as Error).message; flash(false, m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : esCuentaSuspendida(m) ? t('err.suspended') : t('err.generic')); } }}
                 renderCards={(only) => (
-                  <Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={blocked} onReverse={route.can_delete_installments && !blocked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method) => cardPay(sel.id, order, amount, method)} />
+                  <Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={blocked} onReverse={route.can_delete_installments && !blocked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method, kind) => cardPay(sel.id, order, amount, method, kind)} />
                 )}
                 extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={blocked} onVisit={() => setPanel('visit')}>
                   <DeleteActions c={selNow ?? sel} canCredits={!!route.can_delete_credits} canCustomer={!!route.can_delete_customers} online={online} locked={blocked}
