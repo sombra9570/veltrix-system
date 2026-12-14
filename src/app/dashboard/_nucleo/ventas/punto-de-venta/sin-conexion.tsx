@@ -6,7 +6,7 @@ import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import { money, shortTime } from '../../datos/format';
 import {
-  cacheCatalog, isNetworkError, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
+  cacheCatalog, isNetworkError, saleArgs, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
 } from '../../datos/offline-sales';
 import { esCuentaSuspendida } from '../../datos/errores';
 import { posError, type Product } from './tipos';
@@ -42,7 +42,7 @@ export function useOfflineSales({ userId, onSynced, setCatalog }: {
       while (list.length) {
         const s = list[0];
         try {
-          await rpc('create_sale_idem', { p_branch: s.branchId, p_items: s.items, p_notes: s.notes, p_discount: s.discount, p_uuid: s.id, p_at: s.at, p_type: s.type ?? null, p_table: s.table ?? null });
+          await rpc('create_sale_idem', saleArgs(s));
           sent++;
         } catch (err) {
           const m = (err as Error).message;

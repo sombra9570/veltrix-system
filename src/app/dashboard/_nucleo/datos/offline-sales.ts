@@ -7,7 +7,8 @@
  * ------------------------------------------------------------------ */
 export type PendingSale = {
   id: string; branchId: string;
-  items: { product_id: string; qty: number }[];
+  /** price: precio del producto que vio el cajero · delta: lo que sumaron sus opciones (la venta usa ese precio si fue real) */
+  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number }[];
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];
@@ -15,8 +16,17 @@ export type PendingSale = {
   type?: 'counter' | 'takeaway';
   /** Para mesa: la mesa elegida (si no, el pedido lleva su N.º de ticket) */
   table?: string | null;
+  /** Cobrada en la caja de quien vende: se envía junto con la venta, en una sola operación */
+  pay?: { method: string; shift: string; id: string };
 };
 export type RejectedSale = PendingSale & { reason: string };
+
+/** Lo que se envía al servidor por una venta (en línea o guardada): con su cobro, si se cobró en la caja de quien vende */
+export const saleArgs = (s: PendingSale) => ({
+  p_branch: s.branchId, p_items: s.items, p_notes: s.notes, p_discount: s.discount, p_uuid: s.id, p_at: s.at,
+  p_type: s.type ?? null, p_table: s.table ?? null,
+  p_pay_method: s.pay?.method ?? null, p_shift: s.pay?.shift ?? null, p_pay_uuid: s.pay?.id ?? null,
+});
 
 const k = (user: string, what: string) => `vx_sales_${what}_${user}`;
 function read<T>(key: string, d: T): T { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? d; } catch { return d; } }

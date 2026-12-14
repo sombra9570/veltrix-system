@@ -10,7 +10,7 @@ import { money, parseAmount, parsePercent } from '../../datos/format';
 import { useOrgCredit } from '../../organizacion/org-credit';
 import { ModsPicker, pickedKey, type Picked } from '../../../_rubros/restaurante/mods';
 import { useSoloLectura, useVeltrixAuth } from '../../../../auth-system';
-import { cacheBranches, cacheCatalog, isNetworkError, loadPending, readBranches, readCatalog, type PendingSale } from '../../datos/offline-sales';
+import { cacheBranches, cacheCatalog, isNetworkError, loadPending, readBranches, readCatalog, saleArgs, type PendingSale } from '../../datos/offline-sales';
 import { Loading } from '../../interfaz/fit';
 import { useManyBranches } from '../../organizacion/many-branches';
 import { useNotice } from '../../datos/notice';
@@ -245,7 +245,11 @@ export function PosScreen() {
     if (mode === 'credit' && !online) return flash(false, t('pos.creditOffline'));
     setBusy(true);
     try {
-      const items = cart.map((l) => ({ product_id: l.product.id, qty: l.qty, ...(l.opts?.ids.length ? { options: l.opts.ids } : {}) }));
+      // Cada ítem lleva el precio que vio el cajero: la venta se registra con ese precio (también si se envía más tarde)
+      const items = cart.map((l) => ({
+        product_id: l.product.id, qty: l.qty, price: Number(l.product.price),
+        ...(l.opts?.ids.length ? { options: l.opts.ids, delta: Number(l.opts.delta) } : {}),
+      }));
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
           p_branch: branchId, p_customer: customer.id, p_items: items,
@@ -262,9 +266,11 @@ export function PosScreen() {
           id: crypto.randomUUID(), branchId, items, notes, discount: pct, at: new Date().toISOString(),
           total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.opts?.label ? `${l.product.name} · ${l.opts.label}` : l.product.name, qty: l.qty })),
           ...(restaurant ? { type: serve, table: serve === 'counter' && serveTable ? serveTable : null } : {}),
+          // Cobra en su propia caja: la venta y su cobro van juntos, en una sola operación
+          ...(collect && myShift ? { pay: { method: payNow, shift: myShift, id: crypto.randomUUID() } } : {}),
         };
         try {
-          const orderId = await rpc<string>('create_sale_idem', { p_branch: branchId, p_items: items, p_notes: notes, p_discount: pct, p_uuid: sale.id, p_at: sale.at, p_type: sale.type ?? null, p_table: sale.table ?? null });
+          const orderId = await rpc<string>('create_sale_idem', saleArgs(sale));
           markSentHere(orderId);
           // Si algo va a cocina o bar, el pedido lleva su número del día
           let ticket = '';
@@ -274,15 +280,9 @@ export function PosScreen() {
           }
           if (sale.type === 'takeaway') ticket = `🥡 ${t('rest.toGo')} · ${ticket}`;
           else if (sale.table) ticket = `🍽️ ${posTables.find((x) => x.id === sale.table)?.name ?? ''} · ${ticket}`;
-          if (collect && myShift) {
-            // Cobra en su propia caja: la venta aparece en su cola con el saldo exacto
-            const q = await rpc<{ order_id: string; customer_id: string; balance: number }[]>('get_cashier_queue');
-            const row = (q ?? []).find((x) => x.order_id === orderId);
-            if (!row) throw new Error('turno de caja');
-            const payId = crypto.randomUUID();
-            await rpc('register_payment', { p_customer: row.customer_id, p_origin: 'pos_counter', p_method: payNow, p_amount: Number(row.balance), p_shift: myShift, p_order: orderId, p_offline_uuid: payId });
+          if (sale.pay) {
             // Cobro por QR: la foto del comprobante queda unida al cobro
-            const okProof = payNow !== 'qr_transfer' || await attachPaymentProof(shiftQr, payId, proof);
+            const okProof = sale.pay.method !== 'qr_transfer' || await attachPaymentProof(shiftQr, sale.pay.id, proof);
             setProof(null);
             flash(okProof, okProof ? ticket + t('pos.collectedOk', { amount: fmt(total) }) : t('qr.proofFailed'));
             setLastPaid({ id: orderId, total });
