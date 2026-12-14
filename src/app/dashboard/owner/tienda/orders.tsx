@@ -12,6 +12,7 @@ import { useSync, useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { SkuTag } from '../../_nucleo/interfaz/sku-tag';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { IconCheck, IconSend, EN_LINEA } from '../../../icons';
+import { codigoPedido } from '../../../tienda/codigo-pedido';
 
 type Order = {
   id: string; at: string; status: 'pending' | 'accepted' | 'rejected'; kind: 'pickup' | 'delivery'; customer: string; phone: string; address: string;
@@ -119,7 +120,7 @@ export function StoreOrders({ companyId, currency, flash }: { companyId: string;
       )}
       <ul className="mt-1 text-sm">{o.items.map((i, k) => <li key={k}>{i.qty} × {i.name}<SkuTag sku={i.sku} /></li>)}</ul>
       {o.notes && <p className={`mt-1 text-sm ${ui.muted}`}>📝 {o.notes}</p>}
-      <p className={`mt-1 text-xs ${ui.muted}`}>{shortTime(o.at, lang)}</p>
+      <p className={`mt-1 text-xs ${ui.muted}`}>#{codigoPedido(o.id)} · {shortTime(o.at, lang)}</p>
       {o.status === 'pending' && d.can_resolve && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <button type="button" disabled={busy === o.id} onClick={() => accept(o)} className={`${ui.btnPrimary} !py-2 text-sm`}>✅ {t('tq.accept')}</button>

@@ -21,7 +21,7 @@ type DOrder = {
 type Queue = { enabled: boolean; manager: boolean; orders: DOrder[] };
 
 
-/** Despacho: ventas cobradas que el almacenero tiene que entregar. Lo usan el almacenero y el administrador. */
+/** Despacho: ventas cobradas que el almacenero tiene que entregar. Lo usan el almacenero, el repartidor y el administrador. */
 export function DispatchScreen() {
   const { t, lang } = useT();
   const [branches, setBranches] = useState<MBranch[] | null>(null);
@@ -32,7 +32,7 @@ export function DispatchScreen() {
   const [msg, , flash] = useNotice();
 
   useEffect(() => {
-    rpc<MBranch[]>('manager_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
+    rpc<MBranch[]>('dispatch_branches').then((b) => { setBranches(b ?? []); if (b?.length) setBranchId(b[0].id); }).catch(() => setBranches([]));
   }, []);
 
   const load = useCallback(async () => {

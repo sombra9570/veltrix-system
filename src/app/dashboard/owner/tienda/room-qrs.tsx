@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { downloadQr } from '../../_nucleo/interfaz/qr-image';
+import { enlaceHabitacion } from '../../../tienda/habitacion';
 
 /** "101-110, 205" → ['101', …, '110', '205'] (hasta 200 habitaciones) */
 export function parseRooms(text: string): string[] {
@@ -24,7 +25,7 @@ export function RoomQrs({ link, storeName }: { link: string; storeName: string }
   const { t } = useT();
   const [text, setText] = useState('');
   const rooms = parseRooms(text);
-  const url = (n: string) => `${link}?hab=${encodeURIComponent(n)}`;
+  const url = (n: string) => enlaceHabitacion(link, n);
 
   const print = async () => {
     const w = window.open('', '_blank', 'width=800,height=900');

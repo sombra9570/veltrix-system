@@ -6,6 +6,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { IconSend } from '../../icons';
+import { codigoPedido } from '../codigo-pedido';
 
 type Msg = { id: string; mine: boolean; body: string; at: string };
 type Chat = { open: boolean; contact_pref: 'chat' | 'whatsapp'; store_name: string; store_whatsapp: string | null; messages: Msg[] };
@@ -42,7 +43,7 @@ export function OrderChat({ requestId, ping }: { requestId: string; ping: number
   };
 
   if (!c || (!c.open && c.messages.length === 0)) return null;
-  const wa = c.store_whatsapp ? `https://wa.me/${c.store_whatsapp}?text=${encodeURIComponent(t('oc.waText', { store: c.store_name, id: requestId.slice(0, 4).toUpperCase() }))}` : null;
+  const wa = c.store_whatsapp ? `https://wa.me/${c.store_whatsapp}?text=${encodeURIComponent(t('oc.waText', { store: c.store_name, id: codigoPedido(requestId) }))}` : null;
   return (
     <div className="space-y-3 border-t border-slate-200 pt-4 text-start dark:border-slate-800">
       <p className="text-sm font-bold">💬 {t('oc.title')}</p>

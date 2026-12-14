@@ -15,6 +15,7 @@ import { IconClose, IconCheck, EN_LINEA } from '../../icons';
 import type { StoreHeading } from '../headings';
 import { Carta } from '../carta';
 import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
+import { habitacionDelEnlace, enlaceSinHabitacion } from '../habitacion';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
 type Store = { room_service?: boolean; slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
@@ -48,8 +49,7 @@ export function StoreView({ slug }: { slug: string }) {
   const [phone, setPhone] = useState('');
   const [pay, setPay] = useState<'qr' | 'cash'>('cash');
   // QR de una habitación (hotel): el enlace trae el número (?hab=204) y el pedido va directo a esa habitación
-  // Hotel: el QR de la habitación trae su número (?hab=204)
-  const hab = useDelNavegador(() => (new URLSearchParams(window.location.search).get('hab') ?? '').replace(/[^\w -]/g, '').slice(0, 20), '');
+  const hab = useDelNavegador(() => habitacionDelEnlace(window.location.search), '');
   const [addressTyped, setAddress] = useState<string | null>(null);
   const address = addressTyped ?? hab;
   const [reference, setReference] = useState('');
@@ -143,7 +143,7 @@ export function StoreView({ slug }: { slug: string }) {
   };
 
   const shareStore = async () => {
-    const url = window.location.href;
+    const url = enlaceSinHabitacion(window.location.href);
     try {
       if (navigator.share) await navigator.share({ title: store?.name, url });
       else await copyText(url);

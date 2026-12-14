@@ -8,6 +8,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useNotice } from '../_nucleo/datos/notice';
+import { friendlyError, PHOTO_ERRORS } from '../_nucleo/datos/errores';
 import { useAlCambiar, useDatoPorClave } from '../../../lib/hooks';
 import { IconClose, IconCheck, IconChevronDown, IconChevronUp, EN_LINEA } from '../../icons';
 import { payQrUrl } from './pay-qr';
@@ -52,14 +53,14 @@ export function SettingsScreen({ routeId, orgId, branchId, ownQr, onQrChanged, p
       await onQrChanged();
       setQrMsg({ ok: true, text: t('cx.set.qrSaved') });
     } catch (e) {
-      setQrMsg({ ok: false, text: (e as Error).message || t('err.generic') });
+      setQrMsg({ ok: false, text: friendlyError((e as Error).message, t, PHOTO_ERRORS) });
     } finally { setBusy(false); }
   };
   const removeQr = async () => {
     if (busy) return;
     setBusy(true); setQrMsg(null);
     try { await rpc('collector_set_qr', { p_route: routeId, p_path: '', p_note: '' }); await onQrChanged(); setQrMsg({ ok: true, text: t('cx.set.qrSaved') }); }
-    catch (e) { setQrMsg({ ok: false, text: (e as Error).message || t('err.generic') }); }
+    catch (e) { setQrMsg({ ok: false, text: friendlyError((e as Error).message, t) }); }
     finally { setBusy(false); }
   };
 
