@@ -10,7 +10,8 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { IconClose } from '../../../icons';
-import { woError, type CatalogItem } from './tipos';
+import { woError } from './tipos';
+import { useCatalog, goodsOf } from './catalogo';
 
 type Package = {
   id: string; name: string; labor_desc: string | null; labor_price: number; std_hours: number | null; total: number;
@@ -42,18 +43,14 @@ const EMPTY: Form = { id: null, name: '', labor_desc: '', labor_price: '', std_h
 export function WorkshopPackages({ branchId, fmt, flash }: { branchId: string; fmt: (n: number) => string; flash: (ok: boolean, text: string) => void }) {
   const { t } = useT();
   const [list, setList] = useState<Package[] | null>(null);
-  const [goods, setGoods] = useState<CatalogItem[]>([]);
   const [f, setF] = useState<Form | null>(null);
+  const goods = goodsOf(useCatalog(branchId, f !== null));
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try { setList(await rpc<Package[]>('wo_packages', { p_branch: branchId })); }
     catch (e) { flash(false, woError((e as Error).message, t)); }
   }, [branchId, flash, t]);
   useLoadOnOpen(load);
-  useEffect(() => {
-    if (!f) return;
-    rpc<CatalogItem[]>('pos_catalog', { p_branch: branchId }).then((c) => setGoods((c ?? []).filter((x) => x.type === 'good'))).catch(() => setGoods([]));
-  }, [branchId, f]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();

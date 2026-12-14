@@ -11,20 +11,11 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { IconClose } from '../../../icons';
-import { openWa, woError, type Call, type CatalogItem, type Detail, type Part, type Perms } from './tipos';
+import { openWa, woError, PARTS_STATUSES, type Call, type CatalogItem, type Detail, type Part, type Perms } from './tipos';
+import { useCatalog, goodsOf } from './catalogo';
 
 type Supplier = { id: string; name: string; phone: string | null };
 type Pending = Part & { work_order_id: string; no: string; asset: string | null };
-
-/** Catálogo de productos con inventario (los repuestos que se pueden recibir) */
-function useGoods(branchId: string, on: boolean) {
-  const [goods, setGoods] = useState<CatalogItem[]>([]);
-  useEffect(() => {
-    if (!on) return;
-    rpc<CatalogItem[]>('pos_catalog', { p_branch: branchId }).then((c) => setGoods((c ?? []).filter((x) => x.type === 'good'))).catch(() => setGoods([]));
-  }, [branchId, on]);
-  return goods;
-}
 
 /** Llegó el repuesto: qué producto es (si se pidió por descripción), cuánto costó y la factura del proveedor */
 function ReceiveForm({ part, goods, busy, onReceive, onCancel }: {
@@ -65,7 +56,8 @@ function askSupplier(t: ReturnType<typeof useT>['t'], p: { description: string; 
 export function PartsOrder({ d, branchId, perms, open, busy, call }: { d: Detail; branchId: string; perms: Perms; open: boolean; busy: boolean; call: Call }) {
   const { t } = useT();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const goods = useGoods(branchId, open);
+  const goods = goodsOf(useCatalog(branchId, open, d));
+  const canRequest = PARTS_STATUSES.includes(d.status);
   const [product, setProduct] = useState('');
   const [desc, setDesc] = useState('');
   const [qty, setQty] = useState('1');
@@ -116,7 +108,7 @@ export function PartsOrder({ d, branchId, perms, open, busy, call }: { d: Detail
           ))}
         </ul>
       )}
-      {open && perms.parts_order && (
+      {canRequest && perms.parts_order && (
         <div className="grid gap-2 sm:grid-cols-[1fr_4rem_auto_auto]">
           {/* Del catálogo (entra al inventario al llegar) o descrito a mano */}
           <select value={product} onChange={(e) => setProduct(e.target.value)} aria-label={t('shop.pr.product')} className={`${ui.input} sm:col-span-4`}>
@@ -142,7 +134,7 @@ export function PartsPending({ branchId, perms, flash }: { branchId: string; per
   const [list, setList] = useState<Pending[] | null>(null);
   const [receiving, setReceiving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const goods = useGoods(branchId, perms.parts_receive);
+  const goods = goodsOf(useCatalog(branchId, perms.parts_receive));
   const load = useCallback(async () => {
     try { setList(await rpc<Pending[]>('wo_parts_pending', { p_branch: branchId })); }
     catch (e) { flash(false, woError((e as Error).message, t)); }

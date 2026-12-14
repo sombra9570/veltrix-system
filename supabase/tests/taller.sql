@@ -110,6 +110,8 @@ begin
   perform pg_temp.as_user(tec);
   perform wo_set_status(wo, 'done');
   perform pg_temp.as_user(asesor);
+  e := pg_temp.try(format('select wo_part_request(%L, null, %L, 1, null)', wo, 'Rótula'));
+  if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se pidió repuesto con la orden terminada: ' || e; end if;
   perform wo_invoice(wo);
   if (select o2.status from orders o2 join work_orders w on w.order_id = o2.id where w.id = wo) = 'confirmed' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | no quedó facturada'; end if;
@@ -129,10 +131,8 @@ begin
   -- ---------- 11. La caja la ve en su cola con el vehículo, cobra y entrega ----------
   perform pg_temp.as_user(caja);
   if workshop_board(b)->'orders' @> jsonb_build_array(jsonb_build_object('id', wo)) then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero no ve la orden terminada'; end if;
-  select id into reg from cash_registers where branch_id = b and deleted_at is null limit 1;
-  if reg is null then
-    insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja prueba') returning id into reg;
-  end if;
+  -- Caja propia de la prueba: no depende de si el demo tiene una caja abierta
+  insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja prueba') returning id into reg;
   perform open_shift(reg, 0);
   if exists (select 1 from get_cashier_queue() q where q.order_id = (select order_id from work_orders where id = wo) and q.detail like '%ABC123%') then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | la orden no aparece en la cola de caja con su vehículo'; end if;

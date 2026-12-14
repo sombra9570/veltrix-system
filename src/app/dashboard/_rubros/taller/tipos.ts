@@ -6,6 +6,8 @@ import { publicUrl } from '../../../copy';
 
 export type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
 export const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress', 'done', 'delivered', 'cancelled'];
+/** Estados en que se piden repuestos nuevos (la misma regla que aplica la base en wo_part_request) */
+export const PARTS_STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress'];
 export const KINDS = ['vehicle', 'motorcycle', 'equipment', 'device', 'other'] as const;
 /** Vehículos llevan kilometraje; equipos y celulares no */
 export const hasKm = (kind: string | null | undefined) => kind === 'vehicle' || kind === 'motorcycle';

@@ -11,8 +11,9 @@ import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
 import { IconClose } from '../../../icons';
 import { useAhora, useAlCambiar } from '../../../../lib/hooks';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
-import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type CatalogItem, type Detail, type Perms, type Status, type Tech } from './tipos';
+import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type Detail, type Perms, type Status, type Tech } from './tipos';
 import { PartsOrder } from './repuestos';
+import { useCatalog } from './catalogo';
 import { InspectionCard } from './inspeccion';
 import { PackagePicker } from './paquetes';
 import { ChecklistFields, ChecklistSummary, type Reception } from './checklist';
@@ -204,17 +205,13 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
   d: Detail; perms: Perms; editable: boolean; branchId: string; busy: boolean; fmt: (n: number) => string; call: Call;
 }) {
   const { t } = useT();
-  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const catalog = useCatalog(branchId, editable && perms.add_parts, d);
   const [part, setPart] = useState('');
   const [partQty, setPartQty] = useState('1');
   const [partPrice, setPartPrice] = useState('');
   const [labor, setLabor] = useState('');
   const [laborPrice, setLaborPrice] = useState('');
   const [edit, setEdit] = useState<{ id: string; price: string } | null>(null);
-  useEffect(() => {
-    if (!editable || !perms.add_parts) return;
-    rpc<CatalogItem[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
-  }, [branchId, editable, perms.add_parts]);
   const listPrice = catalog.find((p) => p.id === part)?.price;
 
   return (
