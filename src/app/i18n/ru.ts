@@ -1973,6 +1973,7 @@ const ru: Record<DictKey, string> = {
   'card.hTotal': "Итого",
   'card.hDebt': "Остаток долга",
   'card.hLate': "Просрочки",
+  'card.hDue': "Дата погашения",
   "cx.back": "Назад",
   "cx.menu": "Главное меню",
   "cx.nearby": "Клиенты рядом",

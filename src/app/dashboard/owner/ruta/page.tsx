@@ -12,7 +12,7 @@ import { useOwner } from '../owner-context';
 import { MenuTile, TileGrid } from '../../collector/tiles';
 import { ReportsHub, type FeedItem } from '../../_nucleo/reportes/reports-view';
 import { ExpenseList } from '../../_rubros/cobranza/expense-list';
-import { freqOf, toCredit, type Method, type RawCredit } from '../../collector/credit-card';
+import { daysLate, freqOf, toCredit, type Method, type RawCredit } from '../../collector/credit-card';
 import { Credits } from '../../collector/credits';
 import type { LoanPolicy } from '../../collector/loan-form';
 import { SupDeleteActions } from '../../supervisor/sup-forms';
@@ -152,9 +152,9 @@ function RouteScreen() {
   if (route === null) return <Card><p className={`text-sm ${ui.muted}`}>{t('rt.notFound')}</p></Card>;
 
   const today = new Date().toISOString().slice(0, 10);
-  // Días de retraso de la cuota impaga más antigua del cliente
+  // Días de retraso de la cuota impaga más antigua del cliente (los domingos no cuentan)
   const lateDays = (c: Cust) => Math.max(0, ...c.credits.flatMap((k) => (k.i ?? []).filter(([, , amount, paid]) => Number(amount) - Number(paid) > 0.004)
-    .map(([, due]) => Math.floor((new Date(today + 'T12:00:00').getTime() - new Date(due.slice(0, 10) + 'T12:00:00').getTime()) / 86_400_000))));
+    .map(([, due]) => daysLate(due, today))));
   const saveCap = async (c: Cust) => {
     const n = capIn.trim() === '' ? null : Number(capIn.replace(',', '.'));
     if (n !== null && (!Number.isFinite(n) || n <= 0)) { setMsg({ ok: false, text: t('cap.invalid') }); return; }

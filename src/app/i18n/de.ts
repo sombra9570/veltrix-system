@@ -1973,6 +1973,7 @@ const de: Record<DictKey, string> = {
   'card.hTotal': "Gesamt",
   'card.hDebt': "Restschuld",
   'card.hLate': "Rückstände",
+  'card.hDue': "Fälligkeitsdatum",
   "cx.back": "Zurück",
   "cx.menu": "Hauptmenü",
   "cx.nearby": "Kunden in der Nähe",

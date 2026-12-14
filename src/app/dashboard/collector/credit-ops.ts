@@ -16,15 +16,29 @@ export type CreditOp = LoanOp | SaleOp;
 /** Suma días a una fecha 'AAAA-MM-DD' */
 export const addDays = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
+/** Fechas de las cuotas, igual que el servidor (generate_installments): el domingo no es día de pago,
+ *  la cuota que cae en domingo pasa al lunes y las siguientes siguen desde ahí */
+export function dueDates(first: string, every: number, count: number): string[] {
+  const out: string[] = [];
+  let due = first;
+  for (let k = 0; k < count; k++) {
+    if (new Date(due + 'T12:00:00Z').getUTCDay() === 0) due = addDays(due, 1);
+    out.push(due);
+    due = addDays(due, every);
+  }
+  return out;
+}
+
 /** Tarjeta provisional de un crédito dado sin señal, para verla y apuntar cuotas mientras no llega al servidor.
  *  Reparte igual que el servidor: cuota truncada a centavos y la última lleva la diferencia. Al sincronizar se reemplaza por la real. */
 export function localCredit(op: CreditOp): Credit {
   const each = Math.trunc((op.total / op.count) * 100) / 100;
   const created = (op.kind === 'loan' && op.loanDate) || op.at;
+  const dues = dueDates(op.first, op.every, op.count);
   return {
     id: op.id, created, total: op.total, principal: op.kind === 'loan' ? op.principal : null, every_days: op.every,
     installments: Array.from({ length: op.count }, (_, k) => ({
-      id: `${op.id}-${k + 1}`, n: k + 1, due: addDays(op.first, op.every * k), paid: 0, last_at: null,
+      id: `${op.id}-${k + 1}`, n: k + 1, due: dues[k], paid: 0, last_at: null,
       amount: k === op.count - 1 ? Math.round((op.total - each * (op.count - 1)) * 100) / 100 : each,
     })),
   };

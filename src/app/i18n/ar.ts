@@ -1973,6 +1973,7 @@ const ar: Record<DictKey, string> = {
   'card.hTotal': "الإجمالي",
   'card.hDebt': "المتبقي",
   'card.hLate': "المتأخرات",
+  'card.hDue': "تاريخ الاستحقاق",
   "cx.back": "رجوع",
   "cx.menu": "القائمة الرئيسية",
   "cx.nearby": "العملاء القريبون",

@@ -1983,6 +1983,7 @@ const es = {
   'card.hTotal': "Total",
   'card.hDebt': "Deuda",
   'card.hLate': "Atrasos",
+  'card.hDue': "Fecha de vencimiento",
   "cx.back": "Atrás",
   "cx.menu": "Menú principal",
   "cx.nearby": "Clientes cercanos",

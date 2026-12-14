@@ -6,7 +6,7 @@ import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { parseAmount } from '../_nucleo/datos/format';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
-import { addDays, type LoanOp } from './credit-ops';
+import { addDays, dueDates, type LoanOp } from './credit-ops';
 import { esCuentaSuspendida } from '../_nucleo/datos/errores';
 import { useAlCambiar } from '../../../lib/hooks';
 import { useClientesDeRuta } from './route-customers';
@@ -30,9 +30,9 @@ export const RATING_DOT: Record<string, string> = {
 /** Misma fecha del mes siguiente (si no existe ese día, el último del mes) */
 const addMonth = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return new Date(Date.UTC(y, m, Math.min(d, last), 12)).toISOString().slice(0, 10); };
 
-/** Primer vencimiento sugerido: mensual de una sola cuota → al mes; si no, `every` días después del préstamo */
+/** Primer vencimiento sugerido: una sola cuota → al mes (se puede elegir otro día); si no, `every` días después del préstamo */
 const firstDue = (every: number, loanDate: string, count: string) =>
-  (every === 30 && parseInt(count, 10) === 1 ? addMonth(loanDate) : addDays(loanDate, every));
+  (parseInt(count, 10) === 1 ? addMonth(loanDate) : addDays(loanDate, every));
 
 export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fmt, onDone, online, localCustomers, fund, maxLoan, onQueue, fixedCustomer, createFn = 'create_street_loan_v2', canBackdate = false }: {
   routeId: string; today: string; policy: LoanPolicy; canInterest: boolean; canCustomers: boolean;
@@ -68,7 +68,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
     && (cid || (newC && newC.name.trim()));
   const total = valid ? Math.round(p * (1 + i / 100) * 100) / 100 : 0;
   const each = valid ? Math.trunc((total / n) * 100) / 100 : 0;
-  const last = valid ? addDays(first, every * (n - 1)) : '';
+  const last = valid ? dueDates(first, every, n)[n - 1] : '';
   const warn: string[] = [];
   if (valid && (i < Number(policy.interest_min) || i > Number(policy.interest_max))) warn.push(t('loan.r.interest'));
   if (valid && n > Number(policy.max_installments)) warn.push(t('loan.r.installments'));
@@ -179,7 +179,7 @@ export function LoanForm({ routeId, today, policy, canInterest, canCustomers, fm
             {FREQS.map(([d, k]) => <option key={d} value={d}>{t(`card.f.${k}` as DictKey)}</option>)}
           </select>
         </div>
-        {every === 30 && n === 1 && (
+        {n === 1 && (
           <div className="col-span-2">
             <label className={ui.label}>{t('loan.payDate')}</label>
             <input type="date" min={loanDate} value={first} onChange={(e) => setFirst(e.target.value)} className={ui.input} />

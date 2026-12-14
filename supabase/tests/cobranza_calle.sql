@@ -227,6 +227,18 @@ begin
   perform pg_temp.try(format('select sup_expense(%L, 1, ''x'', gen_random_uuid())', r));
   insert into t_res values ('sin aviso por lo del cobrador y el supervisor', (select count(*) from route_notices where route_id = r and kind = 'activity') = n, null);
 
+  -- ============ 9. Domingos: no son días de pago ni de atraso ============
+  insert into t_res values ('atraso sin domingos: vence sábado, lunes es 1 día', days_late(date '2026-12-12', date '2026-12-14') = 1, days_late(date '2026-12-12', date '2026-12-14')::text);
+  insert into t_res values ('atraso sin domingos: el domingo no suma', days_late(date '2026-12-12', date '2026-12-13') = 0, null);
+  insert into t_res values ('atraso sin domingos: una semana son 6 días', days_late(date '2026-12-07', date '2026-12-14') = 6, null);
+  perform pg_temp.as_user(ownr);
+  update collection_routes set locked_by = null, locked_at = null where id = r;
+  e := pg_temp.try(format('select create_street_loan(%L, %L, 1, null, 8, 1, (branch_today(%L) + (6 - extract(isodow from branch_today(%L))::int + 7) %% 7)::date)', r, c, b, b));
+  select l.order_id into tmp from loans l where l.customer_id = c order by l.created_at desc limit 1;
+  insert into t_res values ('préstamo diario nuevo: ninguna cuota en domingo',
+    e = '' and not exists (select 1 from installments where order_id = tmp and extract(isodow from due_date) = 7)
+      and (select count(*) from installments where order_id = tmp) = 8, e);
+
   -- ---------- resultado ----------
   select count(*) filter (where ok), count(*) filter (where not ok) into oks, nf from t_res;
   select coalesce(string_agg('✗ ' || name || coalesce(' (' || detail || ')', ''), E'\n'), '') into fails from t_res where not ok;

@@ -1973,6 +1973,7 @@ const hi: Record<DictKey, string> = {
   'card.hTotal': "कुल",
   'card.hDebt': "बकाया",
   'card.hLate': "विलंब",
+  'card.hDue': "नियत तिथि",
   "cx.back": "वापस",
   "cx.menu": "मुख्य मेनू",
   "cx.nearby": "पास के ग्राहक",

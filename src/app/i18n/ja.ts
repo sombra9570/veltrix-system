@@ -1973,6 +1973,7 @@ const ja: Record<DictKey, string> = {
   'card.hTotal': "合計",
   'card.hDebt': "残高",
   'card.hLate': "延滞",
+  'card.hDue': "返済期日",
   "cx.back": "戻る",
   "cx.menu": "メインメニュー",
   "cx.nearby": "近くの顧客",

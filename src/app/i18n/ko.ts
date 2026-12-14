@@ -1973,6 +1973,7 @@ const ko: Record<DictKey, string> = {
   'card.hTotal': "합계",
   'card.hDebt': "잔액",
   'card.hLate': "연체",
+  'card.hDue': "만기일",
   "cx.back": "뒤로",
   "cx.menu": "메인 메뉴",
   "cx.nearby": "가까운 고객",

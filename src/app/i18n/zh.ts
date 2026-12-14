@@ -1973,6 +1973,7 @@ const zh: Record<DictKey, string> = {
   'card.hTotal': "合计",
   'card.hDebt': "欠款",
   'card.hLate': "逾期",
+  'card.hDue': "到期日",
   "cx.back": "返回",
   "cx.menu": "主菜单",
   "cx.nearby": "附近客户",

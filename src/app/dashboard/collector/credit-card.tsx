@@ -34,6 +34,16 @@ export type Method = 'cash' | 'qr_transfer' | 'card';
 export const freqDe = (d: number): Freq => (d <= 3 ? 'daily' : d <= 10 ? 'weekly' : d <= 20 ? 'biweekly' : 'monthly');
 export const freqOf = (c: Credit): Freq => freqDe(c.every_days ?? 30);
 
+/** Días de atraso desde un vencimiento hasta hoy, sin contar los domingos (igual que el servidor, days_late) */
+export function daysLate(due: string, today: string): number {
+  let n = 0;
+  for (let d = new Date(due.slice(0, 10) + 'T12:00:00Z'), end = new Date(today + 'T12:00:00Z'); ;) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d > end) return n;
+    if (d.getUTCDay() !== 0) n++;
+  }
+}
+
 /** Atraso de un crédito según la política de la empresa (cuotas vencidas por frecuencia): rojo al llegar al tope,
  *  ámbar antes (en cuotas diarias desde 2 antes del tope; en las demás desde el primer atraso), azul al día.
  *  La misma regla para la lista de clientes y para la tarjeta del crédito, en todas las pantallas. */
