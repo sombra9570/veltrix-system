@@ -287,6 +287,9 @@ ALTER TABLE ONLY public.reports
 -- INDEX: approval_requests_pending_idx
 CREATE INDEX approval_requests_pending_idx ON public.approval_requests USING btree (branch_id) WHERE (status = 'pending'::text);
 
+-- INDEX: assets_identifier_idx
+CREATE INDEX assets_identifier_idx ON public.assets USING btree (company_id, upper(identifier)) WHERE ((deleted_at IS NULL) AND (identifier IS NOT NULL));
+
 -- INDEX: fk_assets_org_id_branch_id_customer_id
 CREATE INDEX fk_assets_org_id_branch_id_customer_id ON public.assets USING btree (org_id, branch_id, customer_id);
 

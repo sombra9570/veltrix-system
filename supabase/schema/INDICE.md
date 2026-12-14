@@ -104,16 +104,26 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_wo_resolve(uuid)`
 - function `can_work_shop(uuid)`
-- function `create_work_order(uuid, uuid, text, uuid, timestamp with time zone)`
-- function `set_work_order_status(uuid, public.work_order_status, text)`
+- function `set_work_order_status(uuid, public.work_order_status)`
 - function `wo_add_line(uuid, uuid, text, numeric, numeric)`
-- function `wo_create(uuid, uuid, text, text, public.asset_kind, text, text, text, text, uuid, timestamp with time zone)`
+- function `wo_approve(uuid, uuid[], text, boolean)`
+- function `wo_asset_history(uuid)`
+- function `wo_cancel(uuid)`
+- function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone)`
+- function `wo_deliver(uuid, integer, integer)`
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
 - function `wo_files(uuid)`
 - function `wo_invoice(uuid)`
+- function `wo_lookup(uuid, text)`
+- function `wo_my_perms(uuid)`
+- function `wo_quote_sent(uuid)`
 - function `wo_remove_line(uuid)`
-- function `wo_update(uuid, public.work_order_status, text, uuid)`
+- function `wo_set_diagnosis(uuid, text)`
+- function `wo_set_line_price(uuid, numeric)`
+- function `wo_set_status(uuid, public.work_order_status)`
+- function `wo_set_technician(uuid, uuid)`
+- function `wo_visible(public.work_orders)`
 - function `workshop_board(uuid)`
 - table `work_order_files`
 - table `work_orders`
@@ -844,5 +854,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_wo_for(uuid, text)`
 - function `companies_inv_format()`
 - function `days_late(date, date)`
+- function `workshop_perm_default(text, text)`

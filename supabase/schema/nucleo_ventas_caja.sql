@@ -1151,13 +1151,15 @@ begin
 end $$;
 
 -- FUNCTION: get_cashier_queue()
-CREATE FUNCTION public.get_cashier_queue() RETURNS TABLE(order_id uuid, customer_id uuid, customer_name text, vendor_name text, total numeric, balance numeric, created_at timestamp with time zone)
+CREATE FUNCTION public.get_cashier_queue() RETURNS TABLE(order_id uuid, customer_id uuid, customer_name text, vendor_name text, total numeric, balance numeric, created_at timestamp with time zone, detail text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
   select o.id, c.id, coalesce((select dt.name from dining_tables dt where dt.id = o.table_id), c.name), pv.full_name, o.total_amount,
          o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0),
-         o.created_at
+         o.created_at,
+         (select nullif(trim(concat_ws(' ', a.brand, a.model, a.identifier)), '')
+            from work_orders w join assets a on a.id = w.asset_id where w.order_id = o.id)
     from orders o
     join customers c on c.id = o.customer_id
     join profiles pv on pv.id = o.vendor_id

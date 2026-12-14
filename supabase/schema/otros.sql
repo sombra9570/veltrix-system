@@ -6,6 +6,20 @@
 -- Funciones
 -- ======================================================================
 
+-- FUNCTION: _wo_for(uuid, text)
+CREATE FUNCTION public._wo_for(p_wo uuid, p_perm text) RETURNS public.work_orders
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  select * into w from work_orders where id = p_wo;
+  if not found then raise exception 'Orden inexistente'; end if;
+  if not can_work_shop(w.branch_id) or not wo_visible(w) then raise exception 'Sin permiso'; end if;
+  if p_perm is not null and not has_perm(p_perm, w.branch_id) then raise exception 'PERM_DENIED'; end if;
+  return w;
+end $$;
+
 -- FUNCTION: companies_inv_format()
 CREATE FUNCTION public.companies_inv_format() RETURNS trigger
     LANGUAGE plpgsql
@@ -34,9 +48,28 @@ CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
    where extract(isodow from d) <> 7;
 $$;
 
+-- FUNCTION: workshop_perm_default(text, text)
+CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_role in ('supervisor', 'manager') then true
+    when p_role = 'reception' then p_key in ('workshop.create', 'workshop.assign', 'workshop.diagnose', 'workshop.add_parts',
+      'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
+      'workshop.invoice', 'workshop.deliver')
+    when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress')
+    when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver')
+    else false end;
+$$;
+
 -- ======================================================================
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
+
+-- ACL: FUNCTION _wo_for(p_wo uuid, p_perm text)
+REVOKE ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) TO service_role;
 
 -- ACL: FUNCTION companies_inv_format()
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
@@ -46,3 +79,7 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO service_role;
+
+-- ACL: FUNCTION workshop_perm_default(p_role text, p_key text)
+REVOKE ALL ON FUNCTION public.workshop_perm_default(p_role text, p_key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.workshop_perm_default(p_role text, p_key text) TO service_role;
