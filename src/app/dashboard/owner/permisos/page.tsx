@@ -56,7 +56,7 @@ export default function PermissionsPage() {
   // Ventas a crédito del negocio: si están apagadas, el permiso "Vender a crédito" no se muestra
   const credit = useOrgCredit(); // al cambiarlo aquí se publica y todas las pantallas se enteran
   const services = useOrgServices();
-  const keyOk = (x: string) => keyAvailable(x, modules, perfilT.pruebas) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
+  const keyOk = (x: string) => keyAvailable(x, modules, perfilT) && (storeEnabled || !x.startsWith('store.')) && (x !== 'sales.credit' || credit === true)
     && (!x.startsWith('delivery.') || deliveryOn) && (x !== 'tables.split' || !!services?.split) && (x !== 'tables.reservations' || !!services?.reservations) && (x !== 'tables.fire' || !!services?.courses) && (!['tables.qr_alert', 'tables.qr_accept', 'tables.qr_reject'].includes(x) || !!services?.qr_menu)
     // Fotos del documento del cliente: solo donde se vende a crédito o se cobra en calle
     && (!(x === 'customers.view_docs' || x === 'customers.upload_docs') || credit === true || cobranza || modules.includes('field_collection'));

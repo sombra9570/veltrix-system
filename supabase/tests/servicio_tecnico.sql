@@ -2,7 +2,7 @@
 -- PRUEBAS DEL SERVICIO TÉCNICO (celulares y equipos), fase 1
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
---   Fase 2: catálogo de reparaciones por marca y modelo.
+--   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -13,7 +13,7 @@ declare
   adm uuid := (select user_id from platform_admins limit 1);
   o uuid; co uuid; b uuid; rec uuid := gen_random_uuid(); tec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); ger uuid := gen_random_uuid();
   k_gen uuid; k_brand uuid; k_model uuid; k_other uuid; v_part uuid;
-  w1 uuid; w2 uuid; w3 uuid; w4 uuid; d jsonb; e text; reg uuid; sh uuid; v_cust uuid; v_asset uuid; s jsonb; p jsonb;
+  w1 uuid; w2 uuid; w3 uuid; w4 uuid; w5 uuid; d jsonb; e text; reg uuid; sh uuid; v_cust uuid; v_asset uuid; s jsonb; p jsonb;
   fails text := ''; oks int := 0; nf int := 0;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
@@ -53,14 +53,14 @@ begin
 
   -- ---------- 3. Recepción: IMEI, clave, estado al recibir, cobro de revisión y prueba de funciones ----------
   perform pg_temp.as_user(rec);
-  w1 := wo_create(b, null, 'Ana Prueba', '70000555', null, 'device', 'Samsung', 'A52', '356789 10 1234567', null, 'Negro', null,
+  w1 := wo_create(b, null, 'Ana Prueba', '70000555', null, 'device', 'Samsung', 'A52', '356789 10 1234563', null, 'Negro', null,
                   'No carga', tec, null, '{"powers_on":true,"screen_broken":true,"charger":true}'::jsonb, 'Funda', '1234', null, null);
   select asset_id into v_asset from work_orders where id = w1;
   select customer_id into v_cust from assets where id = v_asset;
   perform wo_set_fee(w1, 30);
   perform wo_set_tests(w1, 'before', '{"touch":"ok","charge":"fail","camera":"ok"}'::jsonb);
   d := wo_detail(w1);
-  if (select identifier from assets where id = v_asset) = '356789101234567' and d->>'unlock_code' = '1234'
+  if (select identifier from assets where id = v_asset) = '356789101234563' and d->>'unlock_code' = '1234'
      and (d->'repair'->>'fee')::numeric = 30 and d->'repair'->'tests'->'before'->>'charge' = 'fail' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | recepción del equipo: ' || coalesce(d->>'repair', 'null'); end if;
   e := pg_temp.try(format('select wo_set_tests(%L, %L, %L::jsonb)', w1, 'before', '{"touch":"roto"}'));
@@ -136,7 +136,7 @@ begin
   if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se cerró sin reparar una orden entregada: ' || e; end if;
 
   -- ---------- 8. Garantía por IMEI: el equipo vuelve y se reconoce ----------
-  d := wo_lookup(b, '356789101234567');
+  d := wo_lookup(b, '356789101234563');
   if jsonb_array_length(d) = 1 and (d->0->'assets'->0->'in_warranty') @> jsonb_build_array(jsonb_build_object('id', w3)) then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | garantía por IMEI: ' || d::text; end if;
   w4 := wo_create(b, v_cust, null, null, v_asset, 'device', null, null, null, null, null, null, 'Batería falla de nuevo', null, null, '{}'::jsonb, null, null, w3);
@@ -174,6 +174,36 @@ begin
   w4 := wo_create(b, null, 'Caro Prueba', '70000777', null, 'device', null, null, null, null, null, null, 'No enciende', null, null);
   if jsonb_array_length(wo_packages_for(w4)) = 1 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | equipo sin marca vio trabajos de marca'; end if;
   if jsonb_array_length(wo_packages(b)) = 4 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | lista completa del catálogo'; end if;
+
+  -- ---------- 10. IMEI: dígito verificador, ya registrado, orden abierta y cambio de dueño ----------
+  perform pg_temp.as_user(rec);
+  d := wo_identifier_check(b, '356789101234567', 'device', null);
+  if d->>'imei' = 'bad' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | IMEI mal escrito pasó: ' || d::text; end if;
+  e := pg_temp.try(format('select wo_create(%L, null, %L, null, null, %L, null, null, %L, null, null, null, %L)', b, 'Dora Prueba', 'device', '356789101234567', 'No carga'));
+  if e like '%WO_IMEI%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se recibió un IMEI inválido: ' || e; end if;
+  e := pg_temp.try(format('select wo_create(%L, null, %L, null, null, %L, null, null, %L, null, null, null, %L)', b, 'Dora Prueba', 'device', '35678910123456', 'No carga'));
+  if e like '%WO_IMEI%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se recibió un IMEI de 14 dígitos: ' || e; end if;
+  d := wo_identifier_check(b, 'r58n 12abc', 'device', null);
+  if d->>'imei' is null and d->>'identifier' = 'R58N12ABC' and d->'asset' = 'null'::jsonb then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | número de serie: ' || d::text; end if;
+  d := wo_identifier_check(b, '35-678910-123456-3', 'device', v_cust);
+  if d->>'imei' = 'ok' and (d->'asset'->>'same_owner')::boolean and d->'open'->>'id' is not null then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | IMEI del mismo cliente con orden abierta: ' || d::text; end if;
+  d := wo_identifier_check(b, '356789101234563', 'device', null);
+  if not (d->'asset'->>'same_owner')::boolean and d->'asset'->>'owner' = 'Ana Prueba' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | IMEI de otro dueño: ' || d::text; end if;
+  e := pg_temp.try(format('select wo_create(%L, null, %L, null, null, %L, null, null, %L, null, null, null, %L)', b, 'Dora Prueba', 'device', '356789101234563', 'No carga'));
+  if e like '%WO_OTHER_OWNER%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se cambió de dueño sin confirmar: ' || e; end if;
+  p := wo_my_perms(b);
+  if (p->>'owner_change')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción sin permiso de cambio de dueño'; end if;
+  perform pg_temp.as_user(tec); p := wo_my_perms(b);
+  if not (p->>'owner_change')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico con permiso de cambio de dueño'; end if;
+  perform pg_temp.as_user(rec);
+  w5 := wo_create(b, null, 'Dora Prueba', null, null, 'device', null, null, '356789101234563', null, null, null, 'No carga',
+                  null, null, '{}'::jsonb, null, null, null, null, true);
+  if (select asset_id from work_orders where id = w5) = v_asset and (select c.name from assets a join customers c on c.id = a.customer_id where a.id = v_asset) = 'Dora Prueba'
+     and (select count(*) from assets where company_id = co and identifier = '356789101234563' and deleted_at is null) = 1 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | cambio de dueño confirmado'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

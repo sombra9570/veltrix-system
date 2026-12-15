@@ -1,4 +1,5 @@
 // Qué módulo necesita cada rol y cada permiso: lo que el negocio no tiene activo no se muestra
+import type { PerfilTaller } from '../../_rubros/taller/perfil';
 import { conPuntoDeVenta } from '../../_nucleo/organizacion/rubro-modulos';
 const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory' };
 
@@ -7,10 +8,11 @@ export function roleAvailable(role: string, modules: string[]): boolean {
   return !m || modules.length === 0 || modules.includes(m);
 }
 
-/** `pruebas`: el perfil del taller lleva prueba de funciones (servicio técnico; lo decide perfil.ts) */
-export function keyAvailable(key: string, modules: string[], pruebas = true): boolean {
+/** `taller`: lo que incluye el perfil del taller de la empresa (lo decide perfil.ts) */
+export function keyAvailable(key: string, modules: string[], taller?: Pick<PerfilTaller, 'pruebas' | 'imei'>): boolean {
   if (modules.length === 0) return true;
-  if (key === 'workshop.tests') return modules.includes('workshop') && pruebas;
+  if (key === 'workshop.tests') return modules.includes('workshop') && (taller?.pruebas ?? true);
+  if (key === 'workshop.owner_change') return modules.includes('workshop') && (taller?.imei ?? true);
   if (/^(loans|routes|collector|payments\.record)/.test(key)) return modules.includes('field_collection');
   // Retiros de caja: solo en rubros con caja (en microfinanzas y cobranza en calle todo egreso es un gasto)
   if (key === 'cash.withdraw') return conPuntoDeVenta(modules);

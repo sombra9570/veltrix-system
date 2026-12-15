@@ -1,6 +1,8 @@
 'use client';
 // Taller: recepción del vehículo o equipo. Busca al cliente por placa, teléfono o nombre para no cargarlo de nuevo.
 // Anota el checklist de recepción, puede abrir un retorno en garantía y, si viene de una cita, la marca como atendida.
+// Servicio técnico: mientras se escribe el IMEI se revisa si es válido, si el equipo ya está registrado, si tiene una orden
+// abierta o si figura a nombre de otro cliente (para recibirlo hay que confirmar el cambio de dueño, con permiso).
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -10,7 +12,7 @@ import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { IconClose } from '../../../icons';
 import type { PerfilTaller } from './perfil';
-import { KINDS, hasKm, woError, type Appointment, type Perms, type Tech } from './tipos';
+import { KINDS, hasKm, statusLabel, woError, type Appointment, type Perms, type Status, type Tech } from './tipos';
 import { ChecklistFields, type Reception } from './checklist';
 
 type FoundAsset = {
@@ -20,6 +22,27 @@ type FoundAsset = {
 type Found = { id: string; name: string; phone: string | null; assets: FoundAsset[] };
 
 const assetName = (a: Pick<FoundAsset, 'brand' | 'model' | 'identifier'>) => [a.brand, a.model, a.identifier].filter(Boolean).join(' · ');
+
+/** Revisión del IMEI / serie en la base (wo_identifier_check): una sola regla, la misma que usa wo_create */
+type IdCheck = {
+  imei: 'ok' | 'bad' | null;
+  asset?: { id: string; brand: string | null; model: string | null; owner: string | null; same_owner: boolean } | null;
+  open?: { id: string; status: Status; received_at: string } | null;
+};
+function useIdentifierCheck(on: boolean, branchId: string, identifier: string, kind: string, customer: string | null) {
+  const [r, setR] = useState<{ key: string; v: IdCheck } | null>(null);
+  const key = on ? [identifier.trim(), kind, customer ?? ''].join('|') : '';
+  useEffect(() => {
+    if (!key || identifier.trim().length < 4) return;
+    let alive = true;
+    const id = setTimeout(() => {
+      rpc<IdCheck>('wo_identifier_check', { p_branch: branchId, p_identifier: identifier, p_kind: kind, p_customer: customer })
+        .then((v) => { if (alive && v) setR({ key, v }); }).catch(() => undefined);
+    }, 350);
+    return () => { alive = false; clearTimeout(id); };
+  }, [key, branchId, identifier, kind, customer]);
+  return r && r.key === key && identifier.trim().length >= 4 ? r.v : null;
+}
 
 export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, onCancel, onCreated, flash }: {
   branchId: string; technicians: Tech[]; perms: Perms; from?: Appointment | null;
@@ -36,6 +59,7 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
   const [f, setF] = useState({ name: from?.customer ?? '', phone: from?.phone ?? '', kind: '', brand: '', model: '', identifier: '', year: '', color: '', km: '', problem: from?.reason ?? '', tech: '', promised: '', fee: '' });
   const [rec, setRec] = useState<Reception>({ checklist: {}, accessories: '', unlock: '' });
   const [warrantyOf, setWarrantyOf] = useState('');
+  const [ownerOk, setOwnerOk] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Búsqueda mientras se escribe (placa, teléfono o nombre)
@@ -51,17 +75,21 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
   const newKind = f.kind || kinds[0] || '';
 
   const pick = (c: Found, a: FoundAsset | null) => { setCust(c); setAsset(a); setFound([]); setWarrantyOf(''); };
-  const clear = () => { setCust(null); setAsset(null); setQ(''); setWarrantyOf(''); };
+  const clear = () => { setCust(null); setAsset(null); setQ(''); setWarrantyOf(''); setOwnerOk(false); };
   const kind = asset?.kind ?? newKind;
   const km = f.km.trim() === '' ? null : Math.round(parseAmount(f.km));
   const kmBad = km !== null && (Number.isNaN(km) || km < 0);
   // Cobro de revisión: se cobra solo si el cliente no aprueba la reparación
   const fee = f.fee.trim() === '' ? 0 : parseAmount(f.fee);
   const feeBad = Number.isNaN(fee) || fee < 0;
+  const chk = useIdentifierCheck(perfil.imei && !asset, branchId, f.identifier, newKind, cust?.id ?? null);
+  const imeiBad = chk?.imei === 'bad';
+  const otherOwner = !!chk?.asset && !chk.asset.same_owner;
+  const ownerBlock = otherOwner && !(perms.owner_change && ownerOk);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (kmBad || feeBad) return;
+    if (kmBad || feeBad || imeiBad || ownerBlock) return;
     setBusy(true);
     try {
       const id = await rpc<string>('wo_create', {
@@ -70,7 +98,7 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
         p_year: f.year ? Number(f.year) : null, p_color: f.color, p_odometer: hasKm(kind) ? km : null,
         p_problem: f.problem, p_technician: f.tech || null, p_promised_at: f.promised ? new Date(f.promised).toISOString() : null,
         p_checklist: rec.checklist, p_accessories: rec.accessories, p_unlock_code: kind === 'device' ? rec.unlock : null,
-        p_warranty_of: warrantyOf || null, p_appointment: from?.id ?? null,
+        p_warranty_of: warrantyOf || null, p_appointment: from?.id ?? null, p_owner_change: otherOwner && ownerOk,
       });
       if (fee > 0) await rpc('wo_set_fee', { p_wo: id, p_fee: fee });
       await onCreated(id);
@@ -127,7 +155,13 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
               {KINDS.filter((k) => kinds.includes(k)).map((k) => <option key={k} value={k}>{t(`shop.k.${k}` as DictKey)}</option>)}
             </select>
           </div>
-          <div><label className={ui.label}>{t(perfil.identificador)}</label><input value={f.identifier} onChange={(e) => setF({ ...f, identifier: e.target.value })} className={`${ui.input} uppercase`} /></div>
+          <div>
+            <label className={ui.label}>{t(perfil.identificador)}{chk?.imei === 'ok' && <span className="ml-1 text-emerald-600 dark:text-emerald-400" aria-label={t('shop.imeiOk')}>✓</span>}</label>
+            <input value={f.identifier} onChange={(e) => { setF({ ...f, identifier: e.target.value }); setOwnerOk(false); }}
+              aria-invalid={imeiBad} className={`${ui.input} uppercase ${imeiBad ? '!border-red-500' : ''}`} />
+            {imeiBad && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.imei')}</p>}
+            {chk?.asset?.same_owner && <p className={`mt-1 text-xs ${ui.muted}`}>{t('shop.idKnown', { name: assetName({ ...chk.asset, identifier: null }) || t(perfil.identificador) })}</p>}
+          </div>
           <div><label className={ui.label}>{t('shop.brand')}</label><input value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} className={ui.input} /></div>
           <div><label className={ui.label}>{t('shop.model')}</label><input value={f.model} onChange={(e) => setF({ ...f, model: e.target.value })} className={ui.input} /></div>
           {hasKm(kind) && <div><label className={ui.label}>{t('shop.year')}</label><input inputMode="numeric" maxLength={4} value={f.year} onChange={(e) => setF({ ...f, year: e.target.value.replace(/\D/g, '') })} className={ui.input} /></div>}
@@ -140,6 +174,18 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
             <input inputMode="numeric" value={f.km} onChange={(e) => setF({ ...f, km: e.target.value })}
               placeholder={asset?.last_odometer != null ? t('shop.lastKm', { km: asset.last_odometer.toLocaleString() }) : ''} className={ui.input} />
             {kmBad && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.km')}</p>}
+          </div>
+        )}
+        {/* Servicio técnico: el equipo tiene una orden abierta o figura a nombre de otro cliente */}
+        {chk && (chk.open || otherOwner) && (
+          <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm sm:col-span-2 dark:border-amber-500/40 dark:bg-amber-500/10">
+            {chk.open && <p>⚠️ {t('shop.idOpen', { status: t(statusLabel(chk.open.status)), date: new Date(chk.open.received_at).toLocaleDateString(lang) })}</p>}
+            {otherOwner && <>
+              <p className="font-semibold">⚠️ {t('shop.idOtherOwner', { name: chk.asset?.owner ?? '—' })}</p>
+              {perms.owner_change
+                ? <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={ownerOk} onChange={(e) => setOwnerOk(e.target.checked)} className="h-4 w-4 accent-blue-600" />{t('shop.ownerChange')}</label>
+                : <p className="text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.ownerNoPerm')}</p>}
+            </>}
           </div>
         )}
         {/* Retorno en garantía: el vehículo tiene un servicio entregado que sigue en garantía */}
@@ -174,7 +220,7 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
         <div className="sm:col-span-2"><ChecklistFields kind={kind} value={rec} onChange={setRec} /></div>
         <div className="flex gap-2 sm:col-span-2 sm:justify-end">
           <button type="button" onClick={onCancel} className={`${ui.btnGhost} max-sm:flex-1`}>{t('prod.cancel')}</button>
-          <button type="submit" disabled={busy || kmBad || feeBad} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('shop.create')}</button>
+          <button type="submit" disabled={busy || kmBad || feeBad || imeiBad || ownerBlock} className={`${ui.btnPrimary} max-sm:flex-1`}>{busy ? t('common.wait') : t('shop.create')}</button>
         </div>
       </form>
     </Card>

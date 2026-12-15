@@ -29,7 +29,7 @@ export const hasDamageMap = (kind: string | null | undefined) => ['light', 'heav
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
-  | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests', boolean>;
+  | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -137,6 +137,8 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_CLOSED/, key: 'shop.e.closed' },
   { match: /WO_KIND/, key: 'shop.e.kind' },
   { match: /WO_TESTS/, key: 'shop.e.tests' },
+  { match: /WO_IMEI/, key: 'shop.e.imei' },
+  { match: /WO_OTHER_OWNER/, key: 'shop.e.otherOwner' },
   { match: /WO_PKG_BRAND/, key: 'shop.e.pkBrand' },
   { match: /WO_PKG_DUP/, key: 'shop.e.pkDup' },
   { match: /WO_PKG_FIT/, key: 'shop.e.pkFit' },

@@ -125,7 +125,7 @@ export function CustomRoles({ keys }: { keys: string[] }) {
               <p className={ui.label}>{t('roles.perms')}</p>
               <p className={`mb-2 text-xs ${ui.muted}`}>{t('roles.permsHint')}</p>
               <ul className="space-y-3">
-                {keys.filter((x) => keyAvailable(x, modules, perfilT.pruebas)).map((key) => {
+                {keys.filter((x) => keyAvailable(x, modules, perfilT)).map((key) => {
                   const own = edit.perms[key];
                   const val = own === undefined ? 'inherit' : own ? 'yes' : 'no';
                   return (
