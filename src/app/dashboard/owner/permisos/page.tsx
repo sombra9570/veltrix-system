@@ -131,6 +131,17 @@ export default function PermissionsPage() {
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };
+  // Facturación por empresa: apagada de inicio; sin ella, cada venta y cobro lleva su recibo con número propio
+  const [invoicing, setInvoicing] = useState<{ id: string; name: string; on: boolean }[] | null>(null);
+  useEffect(() => {
+    if (orgId && !manager) rpc<{ id: string; name: string; on: boolean }[]>('company_invoicing', { p_org: orgId }).then((r) => setInvoicing(r ?? [])).catch(() => setInvoicing(null));
+  }, [orgId, manager]);
+  const setCompanyInvoicing = async (company: string, v: boolean) => {
+    setBusy(true); setErr('');
+    try { setInvoicing(await rpc<{ id: string; name: string; on: boolean }[]>('set_company_invoicing', { p_company: company, p_on: v })); }
+    catch (e) { setErr(friendlyError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
   const saveLimit = async (role: string, v: string) => {
     const n = parsePercent(v);
     setBusy(true); setErr('');
@@ -169,6 +180,22 @@ export default function PermissionsPage() {
               </div>
               <Toggle on={credit} disabled={busy} label={t('credit.title')} onChange={setOrgCredit} />
             </div>
+          </Card>}
+
+          {/* Facturación: cada empresa decide si la activa */}
+          {!manager && invoicing && invoicing.length > 0 && <Card className="space-y-3">
+            <div>
+              <h2 className="font-bold">🧾 {t('svc.invoicing')}</h2>
+              <p className={`text-xs ${ui.muted}`}>{t('svc.invoicingHint')}</p>
+            </div>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {invoicing.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 truncate text-sm font-semibold">{c.name}</span>
+                  <Toggle on={c.on} disabled={busy} label={`${t('svc.invoicing')} · ${c.name}`} onChange={(v) => setCompanyInvoicing(c.id, v)} />
+                </li>
+              ))}
+            </ul>
           </Card>}
 
           {/* Servicios del restaurante; en la tienda, solo el Delivery (cada tienda decide si lo ofrece) */}

@@ -34,10 +34,11 @@ import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import { readSaleMode, cacheSaleMode, COBRANZA_ERRORS, localCredit, type CreditOp } from './credit-ops';
 import { esCuentaSuspendida, friendlyError, PHOTO_ERRORS } from '../_nucleo/datos/errores';
-import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
+import { IconBack, IconClose, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
+import { PaymentReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
 import { useAlCambiar, useDatoPorClave, useEnLinea } from '../../../lib/hooks';
 
 /* ------------------------------------------------------------------
@@ -188,7 +189,8 @@ export default function CollectorPage() {
     if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else if (sel || panel) { setSel(null); setPanel(null); } else back();
   });
   const [msg, , flash] = useNotice();
-  // Último cobro, para ofrecer el comprobante por WhatsApp
+  // Último cobro, para ofrecer su recibo (impreso o por WhatsApp); sin señal, el recibo sale al sincronizar
+  const [lastPay, setLastPay] = useState<{ id: string; name: string } | null>(null);
   const flushing = useRef(false);
   // Acciones hechas desde la última descarga completa: al pasar el límite (app muy cargada) se reconcilia con el servidor
   const sinceSync = useRef(0);
@@ -481,6 +483,7 @@ export default function CollectorPage() {
     const at = new Date().toISOString();
     enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order, pay: kind });
     flash(true, online ? t('col.paySaved') : t('col.savedOffline'));
+    setLastPay({ id, name: route.customers.find((c) => c.id === customer)?.name ?? '' });
     if (geoOn) getPosition().then((pos) => {
       if (!pos) return;
       const q = load<Op[]>(QUEUE_KEY, []);
@@ -592,6 +595,15 @@ export default function CollectorPage() {
       )}
 
       <NoticeBox msg={msg} />
+      {lastPay && (
+        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${ui.card}`}>
+          <p className="min-w-0 truncate text-sm font-semibold">🧾 {t('rc.payTitle')}{lastPay.name ? ` · ${lastPay.name}` : ''}</p>
+          <span className="flex items-center gap-2">
+            <PaymentReceiptButtons paymentId={lastPay.id} />
+            <button type="button" onClick={() => setLastPay(null)} aria-label={t('cash.cancel')} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}><IconClose /></button>
+          </span>
+        </div>
+      )}
       {rejected.length > 0 && (
         <div className={`space-y-2 rounded-xl border p-3 text-sm ${TONE.error}`}>
           <h2 className="font-bold">⚠️ {t('col.rejectedTitle', { n: rejected.length })}</h2>

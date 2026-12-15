@@ -3,8 +3,9 @@ import type { DictKey } from '../../../i18n/es';
 
 export type T = (k: DictKey, v?: Record<string, string | number>) => string;
 export type Receipt = {
-  id: string; at: string; status: string; condition: string; currency: string; total: number; tip: number | null;
+  id: string; receipt_no: number | null; at: string; status: string; condition: string; currency: string; total: number; tip: number | null;
   notes: string | null; paid: boolean;
+  invoice: { no: string; code: string | null; at: string | null } | null;
   company: { name: string; tax_id: string | null } | null;
   branch: { name: string; address: string | null; timezone: string } | null;
   customer: string | null; vendor: string | null;
@@ -14,8 +15,21 @@ export type Receipt = {
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
+/** Número del recibo: serie de ventas (V) o de cobros (C), seguido por empresa; sin número, el código interno */
+export const receiptNo = (prefix: 'V' | 'C', n: number | null, id: string) => (n ? `${prefix}-${String(n).padStart(6, '0')}` : shortId(id));
 
-function when(r: Receipt, lang: string) {
+/** Recibo de un cobro (cuota, abono o adelanto) */
+export type PaymentReceipt = {
+  id: string; receipt_no: number | null; at: string; currency: string; amount: number; method: string;
+  kind: string | null; origin: string; voided: boolean;
+  company: { name: string; tax_id: string | null } | null;
+  branch: { name: string; address: string | null; timezone: string } | null;
+  customer: string | null; collector: string | null;
+  applied: { sale: number | null; number: number; amount: number }[];
+  balance: number | null;
+};
+
+function when(r: { at: string; branch: Receipt['branch'] }, lang: string) {
   try { return new Date(r.at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short', timeZone: r.branch?.timezone }); }
   catch { return r.at.slice(0, 16).replace('T', ' '); }
 }
@@ -28,7 +42,8 @@ export function receiptText(r: Receipt, t: T, lang: string): string {
   L.push(`*${r.company?.name ?? ''}*`);
   if (r.company?.tax_id) L.push(`NIT/ID: ${r.company.tax_id}`);
   if (r.branch) L.push([r.branch.name, r.branch.address].filter(Boolean).join(' · '));
-  L.push(`${t('rc.no')} ${shortId(r.id)} · ${when(r, lang)}`);
+  L.push(`${t('rc.no')} ${receiptNo('V', r.receipt_no, r.id)} · ${when(r, lang)}`);
+  if (r.invoice) L.push(`${t('rc.invoice')} ${r.invoice.no}`);
   if (r.status === 'cancelled') L.push(`⚠️ ${t('rc.voided')}`);
   if (r.customer) L.push(`${t('rc.customer')}: ${r.customer}`);
   L.push('');
@@ -54,15 +69,12 @@ export function receiptHtml(r: Receipt, t: T, lang: string): string {
   const inst = r.condition === 'credit' && r.installments.length
     ? `<p class="c">📅 ${esc(t('rc.credit'))}</p><table>${r.installments.map((c) =>
       `<tr><td>${c.number}. ${esc(c.due)}</td><td class="r">${esc(m(c.amount))}</td></tr>`).join('')}</table>` : '';
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t('rc.title'))} ${shortId(r.id)}</title>
-<style>@page{size:80mm auto;margin:4mm}*{box-sizing:border-box}body{font:12px/1.35 system-ui,sans-serif;margin:0;color:#000;width:72mm}
-h1{font-size:15px;margin:0 0 2px;text-align:center}p{margin:2px 0}.c{text-align:center}.r{text-align:right;white-space:nowrap;padding-left:6px}
-table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}hr{border:0;border-top:1px dashed #000;margin:6px 0}
-.tot td{font-size:15px;font-weight:700;padding-top:4px}.v{font-size:16px;font-weight:700;text-align:center;border:2px solid #000;margin:6px 0;padding:3px}.s{font-size:10px;text-align:center}</style></head><body>
+  return page(`${t('rc.title')} ${receiptNo('V', r.receipt_no, r.id)}`, `
 <h1>${esc(r.company?.name ?? '')}</h1>
 ${r.company?.tax_id ? `<p class="c">NIT/ID: ${esc(r.company.tax_id)}</p>` : ''}
 ${r.branch ? `<p class="c">${esc([r.branch.name, r.branch.address].filter(Boolean).join(' · '))}</p>` : ''}
-<hr><p>${esc(t('rc.no'))} <b>${shortId(r.id)}</b></p><p>${esc(when(r, lang))}</p>
+<hr><p>${esc(t('rc.no'))} <b>${esc(receiptNo('V', r.receipt_no, r.id))}</b></p>
+${r.invoice ? `<p>${esc(t('rc.invoice'))} <b>${esc(r.invoice.no)}</b></p>` : ''}<p>${esc(when(r, lang))}</p>
 ${r.customer ? `<p>${esc(t('rc.customer'))}: ${esc(r.customer)}</p>` : ''}
 ${r.status === 'cancelled' ? `<div class="v">${esc(t('rc.voided'))}</div>` : ''}
 <hr><table>${rows}</table>
@@ -70,11 +82,65 @@ ${r.tip && Number(r.tip) > 0 ? `<table><tr><td>${esc(t('rc.tip'))}</td><td class
 <hr><table class="tot"><tr><td>${esc(t('rc.total'))}</td><td class="r">${esc(m(r.total))}</td></tr></table>
 ${inst}
 ${r.vendor ? `<p>${esc(t('rc.vendor'))}: ${esc(r.vendor)}</p>` : ''}
-<hr><p class="c">${esc(t('rc.thanks'))}</p><p class="s">${esc(t('rc.notFiscal'))}</p></body></html>`;
+<hr><p class="c">${esc(t('rc.thanks'))}</p>${r.invoice ? '' : `<p class="s">${esc(t('rc.notFiscal'))}</p>`}`);
+}
+
+/** Hoja del ticket de 80 mm (también sale bien en A4) */
+function page(title: string, body: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>@page{size:80mm auto;margin:4mm}*{box-sizing:border-box}body{font:12px/1.35 system-ui,sans-serif;margin:0;color:#000;width:72mm}
+h1{font-size:15px;margin:0 0 2px;text-align:center}p{margin:2px 0}.c{text-align:center}.r{text-align:right;white-space:nowrap;padding-left:6px}
+table{width:100%;border-collapse:collapse}td{padding:2px 0;vertical-align:top}hr{border:0;border-top:1px dashed #000;margin:6px 0}
+.tot td{font-size:15px;font-weight:700;padding-top:4px}.v{font-size:16px;font-weight:700;text-align:center;border:2px solid #000;margin:6px 0;padding:3px}.s{font-size:10px;text-align:center}</style></head><body>${body}</body></html>`;
+}
+
+/** Texto del aplicado: venta y cuota que cubrió el cobro */
+function appliedLabel(a: PaymentReceipt['applied'][number], t: T) {
+  return a.sale ? t('rc.appliedSale', { sale: receiptNo('V', a.sale, ''), n: a.number }) : t('rc.appliedInst', { n: a.number });
+}
+
+/** Texto plano del recibo de cobro (para WhatsApp o el portapapeles) */
+export function paymentReceiptText(r: PaymentReceipt, t: T, lang: string): string {
+  const m = (n: number) => money(Number(n), r.currency, lang);
+  const L: string[] = [];
+  L.push(`*${r.company?.name ?? ''}*`);
+  if (r.company?.tax_id) L.push(`NIT/ID: ${r.company.tax_id}`);
+  if (r.branch) L.push([r.branch.name, r.branch.address].filter(Boolean).join(' · '));
+  L.push(`${t('rc.payTitle')} ${t('rc.no')} ${receiptNo('C', r.receipt_no, r.id)} · ${when(r, lang)}`);
+  if (r.voided) L.push(`⚠️ ${t('rc.payVoided')}`);
+  if (r.customer) L.push(`${t('rc.customer')}: ${r.customer}`);
+  L.push('');
+  L.push(`*${t('rc.received')}: ${m(r.amount)}*`);
+  L.push(`${t('rc.method')}: ${t(`cash.m.${r.method}` as DictKey)}`);
+  for (const a of r.applied) L.push(`  ${appliedLabel(a, t)} — ${m(a.amount)}`);
+  if (r.balance != null) L.push(`${t('rc.balance')}: ${m(r.balance)}`);
+  if (r.collector) L.push(`${t('rc.collector')}: ${r.collector}`);
+  L.push('');
+  L.push(t('rc.payThanks'));
+  return L.join('\n');
+}
+
+/** Recibo de cobro en ticket de 80 mm */
+export function paymentReceiptHtml(r: PaymentReceipt, t: T, lang: string): string {
+  const m = (n: number) => money(Number(n), r.currency, lang);
+  const rows = r.applied.map((a) => `<tr><td>${esc(appliedLabel(a, t))}</td><td class="r">${esc(m(a.amount))}</td></tr>`).join('');
+  return page(`${t('rc.payTitle')} ${receiptNo('C', r.receipt_no, r.id)}`, `
+<h1>${esc(r.company?.name ?? '')}</h1>
+${r.company?.tax_id ? `<p class="c">NIT/ID: ${esc(r.company.tax_id)}</p>` : ''}
+${r.branch ? `<p class="c">${esc([r.branch.name, r.branch.address].filter(Boolean).join(' · '))}</p>` : ''}
+<hr><p class="c"><b>${esc(t('rc.payTitle'))}</b></p><p>${esc(t('rc.no'))} <b>${esc(receiptNo('C', r.receipt_no, r.id))}</b></p><p>${esc(when(r, lang))}</p>
+${r.customer ? `<p>${esc(t('rc.customer'))}: ${esc(r.customer)}</p>` : ''}
+${r.voided ? `<div class="v">${esc(t('rc.payVoided'))}</div>` : ''}
+<hr><table class="tot"><tr><td>${esc(t('rc.received'))}</td><td class="r">${esc(m(r.amount))}</td></tr></table>
+<p>${esc(t('rc.method'))}: ${esc(t(`cash.m.${r.method}` as DictKey))}</p>
+${rows ? `<hr><table>${rows}</table>` : ''}
+${r.balance != null ? `<table><tr><td>${esc(t('rc.balance'))}</td><td class="r">${esc(m(r.balance))}</td></tr></table>` : ''}
+${r.collector ? `<p>${esc(t('rc.collector'))}: ${esc(r.collector)}</p>` : ''}
+<hr><p class="c">${esc(t('rc.payThanks'))}</p><p class="s">${esc(t('rc.notFiscal'))}</p>`);
 }
 
 /** Imprime sin abrir ventanas nuevas (no lo bloquea el navegador) */
-export function printReceipt(r: Receipt, t: T, lang: string) {
+export function printReceipt(html: string) {
   const f = document.createElement('iframe');
   f.setAttribute('aria-hidden', 'true');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -82,6 +148,6 @@ export function printReceipt(r: Receipt, t: T, lang: string) {
   const d = f.contentDocument;
   const w = f.contentWindow;
   if (!d || !w) { f.remove(); return; }
-  d.open(); d.write(receiptHtml(r, t, lang)); d.close();
+  d.open(); d.write(html); d.close();
   setTimeout(() => { w.focus(); w.print(); setTimeout(() => f.remove(), 60_000); }, 300);
 }

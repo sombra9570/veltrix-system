@@ -66,7 +66,8 @@ export type Tech = { id: string; name: string };
 /** Producto del catálogo de la sucursal (pos_catalog) */
 export type CatalogItem = { id: string; name: string; price: number; stock: number | null; type: string };
 /** Acción sobre la orden: llama a la base, avisa y vuelve a cargar; devuelve si salió bien */
-export type Call = (fn: string, args: Record<string, unknown>, ok?: string) => Promise<boolean>;
+/** Llama a la base; onResult recibe lo que devolvió (por ejemplo, el cobro del adelanto para su recibo) */
+export type Call = (fn: string, args: Record<string, unknown>, ok?: string, onResult?: (r: unknown) => void) => Promise<boolean>;
 export type WO = {
   id: string; status: Status; problem: string; received_at: string; promised_at: string | null;
   customer: string; phone: string | null; asset: string; plate: string | null; kind: string | null; technician: string | null;

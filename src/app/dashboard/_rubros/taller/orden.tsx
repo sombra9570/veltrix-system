@@ -8,6 +8,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
+import { PaymentReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import { IconClose } from '../../../icons';
 import { useAhora, useAlCambiar } from '../../../../lib/hooks';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
@@ -33,9 +34,9 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
   // Llegó la orden actualizada del servidor: se muestra su diagnóstico
   useAlCambiar([d], () => setDiag(d.diagnosis ?? ''));
 
-  const call = async (fn: string, args: Record<string, unknown>, ok?: string) => {
+  const call: Call = async (fn, args, ok, onResult) => {
     setBusy(true);
-    try { await rpc(fn, args); if (ok) flash(true, ok); await onChanged(); return true; }
+    try { const r = await rpc(fn, args); onResult?.(r); if (ok) flash(true, ok); await onChanged(); return true; }
     catch (err) { flash(false, woError((err as Error).message, t)); return false; }
     finally { setBusy(false); }
   };
@@ -555,6 +556,8 @@ function Advance({ d, canTake, busy, fmt, call }: { d: Detail; canTake: boolean;
   const { t } = useT();
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'cash' | 'qr_transfer'>('cash');
+  // Último adelanto cobrado: su recibo, para imprimir o enviar
+  const [lastPay, setLastPay] = useState<string | null>(null);
   const n = parseAmount(amount);
   const left = Math.max(Number(d.total) - Number(d.advance), 0);
   const bad = amount.trim() !== '' && (Number.isNaN(n) || n <= 0 || n > left + 0.004);
@@ -573,9 +576,15 @@ function Advance({ d, canTake, busy, fmt, call }: { d: Detail; canTake: boolean;
             <option value="qr_transfer">{t('cash.m.qr_transfer')}</option>
           </select>
           <button type="button" disabled={busy || bad || amount.trim() === ''}
-            onClick={async () => { if (await call('wo_take_advance', { p_wo: d.id, p_method: method, p_amount: n }, t('shop.advanceOk'))) setAmount(''); }}
+            onClick={async () => { if (await call('wo_take_advance', { p_wo: d.id, p_method: method, p_amount: n }, t('shop.advanceOk'), (r) => setLastPay(typeof r === 'string' ? r : null))) setAmount(''); }}
             className={`${ui.btnPrimary} max-sm:w-full`}>{t('shop.advanceTake')}</button>
           {bad && <p className="w-full text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.advance')}</p>}
+        </div>
+      )}
+      {lastPay && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={`text-xs ${ui.muted}`}>🧾 {t('rc.payTitle')}</span>
+          <PaymentReceiptButtons paymentId={lastPay} />
         </div>
       )}
     </Card>

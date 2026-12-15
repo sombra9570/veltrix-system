@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { printReceipt, receiptText, type Receipt } from './receipt';
+import { paymentReceiptHtml, paymentReceiptText, printReceipt, receiptHtml, receiptText, type PaymentReceipt, type Receipt, type T } from './receipt';
 
-/** 🖨️ Imprimir y 💬 Enviar por WhatsApp el comprobante de una venta */
-export function ReceiptButtons({ orderId }: { orderId: string }) {
+type Make = (t: T, lang: string) => Promise<{ html: string; text: string }>;
+
+/** 🖨️ Imprimir y 💬 Enviar por WhatsApp un recibo */
+function Buttons({ make }: { make: Make }) {
   const { t, lang } = useT();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -16,12 +18,11 @@ export function ReceiptButtons({ orderId }: { orderId: string }) {
   const run = async (kind: 'print' | 'wa') => {
     setBusy(true);
     try {
-      const r = await rpc<Receipt>('receipt_data', { p_order: orderId });
-      if (kind === 'print') { printReceipt(r, t, lang); return; }
-      const text = receiptText(r, t, lang);
-      const w = window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-      if (!w) { if (await copyText(text)) say(t('rc.copied')); }
-    } catch { say(t('rc.error')); } finally { setBusy(false); }
+      const r = await make(t, lang);
+      if (kind === 'print') { printReceipt(r.html); return; }
+      const w = window.open(`https://wa.me/?text=${encodeURIComponent(r.text)}`, '_blank', 'noopener');
+      if (!w) { if (await copyText(r.text)) say(t('rc.copied')); }
+    } catch (e) { say((e as Error).message.includes('RECEIPT_PENDING') ? t('rc.pending') : t('rc.error')); } finally { setBusy(false); }
   };
 
   return (
@@ -31,4 +32,20 @@ export function ReceiptButtons({ orderId }: { orderId: string }) {
       {note && <span role="status" className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">{note}</span>}
     </span>
   );
+}
+
+/** Recibo de una venta */
+export function ReceiptButtons({ orderId }: { orderId: string }) {
+  return <Buttons make={async (t, lang) => {
+    const r = await rpc<Receipt>('receipt_data', { p_order: orderId });
+    return { html: receiptHtml(r, t, lang), text: receiptText(r, t, lang) };
+  }} />;
+}
+
+/** Recibo de un cobro: acepta el código del cobro o el que le dio el teléfono sin señal */
+export function PaymentReceiptButtons({ paymentId }: { paymentId: string }) {
+  return <Buttons make={async (t, lang) => {
+    const r = await rpc<PaymentReceipt>('payment_receipt_data', { p_payment: paymentId });
+    return { html: paymentReceiptHtml(r, t, lang), text: paymentReceiptText(r, t, lang) };
+  }} />;
 }

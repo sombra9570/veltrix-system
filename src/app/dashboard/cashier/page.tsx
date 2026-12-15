@@ -12,7 +12,7 @@ import { QrPayBox, attachPaymentProof, useShiftQr } from '../_nucleo/ventas/sale
 import { RestaurantInbox } from '../_rubros/delivery/delivery';
 import { SkuTag } from '../_nucleo/interfaz/sku-tag';
 import { Sheet } from '../_nucleo/interfaz/sheet';
-import { ReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
+import { PaymentReceiptButtons, ReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
 import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { Loading } from '../_nucleo/interfaz/fit';
 import { useOrgServices } from '../_nucleo/organizacion/org-services';
@@ -363,6 +363,7 @@ function QueueTab({
   const [proof, setProof] = useState<File | null>(null);
   const [pay, setPay] = useState('');
   const [done, setDone] = useState<string | null>(null);
+  const [donePay, setDonePay] = useState<string | null>(null);
   const svc = useOrgServices();
   // Cuenta de mesa enviada a caja: se puede reabrir (con permiso) mientras no tenga cobros
   const [reopen, setReopen] = useState<{ can: boolean; table_busy?: boolean } | null>(null);
@@ -373,6 +374,7 @@ function QueueTab({
     setActive(row);
     setPay('');
     setDone(null);
+    setDonePay(null);
     setMethod('cash');
     setProof(null);
     setReceived('');
@@ -380,13 +382,15 @@ function QueueTab({
     try { setItems((await rpc<Item[]>('cashier_order_items_v2', { p_order: row.order_id })) ?? []); } catch { /* opcional */ }
   };
 
-  // Tras cobrar: aviso con el comprobante para imprimir o enviar
+  // Tras cobrar: aviso con el comprobante de la venta y el recibo del cobro, para imprimir o enviar
   const doneBox = done && (
     <Card className="flex flex-wrap items-center justify-between gap-3 desk:col-span-5">
       <p className="font-semibold">✅ {t('cash.chargedTitle')}</p>
-      <span className="flex items-center gap-2">
+      <span className="flex flex-wrap items-center gap-2">
+        <span className={`text-xs ${ui.muted}`}>{t('rc.title')}</span>
         <ReceiptButtons orderId={done} />
-        <button type="button" onClick={() => setDone(null)} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}><IconClose /></button>
+        {donePay && <><span className={`text-xs ${ui.muted}`}>{t('rc.payTitle')}</span><PaymentReceiptButtons paymentId={donePay} /></>}
+        <button type="button" onClick={() => { setDone(null); setDonePay(null); }} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}><IconClose /></button>
       </span>
     </Card>
   );
@@ -436,6 +440,7 @@ function QueueTab({
       const left = Math.round((balance - toPay) * 100) / 100;
       flash(ok, !ok ? t('qr.proofFailed') : left > 0 ? t('cash.partialOk', { left: fmt(left) }) : t('cash.charged'));
       setDone(active.order_id);
+      setDonePay(uuid);
       setActive(null);
       await onDone();
     } catch (err) {
@@ -579,6 +584,8 @@ function DebtsTab({
   const methods = usePayMethods();
   const qr = useShiftQr(shiftId);
   const [proof, setProof] = useState<File | null>(null);
+  // Último cobro: su recibo, para imprimir o enviar
+  const [lastPay, setLastPay] = useState<string | null>(null);
 
   useEffect(() => {
     if (sel) return;
@@ -589,6 +596,7 @@ function DebtsTab({
   }, [q, sel]);
 
   const pick = (d: Debtor) => {
+    setLastPay(null);
     setSel(d);
     setMethod('cash');
     setAmount(String(Number(d.overdue) > 0 ? Number(d.overdue) : Number(d.balance)));
@@ -609,6 +617,7 @@ function DebtsTab({
       const ok = method !== 'qr_transfer' || await attachPaymentProof(qr, uuid, proof);
       setProof(null);
       flash(ok, ok ? t('cash.charged') : t('qr.proofFailed'));
+      setLastPay(uuid);
       setSel(null);
       setQ('');
       await onDone();
@@ -664,6 +673,16 @@ function DebtsTab({
 
   return (
     <div className="space-y-3">
+      {lastPay && (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-semibold">✅ {t('cash.chargedTitle')}</p>
+          <span className="flex items-center gap-2">
+            <span className={`text-xs ${ui.muted}`}>{t('rc.payTitle')}</span>
+            <PaymentReceiptButtons paymentId={lastPay} />
+            <button type="button" onClick={() => setLastPay(null)} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}><IconClose /></button>
+          </span>
+        </Card>
+      )}
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('cash.debtSearch')} className={ui.input} />
       {q.trim().length >= 2 && list.length === 0 && <Card><p className={`text-sm ${ui.muted}`}>{t('cash.noDebtors')}</p></Card>}
       <ul className="space-y-2">
