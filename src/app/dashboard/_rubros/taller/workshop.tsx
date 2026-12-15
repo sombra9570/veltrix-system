@@ -111,7 +111,7 @@ export function WorkshopScreen() {
           {tabs.map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)}
               className={`rounded-xl px-1 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${current === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
-              {t(`shop.tab.${k}` as DictKey)}
+              {k === 'packages' ? t(perfil.catalogo.pestana) : t(`shop.tab.${k}` as DictKey)}
             </button>
           ))}
         </div>
@@ -127,7 +127,7 @@ export function WorkshopScreen() {
       )}
       {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
       {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
-      {current === 'packages' && <WorkshopPackages branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'packages' && <WorkshopPackages branchId={branchId} perfil={perfil} fmt={(n) => fmt(n)} flash={flash} />}
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 
       {current === 'orders' && <>

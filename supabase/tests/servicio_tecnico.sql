@@ -2,6 +2,7 @@
 -- PRUEBAS DEL SERVICIO TÉCNICO (celulares y equipos), fase 1
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
+--   Fase 2: catálogo de reparaciones por marca y modelo.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -10,7 +11,8 @@ begin;
 do $test$
 declare
   adm uuid := (select user_id from platform_admins limit 1);
-  o uuid; co uuid; b uuid; rec uuid := gen_random_uuid(); tec uuid := gen_random_uuid(); caja uuid := gen_random_uuid();
+  o uuid; co uuid; b uuid; rec uuid := gen_random_uuid(); tec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); ger uuid := gen_random_uuid();
+  k_gen uuid; k_brand uuid; k_model uuid; k_other uuid; v_part uuid;
   w1 uuid; w2 uuid; w3 uuid; w4 uuid; d jsonb; e text; reg uuid; sh uuid; v_cust uuid; v_asset uuid; s jsonb; p jsonb;
   fails text := ''; oks int := 0; nf int := 0;
 begin
@@ -27,11 +29,11 @@ begin
   select id into o from organizations where is_demo and demo_niche = 'tech_repair' and deleted_at is null;
   select id into co from companies where org_id = o and deleted_at is null order by created_at limit 1;
   select id into b from branches where org_id = o and deleted_at is null order by created_at limit 1;
-  insert into auth.users (id, email) values (rec, rec || '@prueba.test'), (tec, tec || '@prueba.test'), (caja, caja || '@prueba.test');
-  insert into profiles (id, org_id, full_name) values (rec, o, 'Recepción prueba'), (tec, o, 'Técnico prueba'), (caja, o, 'Cajero prueba')
+  insert into auth.users (id, email) values (rec, rec || '@prueba.test'), (tec, tec || '@prueba.test'), (caja, caja || '@prueba.test'), (ger, ger || '@prueba.test');
+  insert into profiles (id, org_id, full_name) values (rec, o, 'Recepción prueba'), (tec, o, 'Técnico prueba'), (caja, o, 'Cajero prueba'), (ger, o, 'Gerente prueba')
     on conflict (id) do update set org_id = excluded.org_id;
   insert into memberships (org_id, user_id, company_id, branch_id, role) values
-    (o, rec, co, b, 'reception'), (o, tec, co, b, 'technician'), (o, caja, co, b, 'cashier');
+    (o, rec, co, b, 'reception'), (o, tec, co, b, 'technician'), (o, caja, co, b, 'cashier'), (o, ger, co, b, 'manager');
 
   -- ---------- 1. Perfil del rubro: celulares y equipos, no vehículos ----------
   perform pg_temp.as_user(rec);
@@ -139,6 +141,39 @@ begin
   else nf := nf + 1; fails := fails || ' | garantía por IMEI: ' || d::text; end if;
   w4 := wo_create(b, v_cust, null, null, v_asset, 'device', null, null, null, null, null, null, 'Batería falla de nuevo', null, null, '{}'::jsonb, null, null, w3);
   if (select warranty_of from work_orders where id = w4) = w3 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | retorno en garantía'; end if;
+
+  -- ---------- 9. Catálogo de reparaciones por marca y modelo ----------
+  select id into v_part from products where company_id = co and name = 'Pantalla Samsung A52 (repuesto)' and deleted_at is null;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_package_save(null, %L, %L, %L, %L, %L, 100, 1, %L::jsonb)', b, 'Cambio de pantalla', 'Samsung', 'Galaxy A52', 'Mano de obra', '[]'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción armó el catálogo: ' || e; end if;
+  perform pg_temp.as_user(ger);
+  e := pg_temp.try(format('select wo_package_save(null, %L, %L, null, %L, %L, 100, 1, %L::jsonb)', b, 'Cambio de pantalla', 'A52', 'Mano de obra', '[]'));
+  if e like '%WO_PKG_BRAND%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | modelo sin marca: ' || e; end if;
+  k_model := wo_package_save(null, b, 'Cambio de pantalla', 'Samsung', 'Galaxy A52', 'Cambio de pantalla', 100, 1,
+                             jsonb_build_array(jsonb_build_object('product_id', v_part, 'qty', 1)));
+  k_brand := wo_package_save(null, b, 'Limpieza de puerto de carga', 'SAMSUNG', null, 'Limpieza de puerto', 40, 0.5, '[]'::jsonb);
+  k_gen := wo_package_save(null, b, 'Diagnóstico completo', null, null, 'Diagnóstico', 30, null, '[]'::jsonb);
+  k_other := wo_package_save(null, b, 'Cambio de pantalla', 'Apple', 'iPhone 11', 'Cambio de pantalla', 250, 1, '[]'::jsonb);
+  e := pg_temp.try(format('select wo_package_save(null, %L, %L, %L, %L, %L, 90, 1, %L::jsonb)', b, ' cambio  de pantalla', 'samsung', 'galaxy a52', 'x', '[]'));
+  if e like '%WO_PKG_DUP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | trabajo repetido en el catálogo: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  w2 := wo_create(b, null, 'Beto Prueba', '70000666', null, 'device', 'samsung', 'galaxy  a52', null, null, null, null, 'Pantalla rota', tec, null);
+  d := wo_packages_for(w2);
+  if jsonb_array_length(d) = 3 and d->0->>'id' = k_model::text and d->1->>'id' = k_brand::text and d->2->>'id' = k_gen::text
+     and (d->0->>'total')::numeric = 280 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | catálogo para el equipo: ' || d::text; end if;
+  perform pg_temp.as_user(tec);
+  e := pg_temp.try(format('select wo_add_package(%L, %L)', w2, k_other));
+  if e like '%WO_PKG_FIT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se agregó la reparación de otro modelo: ' || e; end if;
+  perform wo_add_package(w2, k_model);
+  d := wo_detail(w2);
+  if jsonb_array_length(d->'lines') = 2 and (d->>'total')::numeric = 280 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | reparación del catálogo en la orden: ' || (d->>'total'); end if;
+  perform pg_temp.as_user(rec);
+  w4 := wo_create(b, null, 'Caro Prueba', '70000777', null, 'device', null, null, null, null, null, null, 'No enciende', null, null);
+  if jsonb_array_length(wo_packages_for(w4)) = 1 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | equipo sin marca vio trabajos de marca'; end if;
+  if jsonb_array_length(wo_packages(b)) = 4 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | lista completa del catálogo'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

@@ -151,7 +151,7 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
       <WorkshopFiles woId={d.id} canEdit={open} onChanged={() => void onChanged()} />
 
       {/* Repuestos, mano de obra y total */}
-      <Lines d={d} perms={perms} editable={editable} branchId={branchId} busy={busy} fmt={fmt} call={call} />
+      <Lines d={d} perfil={perfil} perms={perms} editable={editable} branchId={branchId} busy={busy} fmt={fmt} call={call} />
 
       {/* Repuestos pedidos al proveedor */}
       {(perms.parts_order || perms.parts_receive) && (open || d.parts.length > 0) && <PartsOrder d={d} branchId={branchId} perms={perms} open={open} busy={busy} call={call} />}
@@ -207,8 +207,8 @@ function History({ assetId, currentId, fmt }: { assetId: string; currentId: stri
   );
 }
 
-function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
-  d: Detail; perms: Perms; editable: boolean; branchId: string; busy: boolean; fmt: (n: number) => string; call: Call;
+function Lines({ d, perfil, perms, editable, branchId, busy, fmt, call }: {
+  d: Detail; perfil: PerfilTaller; perms: Perms; editable: boolean; branchId: string; busy: boolean; fmt: (n: number) => string; call: Call;
 }) {
   const { t } = useT();
   const catalog = useCatalog(branchId, editable && perms.add_parts, d);
@@ -248,7 +248,7 @@ function Lines({ d, perms, editable, branchId, busy, fmt, call }: {
 
       {editable && (perms.add_parts || perms.add_labor) && (
         <div className="grid gap-3 border-t border-slate-200 pt-3 dark:border-slate-800">
-          {perms.add_parts && perms.add_labor && <PackagePicker branchId={branchId} busy={busy} fmt={fmt} onPick={(id) => call('wo_add_package', { p_wo: d.id, p_package: id }, t('shop.pk.added'))} />}
+          {perms.add_parts && perms.add_labor && <PackagePicker woId={d.id} assetKey={`${d.asset?.brand ?? ''}|${d.asset?.model ?? ''}`} perfil={perfil} busy={busy} fmt={fmt} onPick={(id) => call('wo_add_package', { p_wo: d.id, p_package: id }, t(perfil.catalogo.agregado))} />}
           {perms.add_parts && (
             <div className="flex flex-wrap gap-2">
               <select value={part} onChange={(e) => { setPart(e.target.value); setPartPrice(''); }} className={`${ui.input} min-w-0 flex-1`}>

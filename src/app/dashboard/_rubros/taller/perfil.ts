@@ -27,10 +27,15 @@ export type PerfilTaller = {
   inspeccion: boolean;
   /** Próximo servicio al entregar y pestaña de recordatorios */
   mantenimiento: boolean;
+  /** Catálogo de trabajos (paquetes de servicio o reparaciones por marca y modelo): sus nombres en pantalla */
+  catalogo: { icono: string; pestana: DictKey; agregar: DictKey; agregado: DictKey; nuevo: DictKey; vacio: DictKey; nombre: DictKey };
 };
 
-const TALLER: PerfilTaller = { profile: 'automotive', icono: '🔧', nombre: 'nav.workshop', subtitulo: 'shop.subtitle', identificador: 'shop.identifier', pruebas: false, inspeccion: true, mantenimiento: true };
-const SERVICIO: PerfilTaller = { profile: 'devices', icono: '📱', nombre: 'nav.repair', subtitulo: 'shop.subtitleRepair', identificador: 'shop.imei', pruebas: true, inspeccion: false, mantenimiento: false };
+const PAQUETES: PerfilTaller['catalogo'] = { icono: '🧰', pestana: 'shop.tab.packages', agregar: 'shop.pk.add', agregado: 'shop.pk.added', nuevo: 'shop.pk.new', vacio: 'shop.pk.empty', nombre: 'shop.pk.name' };
+const REPARACIONES: PerfilTaller['catalogo'] = { icono: '📱', pestana: 'shop.tab.repairs', agregar: 'shop.rp.add', agregado: 'shop.rp.added', nuevo: 'shop.rp.new', vacio: 'shop.rp.empty', nombre: 'shop.rp.name' };
+
+const TALLER: PerfilTaller = { profile: 'automotive', icono: '🔧', nombre: 'nav.workshop', subtitulo: 'shop.subtitle', identificador: 'shop.identifier', pruebas: false, inspeccion: true, mantenimiento: true, catalogo: PAQUETES };
+const SERVICIO: PerfilTaller = { profile: 'devices', icono: '📱', nombre: 'nav.repair', subtitulo: 'shop.subtitleRepair', identificador: 'shop.imei', pruebas: true, inspeccion: false, mantenimiento: false, catalogo: REPARACIONES };
 const GENERAL: PerfilTaller = { ...TALLER, profile: 'general', identificador: 'shop.serial', inspeccion: true, mantenimiento: false };
 
 export function perfilTaller(p: string | null | undefined): PerfilTaller {

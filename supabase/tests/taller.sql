@@ -297,10 +297,10 @@ begin
 
   -- ---------- 25. Paquete de servicio ----------
   perform pg_temp.as_user(asesor);
-  e := pg_temp.try(format('select wo_package_save(null, %L, %L, %L, 80, 1.5, %L::jsonb)', b, 'Cambio de aceite', 'Mano de obra', jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1))));
+  e := pg_temp.try(format('select wo_package_save(null, %L, %L, null, null, %L, 80, 1.5, %L::jsonb)', b, 'Cambio de aceite', 'Mano de obra', jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1))));
   if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | asesor creó paquete: ' || e; end if;
   perform pg_temp.as_user(sup);
-  pk := wo_package_save(null, b, 'Cambio de aceite', 'Mano de obra cambio de aceite', 80, 1.5, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)));
+  pk := wo_package_save(null, b, 'Cambio de aceite', null, null, 'Mano de obra cambio de aceite', 80, 1.5, jsonb_build_array(jsonb_build_object('product_id', prod, 'qty', 1)));
   perform pg_temp.as_user(tec);
   perform wo_add_package(wo5, pk);
   if (select count(*) from order_items where order_id = (select order_id from work_orders where id = wo5)) = 2
