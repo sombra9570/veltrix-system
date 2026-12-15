@@ -239,6 +239,16 @@ ALTER TABLE ONLY public.workshop_tech_rates
 -- Funciones
 -- ======================================================================
 
+-- FUNCTION: _imei_valid(text)
+CREATE FUNCTION public._imei_valid(p text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $_$
+  select coalesce(p ~ '^\d{15}$', false) and (
+    select sum(case when i % 2 = 1 then (d * 2) / 10 + (d * 2) % 10 else d end) % 10 = 0
+      from (select substr(reverse(p), i + 1, 1)::int as d, i from generate_series(0, 14) i) x);
+$_$;
+
 -- FUNCTION: _norm_label(text)
 CREATE FUNCTION public._norm_label(p text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -410,6 +420,24 @@ begin
   if p_perm is not null and not has_perm(p_perm, w.branch_id) then raise exception 'PERM_DENIED'; end if;
   return w;
 end $$;
+
+-- FUNCTION: _wo_identifier(text, uuid, text)
+CREATE FUNCTION public._wo_identifier(p_ident text, p_company uuid, p_kind text) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v text := upper(regexp_replace(trim(coalesce(p_ident, '')), '\s+', '', 'g')); n text;
+begin
+  if v = '' then return null; end if;
+  if p_kind = 'device' and _workshop_profile(p_company) = 'devices' then
+    n := regexp_replace(v, '[-./]', '', 'g');
+    if n ~ '^\d+$' then
+      if not _imei_valid(n) then raise exception 'WO_IMEI'; end if;
+      return n;
+    end if;
+  end if;
+  return v;
+end $_$;
 
 -- FUNCTION: _wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)
 CREATE FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric DEFAULT NULL::numeric) RETURNS uuid
@@ -893,7 +921,8 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
     when p_role = 'reception' then p_key in ('workshop.create', 'workshop.assign', 'workshop.diagnose', 'workshop.add_parts',
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
-      'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests')
+      'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests',
+      'workshop.owner_change')
     when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance')
     when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive')
@@ -910,7 +939,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.cancel', 'workshop.advance', 'workshop.parts_order',
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
-    'workshop.diag_fee', 'workshop.decline', 'workshop.tests'];
+    'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -1016,6 +1045,10 @@ ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: FUNCTION _imei_valid(p text)
+REVOKE ALL ON FUNCTION public._imei_valid(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._imei_valid(p text) TO service_role;
+
 -- ACL: FUNCTION _norm_label(p text)
 REVOKE ALL ON FUNCTION public._norm_label(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._norm_label(p text) TO service_role;
@@ -1047,6 +1080,10 @@ GRANT ALL ON FUNCTION public._wo_clock_stop(p_wo uuid, p_user uuid) TO service_r
 -- ACL: FUNCTION _wo_for(p_wo uuid, p_perm text)
 REVOKE ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_for(p_wo uuid, p_perm text) TO service_role;
+
+-- ACL: FUNCTION _wo_identifier(p_ident text, p_company uuid, p_kind text)
+REVOKE ALL ON FUNCTION public._wo_identifier(p_ident text, p_company uuid, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_identifier(p_ident text, p_company uuid, p_kind text) TO service_role;
 
 -- ACL: FUNCTION _wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric)
 REVOKE ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_description text, p_qty numeric, p_price numeric, p_std_hours numeric) FROM PUBLIC;

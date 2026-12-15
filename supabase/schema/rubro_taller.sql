@@ -570,12 +570,12 @@ begin
   end if;
 end $$;
 
--- FUNCTION: wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid)
-CREATE FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid DEFAULT NULL::uuid, p_promised_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_checklist jsonb DEFAULT '{}'::jsonb, p_accessories text DEFAULT NULL::text, p_unlock_code text DEFAULT NULL::text, p_warranty_of uuid DEFAULT NULL::uuid, p_appointment uuid DEFAULT NULL::uuid) RETURNS uuid
+-- FUNCTION: wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid, boolean)
+CREATE FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid DEFAULT NULL::uuid, p_promised_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_checklist jsonb DEFAULT '{}'::jsonb, p_accessories text DEFAULT NULL::text, p_unlock_code text DEFAULT NULL::text, p_warranty_of uuid DEFAULT NULL::uuid, p_appointment uuid DEFAULT NULL::uuid, p_owner_change boolean DEFAULT false) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v_cust uuid; v_asset uuid; v_order uuid; v_wo uuid; v_cur char(3); v_ident text; prev work_orders%rowtype;
+declare b branches%rowtype; v_cust uuid; v_asset uuid; v_owner uuid; v_order uuid; v_wo uuid; v_cur char(3); v_ident text; prev work_orders%rowtype;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_work_shop(b.id) then raise exception 'Sin permiso'; end if;
@@ -594,20 +594,32 @@ begin
     if v_cust is null then raise exception 'Cliente inexistente'; end if;
   else
     if coalesce(trim(p_customer_name), '') = '' then raise exception 'Indique el cliente'; end if;
+  end if;
+
+  -- Vehículo o equipo: el elegido, el que ya tiene esa placa / IMEI en la empresa o uno nuevo
+  if p_asset is not null then
+    select id, customer_id into v_asset, v_owner from assets where id = p_asset and company_id = b.company_id and deleted_at is null;
+    if v_asset is null then raise exception 'Vehículo inexistente'; end if;
+  else
+    v_ident := _wo_identifier(p_identifier, b.company_id, coalesce(p_kind, 'other')::text);
+    if v_ident is not null then
+      select id, customer_id into v_asset, v_owner from assets where company_id = b.company_id and deleted_at is null and upper(identifier) = v_ident
+       order by created_at desc limit 1;
+    end if;
+  end if;
+
+  -- Servicio técnico: un equipo a nombre de otro cliente solo se recibe confirmando el cambio de dueño
+  if v_asset is not null and v_owner is not null and v_owner is distinct from v_cust and _workshop_profile(b.company_id) = 'devices' then
+    if not coalesce(p_owner_change, false) then raise exception 'WO_OTHER_OWNER'; end if;
+    if not has_perm('workshop.owner_change', b.id) then raise exception 'PERM_DENIED'; end if;
+  end if;
+
+  if v_cust is null then
     insert into customers (branch_id, name, phone, created_by)
     values (b.id, trim(p_customer_name), nullif(trim(coalesce(p_customer_phone, '')), ''), auth.uid())
     returning id into v_cust;
   end if;
 
-  -- Vehículo: el elegido, el que ya tiene esa placa en la empresa (cambia de dueño si hace falta) o uno nuevo
-  v_ident := nullif(upper(regexp_replace(trim(coalesce(p_identifier, '')), '\s+', '', 'g')), '');
-  if p_asset is not null then
-    select id into v_asset from assets where id = p_asset and company_id = b.company_id and deleted_at is null;
-    if v_asset is null then raise exception 'Vehículo inexistente'; end if;
-  elsif v_ident is not null then
-    select id into v_asset from assets where company_id = b.company_id and deleted_at is null and upper(identifier) = v_ident
-     order by created_at desc limit 1;
-  end if;
   if v_asset is not null then
     update assets set customer_id = v_cust,
            year = coalesce(p_year, year), color = coalesce(nullif(trim(coalesce(p_color, '')), ''), color)
@@ -815,6 +827,38 @@ CREATE FUNCTION public.wo_hours(p_wo uuid, p_user uuid DEFAULT NULL::uuid) RETUR
   select coalesce(round(sum(extract(epoch from (coalesce(ended_at, now()) - started_at)) / 3600)::numeric, 2), 0)
     from work_order_time where work_order_id = p_wo and (p_user is null or user_id = p_user);
 $$;
+
+-- FUNCTION: wo_identifier_check(uuid, text, text, uuid)
+CREATE FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v text; a assets%rowtype; w work_orders%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_work_shop(b.id) then raise exception 'Sin permiso'; end if;
+  if not has_perm('workshop.create', b.id) then raise exception 'PERM_DENIED'; end if;
+  begin
+    v := _wo_identifier(p_identifier, b.company_id, p_kind);
+  exception when raise_exception then
+    if sqlerrm = 'WO_IMEI' then return jsonb_build_object('imei', 'bad'); end if;
+    raise;
+  end;
+  if v is null then return jsonb_build_object('imei', null); end if;
+  select * into a from assets where company_id = b.company_id and deleted_at is null and upper(identifier) = v
+   order by created_at desc limit 1;
+  if found then
+    select * into w from work_orders where asset_id = a.id and status not in ('delivered', 'cancelled')
+     order by received_at desc limit 1;
+  end if;
+  return jsonb_build_object(
+    'identifier', v,
+    'imei', case when _imei_valid(v) then 'ok' end,
+    'asset', case when a.id is not null then jsonb_build_object('id', a.id, 'kind', a.kind, 'brand', a.brand, 'model', a.model,
+      'owner', (select name from customers where id = a.customer_id),
+      'same_owner', p_customer is not null and a.customer_id = p_customer) end,
+    'open', case when w.id is not null then jsonb_build_object('id', w.id, 'status', w.status, 'received_at', w.received_at) end);
+end $$;
 
 -- FUNCTION: wo_inspection_decide(uuid, boolean)
 CREATE FUNCTION public.wo_inspection_decide(p_id uuid, p_approve boolean) RETURNS void
@@ -1616,10 +1660,10 @@ REVOKE ALL ON FUNCTION public.wo_clock(p_wo uuid, p_on boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_clock(p_wo uuid, p_on boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_clock(p_wo uuid, p_on boolean) TO service_role;
 
--- ACL: FUNCTION wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid)
-REVOKE ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid) TO service_role;
+-- ACL: FUNCTION wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid, p_owner_change boolean)
+REVOKE ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid, p_owner_change boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid, p_owner_change boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_create(p_branch uuid, p_customer uuid, p_customer_name text, p_customer_phone text, p_asset uuid, p_kind public.asset_kind, p_brand text, p_model text, p_identifier text, p_year integer, p_color text, p_odometer integer, p_problem text, p_technician uuid, p_promised_at timestamp with time zone, p_checklist jsonb, p_accessories text, p_unlock_code text, p_warranty_of uuid, p_appointment uuid, p_owner_change boolean) TO service_role;
 
 -- ACL: FUNCTION wo_decline(p_wo uuid, p_label text)
 REVOKE ALL ON FUNCTION public.wo_decline(p_wo uuid, p_label text) FROM PUBLIC;
@@ -1649,6 +1693,11 @@ GRANT ALL ON FUNCTION public.wo_files(p_wo uuid) TO service_role;
 -- ACL: FUNCTION wo_hours(p_wo uuid, p_user uuid)
 REVOKE ALL ON FUNCTION public.wo_hours(p_wo uuid, p_user uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_hours(p_wo uuid, p_user uuid) TO service_role;
+
+-- ACL: FUNCTION wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid)
+REVOKE ALL ON FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid) TO service_role;
 
 -- ACL: FUNCTION wo_inspection_decide(p_id uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public.wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;

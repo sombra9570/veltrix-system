@@ -116,13 +116,14 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_asset_history(uuid)`
 - function `wo_cancel(uuid)`
 - function `wo_clock(uuid, boolean)`
-- function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid)`
+- function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid, boolean)`
 - function `wo_decline(uuid, text)`
 - function `wo_deliver(uuid, integer, integer, date, integer, text)`
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
 - function `wo_files(uuid)`
 - function `wo_hours(uuid, uuid)`
+- function `wo_identifier_check(uuid, text, text, uuid)`
 - function `wo_inspection_decide(uuid, boolean)`
 - function `wo_inspection_set(uuid, text, text, text, numeric, text)`
 - function `wo_invoice(uuid, integer)`
@@ -894,6 +895,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_imei_valid(text)`
 - function `_norm_label(text)`
 - function `_receive_purchase(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
@@ -902,6 +904,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_check_advance(uuid)`
 - function `_wo_clock_stop(uuid, uuid)`
 - function `_wo_for(uuid, text)`
+- function `_wo_identifier(text, uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
 - function `_wo_package_fit(public.workshop_packages, public.assets)`
