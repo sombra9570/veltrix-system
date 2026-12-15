@@ -420,13 +420,15 @@ CREATE FUNCTION public.wo_add_package(p_wo uuid, p_package uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare w work_orders%rowtype; k workshop_packages%rowtype; it jsonb;
+declare w work_orders%rowtype; k workshop_packages%rowtype; a assets%rowtype; it jsonb;
 begin
   w := _wo_for(p_wo, 'workshop.add_parts');
   if not has_perm('workshop.add_labor', w.branch_id) then raise exception 'PERM_DENIED'; end if;
   select * into k from workshop_packages where id = p_package and is_active
      and company_id = (select company_id from branches where id = w.branch_id);
   if not found then raise exception 'Paquete inexistente'; end if;
+  select * into a from assets where id = w.asset_id;
+  if _wo_package_fit(k, a) = 0 then raise exception 'WO_PKG_FIT'; end if;
   for it in select * from jsonb_array_elements(k.items) loop
     perform _wo_insert_line(w, (it->>'product_id')::uuid, null, (it->>'qty')::numeric, null);
   end loop;
@@ -945,16 +947,18 @@ begin
    where id = p_id and company_id = (select company_id from branches where id = p_branch);
 end $$;
 
--- FUNCTION: wo_package_save(uuid, uuid, text, text, numeric, numeric, jsonb)
-CREATE FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) RETURNS uuid
+-- FUNCTION: wo_package_save(uuid, uuid, text, text, text, text, numeric, numeric, jsonb)
+CREATE FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_brand text, p_model text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v_id uuid; it jsonb;
+declare b branches%rowtype; v_id uuid; it jsonb; v_brand text := nullif(left(trim(coalesce(p_brand, '')), 60), '');
+        v_model text := nullif(left(trim(coalesce(p_model, '')), 80), '');
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_work_shop(b.id) or not has_perm('workshop.packages', b.id) then raise exception 'PERM_DENIED'; end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
+  if v_model is not null and v_brand is null then raise exception 'WO_PKG_BRAND'; end if;
   if p_labor_price is null or p_labor_price < 0 or (p_std_hours is not null and p_std_hours < 0) then raise exception 'Precio inválido'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' then raise exception 'Agregue productos'; end if;
   for it in select * from jsonb_array_elements(p_items) loop
@@ -963,12 +967,19 @@ begin
     end if;
   end loop;
   if jsonb_array_length(p_items) = 0 and p_labor_price = 0 and coalesce(trim(p_labor_desc), '') = '' then raise exception 'WO_NO_LINES'; end if;
+  if exists (select 1 from workshop_packages k where k.company_id = b.company_id and k.is_active and k.id is distinct from p_id
+               and _norm_label(k.name) = _norm_label(p_name)
+               and _norm_label(k.brand) is not distinct from _norm_label(v_brand)
+               and _norm_label(k.model) is not distinct from _norm_label(v_model)) then
+    raise exception 'WO_PKG_DUP';
+  end if;
   if p_id is null then
-    insert into workshop_packages (org_id, company_id, name, labor_desc, labor_price, std_hours, items, created_by)
-    values (b.org_id, b.company_id, left(trim(p_name), 120), nullif(left(trim(coalesce(p_labor_desc, '')), 200), ''), round(p_labor_price, 2),
-            p_std_hours, p_items, auth.uid()) returning id into v_id;
+    insert into workshop_packages (org_id, company_id, name, brand, model, labor_desc, labor_price, std_hours, items, created_by)
+    values (b.org_id, b.company_id, left(trim(p_name), 120), v_brand, v_model, nullif(left(trim(coalesce(p_labor_desc, '')), 200), ''),
+            round(p_labor_price, 2), p_std_hours, p_items, auth.uid()) returning id into v_id;
   else
-    update workshop_packages set name = left(trim(p_name), 120), labor_desc = nullif(left(trim(coalesce(p_labor_desc, '')), 200), ''),
+    update workshop_packages set name = left(trim(p_name), 120), brand = v_brand, model = v_model,
+           labor_desc = nullif(left(trim(coalesce(p_labor_desc, '')), 200), ''),
            labor_price = round(p_labor_price, 2), std_hours = p_std_hours, items = p_items, updated_at = now()
      where id = p_id and company_id = b.company_id and is_active returning id into v_id;
     if v_id is null then raise exception 'Paquete inexistente'; end if;
@@ -982,16 +993,25 @@ CREATE FUNCTION public.wo_packages(p_branch uuid) RETURNS jsonb
     SET search_path TO 'public'
     AS $$
   select case when can_work_shop(p_branch) then
-    (select coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'name', k.name, 'labor_desc', k.labor_desc, 'labor_price', k.labor_price,
-       'std_hours', k.std_hours,
-       'items', (select coalesce(jsonb_agg(jsonb_build_object('product_id', p.id, 'name', p.name, 'qty', (x->>'qty')::numeric, 'price', p.unit_price)), '[]'::jsonb)
-                   from jsonb_array_elements(k.items) x join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null),
-       'total', k.labor_price + coalesce((select sum(p.unit_price * (x->>'qty')::numeric) from jsonb_array_elements(k.items) x
-                                            join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null), 0))
-       order by k.name), '[]'::jsonb)
+    (select coalesce(jsonb_agg(_wo_package_json(k) order by k.brand nulls first, k.model nulls first, k.name), '[]'::jsonb)
        from workshop_packages k where k.company_id = (select company_id from branches where id = p_branch) and k.is_active)
   else '[]'::jsonb end;
 $$;
+
+-- FUNCTION: wo_packages_for(uuid)
+CREATE FUNCTION public.wo_packages_for(p_wo uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; a assets%rowtype;
+begin
+  select * into w from work_orders where id = p_wo;
+  if not found or not can_work_shop(w.branch_id) then return '[]'::jsonb; end if;
+  select * into a from assets where id = w.asset_id;
+  return (select coalesce(jsonb_agg(_wo_package_json(k) || jsonb_build_object('fit', z.f) order by z.f desc, k.name), '[]'::jsonb)
+            from workshop_packages k cross join lateral (select _wo_package_fit(k, a) f) z
+           where k.company_id = w.company_id and k.is_active and z.f > 0);
+end $$;
 
 -- FUNCTION: wo_part_receive(uuid, uuid, numeric, text)
 CREATE FUNCTION public.wo_part_receive(p_request uuid, p_product uuid, p_cost numeric, p_doc_ref text) RETURNS void
@@ -1659,15 +1679,20 @@ REVOKE ALL ON FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) FROM P
 GRANT ALL ON FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) TO service_role;
 
--- ACL: FUNCTION wo_package_save(p_id uuid, p_branch uuid, p_name text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb)
-REVOKE ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) TO authenticated;
-GRANT ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) TO service_role;
+-- ACL: FUNCTION wo_package_save(p_id uuid, p_branch uuid, p_name text, p_brand text, p_model text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb)
+REVOKE ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_brand text, p_model text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_brand text, p_model text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_package_save(p_id uuid, p_branch uuid, p_name text, p_brand text, p_model text, p_labor_desc text, p_labor_price numeric, p_std_hours numeric, p_items jsonb) TO service_role;
 
 -- ACL: FUNCTION wo_packages(p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_packages(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_packages(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_packages(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_packages_for(p_wo uuid)
+REVOKE ALL ON FUNCTION public.wo_packages_for(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_packages_for(p_wo uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_packages_for(p_wo uuid) TO service_role;
 
 -- ACL: FUNCTION wo_part_receive(p_request uuid, p_product uuid, p_cost numeric, p_doc_ref text)
 REVOKE ALL ON FUNCTION public.wo_part_receive(p_request uuid, p_product uuid, p_cost numeric, p_doc_ref text) FROM PUBLIC;

@@ -32,7 +32,6 @@ language sql stable set search_path to 'public' as $$
                                          join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null), 0))
 $$;
 
--- Lista completa (pestaña del catálogo)
 create or replace function public.wo_packages(p_branch uuid) returns jsonb
 language sql stable security definer set search_path to 'public' as $$
   select case when can_work_shop(p_branch) then
@@ -41,7 +40,6 @@ language sql stable security definer set search_path to 'public' as $$
   else '[]'::jsonb end;
 $$;
 
--- En la orden: solo los que sirven para su equipo; primero los del modelo, luego los de la marca, luego los generales
 create or replace function public.wo_packages_for(p_wo uuid) returns jsonb
 language plpgsql stable security definer set search_path to 'public' as $$
 declare w work_orders%rowtype; a assets%rowtype;
@@ -93,7 +91,6 @@ begin
   return v_id;
 end $$;
 
--- Agregar a la orden: solo si sirve para el equipo de la orden
 create or replace function public.wo_add_package(p_wo uuid, p_package uuid) returns void
 language plpgsql security definer set search_path to 'public' as $$
 declare w work_orders%rowtype; k workshop_packages%rowtype; a assets%rowtype; it jsonb;

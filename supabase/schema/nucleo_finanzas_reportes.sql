@@ -40,25 +40,6 @@ CREATE TYPE public.financial_account_type AS ENUM (
 -- Tablas
 -- ======================================================================
 
--- TABLE: approval_requests
-CREATE TABLE public.approval_requests (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    branch_id uuid NOT NULL,
-    kind text NOT NULL,
-    ref_id uuid NOT NULL,
-    amount numeric,
-    reason text NOT NULL,
-    status text DEFAULT 'pending'::text NOT NULL,
-    requested_by uuid DEFAULT auth.uid() NOT NULL,
-    requested_at timestamp with time zone DEFAULT now() NOT NULL,
-    decided_by uuid,
-    decided_at timestamp with time zone,
-    decision_note text,
-    CONSTRAINT approval_requests_kind_check CHECK ((kind = ANY (ARRAY['cancel_sale'::text, 'refund_sale'::text]))),
-    CONSTRAINT approval_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
-);
-
 -- TABLE: assets
 CREATE TABLE public.assets (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -76,6 +57,25 @@ CREATE TABLE public.assets (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     deleted_at timestamp with time zone
+);
+
+-- TABLE: approval_requests
+CREATE TABLE public.approval_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    kind text NOT NULL,
+    ref_id uuid NOT NULL,
+    amount numeric,
+    reason text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    requested_by uuid DEFAULT auth.uid() NOT NULL,
+    requested_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_by uuid,
+    decided_at timestamp with time zone,
+    decision_note text,
+    CONSTRAINT approval_requests_kind_check CHECK ((kind = ANY (ARRAY['cancel_sale'::text, 'refund_sale'::text]))),
+    CONSTRAINT approval_requests_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
 );
 
 -- TABLE: attendance
@@ -1073,6 +1073,10 @@ ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: TABLE assets
+GRANT ALL ON TABLE public.assets TO authenticated;
+GRANT ALL ON TABLE public.assets TO service_role;
+
 -- ACL: FUNCTION approvals_list()
 REVOKE ALL ON FUNCTION public.approvals_list() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.approvals_list() TO authenticated;
@@ -1158,10 +1162,6 @@ GRANT ALL ON FUNCTION public.reports_list(p_org uuid) TO service_role;
 
 -- ACL: TABLE approval_requests
 GRANT ALL ON TABLE public.approval_requests TO service_role;
-
--- ACL: TABLE assets
-GRANT ALL ON TABLE public.assets TO authenticated;
-GRANT ALL ON TABLE public.assets TO service_role;
 
 -- ACL: TABLE attendance
 GRANT ALL ON TABLE public.attendance TO authenticated;

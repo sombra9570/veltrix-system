@@ -6,6 +6,27 @@
 -- Tablas
 -- ======================================================================
 
+-- TABLE: workshop_packages
+CREATE TABLE public.workshop_packages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    name text NOT NULL,
+    labor_desc text,
+    labor_price numeric(14,2) DEFAULT 0 NOT NULL,
+    std_hours numeric(6,2),
+    items jsonb DEFAULT '[]'::jsonb NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    brand text,
+    model text,
+    CONSTRAINT workshop_packages_labor_price_check CHECK ((labor_price >= (0)::numeric)),
+    CONSTRAINT workshop_packages_model_needs_brand CHECK (((model IS NULL) OR (brand IS NOT NULL))),
+    CONSTRAINT workshop_packages_std_hours_check CHECK ((std_hours >= (0)::numeric))
+);
+
 -- TABLE: business_events
 CREATE TABLE public.business_events (
     id bigint NOT NULL,
@@ -94,24 +115,6 @@ CREATE TABLE public.workshop_commission_payouts (
     paid_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT workshop_commission_payouts_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT workshop_commission_payouts_check CHECK ((period_to >= period_from))
-);
-
--- TABLE: workshop_packages
-CREATE TABLE public.workshop_packages (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    name text NOT NULL,
-    labor_desc text,
-    labor_price numeric(14,2) DEFAULT 0 NOT NULL,
-    std_hours numeric(6,2),
-    items jsonb DEFAULT '[]'::jsonb NOT NULL,
-    is_active boolean DEFAULT true NOT NULL,
-    created_by uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT workshop_packages_labor_price_check CHECK ((labor_price >= (0)::numeric)),
-    CONSTRAINT workshop_packages_std_hours_check CHECK ((std_hours >= (0)::numeric))
 );
 
 -- TABLE: workshop_tech_rates
@@ -235,6 +238,14 @@ ALTER TABLE ONLY public.workshop_tech_rates
 -- ======================================================================
 -- Funciones
 -- ======================================================================
+
+-- FUNCTION: _norm_label(text)
+CREATE FUNCTION public._norm_label(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select nullif(lower(regexp_replace(trim(coalesce(p, '')), '\s+', ' ', 'g')), '')
+$$;
 
 -- FUNCTION: _receive_purchase(uuid)
 CREATE FUNCTION public._receive_purchase(p_purchase uuid) RETURNS void
@@ -448,6 +459,34 @@ begin
          decided_at = now(), decided_by = auth.uid(), line_id = v_line, updated_at = now()
    where id = i.id;
 end $$;
+
+-- FUNCTION: _wo_package_fit(public.workshop_packages, public.assets)
+CREATE FUNCTION public._wo_package_fit(k public.workshop_packages, a public.assets) RETURNS integer
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when k.brand is null then 1
+    when a.id is null or _norm_label(a.brand) is null then 0
+    when _norm_label(k.brand) <> _norm_label(a.brand) then 0
+    when k.model is null then 2
+    when _norm_label(k.model) = _norm_label(a.model) then 3
+    else 0 end
+$$;
+
+-- FUNCTION: _wo_package_json(public.workshop_packages)
+CREATE FUNCTION public._wo_package_json(k public.workshop_packages) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('id', k.id, 'name', k.name, 'brand', k.brand, 'model', k.model,
+    'labor_desc', k.labor_desc, 'labor_price', k.labor_price, 'std_hours', k.std_hours,
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('product_id', p.id, 'name', p.name, 'qty', (x->>'qty')::numeric,
+                'price', p.unit_price)), '[]'::jsonb)
+                from jsonb_array_elements(k.items) x join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null),
+    'total', k.labor_price + coalesce((select sum(p.unit_price * (x->>'qty')::numeric) from jsonb_array_elements(k.items) x
+                                         join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null), 0))
+$$;
 
 -- FUNCTION: _workshop_kinds(uuid)
 CREATE FUNCTION public._workshop_kinds(p_company uuid) RETURNS text[]
@@ -977,6 +1016,10 @@ ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: FUNCTION _norm_label(p text)
+REVOKE ALL ON FUNCTION public._norm_label(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._norm_label(p text) TO service_role;
+
 -- ACL: FUNCTION _receive_purchase(p_purchase uuid)
 REVOKE ALL ON FUNCTION public._receive_purchase(p_purchase uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
@@ -1012,6 +1055,18 @@ GRANT ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uui
 -- ACL: FUNCTION _wo_inspection_decide(p_id uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) TO service_role;
+
+-- ACL: TABLE workshop_packages
+GRANT ALL ON TABLE public.workshop_packages TO authenticated;
+GRANT ALL ON TABLE public.workshop_packages TO service_role;
+
+-- ACL: FUNCTION _wo_package_fit(k public.workshop_packages, a public.assets)
+REVOKE ALL ON FUNCTION public._wo_package_fit(k public.workshop_packages, a public.assets) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_package_fit(k public.workshop_packages, a public.assets) TO service_role;
+
+-- ACL: FUNCTION _wo_package_json(k public.workshop_packages)
+REVOKE ALL ON FUNCTION public._wo_package_json(k public.workshop_packages) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_package_json(k public.workshop_packages) TO service_role;
 
 -- ACL: FUNCTION _workshop_kinds(p_company uuid)
 REVOKE ALL ON FUNCTION public._workshop_kinds(p_company uuid) FROM PUBLIC;
@@ -1183,10 +1238,6 @@ GRANT ALL ON TABLE public.workshop_appointments TO service_role;
 -- ACL: TABLE workshop_commission_payouts
 GRANT ALL ON TABLE public.workshop_commission_payouts TO authenticated;
 GRANT ALL ON TABLE public.workshop_commission_payouts TO service_role;
-
--- ACL: TABLE workshop_packages
-GRANT ALL ON TABLE public.workshop_packages TO authenticated;
-GRANT ALL ON TABLE public.workshop_packages TO service_role;
 
 -- ACL: TABLE workshop_tech_rates
 GRANT ALL ON TABLE public.workshop_tech_rates TO authenticated;

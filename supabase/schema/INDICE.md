@@ -129,8 +129,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_lookup(uuid, text)`
 - function `wo_my_perms(uuid)`
 - function `wo_package_remove(uuid, uuid)`
-- function `wo_package_save(uuid, uuid, text, text, numeric, numeric, jsonb)`
+- function `wo_package_save(uuid, uuid, text, text, text, text, numeric, numeric, jsonb)`
 - function `wo_packages(uuid)`
+- function `wo_packages_for(uuid)`
 - function `wo_part_receive(uuid, uuid, numeric, text)`
 - function `wo_part_request(uuid, uuid, text, numeric, uuid)`
 - function `wo_part_request_set(uuid, text)`
@@ -893,6 +894,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_norm_label(text)`
 - function `_receive_purchase(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
 - function `_wo_assert_lines_open(public.work_orders)`
@@ -902,6 +904,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_for(uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
+- function `_wo_package_fit(public.workshop_packages, public.assets)`
+- function `_wo_package_json(public.workshop_packages)`
 - function `_workshop_kinds(uuid)`
 - function `_workshop_profile(uuid)`
 - function `app_errors_cleanup()`
