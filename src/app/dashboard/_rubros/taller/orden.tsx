@@ -43,7 +43,8 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
 
   const a = d.asset;
   const open = !['delivered', 'cancelled'].includes(d.status);
-  const editable = open && !d.invoiced;
+  // Mismas condiciones que la base (_wo_assert_lines_open): abierta, sin facturar y sin "no aprobó"
+  const editable = open && !d.invoiced && !d.repair.declined;
   const quoting = ['received', 'diagnosing', 'waiting_approval'].includes(d.status);
   const what = a ? [t(`shop.k.${a.kind}` as DictKey), a.brand, a.model, a.identifier].filter(Boolean).join(' · ') : '';
   const phone = d.customer.phone?.trim() || null;

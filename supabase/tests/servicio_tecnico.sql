@@ -89,6 +89,10 @@ begin
   else nf := nf + 1; fails := fails || ' | no aprobó: ' || (d->>'status') || ' ' || (d->>'total'); end if;
   e := pg_temp.try(format('select wo_set_status(%L, %L)', w1, 'in_progress'));
   if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | volvió a reparación sin aprobar: ' || e; end if;
+  e := pg_temp.try(format('select wo_add_line(%L, null, %L, 1, 100)', w1, 'Otro trabajo'));
+  if e like '%WO_CLOSED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se agregó trabajo a una orden no aprobada: ' || e; end if;
+  e := pg_temp.try(format('select wo_set_line_price(%L, 0)', (select id from order_items where order_id = (select order_id from work_orders where id = w1) limit 1)));
+  if e like '%WO_CLOSED%' or e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se cambió el precio de la revisión: ' || e; end if;
   perform pg_temp.as_user(caja);
   perform wo_invoice(w1);
   insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja prueba') returning id into reg;

@@ -75,7 +75,7 @@ export function FunctionTests({ d, perms, busy, call }: { d: Detail; perms: Perm
                 <span className="min-w-0 truncate">{t(`shop.ts.${k}` as DictKey)}</span>
                 <span className="flex shrink-0 gap-1">
                   {(['ok', 'fail', 'na'] as TestResult[]).map((v) => (
-                    <button key={v} type="button" onClick={() => setDraft({ ...draft, [k]: v })} aria-label={t(`shop.tr.${v}` as DictKey)}
+                    <button key={v} type="button" onClick={() => setDraft((cur) => ({ ...cur, [k]: v }))} aria-label={t(`shop.tr.${v}` as DictKey)}
                       className={`h-8 w-9 rounded-lg text-sm cursor-pointer ${draft[k] === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>{mark[v]}</button>
                   ))}
                 </span>
