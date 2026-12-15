@@ -662,11 +662,13 @@ begin
   if w.status not in ('received', 'diagnosing', 'waiting_approval') or w.declined_at is not null then raise exception 'WO_BAD_STEP'; end if;
   if exists (select 1 from orders where id = w.order_id and status <> 'draft') then raise exception 'La orden ya fue facturada'; end if;
   if wo_advance_total(w.id) > w.diagnostic_fee + 0.004 and w.diagnostic_fee > 0 then raise exception 'WO_ADVANCE_EXCEEDS'; end if;
-  update work_orders set declined_at = now(), approval_note = 'No aprobó la reparación', updated_at = now() where id = w.id;
-  select * into w from work_orders where id = w.id;
   if w.diagnostic_fee > 0 then
     delete from order_items where order_id = w.order_id;
     perform _wo_insert_line(w, null, coalesce(nullif(trim(coalesce(p_label, '')), ''), 'Revisión'), 1, w.diagnostic_fee);
+  end if;
+  update work_orders set declined_at = now(), approval_note = 'No aprobó la reparación', updated_at = now() where id = w.id;
+  select * into w from work_orders where id = w.id;
+  if w.diagnostic_fee > 0 then
     perform set_work_order_status(w.id, 'done');
   else
     perform _wo_cancel(w);
@@ -1250,13 +1252,12 @@ CREATE FUNCTION public.wo_remove_line(p_item uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare i order_items%rowtype; w work_orders%rowtype; v_status order_status;
+declare i order_items%rowtype; w work_orders%rowtype;
 begin
   select * into i from order_items where id = p_item;
   if not found then raise exception 'Ítem inexistente'; end if;
   w := _wo_for((select x.id from work_orders x where x.order_id = i.order_id), 'workshop.remove_line');
-  select status into v_status from orders where id = i.order_id;
-  if v_status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
+  perform _wo_assert_lines_open(w);
   delete from order_items where id = i.id;
   perform _wo_check_advance(w.id);
 end $$;
@@ -1325,13 +1326,12 @@ CREATE FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) RETURNS v
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare i order_items%rowtype; w work_orders%rowtype; v_status order_status;
+declare i order_items%rowtype; w work_orders%rowtype;
 begin
   select * into i from order_items where id = p_item;
   if not found then raise exception 'Ítem inexistente'; end if;
   w := _wo_for((select x.id from work_orders x where x.order_id = i.order_id), 'workshop.price');
-  select status into v_status from orders where id = i.order_id;
-  if v_status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
+  perform _wo_assert_lines_open(w);
   if p_price is null or p_price < 0 then raise exception 'Precio inválido'; end if;
   update order_items set unit_price = round(p_price, 2) where id = i.id;
   perform _wo_check_advance(w.id);

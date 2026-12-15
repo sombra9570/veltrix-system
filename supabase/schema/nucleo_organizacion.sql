@@ -78,6 +78,7 @@ CREATE TABLE public.companies (
     meal_windows jsonb DEFAULT '{}'::jsonb NOT NULL,
     inv_costing text DEFAULT 'avg'::text NOT NULL,
     inv_lots boolean DEFAULT false NOT NULL,
+    invoicing_enabled boolean DEFAULT false NOT NULL,
     CONSTRAINT companies_business_sector_check CHECK ((business_sector = ANY (ARRAY['standard'::text, 'essential'::text, 'special'::text]))),
     CONSTRAINT companies_inv_costing_check CHECK ((inv_costing = ANY (ARRAY['avg'::text, 'fifo'::text, 'last'::text]))),
     CONSTRAINT companies_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric)))
@@ -1831,6 +1832,9 @@ GRANT ALL ON TABLE public.user_devices TO service_role;
 -- ======================================================================
 -- Comentarios
 -- ======================================================================
+
+-- COMMENT: COLUMN companies.invoicing_enabled
+COMMENT ON COLUMN public.companies.invoicing_enabled IS 'La empresa emite facturas. Apagado: sus ventas solo llevan recibo.';
 
 -- COMMENT: COLUMN organizations.signup_country
 COMMENT ON COLUMN public.organizations.signup_country IS 'País (código ISO) detectado por la conexión al registrarse; solo para soporte y administración de la plataforma.';

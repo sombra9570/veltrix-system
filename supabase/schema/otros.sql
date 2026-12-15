@@ -51,6 +51,14 @@ ALTER TABLE public.business_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
     CACHE 1
 );
 
+-- TABLE: receipt_counters
+CREATE TABLE public.receipt_counters (
+    company_id uuid NOT NULL,
+    kind text NOT NULL,
+    last_no bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT receipt_counters_kind_check CHECK ((kind = ANY (ARRAY['sale'::text, 'payment'::text])))
+);
+
 -- TABLE: workshop_appointments
 CREATE TABLE public.workshop_appointments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -131,6 +139,10 @@ ALTER TABLE ONLY public.app_errors
 ALTER TABLE ONLY public.business_events
     ADD CONSTRAINT business_events_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: receipt_counters receipt_counters_pkey
+ALTER TABLE ONLY public.receipt_counters
+    ADD CONSTRAINT receipt_counters_pkey PRIMARY KEY (company_id, kind);
+
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
@@ -167,6 +179,10 @@ CREATE INDEX workshop_commission_payouts_idx ON public.workshop_commission_payou
 
 -- INDEX: workshop_packages_company_idx
 CREATE INDEX workshop_packages_company_idx ON public.workshop_packages USING btree (company_id) WHERE is_active;
+
+-- FK CONSTRAINT: receipt_counters receipt_counters_company_id_fkey
+ALTER TABLE ONLY public.receipt_counters
+    ADD CONSTRAINT receipt_counters_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: workshop_appointments workshop_appointments_asset_id_fkey
 ALTER TABLE ONLY public.workshop_appointments
@@ -320,6 +336,16 @@ begin
   return v_total;
 end $$;
 
+-- FUNCTION: _wo_assert_lines_open(public.work_orders)
+CREATE FUNCTION public._wo_assert_lines_open(w public.work_orders) RETURNS void
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if w.status in ('delivered', 'cancelled') or w.declined_at is not null then raise exception 'WO_CLOSED'; end if;
+  if exists (select 1 from orders where id = w.order_id and status <> 'draft') then raise exception 'La orden ya fue facturada'; end if;
+end $$;
+
 -- FUNCTION: _wo_cancel(public.work_orders)
 CREATE FUNCTION public._wo_cancel(w public.work_orders) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -381,9 +407,8 @@ CREATE FUNCTION public._wo_insert_line(w public.work_orders, p_product uuid, p_d
     AS $$
 declare o orders%rowtype; pr products%rowtype; v_price numeric; v_id uuid;
 begin
-  if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
+  perform _wo_assert_lines_open(w);
   select * into o from orders where id = w.order_id;
-  if o.status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
   if p_qty is null or p_qty <= 0 or p_qty > 10000 then raise exception 'Cantidad inválida'; end if;
   if p_product is not null then
     select * into pr from products where id = p_product and company_id = o.company_id and is_active and deleted_at is null;
@@ -528,6 +553,18 @@ begin
   return new;
 end $$;
 
+-- FUNCTION: company_invoicing(uuid)
+CREATE FUNCTION public.company_invoicing(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'PERM_DENIED'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'on', c.invoicing_enabled)
+                                    order by c.created_at), '[]'::jsonb)
+            from companies c where c.org_id = p_org and c.deleted_at is null);
+end $$;
+
 -- FUNCTION: days_late(date, date)
 CREATE FUNCTION public.days_late(p_due date, p_today date) RETURNS integer
     LANGUAGE sql IMMUTABLE
@@ -637,6 +674,26 @@ CREATE FUNCTION public.my_open_shift() RETURNS public.register_shifts
      and s.org_id = (select p.org_id from profiles p where p.id = auth.uid());
 $$;
 
+-- FUNCTION: my_workshop_profile()
+CREATE FUNCTION public.my_workshop_profile() RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select _workshop_profile(c.id) from companies c
+   where c.org_id = (select org_id from profiles where id = auth.uid()) and c.deleted_at is null
+   order by c.created_at limit 1;
+$$;
+
+-- FUNCTION: next_receipt_no(uuid, text)
+CREATE FUNCTION public.next_receipt_no(p_company uuid, p_kind text) RETURNS bigint
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  insert into receipt_counters as rc (company_id, kind, last_no) values (p_company, p_kind, 1)
+  on conflict (company_id, kind) do update set last_no = rc.last_no + 1
+  returning last_no;
+$$;
+
 -- FUNCTION: phone_key(text)
 CREATE FUNCTION public.phone_key(p_phone text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -710,6 +767,44 @@ CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
                 where w.branch_id = b.id and w.status not in ('delivered', 'cancelled')))
     from branches b where b.screen_token = p_token and b.deleted_at is null and length(p_token) >= 20);
 $$;
+
+-- FUNCTION: set_company_invoicing(uuid, boolean)
+CREATE FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_org uuid;
+begin
+  select org_id into v_org from companies where id = p_company and deleted_at is null;
+  if v_org is null or not is_org_owner(v_org) then raise exception 'PERM_DENIED'; end if;
+  update companies set invoicing_enabled = coalesce(p_on, false) where id = p_company;
+  return company_invoicing(v_org);
+end $$;
+
+-- FUNCTION: set_order_receipt_no()
+CREATE FUNCTION public.set_order_receipt_no() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.receipt_no is null and new.status = 'confirmed' and new.order_type <> 'loan'
+     and (tg_op = 'INSERT' or old.status is distinct from 'confirmed') then
+    new.receipt_no := next_receipt_no((select company_id from branches where id = new.branch_id), 'sale');
+  end if;
+  return new;
+end $$;
+
+-- FUNCTION: set_payment_receipt_no()
+CREATE FUNCTION public.set_payment_receipt_no() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.receipt_no is null and new.reverses_payment_id is null then
+    new.receipt_no := next_receipt_no((select company_id from branches where id = new.branch_id), 'payment');
+  end if;
+  return new;
+end $$;
 
 -- FUNCTION: workshop_branches()
 CREATE FUNCTION public.workshop_branches() RETURNS jsonb
@@ -863,6 +958,9 @@ ALTER TABLE public.app_errors ENABLE ROW LEVEL SECURITY;
 -- ROW SECURITY: business_events
 ALTER TABLE public.business_events ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: receipt_counters
+ALTER TABLE public.receipt_counters ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
 
@@ -886,6 +984,10 @@ GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
 -- ACL: FUNCTION _stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer)
 REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
+
+-- ACL: FUNCTION _wo_assert_lines_open(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_assert_lines_open(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_assert_lines_open(w public.work_orders) TO service_role;
 
 -- ACL: FUNCTION _wo_cancel(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_cancel(w public.work_orders) FROM PUBLIC;
@@ -949,6 +1051,11 @@ GRANT ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
 GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 
+-- ACL: FUNCTION company_invoicing(p_org uuid)
+REVOKE ALL ON FUNCTION public.company_invoicing(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO service_role;
+
 -- ACL: FUNCTION days_late(p_due date, p_today date)
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.days_late(p_due date, p_today date) TO authenticated;
@@ -986,6 +1093,15 @@ REVOKE ALL ON FUNCTION public.my_open_shift() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_open_shift() TO authenticated;
 GRANT ALL ON FUNCTION public.my_open_shift() TO service_role;
 
+-- ACL: FUNCTION my_workshop_profile()
+REVOKE ALL ON FUNCTION public.my_workshop_profile() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_workshop_profile() TO authenticated;
+GRANT ALL ON FUNCTION public.my_workshop_profile() TO service_role;
+
+-- ACL: FUNCTION next_receipt_no(p_company uuid, p_kind text)
+REVOKE ALL ON FUNCTION public.next_receipt_no(p_company uuid, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.next_receipt_no(p_company uuid, p_kind text) TO service_role;
+
 -- ACL: FUNCTION phone_key(p_phone text)
 REVOKE ALL ON FUNCTION public.phone_key(p_phone text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phone_key(p_phone text) TO authenticated;
@@ -1004,6 +1120,19 @@ REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO authenticated;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO service_role;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO anon;
+
+-- ACL: FUNCTION set_company_invoicing(p_company uuid, p_on boolean)
+REVOKE ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO service_role;
+
+-- ACL: FUNCTION set_order_receipt_no()
+REVOKE ALL ON FUNCTION public.set_order_receipt_no() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_order_receipt_no() TO service_role;
+
+-- ACL: FUNCTION set_payment_receipt_no()
+REVOKE ALL ON FUNCTION public.set_payment_receipt_no() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_payment_receipt_no() TO service_role;
 
 -- ACL: FUNCTION workshop_branches()
 REVOKE ALL ON FUNCTION public.workshop_branches() FROM PUBLIC;
@@ -1044,6 +1173,9 @@ GRANT ALL ON TABLE public.app_errors TO service_role;
 GRANT ALL ON SEQUENCE public.business_events_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.business_events_id_seq TO service_role;
 
+-- ACL: TABLE receipt_counters
+GRANT ALL ON TABLE public.receipt_counters TO service_role;
+
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;
 GRANT ALL ON TABLE public.workshop_appointments TO service_role;
@@ -1066,3 +1198,6 @@ GRANT ALL ON TABLE public.workshop_tech_rates TO service_role;
 
 -- COMMENT: TABLE app_errors
 COMMENT ON TABLE public.app_errors IS 'Errores de la app agrupados por tipo. Solo se escribe con report_app_error; lo lee el equipo de la plataforma.';
+
+-- COMMENT: TABLE receipt_counters
+COMMENT ON TABLE public.receipt_counters IS 'Último número de recibo usado por empresa: ventas y cobros llevan series separadas.';

@@ -512,6 +512,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `order_type_module(public.order_type)`
 - function `pay_qr_info(uuid, uuid)`
 - function `payment_proof_add(uuid, text)`
+- function `payment_receipt_data(uuid)`
 - function `pos_catalog(uuid)`
 - function `pos_categories(uuid)`
 - function `receipt_data(uuid)`
@@ -894,6 +895,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_receive_purchase(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
+- function `_wo_assert_lines_open(public.work_orders)`
 - function `_wo_cancel(public.work_orders)`
 - function `_wo_check_advance(uuid)`
 - function `_wo_clock_stop(uuid, uuid)`
@@ -909,6 +911,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_read_company_customers(uuid)`
 - function `check_sale_type(uuid, public.order_type, uuid)`
 - function `companies_inv_format()`
+- function `company_invoicing(uuid)`
 - function `days_late(date, date)`
 - function `distribution_offered_keys(text)`
 - function `distribution_perm_keys()`
@@ -917,10 +920,15 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `fits_whole_installments(uuid, uuid, numeric)`
 - function `handle_business_event(public.business_events)`
 - function `my_open_shift()`
+- function `my_workshop_profile()`
+- function `next_receipt_no(uuid, text)`
 - function `phone_key(text)`
 - function `price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)`
 - function `process_business_events(integer)`
 - function `public_workshop_screen(text)`
+- function `set_company_invoicing(uuid, boolean)`
+- function `set_order_receipt_no()`
+- function `set_payment_receipt_no()`
 - function `workshop_branches()`
 - function `workshop_kinds(uuid)`
 - function `workshop_offered_keys(text)`
@@ -930,6 +938,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `workshop_setup(uuid)`
 - table `app_errors`
 - table `business_events`
+- table `receipt_counters`
 - table `workshop_appointments`
 - table `workshop_commission_payouts`
 - table `workshop_packages`

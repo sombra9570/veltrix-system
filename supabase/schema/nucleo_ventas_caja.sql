@@ -133,6 +133,10 @@ CREATE TABLE public.orders (
     confirmed_at timestamp with time zone,
     ticket_no integer,
     service_table_id uuid,
+    invoice_no text,
+    invoice_code text,
+    invoiced_at timestamp with time zone,
+    receipt_no bigint,
     CONSTRAINT orders_check CHECK (((status <> 'confirmed'::public.order_status) OR (approval_status IS NOT NULL))),
     CONSTRAINT orders_check1 CHECK (((order_type <> 'dine_in'::public.order_type) OR (table_id IS NOT NULL))),
     CONSTRAINT orders_guests_check CHECK ((guests > 0)),
@@ -296,6 +300,7 @@ CREATE TABLE public.payments (
     collected_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     kind text,
+    receipt_no bigint,
     CONSTRAINT payments_amount_check CHECK ((amount <> (0)::numeric)),
     CONSTRAINT payments_check CHECK ((((origin_type = 'pos_counter'::public.payment_origin) AND (shift_id IS NOT NULL) AND (route_id IS NULL)) OR ((origin_type = 'field_route'::public.payment_origin) AND (route_id IS NOT NULL) AND (shift_id IS NULL)))),
     CONSTRAINT payments_check1 CHECK (((method = 'cash'::public.payment_method) = (custody_status <> 'direct_to_account'::public.custody_status))),
@@ -505,6 +510,9 @@ CREATE INDEX order_items_product_idx ON public.order_items USING btree (product_
 -- INDEX: orders_branch_created_idx
 CREATE INDEX orders_branch_created_idx ON public.orders USING btree (branch_id, created_at DESC);
 
+-- INDEX: orders_company_id_receipt_no_key
+CREATE UNIQUE INDEX orders_company_id_receipt_no_key ON public.orders USING btree (company_id, receipt_no) WHERE (receipt_no IS NOT NULL);
+
 -- INDEX: orders_cust_idx
 CREATE INDEX orders_cust_idx ON public.orders USING btree (org_id, branch_id, customer_id);
 
@@ -537,6 +545,9 @@ CREATE INDEX payments_branch_collected_idx ON public.payments USING btree (branc
 
 -- INDEX: payments_collector_idx
 CREATE INDEX payments_collector_idx ON public.payments USING btree (collected_by);
+
+-- INDEX: payments_company_id_receipt_no_key
+CREATE UNIQUE INDEX payments_company_id_receipt_no_key ON public.payments USING btree (company_id, receipt_no) WHERE (receipt_no IS NOT NULL);
 
 -- INDEX: payments_cust_idx
 CREATE INDEX payments_cust_idx ON public.payments USING btree (org_id, branch_id, customer_id);
@@ -1217,9 +1228,10 @@ CREATE FUNCTION public.guard_payment_update() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'public'
     AS $$
+declare v_free text[] := array['settlement_id', 'custody_status', 'needs_review', 'review_note']
+                         || case when old.receipt_no is null then array['receipt_no'] else array[]::text[] end;
 begin
-  if (to_jsonb(new) - array['settlement_id','custody_status','needs_review','review_note'])
-     <> (to_jsonb(old) - array['settlement_id','custody_status','needs_review','review_note']) then
+  if (to_jsonb(new) - v_free) <> (to_jsonb(old) - v_free) then
     raise exception 'Un cobro no se puede modificar: solicite un reverso';
   end if;
   return new;
@@ -1418,6 +1430,35 @@ begin
   on conflict (payment_id) do update set path = excluded.path, created_by = excluded.created_by, created_at = now();
 end $$;
 
+-- FUNCTION: payment_receipt_data(uuid)
+CREATE FUNCTION public.payment_receipt_data(p_payment uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p payments%rowtype; c customers%rowtype;
+begin
+  select * into p from payments where (id = p_payment or offline_uuid = p_payment) and reverses_payment_id is null limit 1;
+  if not found then raise exception 'RECEIPT_PENDING'; end if;
+  if not (p.collected_by = auth.uid() or branch_reader(p.branch_id) or has_branch_role(p.branch_id, '{cashier}')
+          or exists (select 1 from collection_routes r where r.id = p.route_id and r.collector_id = auth.uid())) then
+    raise exception 'Sin permiso';
+  end if;
+  select * into c from customers where id = p.customer_id;
+  return jsonb_build_object(
+    'id', p.id, 'receipt_no', p.receipt_no, 'at', p.collected_at, 'currency', p.currency, 'amount', p.amount,
+    'method', p.method, 'kind', p.kind, 'origin', p.origin_type,
+    'voided', exists (select 1 from payments r where r.reverses_payment_id = p.id),
+    'company', (select jsonb_build_object('name', co.legal_name, 'tax_id', co.tax_id) from companies co where co.id = p.company_id),
+    'branch', (select jsonb_build_object('name', b.name, 'address', b.address, 'timezone', b.timezone) from branches b where b.id = p.branch_id),
+    'customer', case when c.is_walk_in then null else c.name end,
+    'collector', (select full_name from profiles where id = p.collected_by),
+    'applied', (select coalesce(jsonb_agg(jsonb_build_object('sale', o.receipt_no, 'number', i.number, 'amount', a.amount)
+                                          order by i.due_date, o.created_at, i.number), '[]'::jsonb)
+                  from payment_allocations a join installments i on i.id = a.installment_id join orders o on o.id = i.order_id
+                 where a.payment_id = p.id),
+    'balance', case when c.is_walk_in then null else customer_open_balance(c.id) end);
+end $$;
+
 -- FUNCTION: pos_catalog(uuid)
 CREATE FUNCTION public.pos_catalog(p_branch uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1465,9 +1506,10 @@ begin
     raise exception 'Sin permiso';
   end if;
   return jsonb_build_object(
-    'id', o.id, 'at', coalesce(o.confirmed_at, o.created_at), 'status', o.status, 'condition', o.payment_condition,
+    'id', o.id, 'receipt_no', o.receipt_no, 'at', coalesce(o.confirmed_at, o.created_at), 'status', o.status, 'condition', o.payment_condition,
     'currency', o.currency, 'total', o.total_amount, 'tip', o.tip_amount, 'notes', o.notes,
     'paid', _order_paid(o.id),
+    'invoice', case when o.invoice_no is not null then jsonb_build_object('no', o.invoice_no, 'code', o.invoice_code, 'at', o.invoiced_at) end,
     'company', (select jsonb_build_object('name', c.legal_name, 'tax_id', c.tax_id) from companies c where c.id = o.company_id),
     'branch', (select jsonb_build_object('name', b.name, 'address', b.address, 'timezone', b.timezone) from branches b where b.id = o.branch_id),
     'customer', (select case when c.is_walk_in then null else c.name end from customers c where c.id = o.customer_id),
@@ -2042,6 +2084,9 @@ CREATE TRIGGER orders_lifecycle BEFORE UPDATE ON public.orders FOR EACH ROW EXEC
 -- TRIGGER: orders orders_loan_disburse
 CREATE TRIGGER orders_loan_disburse AFTER UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.loan_disburse();
 
+-- TRIGGER: orders orders_receipt
+CREATE TRIGGER orders_receipt BEFORE INSERT OR UPDATE OF status ON public.orders FOR EACH ROW EXECUTE FUNCTION public.set_order_receipt_no();
+
 -- TRIGGER: orders orders_scope
 CREATE TRIGGER orders_scope BEFORE INSERT OR UPDATE OF branch_id ON public.orders FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
@@ -2077,6 +2122,9 @@ CREATE TRIGGER payments_immutable BEFORE UPDATE ON public.payments FOR EACH ROW 
 
 -- TRIGGER: payments payments_no_delete
 CREATE TRIGGER payments_no_delete BEFORE DELETE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
+-- TRIGGER: payments payments_receipt
+CREATE TRIGGER payments_receipt BEFORE INSERT ON public.payments FOR EACH ROW EXECUTE FUNCTION public.set_payment_receipt_no();
 
 -- TRIGGER: payments payments_scope
 CREATE TRIGGER payments_scope BEFORE INSERT OR UPDATE OF branch_id ON public.payments FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
@@ -2337,6 +2385,11 @@ REVOKE ALL ON FUNCTION public.payment_proof_add(p_offline_uuid uuid, p_path text
 GRANT ALL ON FUNCTION public.payment_proof_add(p_offline_uuid uuid, p_path text) TO authenticated;
 GRANT ALL ON FUNCTION public.payment_proof_add(p_offline_uuid uuid, p_path text) TO service_role;
 
+-- ACL: FUNCTION payment_receipt_data(p_payment uuid)
+REVOKE ALL ON FUNCTION public.payment_receipt_data(p_payment uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.payment_receipt_data(p_payment uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.payment_receipt_data(p_payment uuid) TO service_role;
+
 -- ACL: FUNCTION pos_catalog(p_branch uuid)
 REVOKE ALL ON FUNCTION public.pos_catalog(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.pos_catalog(p_branch uuid) TO authenticated;
@@ -2475,5 +2528,20 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.payments TO authenticated;
 -- Comentarios
 -- ======================================================================
 
+-- COMMENT: COLUMN orders.invoice_no
+COMMENT ON COLUMN public.orders.invoice_no IS 'Número de la factura de la venta, cuando la empresa factura.';
+
+-- COMMENT: COLUMN orders.invoice_code
+COMMENT ON COLUMN public.orders.invoice_code IS 'Código de autorización de la factura que da el sistema de facturas del país.';
+
+-- COMMENT: COLUMN orders.invoiced_at
+COMMENT ON COLUMN public.orders.invoiced_at IS 'Cuándo se emitió la factura.';
+
+-- COMMENT: COLUMN orders.receipt_no
+COMMENT ON COLUMN public.orders.receipt_no IS 'Número del recibo de la venta, seguido por empresa.';
+
 -- COMMENT: COLUMN payments.kind
 COMMENT ON COLUMN public.payments.kind IS 'Tipo de cobro en la tarjeta de cuotas: installment (cuota completa) o partial (abono). Vacío en cobros de caja y en los anteriores a este cambio.';
+
+-- COMMENT: COLUMN payments.receipt_no
+COMMENT ON COLUMN public.payments.receipt_no IS 'Número del recibo del cobro, seguido por empresa. Los reversos no llevan.';
