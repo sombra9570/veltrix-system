@@ -16,6 +16,7 @@ export type AccountState = 'demo' | 'expired_trial' | 'overdue' | 'grace' | 'pil
 type Health = 'red' | 'yellow' | 'green' | 'none';
 type Status = {
   state: AccountState; until: string | null; days: number | null; months_ahead: number | null; debt_usd: number | null;
+  pilot_pct?: number | null; next_charge?: string | null;
   currency: string; price_local: number; debt_local: number | null; price_now: number; ever_paid: boolean; read_only_since: string | null; purge_on: string | null; purge_days: number;
   purge_auto: boolean; last_change: string | null; last_login: string | null; last_active: string | null; health: Health;
 };
@@ -121,7 +122,7 @@ function errText(e: unknown): string {
     TRIAL_DEMO: '⚠️ Las cuentas demo no tienen prueba.', NOTE_EMPTY: '⚠️ Escribe la nota.',
     PAYMENT_RATE_MISSING: '⚠️ No hay tipo de cambio para esa moneda: escribe el monto en USD.',
     VOID_ROUTES_IN_USE: '⚠️ No se puede anular: la cuenta usa más rutas de las que le quedarían. Primero desactiva las rutas que sobran.',
-    PILOT_DAYS_INVALID: '⚠️ Días de piloto: 1 a 180.', PILOT_DISCOUNT_INVALID: '⚠️ Descuento: 0 a 90 %.', PILOT_MONTHS_INVALID: '⚠️ Meses con descuento: 0 a 24.',
+    PILOT_UNTIL_INVALID: '⚠️ Fin del piloto: desde mañana y hasta 2 años.', PILOT_DISCOUNT_INVALID: '⚠️ Descuento: 0 a 100 %.',
   };
   const key = Object.keys(map).find((k) => m.includes(k));
   return key ? map[key] : `⚠️ ${m || 'No se pudo guardar.'}`;
@@ -140,7 +141,8 @@ function stateText(s: Status): string {
     case 'grace': return `Atrasado ${d} ${d === 1 ? 'día' : 'días'} · debe ${s.debt_local != null ? accountMoney(s.debt_local, s.currency) : accountMoney(Number(s.debt_usd ?? 0), 'USD')}${ro}${s.state === 'overdue' ? purge : ''}`;
     case 'expired_trial': return `Prueba vencida hace ${d} ${d === 1 ? 'día' : 'días'}${ro}${purge}`;
     case 'trial': return `En prueba hasta ${fmtDate(s.until)} (${d <= 0 ? 'vence hoy' : `${d} ${d === 1 ? 'día' : 'días'}`})`;
-    case 'pilot': return `Piloto gratis hasta ${fmtDate(s.until)} (${d <= 0 ? 'vence hoy' : `${d} ${d === 1 ? 'día' : 'días'}`})`;
+    case 'pilot': return `${pilotLabel(s.pilot_pct)} hasta ${fmtDate(s.until)} (${d <= 0 ? 'termina hoy' : `${d} ${d === 1 ? 'día' : 'días'}`})`
+      + (s.next_charge ? ` · próximo cobro ${fmtDate(s.next_charge)}` : '');
     case 'demo': return 'Cuenta demo (no cuenta en ingresos)';
   }
 }
@@ -157,6 +159,9 @@ const usageLine = (u: Usage) => [
   ['👥', u.users, u.max_users], ['📍', u.branches, u.max_branches], ['🏢', u.companies, u.max_companies], ['💾', Math.round(u.storage_mb), u.max_storage_mb],
 ] as const;
 
+/** Piloto al 100 % es gratis; con menos, paga el precio original con su descuento */
+export const pilotLabel = (pct: number | null | undefined) => Number(pct ?? 100) >= 100 ? 'Piloto gratis' : `Piloto −${Number(pct)} %`;
+
 function csvCell(v: unknown) {
   const s = v === null || v === undefined ? '' : String(v);
   return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -165,10 +170,12 @@ function csvCell(v: unknown) {
 /** Datos de la cuenta que se muestran antes de registrar un pago o activar un piloto, para no hacerlo en la cuenta equivocada */
 export type PayTarget = {
   name: string; owner: Account['owner']; email: string | null; routes: number | null; currency: string; price_local: number; price_usd: number;
+  /** Precio original de la cuenta en su moneda, sin descuentos */
+  list_local: number;
 };
 export const payTargetOf = (a: Account): PayTarget => ({
   name: a.name, owner: a.owner, email: a.email, routes: a.routes?.contracted ?? null,
-  currency: a.status.currency, price_local: Number(a.status.price_local), price_usd: Number(a.status.price_now),
+  currency: a.status.currency, price_local: Number(a.status.price_local), price_usd: Number(a.status.price_now), list_local: Number(a.list_price),
 });
 export async function loadPayTarget(orgId: string): Promise<PayTarget> {
   return payTargetOf((await rpc<Detail>('admin_account', { p_org: orgId })).account);
@@ -284,6 +291,62 @@ export function RegistrarPago({ orgId, target, onDone, onCancel }: {
       </div>
     </div>
   );
+}
+
+/** Activar o cambiar el piloto de una cuenta: hasta qué fecha dura y su descuento de 0 a 100 % sobre el precio original.
+ *  Al 100 % no paga hasta esa fecha; con menos paga cada mes el precio con descuento. Al terminar paga el precio original. */
+export function ActivarPiloto({ orgId, target, onDone, onCancel }: {
+  orgId: string; target?: PayTarget; onDone: (m: string) => void; onCancel: () => void;
+}) {
+  const [t, setT] = useState<PayTarget | null>(target ?? null);
+  const [until, setUntil] = useState(() => new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10));
+  const [pct, setPct] = useState('100');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(async () => {
+    try { setT(await loadPayTarget(orgId)); } catch (e) { setMsg(errText(e)); }
+  }, [orgId]);
+  useLoadOnOpen(load, !target);
+  const n = Math.min(100, Math.max(0, parseInt(pct || '0', 10) || 0));
+  const during = t ? Math.round(t.list_local * (100 - n)) / 100 : 0;
+  const save = async () => {
+    if (!t) return;
+    const what = n >= 100 ? 'gratis' : `con −${n} % (${accountMoney(during, t.currency)}/mes)`;
+    if (!window.confirm(`¿Activar piloto ${what} hasta ${fmtDate(until)} en ${targetLine(t)}? Después paga ${accountMoney(t.list_local, t.currency)}/mes.`)) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await rpc<{ next_charge: string | null }>('admin_set_pilot', { p_org: orgId, p_until: until, p_discount_pct: n });
+      onDone(`✅ Piloto activado hasta ${fmtDate(until)}.${r?.next_charge ? ` Próximo cobro ${fmtDate(r.next_charge)}.` : ''}`);
+    } catch (e) { setMsg(errText(e)); }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block text-[11px] font-semibold text-slate-500">Piloto hasta
+          <input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className={`${inp} mt-1 w-40`} />
+        </label>
+        <label className="block text-[11px] font-semibold text-slate-500">Descuento % (0 a 100)
+          <input value={pct} inputMode="numeric" onChange={(e) => setPct(e.target.value)} className={`${inp} mt-1 w-28`} />
+        </label>
+      </div>
+      {t && <p className="text-xs text-slate-500">
+        Precio original {accountMoney(t.list_local, t.currency)}/mes · durante el piloto {n >= 100 ? 'no paga' : `${accountMoney(during, t.currency)}/mes`} · después {accountMoney(t.list_local, t.currency)}/mes
+      </p>}
+      {msg && <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">{msg}</p>}
+      <div className="flex gap-2">
+        <button type="button" onClick={onCancel} className={btn}>Cancelar</button>
+        <button type="button" disabled={busy || !t || !until} onClick={save} className={btnMain}>Activar</button>
+      </div>
+    </div>
+  );
+}
+
+/** Terminar el piloto antes de su fecha: desde hoy paga el precio original, salvo lo ya pagado */
+export async function terminarPiloto(orgId: string): Promise<boolean> {
+  if (!window.confirm('¿Terminar el piloto de esta cuenta? Desde hoy paga el precio original, salvo lo que ya tenga pagado.')) return false;
+  await rpc('admin_clear_pilot', { p_org: orgId });
+  return true;
 }
 
 export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
@@ -434,7 +497,7 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
 
 const ACT_FIELD: Record<string, string> = {
   plan_id: 'Plan', subscription_status: 'Estado', next_billing_date: 'Pagado hasta', trial_ends_at: 'Prueba hasta', grace_ends_at: 'Solo lectura desde',
-  is_pilot: 'Piloto', founder_discount_pct: 'Descuento fundador %', founder_until: 'Fundador hasta', referral_credit_pct: 'Descuento por invitar %',
+  is_pilot: 'Piloto', founder_discount_pct: 'Descuento de piloto %', founder_until: 'Piloto hasta', referral_credit_pct: 'Descuento por invitar %',
   billing_email: 'Correo de cobro', street_collectors: 'Rutas contratadas', status: 'Estado', done_at: 'Cumplida',
 };
 const SUB_STATUS: Record<string, string> = { active: 'Activa', past_due_grace: 'En gracia', suspended: 'Solo lectura', pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado' };
@@ -479,7 +542,11 @@ function reminder(a: Account): MailDraft {
   if (s.state === 'expired_trial') {
     return { ...base, subject: `Tu prueba de Veltrix terminó`, text: `Hola,\n\nLa prueba de ${a.name} terminó el ${fmtDate(s.until)} y la cuenta quedó en solo lectura. Tus datos siguen guardados.\n\nPara seguir usando Veltrix puedes elegir un plan desde Mi plan. La mensualidad de tu plan es de ${price}.\n\nGracias.` };
   }
-  if (s.state === 'trial' || s.state === 'pilot') {
+  if (s.state === 'pilot') {
+    const after = accountMoney(Number(a.list_price), a.currency);
+    return { ...base, subject: `Tu período piloto de Veltrix termina el ${fmtDate(s.until)}`, text: `Hola,\n\nEl período piloto de ${a.name} termina el ${fmtDate(s.until)}. Desde esa fecha la mensualidad es de ${after}${s.next_charge ? `, y hasta entonces tu próximo pago es el ${fmtDate(s.next_charge)} por ${price}` : ''}.\n\nGracias.` };
+  }
+  if (s.state === 'trial') {
     return { ...base, subject: `Tu prueba de Veltrix vence el ${fmtDate(s.until)}`, text: `Hola,\n\nLa prueba de ${a.name} vence el ${fmtDate(s.until)}. Para seguir sin interrupciones puedes elegir tu plan desde Mi plan. La mensualidad de tu plan es de ${price}.\n\nGracias.` };
   }
   return { ...base, subject: `Tu suscripción de Veltrix vence el ${fmtDate(s.until)}`, text: `Hola,\n\nLa suscripción de ${a.name} está pagada hasta el ${fmtDate(s.until)}. La mensualidad es de ${price} y puedes renovarla desde Mi plan.\n\nGracias.` };
@@ -492,7 +559,6 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<'pay' | 'pilot' | 'trial' | 'plan' | null>(null);
-  const [pilot, setPilot] = useState({ days: '60', pct: '50', months: '12' });
   const [trialDays, setTrialDays] = useState('7');
   const [newPlan, setNewPlan] = useState('');
   const [note, setNote] = useState({ body: '', date: '', amount: '' });
@@ -573,8 +639,8 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
           <button type="button" onClick={() => setForm(form === 'pay' ? null : 'pay')} className={btn}>💵 Registrar pago</button>
           {canTrial && <button type="button" onClick={() => setForm(form === 'trial' ? null : 'trial')} className={btn}>⏳ Extender prueba</button>}
           {s.state !== 'demo' && <button type="button" onClick={() => setForm(form === 'pilot' ? null : 'pilot')} className={btn}>🤝 Activar piloto</button>}
-          {a.founder_until && <button type="button" disabled={busy} className={btn}
-            onClick={() => window.confirm('¿Quitar el descuento de fundador a esta empresa? Pagará el precio normal.') && run(async () => { await rpc('admin_clear_pilot', { p_org: a.org_id }); return '✅ Descuento retirado.'; })}>Retirar descuento</button>}
+          {a.is_pilot && <button type="button" disabled={busy} className={btn}
+            onClick={() => run(async () => (await terminarPiloto(a.org_id)) ? '✅ Piloto terminado.' : '')}>Terminar piloto</button>}
           <button type="button" onClick={() => { setNewPlan(a.plan_code); setForm(form === 'plan' ? null : 'plan'); }} className={btn}>🏷️ Cambiar plan</button>
           {a.email && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>✉️ Enviar recordatorio</button>}
         </div>
@@ -590,20 +656,8 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
               onClick={() => run(async () => { const until = await rpc<string>('admin_extend_trial', { p_org: a.org_id, p_days: parseInt(trialDays, 10) }); return `✅ Prueba extendida hasta ${fmtDate(until)}.`; })}>Extender</button>
           </div>
         )}
-        {form === 'pilot' && (
-          <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
-            {([['days', 'Días gratis'], ['pct', 'Descuento fundador %'], ['months', 'Meses con descuento']] as const).map(([k, l]) => (
-              <label key={k} className="block text-[11px] font-semibold text-slate-500">{l}
-                <input value={pilot[k]} inputMode="numeric" onChange={(e) => setPilot({ ...pilot, [k]: e.target.value })} className={`${inp} mt-1 w-32`} />
-              </label>
-            ))}
-            <button type="button" disabled={busy} className={btnMain}
-              onClick={() => window.confirm(`¿Activar piloto de ${pilot.days} días en ${targetLine(payTargetOf(a))}?`) && run(async () => {
-                await rpc('admin_set_pilot', { p_org: a.org_id, p_days: parseInt(pilot.days, 10), p_discount_pct: parseInt(pilot.pct || '0', 10), p_founder_months: parseInt(pilot.months || '0', 10) });
-                return '✅ Piloto activado.';
-              })}>Activar</button>
-          </div>
-        )}
+        {form === 'pilot' && <ActivarPiloto orgId={a.org_id} target={payTargetOf(a)} onCancel={() => setForm(null)}
+          onDone={(m) => { setForm(null); setMsg(m); load(); onChanged(); }} />}
         {form === 'plan' && (
           <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
             <label className="block text-[11px] font-semibold text-slate-500">Plan nuevo
@@ -683,7 +737,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
             <li className="flex justify-between"><span>Precio del plan {a.plan}{a.routes ? ` (${a.routes.contracted} ${a.routes.contracted === 1 ? 'ruta' : 'rutas'})` : ''}</span><b>{accountMoney(Number(d.price.list), d.price.currency)}</b></li>
             {d.price.route_price != null && <li className="flex justify-between text-slate-500"><span>Cada ruta adicional</span><span>{accountMoney(Number(d.price.route_price), d.price.currency)}</span></li>}
             {Number(d.price.addons) > 0 && <li className="flex justify-between"><span>Adicionales</span><b>{accountMoney(Number(d.price.addons), d.price.currency)}</b></li>}
-            {Number(d.price.founder_pct) > 0 && <li className="flex justify-between"><span>Descuento fundador hasta {fmtDate(a.founder_until)}</span><b>−{d.price.founder_pct}%</b></li>}
+            {Number(d.price.founder_pct) > 0 && <li className="flex justify-between"><span>Descuento de piloto hasta {fmtDate(a.founder_until)}</span><b>−{d.price.founder_pct}%</b></li>}
             {Number(d.price.referral_pct) > 0 && <li className="flex justify-between"><span>Descuento por invitar (próximo pago)</span><b>−{d.price.referral_pct}%</b></li>}
             <li className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-1"><span>Mensualidad hoy</span><b className="text-emerald-500">{accountMoney(Number(d.price.now), d.price.currency)}</b></li>
             {d.price.currency !== 'USD' && <li className="flex justify-between text-slate-500"><span>En USD al cambio de {Number(d.price.rate)}</span><span>{accountMoney(Number(d.price.now_usd), 'USD')}</span></li>}

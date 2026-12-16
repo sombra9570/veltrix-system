@@ -12,7 +12,8 @@ import { StreetRequests } from './street-requests';
 import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
 import { SweepFiles, AutoPurgePanel } from './purge-org';
-import { ClientesPanel, RegistrarPago, loadPayTarget, targetLine, type ClientFilter, type MailDraft } from './clientes-panel';
+import { ActivarPiloto, ClientesPanel, RegistrarPago, pilotLabel, terminarPiloto, type ClientFilter, type MailDraft } from './clientes-panel';
+import { accountMoney } from '../../plan-money';
 import { AvisosPanel } from './avisos-panel';
 import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
@@ -107,34 +108,18 @@ export default function GlobalCoreAdminPage() {
     if (Number.isNaN(n) || n < 0) return;
     try { await rpc('ai_set_quota', { p_org: org, p_quota: n }); setAiEdit((e) => { const c = { ...e }; delete c[org]; return c; }); await loadAi(); } catch { /* */ }
   };
-  // Plan Piloto / Fundador
+  // Pilotos: hasta una fecha, con descuento de 0 a 100 % sobre el precio original
   type Pilot = { org_id: string; name: string; plan: string; price_usd: number; price_now: number; is_pilot: boolean;
     pilot_ends: string | null; founder_discount_pct: number; founder_until: string | null; referral_credit_pct?: number; next_billing_date: string | null;
-    status: string; last_payment: string | null };
+    currency: string; price_local: number; list_local: number; status: string; last_payment: string | null };
   const [pilots, setPilots] = useState<Pilot[]>([]);
-  const [pForm, setPForm] = useState<{ org: string; a: string; b: string; c: string } | null>(null);
+  const [pilotOrg, setPilotOrg] = useState<string | null>(null);
   const [payOrg, setPayOrg] = useState<string | null>(null);
   const [pMsg, setPMsg] = useState('');
   const loadPilots = useCallback(async () => { try { setPilots(await rpc<Pilot[]>('admin_pilots') ?? []); } catch { /* */ } }, []);
   useLoadOnOpen(loadPilots, isSuper);
-  const savePilot = async () => {
-    if (!pForm) return;
-    setPMsg('');
-    try {
-      const t = await loadPayTarget(pForm.org);
-      if (!window.confirm(`¿Activar piloto de ${pForm.a} días en ${targetLine(t)}?`)) return;
-      await rpc('admin_set_pilot', { p_org: pForm.org, p_days: parseInt(pForm.a, 10), p_discount_pct: parseInt(pForm.b || '0', 10), p_founder_months: parseInt(pForm.c || '0', 10) });
-      setPMsg('✅ Piloto activado.');
-      setPForm(null);
-      await Promise.all([loadPilots(), refresh()]);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : '';
-      setPMsg(m.includes('INVALID') ? '⚠️ Verifique los valores: días 1–180, descuento 0–90 %, meses 0–24.' : '⚠️ No se pudo guardar.');
-    }
-  };
   const clearPilot = async (org: string) => {
-    if (!window.confirm('¿Quitar el descuento de fundador a esta empresa? Pagará el precio normal.')) return;
-    try { await rpc('admin_clear_pilot', { p_org: org }); await loadPilots(); } catch { /* */ }
+    try { if (await terminarPiloto(org)) { setPMsg('✅ Piloto terminado.'); await Promise.all([loadPilots(), refresh()]); } } catch { setPMsg('⚠️ No se pudo guardar.'); }
   };
   // Planes y precios (editables por el superadmin)
   type AdminPlan = { code: string; name: string; price_usd: number; price_global_usd: number; max_companies: number; max_branches: number;
@@ -693,11 +678,11 @@ export default function GlobalCoreAdminPage() {
         <TransferAdmin />
         <StreetRequests />
 
-        {/* PILOTOS Y FUNDADORES */}
+        {/* PILOTOS */}
         <section className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
           <div>
-            <h2 className="text-sm font-bold">🤝 Pilotos y precio fundador</h2>
-            <p className="text-[11px] text-slate-500">Días gratis con todo el plan. Al terminar paga con descuento de fundador durante los meses que elijas (no es de por vida) y luego el precio normal. Registra aquí los pagos por QR o transferencia.</p>
+            <h2 className="text-sm font-bold">🤝 Pilotos</h2>
+            <p className="text-[11px] text-slate-500">Cada piloto dura hasta la fecha que fijes, con un descuento de 0 a 100 % sobre el precio original. Al 100 % no paga; con menos paga cada mes el precio con descuento. Al terminar paga el precio original. Registra aquí los pagos por QR o transferencia.</p>
           </div>
           {pMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{pMsg}</p>}
           <div className="space-y-2">
@@ -710,38 +695,25 @@ export default function GlobalCoreAdminPage() {
                       {o.is_pilot && <span className="ms-2 text-[11px] px-2 py-0.5 rounded-full font-bold border bg-sky-500/10 text-sky-300 border-sky-500/30">Piloto</span>}
                     </p>
                     <p className="text-slate-400">
-                      {o.is_pilot && o.pilot_ends ? `Gratis hasta ${fmtDate(o.pilot_ends)} · ` : ''}
-                      {o.founder_until ? `Fundador −${o.founder_discount_pct}% hasta ${fmtDate(o.founder_until)} · ` : ''}
+                      {o.is_pilot && o.pilot_ends ? `${pilotLabel(o.founder_discount_pct)} hasta ${fmtDate(o.pilot_ends)} · ` : ''}
                       {Number(o.referral_credit_pct ?? 0) > 0 ? `🎁 Descuento por invitar −${o.referral_credit_pct}% en su próximo pago (con tarjeta se aplica solo en Paddle) · ` : ''}
                       Próximo cobro {fmtDate(o.next_billing_date)}
                       {o.last_payment ? ` · Último pago ${fmtDate(o.last_payment)}` : ''}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-emerald-400 text-sm">{formatMoney(Number(o.price_now))}/mes</p>
-                    {Number(o.price_now) !== Number(o.price_usd) && <p className="text-slate-500 line-through">{formatMoney(Number(o.price_usd))}</p>}
+                    <p className="font-bold text-emerald-400 text-sm">{accountMoney(Number(o.price_local), o.currency)}/mes</p>
+                    {Number(o.price_local) !== Number(o.list_local) && <p className="text-slate-500 line-through">{accountMoney(Number(o.list_local), o.currency)}</p>}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => { setPayOrg(null); setPForm({ org: o.org_id, a: '60', b: '50', c: '12' }); }} className="bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">🧪 Activar piloto</button>
-                  <button type="button" onClick={() => { setPForm(null); setPayOrg(o.org_id); }} className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">💵 Registrar pago</button>
-                  {o.founder_until && <button type="button" onClick={() => clearPilot(o.org_id)} className="border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Retirar descuento</button>}
+                  <button type="button" onClick={() => { setPayOrg(null); setPilotOrg(o.org_id); }} className="bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">🧪 Activar piloto</button>
+                  <button type="button" onClick={() => { setPilotOrg(null); setPayOrg(o.org_id); }} className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">💵 Registrar pago</button>
+                  {o.is_pilot && <button type="button" onClick={() => clearPilot(o.org_id)} className="border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Terminar piloto</button>}
                 </div>
-                {pForm?.org === o.org_id && (
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end border-t border-slate-200 dark:border-slate-800 pt-2">
-                    {[['a', 'Días gratis'], ['b', 'Descuento fundador %'], ['c', 'Meses con descuento']].map(([k, label]) => (
-                      <label key={k} className="block">
-                        <span className="block text-[11px] text-slate-400 mb-1">{label}</span>
-                        <input value={pForm[k as 'a' | 'b' | 'c']} inputMode="decimal"
-                          onChange={(e) => setPForm({ ...pForm, [k]: e.target.value })}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-sm" />
-                      </label>
-                    ))}
-                    <div className="flex gap-2">
-                      <button type="button" onClick={() => setPForm(null)} className="flex-1 border border-slate-300 dark:border-slate-700 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Cancelar</button>
-                      <button type="button" onClick={savePilot} className="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold px-3 py-1.5 rounded-lg cursor-pointer">Guardar</button>
-                    </div>
-                  </div>
+                {pilotOrg === o.org_id && (
+                  <ActivarPiloto orgId={o.org_id} onCancel={() => setPilotOrg(null)}
+                    onDone={(m) => { setPilotOrg(null); setPMsg(m); loadPilots(); refresh(); }} />
                 )}
                 {payOrg === o.org_id && (
                   <RegistrarPago orgId={o.org_id} onCancel={() => setPayOrg(null)}

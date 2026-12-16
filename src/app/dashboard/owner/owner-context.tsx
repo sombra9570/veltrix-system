@@ -23,6 +23,8 @@ export type Overview = {
     status: 'active' | 'past_due_grace' | 'suspended';
     trial_ends_at: string | null; next_billing_date: string | null; grace_ends_at: string | null;
     is_pilot?: boolean; founder_discount_pct?: number; founder_until?: string | null; price_now?: number;
+    /** Precio original en la moneda de la cuenta: el que paga al terminar el piloto */
+    price_list_local?: number;
     price_local?: number; currency?: string;
   };
   street?: { collectors: { used: number; max: number }; supervisors: { used: number; max: number }; manager_min?: number; manager_ok?: boolean } | null;
@@ -289,16 +291,17 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
         </div>
       );
     } else if (trialDays > 0 && o.is_pilot) {
-      // Mensualidad en la moneda en que se cobra la cuenta (bolivianos en cobranza de Bolivia)
-      const after = o.currency === 'BOB' && o.price_local != null
-        ? accountMoney(o.price_local, 'BOB')
-        : accountMoney(Number(o.price_now ?? o.price_usd), 'USD');
+      // Piloto: hasta su fecha con su descuento; después el precio original, en la moneda en que se cobra la cuenta
+      const cur = o.currency ?? 'USD';
+      const after = accountMoney(Number(o.price_list_local ?? o.price_usd), cur);
+      const now = accountMoney(Number(o.price_local ?? o.price_now ?? 0), cur);
+      const pct = Number(o.founder_discount_pct ?? 100);
+      const date = o.founder_until ? new Date(o.founder_until + 'T12:00:00').toLocaleDateString() : '';
       banner = (
         <div className="bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white">
-          {o.founder_until && Number(o.founder_discount_pct) > 0
-            ? t('owner.pilotFounder', { days: trialDays, price: after, pct: Number(o.founder_discount_pct),
-                date: new Date(o.founder_until + 'T12:00:00').toLocaleDateString() })
-            : t('owner.pilotLeft', { days: trialDays, price: after })}
+          {pct >= 100
+            ? t('owner.pilotFree', { days: trialDays, date, price: after })
+            : t('owner.pilotDiscount', { days: trialDays, date, pct, now, price: after })}
         </div>
       );
     } else if (trialDays > 0) {

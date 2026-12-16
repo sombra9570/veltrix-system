@@ -134,7 +134,8 @@ export default function PlanPage() {
   const inTrial = !b.subscribed && trialLeft > 0 && b.status === 'active';
   const status = b.status === 'suspended' ? { label: t('bill.st.suspended'), cls: 'bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300' }
     : b.status === 'past_due_grace' ? { label: t('bill.st.grace', { date: day(b.grace_ends_at) }), cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
-    : inTrial ? { label: b.is_pilot ? t('bill.st.pilot', { days: trialLeft }) : t('bill.st.trial', { days: trialLeft }), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' }
+    : inTrial ? { label: !b.is_pilot ? t('bill.st.trial', { days: trialLeft })
+        : Number(b.founder_discount_pct) >= 100 ? t('bill.st.pilot', { days: trialLeft }) : t('bill.st.pilotPct', { days: trialLeft, pct: b.founder_discount_pct }), cls: 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300' }
     : { label: t('bill.st.active'), cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' };
   const fullPrice = current ? Number(current.price) : Number(b.price_now);
 
@@ -163,9 +164,9 @@ export default function PlanPage() {
         </div>
 
         <ul className={`space-y-1 text-sm ${ui.muted}`}>
-          {b.founder_active && <li>🏅 {t('bill.founder', { pct: b.founder_discount_pct, date: day(b.founder_until) })}</li>}
+          {b.founder_active && <li>🏅 {t('bill.pilotPrice', { pct: b.founder_discount_pct, date: day(b.founder_until) })}</li>}
           {Number(b.referral_credit_pct ?? 0) > 0 && <li>🎁 {t('bill.refDiscount', { pct: b.referral_credit_pct ?? 0 })}</li>}
-          {inTrial && <li>🧪 {t('bill.trialEnds', { date: day(b.trial_ends_at) })}</li>}
+          {inTrial && !b.is_pilot && <li>🧪 {t('bill.trialEnds', { date: day(b.trial_ends_at) })}</li>}
           {b.subscribed && !b.cancel_at && b.next_billing_date && <li>🔁 {t('bill.renews', { date: day(b.next_billing_date) })}</li>}
           {b.cancel_at && <li>⏹️ {t('bill.cancelAt', { date: day(b.cancel_at) })}</li>}
         </ul>
