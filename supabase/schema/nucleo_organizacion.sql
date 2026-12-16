@@ -116,7 +116,7 @@ CREATE TABLE public.org_modules (
     module text NOT NULL,
     enabled boolean DEFAULT true NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT org_modules_module_check CHECK ((module = ANY (ARRAY['inventory'::text, 'purchasing'::text, 'finance'::text, 'retail'::text, 'restaurant'::text, 'workshop'::text, 'field_collection'::text, 'distribution'::text, 'hr'::text])))
+    CONSTRAINT org_modules_module_check CHECK ((module = ANY (ARRAY['inventory'::text, 'purchasing'::text, 'finance'::text, 'retail'::text, 'restaurant'::text, 'workshop'::text, 'field_collection'::text, 'distribution'::text, 'transport'::text, 'hr'::text])))
 );
 
 -- TABLE: organizations
@@ -415,7 +415,7 @@ begin
 
   -- Solo los módulos del nicho del negocio (y que permita el plan); sin lista: todos los que permita el plan
   for m in select unnest(array['inventory','purchasing','finance','retail','restaurant',
-                               'workshop','field_collection','distribution','hr']) loop
+                               'workshop','field_collection','distribution','transport','hr']) loop
     continue when p_modules is not null and not (m = any(p_modules));
     begin
       insert into org_modules (org_id, module) values (c.org_id, m) on conflict do nothing;
@@ -503,7 +503,7 @@ CREATE FUNCTION public.company_allows_withdrawals(p_company uuid) RETURNS boolea
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select company_modules(p_company) && array['retail','distribution','restaurant','workshop'];
+  select company_modules(p_company) && array['retail','distribution','transport','restaurant','workshop'];
 $$;
 
 -- FUNCTION: company_modules(uuid)

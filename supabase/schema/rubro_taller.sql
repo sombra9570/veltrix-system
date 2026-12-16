@@ -1444,10 +1444,7 @@ begin
   if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
   if p_stage not in ('before', 'after') then raise exception 'WO_BAD_STEP'; end if;
   if p_stage = 'after' and w.status not in ('in_progress', 'done') then raise exception 'WO_BAD_STEP'; end if;
-  if jsonb_typeof(coalesce(p_tests, '{}'::jsonb)) <> 'object'
-     or exists (select 1 from jsonb_each(coalesce(p_tests, '{}'::jsonb)) e where e.value not in ('"ok"', '"fail"', '"na"')) then
-    raise exception 'WO_TESTS';
-  end if;
+  if not _tests_valid(p_tests) then raise exception 'WO_TESTS'; end if;
   update work_orders set tests = jsonb_set(coalesce(tests, '{}'::jsonb), array[p_stage], coalesce(p_tests, '{}'::jsonb)), updated_at = now()
    where id = w.id;
 end $$;

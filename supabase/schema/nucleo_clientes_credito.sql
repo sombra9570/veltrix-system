@@ -163,7 +163,8 @@ CREATE FUNCTION public.can_access_customer_file(p_name text) RETURNS boolean
                    and (is_branch_manager(b.id) or has_branch_role(b.id, '{supervisor,vendor}')) and has_perm('customers.view_docs', b.id))
          or exists (select 1 from collection_routes r where r.id = c.route_id and r.collector_id = auth.uid() and r.is_active and r.deleted_at is null
                       and has_perm('loans.customers', c.branch_id))
-       ));
+       ))
+    or _used_doc_access(p_name);
 $$;
 
 -- FUNCTION: can_handle_customers(uuid)
@@ -197,7 +198,8 @@ CREATE FUNCTION public.can_upload_customer_file(p_name text) RETURNS boolean
                    and (is_branch_manager(b.id) or has_branch_role(b.id, '{supervisor,vendor}')) and has_perm('customers.upload_docs', b.id))
          or exists (select 1 from collection_routes r where r.id = c.route_id and r.collector_id = auth.uid() and r.is_active and r.deleted_at is null
                       and has_perm('loans.customers', c.branch_id))
-       ));
+       ))
+    or _used_doc_access(p_name);
 $$;
 
 -- FUNCTION: create_credit_sale(uuid, uuid, jsonb, integer, integer, date, text, public.order_type)

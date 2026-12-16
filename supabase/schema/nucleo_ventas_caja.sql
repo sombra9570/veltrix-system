@@ -13,7 +13,8 @@ CREATE TYPE public.cash_movement_type AS ENUM (
     'deposit',
     'change_fund',
     'loan_disbursement',
-    'loan_return'
+    'loan_return',
+    'used_purchase'
 );
 
 -- TYPE: custody_status

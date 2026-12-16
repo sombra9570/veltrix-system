@@ -523,15 +523,22 @@ begin
         'paid', coalesce((select sum(pa.amount) from payment_allocations pa join installments i on i.id = pa.installment_id where i.order_id = o.id), 0),
         'driver', (select pf.full_name from delivery_assignments da join profiles pf on pf.id = da.driver_id where da.order_id = o.id),
         'mine', exists (select 1 from delivery_assignments da where da.order_id = o.id and da.driver_id = auth.uid()),
-        'eta_min', dr.eta_min, 'lat', dr.lat, 'lng', dr.lng, 'phone', dr.phone, 'customer', dr.customer_name,
+        'eta_min', coalesce(dr.eta_min, sz.eta_min), 'lat', dr.lat, 'lng', dr.lng,
+        'phone', coalesce(dr.phone, sh.recipient_phone), 'customer', coalesce(dr.customer_name, sh.recipient_name),
         'cash_mode', v_mode,
-        'expected', case v_mode when 'none' then 0
-                      when 'fee' then coalesce(dr.fee, 0)
+        'expected', case when sh.order_id is not null then sh.collect_on_delivery
+                      when v_mode = 'none' then 0
+                      when v_mode = 'fee' then coalesce(dr.fee, 0)
                       else greatest(o.total_amount - coalesce((select sum(pa.amount) from payment_allocations pa join installments i on i.id = pa.installment_id where i.order_id = o.id), 0), 0) end,
+        'shipment', case when sh.order_id is not null then jsonb_build_object(
+                      'kind', sh.kind, 'pickup', sh.pickup_address, 'cargo', sh.cargo, 'plate', sh.vehicle_plate,
+                      'date', sh.scheduled_on, 'payer', sh.payer, 'zone', sz.name) end,
         'collected', (select jsonb_build_object('amount', dc.amount, 'status', dc.status) from delivery_cash dc where dc.order_id = o.id),
         'items', (select coalesce(jsonb_agg(jsonb_build_object('description', oi.description, 'qty', oi.qty, 'sku', case when v_sku then (select pr.sku from products pr where pr.id = oi.product_id) end) order by oi.created_at), '[]'::jsonb)
                     from order_items oi where oi.order_id = o.id and oi.kitchen_status is distinct from 'cancelled' and oi.description <> 'Envío (delivery)')) x
         from orders o left join delivery_requests dr on dr.order_id = o.id
+             left join shipments sh on sh.order_id = o.id
+             left join delivery_zones sz on sz.id = sh.zone_id
        where o.branch_id = p_branch and o.order_type = 'delivery' and o.status = 'confirmed' and o.deleted_at is null
          and ((not p_done and o.delivery_status in ('pending', 'dispatched')) or (p_done and o.delivery_status in ('delivered', 'failed')))
          and (v_mgr or o.delivery_status = 'pending' or exists (select 1 from delivery_assignments da where da.order_id = o.id and da.driver_id = auth.uid()))
@@ -606,7 +613,7 @@ CREATE FUNCTION public.delivery_set_status(p_order uuid, p_status text, p_collec
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare o orders%rowtype; v_mgr boolean; v_mine boolean; v_mode text; v_max numeric; v_limit numeric; v_held numeric;
+declare o orders%rowtype; v_mgr boolean; v_mine boolean; v_mode text; v_max numeric; v_limit numeric; v_held numeric; v_ship numeric;
 begin
   select * into o from orders where id = p_order for update;
   if not found or o.order_type <> 'delivery' or o.status <> 'confirmed' then raise exception 'DELIVERY_INVALID'; end if;
@@ -629,13 +636,19 @@ begin
     if o.delivery_status <> 'dispatched' then raise exception 'DELIVERY_INVALID'; end if;
     if not v_mine and not is_branch_manager(o.branch_id) then raise exception 'PERM_DENIED'; end if;
     if p_status = 'delivered' and coalesce(p_collected, 0) > 0 then
-      select delivery_cash_mode into v_mode from branches where id = o.branch_id;
-      if v_mode = 'none' then raise exception 'CASH_NOT_ALLOWED'; end if;
-      if v_mode = 'fee' then
-        select coalesce(fee, 0) into v_max from delivery_requests where order_id = o.id;
+      -- Envío o flete de transporte: se cobra solo lo que paga quien recibe
+      select collect_on_delivery into v_ship from shipments where order_id = o.id;
+      if found then
+        v_max := v_ship;
       else
-        select greatest(o.total_amount - coalesce(sum(pa.amount), 0), 0) into v_max
-          from installments i left join payment_allocations pa on pa.installment_id = i.id where i.order_id = o.id;
+        select delivery_cash_mode into v_mode from branches where id = o.branch_id;
+        if v_mode = 'none' then raise exception 'CASH_NOT_ALLOWED'; end if;
+        if v_mode = 'fee' then
+          select coalesce(fee, 0) into v_max from delivery_requests where order_id = o.id;
+        else
+          select greatest(o.total_amount - coalesce(sum(pa.amount), 0), 0) into v_max
+            from installments i left join payment_allocations pa on pa.installment_id = i.id where i.order_id = o.id;
+        end if;
       end if;
       if p_collected > coalesce(v_max, 0) then raise exception 'CASH_OVER_LIMIT'; end if;
       insert into delivery_cash (order_id, org_id, branch_id, driver_id, amount)

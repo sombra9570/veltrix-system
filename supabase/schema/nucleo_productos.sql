@@ -181,7 +181,7 @@ CREATE FUNCTION public.category_modules(p_cat text) RETURNS text[]
     when p_cat in ('beauty','health','laundry') then array['workshop','retail']
     when p_cat in ('gym','education') then array['retail','field_collection']
     when p_cat = 'lodging' then array['retail','restaurant']
-    when p_cat = 'transport' then array['distribution','field_collection']
+    when p_cat = 'transport' then array['transport','field_collection']
     when p_cat in ('microfinance','collections') then array['field_collection','finance']
     else array[]::text[] end
 $$;

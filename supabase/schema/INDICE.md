@@ -901,10 +901,12 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_norm_label(text)`
 - function `_receive_purchase(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
+- function `_tests_valid(jsonb)`
 - function `_unit_label(text)`
 - function `_units_branch(uuid, text)`
 - function `_units_match()`
 - function `_units_sell(uuid, jsonb)`
+- function `_used_doc_access(text)`
 - function `_wo_assert_lines_open(public.work_orders)`
 - function `_wo_cancel(public.work_orders)`
 - function `_wo_check_advance(uuid)`
@@ -942,9 +944,16 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_company_invoicing(uuid, boolean)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
+- function `transport_branches()`
+- function `transport_form(uuid)`
+- function `transport_offered_keys(text)`
+- function `transport_perm_keys()`
+- function `transport_shipment_create(uuid, jsonb, uuid, uuid, public.payment_method, uuid, uuid, jsonb)`
 - function `units_list(uuid, text)`
 - function `units_product_setup(uuid, uuid, boolean, integer)`
 - function `units_receive(uuid, uuid, text[], numeric)`
+- function `used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)`
+- function `used_seller(uuid, text, text, text)`
 - function `workshop_branches()`
 - function `workshop_kinds(uuid)`
 - function `workshop_offered_keys(text)`
@@ -956,6 +965,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `business_events`
 - table `receipt_counters`
 - table `sale_units`
+- table `shipments`
+- table `used_purchases`
 - table `workshop_appointments`
 - table `workshop_commission_payouts`
 - table `workshop_packages`

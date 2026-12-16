@@ -92,6 +92,55 @@ CREATE TABLE public.sale_units (
     returned_at timestamp with time zone
 );
 
+-- TABLE: shipments
+CREATE TABLE public.shipments (
+    order_id uuid NOT NULL,
+    org_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    kind text NOT NULL,
+    zone_id uuid,
+    pickup_address text,
+    recipient_name text NOT NULL,
+    recipient_phone text,
+    cargo text NOT NULL,
+    vehicle_plate text,
+    scheduled_on date,
+    payer text NOT NULL,
+    collect_on_delivery numeric(14,2) DEFAULT 0 NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT shipments_collect_on_delivery_check CHECK ((collect_on_delivery >= (0)::numeric)),
+    CONSTRAINT shipments_kind_check CHECK ((kind = ANY (ARRAY['courier'::text, 'freight'::text]))),
+    CONSTRAINT shipments_payer_check CHECK ((payer = ANY (ARRAY['sender'::text, 'recipient'::text, 'credit'::text])))
+);
+
+-- TABLE: used_purchases
+CREATE TABLE public.used_purchases (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    seller_doc text NOT NULL,
+    doc_front_path text NOT NULL,
+    doc_back_path text,
+    consent_at timestamp with time zone DEFAULT now() NOT NULL,
+    att_result text,
+    att_checked_by uuid,
+    att_checked_at timestamp with time zone,
+    tests jsonb DEFAULT '{}'::jsonb NOT NULL,
+    notes text,
+    price numeric(14,2) NOT NULL,
+    pay_method public.payment_method NOT NULL,
+    cash_movement_id uuid,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT used_purchases_att_result_check CHECK ((att_result = ANY (ARRAY['clear'::text, 'reported'::text]))),
+    CONSTRAINT used_purchases_price_check CHECK ((price > (0)::numeric))
+);
+
 -- TABLE: workshop_appointments
 CREATE TABLE public.workshop_appointments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -162,6 +211,14 @@ ALTER TABLE ONLY public.receipt_counters
 ALTER TABLE ONLY public.sale_units
     ADD CONSTRAINT sale_units_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: shipments shipments_pkey
+ALTER TABLE ONLY public.shipments
+    ADD CONSTRAINT shipments_pkey PRIMARY KEY (order_id);
+
+-- CONSTRAINT: used_purchases used_purchases_pkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
@@ -199,6 +256,18 @@ CREATE INDEX sale_units_order ON public.sale_units USING btree (order_id);
 -- INDEX: sale_units_unit
 CREATE INDEX sale_units_unit ON public.sale_units USING btree (unit_id, sold_at DESC);
 
+-- INDEX: shipments_branch_idx
+CREATE INDEX shipments_branch_idx ON public.shipments USING btree (branch_id, created_at DESC);
+
+-- INDEX: used_purchases_branch
+CREATE INDEX used_purchases_branch ON public.used_purchases USING btree (branch_id, created_at DESC);
+
+-- INDEX: used_purchases_customer
+CREATE INDEX used_purchases_customer ON public.used_purchases USING btree (customer_id);
+
+-- INDEX: used_purchases_unit
+CREATE INDEX used_purchases_unit ON public.used_purchases USING btree (unit_id, created_at DESC);
+
 -- INDEX: workshop_appointments_day_idx
 CREATE INDEX workshop_appointments_day_idx ON public.workshop_appointments USING btree (branch_id, scheduled_at);
 
@@ -227,6 +296,58 @@ ALTER TABLE ONLY public.sale_units
 -- FK CONSTRAINT: sale_units sale_units_unit_id_fkey
 ALTER TABLE ONLY public.sale_units
     ADD CONSTRAINT sale_units_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.stock_units(id);
+
+-- FK CONSTRAINT: shipments shipments_branch_id_fkey
+ALTER TABLE ONLY public.shipments
+    ADD CONSTRAINT shipments_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: shipments shipments_order_id_fkey
+ALTER TABLE ONLY public.shipments
+    ADD CONSTRAINT shipments_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: shipments shipments_org_id_fkey
+ALTER TABLE ONLY public.shipments
+    ADD CONSTRAINT shipments_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: shipments shipments_zone_id_fkey
+ALTER TABLE ONLY public.shipments
+    ADD CONSTRAINT shipments_zone_id_fkey FOREIGN KEY (zone_id) REFERENCES public.delivery_zones(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: used_purchases used_purchases_att_checked_by_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_att_checked_by_fkey FOREIGN KEY (att_checked_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_branch_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_cash_movement_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_cash_movement_id_fkey FOREIGN KEY (cash_movement_id) REFERENCES public.cash_movements(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_company_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_created_by_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_customer_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_org_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_product_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: used_purchases used_purchases_unit_id_fkey
+ALTER TABLE ONLY public.used_purchases
+    ADD CONSTRAINT used_purchases_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.stock_units(id);
 
 -- FK CONSTRAINT: workshop_appointments workshop_appointments_asset_id_fkey
 ALTER TABLE ONLY public.workshop_appointments
@@ -406,6 +527,15 @@ begin
   return v_total;
 end $$;
 
+-- FUNCTION: _tests_valid(jsonb)
+CREATE FUNCTION public._tests_valid(p_tests jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_typeof(coalesce(p_tests, '{}'::jsonb)) = 'object'
+     and not exists (select 1 from jsonb_each(coalesce(p_tests, '{}'::jsonb)) e where e.value not in ('"ok"', '"fail"', '"na"'));
+$$;
+
 -- FUNCTION: _unit_label(text)
 CREATE FUNCTION public._unit_label(p_identifier text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -471,6 +601,17 @@ begin
   select o.org_id, u, o.id, it.id, v_until from unnest(v_ids) u;
   update order_items set description = left(description || ' · ' || v_label, 1000) where id = it.id;
 end $$;
+
+-- FUNCTION: _used_doc_access(text)
+CREATE FUNCTION public._used_doc_access(p_name text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select split_part(p_name, '/', 3) like 'used-%' and exists (
+    select 1 from customers c join branches b on b.company_id = c.company_id and b.deleted_at is null
+     where c.id::text = split_part(p_name, '/', 2) and c.org_id::text = split_part(p_name, '/', 1) and c.deleted_at is null
+       and can_work_shop(b.id) and has_perm('workshop.used_buy', b.id));
+$$;
 
 -- FUNCTION: _wo_assert_lines_open(public.work_orders)
 CREATE FUNCTION public._wo_assert_lines_open(w public.work_orders) RETURNS void
@@ -988,16 +1129,177 @@ begin
   return new;
 end $$;
 
+-- FUNCTION: transport_branches()
+CREATE FUNCTION public.transport_branches() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', b.id, 'name', b.name, 'company', c.legal_name, 'currency', c.base_currency)
+         order by c.legal_name, b.code), '[]'::jsonb)
+    from branches b join companies c on c.id = b.company_id
+   where b.deleted_at is null and b.is_active and c.deleted_at is null
+     and 'transport' = any(company_modules(b.company_id))
+     and (can_delivery(b.id, 'transport.courier') or can_delivery(b.id, 'transport.freight'));
+$$;
+
+-- FUNCTION: transport_form(uuid)
+CREATE FUNCTION public.transport_form(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not 'transport' = any(company_modules(b.company_id)) then raise exception 'TRANSPORT_OFF'; end if;
+  if not (can_delivery(b.id, 'transport.courier') or can_delivery(b.id, 'transport.freight')) then raise exception 'PERM_DENIED'; end if;
+  return jsonb_build_object(
+    'delivery_on', b.delivery_enabled,
+    'can', jsonb_build_object('courier', can_delivery(b.id, 'transport.courier'), 'freight', can_delivery(b.id, 'transport.freight'),
+                              'credit', has_perm('sales.credit', b.id) and org_uses_credit(b.org_id)),
+    'zones', coalesce((select jsonb_agg(jsonb_build_object('id', z.id, 'name', z.name, 'fee', delivery_zone_fee(z.id, null), 'eta_min', z.eta_min) order by z.name)
+                         from delivery_zones z where z.branch_id = b.id and z.is_active), '[]'::jsonb));
+end $$;
+
+-- FUNCTION: transport_offered_keys(text)
+CREATE FUNCTION public.transport_offered_keys(p_role text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when p_role in ('reception', 'cashier', 'supervisor', 'manager') then transport_perm_keys() else '{}'::text[] end;
+$$;
+
+-- FUNCTION: transport_perm_keys()
+CREATE FUNCTION public.transport_perm_keys() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select array['transport.courier', 'transport.freight'];
+$$;
+
+-- FUNCTION: transport_shipment_create(uuid, jsonb, uuid, uuid, public.payment_method, uuid, uuid, jsonb)
+CREATE FUNCTION public.transport_shipment_create(p_branch uuid, p_shipment jsonb, p_uuid uuid, p_customer uuid DEFAULT NULL::uuid, p_pay_method public.payment_method DEFAULT NULL::public.payment_method, p_shift uuid DEFAULT NULL::uuid, p_pay_uuid uuid DEFAULT NULL::uuid, p_credit jsonb DEFAULT NULL::jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare b branches%rowtype; ex offline_sales%rowtype; v_zone uuid;
+  v_kind text := p_shipment->>'kind'; v_payer text := p_shipment->>'payer';
+  v_cargo text; v_name text; v_phone text; v_drop text; v_pickup text; v_plate text; v_date date; v_notes text;
+  v_price numeric; v_cur char(3); v_customer uuid; v_walk boolean; v_prod uuid; v_order uuid; v_balance numeric;
+  v_count int; v_every int; v_first date;
+begin
+  if p_uuid is null then raise exception 'Identificador de venta faltante'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_uuid::text, 0));
+  select * into ex from offline_sales where uuid = p_uuid;
+  if found then
+    if ex.vendor_id <> auth.uid() then raise exception 'Sin permiso'; end if;
+    return ex.order_id;  -- reintento: ya quedó registrado, con su cobro
+  end if;
+
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found then raise exception 'Sucursal inexistente'; end if;
+  if not 'transport' = any(company_modules(b.company_id)) then raise exception 'TRANSPORT_OFF'; end if;
+  if v_kind is null or v_kind not in ('courier', 'freight') then raise exception 'SHIPMENT_INVALID'; end if;
+  if not can_delivery(b.id, 'transport.' || v_kind) then
+    raise exception '%', case v_kind when 'courier' then 'COURIER_OFF' else 'FREIGHT_OFF' end;
+  end if;
+  if not b.delivery_enabled then raise exception 'DELIVERY_OFF'; end if;
+  if v_payer is null or v_payer not in ('sender', 'recipient', 'credit') then raise exception 'SHIPMENT_INVALID'; end if;
+
+  v_cargo  := nullif(left(trim(coalesce(p_shipment->>'cargo', '')), 200), '');
+  v_name   := nullif(left(trim(coalesce(p_shipment->>'recipient', '')), 120), '');
+  v_phone  := nullif(left(trim(coalesce(p_shipment->>'phone', '')), 40), '');
+  v_drop   := nullif(left(trim(coalesce(p_shipment->>'drop', '')), 300), '');
+  v_pickup := nullif(left(trim(coalesce(p_shipment->>'pickup', '')), 300), '');
+  v_notes  := nullif(left(trim(coalesce(p_shipment->>'notes', '')), 200), '');
+  if v_cargo is null or v_name is null or v_drop is null then raise exception 'SHIPMENT_INCOMPLETE'; end if;
+
+  if v_kind = 'courier' then
+    -- Mensajería: la tarifa es la de la zona de Delivery, en este momento
+    if coalesce(p_shipment->>'zone_id', '') !~ '^[0-9a-fA-F-]{36}$' then raise exception 'ZONE_REQUIRED'; end if;
+    select id into v_zone from delivery_zones where id = (p_shipment->>'zone_id')::uuid and branch_id = b.id and is_active;
+    if v_zone is null then raise exception 'ZONE_REQUIRED'; end if;
+    v_price := delivery_zone_fee(v_zone, null);
+  else
+    -- Carga por viaje: el precio se acuerda por viaje
+    if coalesce(p_shipment->>'price', '') !~ '^[0-9]+(\.[0-9]+)?$' then raise exception 'PRICE_REQUIRED'; end if;
+    v_price := round((p_shipment->>'price')::numeric, 2);
+    v_plate := nullif(upper(left(trim(coalesce(p_shipment->>'plate', '')), 20)), '');
+    if coalesce(p_shipment->>'date', '') ~ '^\d{4}-\d{2}-\d{2}$' then v_date := (p_shipment->>'date')::date; end if;
+  end if;
+  if v_price is null or v_price <= 0 or v_price > 100000000 then raise exception 'PRICE_REQUIRED'; end if;
+
+  -- Cliente de la empresa (quien envía); sin cliente, Consumidor final
+  if p_customer is not null then
+    select id, is_walk_in into v_customer, v_walk from customers
+     where id = p_customer and company_id = b.company_id and (not is_walk_in or branch_id = b.id) and deleted_at is null;
+    if v_customer is null then raise exception 'Cliente inexistente'; end if;
+  end if;
+  if v_payer = 'credit' then
+    if v_customer is null or v_walk then raise exception 'Elija un cliente registrado'; end if;
+    if not has_perm('sales.credit', b.id) then raise exception 'Tu usuario no tiene permiso para vender a crédito'; end if;
+    if not org_uses_credit(b.org_id) then raise exception 'CREDIT_OFF'; end if;
+    v_count := coalesce((p_credit->>'count')::int, 1);
+    v_every := coalesce((p_credit->>'every_days')::int, 30);
+    v_first := (p_credit->>'first_due')::date;
+    if v_count < 1 or v_count > 120 then raise exception 'Número de cuotas inválido'; end if;
+    if v_every < 1 or v_every > 92 then raise exception 'Frecuencia inválida'; end if;
+    if v_first is null or v_first < branch_today(b.id) then raise exception 'Fecha de primera cuota inválida'; end if;
+  elsif v_payer = 'sender' then
+    if p_pay_method is null or p_pay_uuid is null then raise exception 'PAY_REQUIRED'; end if;
+  end if;
+  if v_customer is null then v_customer := walk_in_customer(b.id); end if;
+
+  -- El servicio que se cobra: Envío o Flete (uno por empresa, no se vende desde el catálogo)
+  select base_currency into v_cur from companies where id = b.company_id;
+  select id into v_prod from products
+   where company_id = b.company_id and sku = case v_kind when 'courier' then 'TRANSPORTE-ENVIO' else 'TRANSPORTE-FLETE' end and deleted_at is null;
+  if v_prod is null then
+    insert into products (org_id, company_id, sku, name, unit_price, currency, product_type, is_sellable, in_store)
+    values (b.org_id, b.company_id, case v_kind when 'courier' then 'TRANSPORTE-ENVIO' else 'TRANSPORTE-FLETE' end,
+            case v_kind when 'courier' then 'Envío' else 'Flete' end, 0, v_cur, 'service', false, false)
+    returning id into v_prod;
+  end if;
+
+  perform ensure_default_warehouse(b.id);
+  insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, delivery_address, notes)
+  values (b.id, v_customer, auth.uid(), (case when v_payer = 'credit' then 'credit' else 'cash' end)::payment_condition,
+          v_cur, 'delivery', v_drop, v_notes)
+  returning id into v_order;
+  insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
+  values (b.org_id, v_order, v_prod, (case v_kind when 'courier' then 'Envío' else 'Flete' end) || ' · ' || v_cargo, 1, v_price, 0);
+  if v_payer = 'credit' then
+    perform generate_installments(v_order, v_count, v_every, v_first, false);
+  end if;
+  update orders set status = 'confirmed' where id = v_order;
+
+  insert into shipments (order_id, org_id, branch_id, kind, zone_id, pickup_address, recipient_name, recipient_phone, cargo,
+                         vehicle_plate, scheduled_on, payer, collect_on_delivery, created_by)
+  values (v_order, b.org_id, b.id, v_kind, v_zone, v_pickup, v_name, v_phone, v_cargo,
+          v_plate, v_date, v_payer, case when v_payer = 'recipient' then v_price else 0 end, auth.uid());
+  insert into offline_sales (uuid, org_id, order_id, vendor_id, client_at) values (p_uuid, b.org_id, v_order, auth.uid(), null);
+
+  -- Paga quien envía: el cobro va en la misma operación, en la caja de quien registra
+  if v_payer = 'sender' then
+    select coalesce(sum(i.amount - installment_paid(i.id)), 0) into v_balance from installments i where i.order_id = v_order;
+    if v_balance > 0 then
+      perform register_payment(v_customer, 'pos_counter', p_pay_method, v_balance, p_shift, null, null, p_pay_uuid, now(), v_order);
+    end if;
+  end if;
+  return v_order;
+end $_$;
+
 -- FUNCTION: units_list(uuid, text)
 CREATE FUNCTION public.units_list(p_branch uuid, p_search text) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date;
+declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date; v_used boolean;
 begin
   b := _units_branch(p_branch, 'workshop.units_view');
   v_wh := default_warehouse(b.id);
   v_cost := is_branch_manager(b.id);
+  v_used := has_perm('workshop.used_buy', b.id);
   v_today := branch_today(b.id);
   return jsonb_build_object(
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -1008,12 +1310,19 @@ begin
     'units', (select coalesce(jsonb_agg(x.j order by x.received_at desc), '[]'::jsonb) from (
       select u.received_at, jsonb_build_object(
           'id', u.id, 'identifier', u.identifier, 'imei', _imei_valid(u.identifier), 'status', u.status, 'product', p.name,
-          'received_at', u.received_at, 'cost', case when v_cost then u.cost end,
-          'sale', (select jsonb_build_object('at', s.sold_at, 'until', s.warranty_until,
+          'received_at', u.received_at, 'cost', case when v_cost or v_used then u.cost end,
+          'sale', case when u.status = 'sold' then (select jsonb_build_object('at', s.sold_at, 'until', s.warranty_until,
                      'active', s.warranty_until is not null and s.warranty_until >= v_today,
                      'customer', (select case when c.is_walk_in then null else c.name end from orders o join customers c on c.id = o.customer_id where o.id = s.order_id),
                      'receipt_no', (select o.receipt_no from orders o where o.id = s.order_id))
-                   from sale_units s where s.unit_id = u.id and s.returned_at is null order by s.sold_at desc limit 1)) j
+                   from sale_units s where s.unit_id = u.id and s.returned_at is null order by s.sold_at desc limit 1) end,
+          'used', (select jsonb_build_object('at', up.created_at, 'seller', c.name, 'doc', up.seller_doc,
+                     'att', up.att_result, 'att_at', up.att_checked_at, 'att_by', (select full_name from profiles where id = up.att_checked_by),
+                     'tests', up.tests, 'notes', up.notes,
+                     'doc_front', case when v_used then up.doc_front_path end, 'doc_back', case when v_used then up.doc_back_path end)
+                   from used_purchases up join customers c on c.id = up.customer_id
+                  where up.unit_id = u.id
+                  order by up.created_at desc limit 1)) j
         from stock_units u join products p on p.id = u.product_id
        where u.branch_id = b.id
          and (q is null or u.identifier ilike '%' || regexp_replace(upper(q), '[\s\-./]', '', 'g') || '%' or p.name ilike '%' || q || '%')
@@ -1077,6 +1386,98 @@ begin
   return cardinality(v_list);
 end $$;
 
+-- FUNCTION: used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)
+CREATE FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; c customers%rowtype; pr products%rowtype; v text; u stock_units%rowtype; s register_shifts%rowtype;
+  v_wh uuid; v_id uuid := gen_random_uuid(); v_mov uuid; v_cur char(3); v_imei boolean;
+begin
+  b := _units_branch(p_branch, 'workshop.used_buy');
+  select * into c from customers where id = p_seller and company_id = b.company_id and not is_walk_in and deleted_at is null;
+  if not found or coalesce(trim(c.tax_id), '') = '' then raise exception 'USED_SELLER'; end if;
+  select * into pr from products where id = p_product and company_id = b.company_id and is_active and deleted_at is null;
+  if not found then raise exception 'Producto no disponible'; end if;
+  if not pr.serialized then raise exception 'UNITS_NOT_SERIAL'; end if;
+  begin
+    v := _wo_identifier(p_identifier, b.company_id, 'device');
+  exception when raise_exception then
+    if sqlerrm = 'WO_IMEI' then raise exception 'UNIT_IMEI:%', trim(p_identifier); end if;
+    raise;
+  end;
+  if v is null then raise exception 'USED_IDENT'; end if;
+  v_imei := _imei_valid(v);
+  if v_imei and coalesce(p_att, '') not in ('clear', 'reported') then raise exception 'USED_ATT'; end if;
+  if p_att = 'reported' then raise exception 'USED_ATT_REPORTED'; end if;
+  if not coalesce(p_consent, false) then raise exception 'USED_CONSENT'; end if;
+  if coalesce(p_doc_front, '') = '' then raise exception 'USED_DOC'; end if;
+  if exists (select 1 from unnest(array[p_doc_front, p_doc_back]) x
+              where x is not null and (split_part(x, '/', 1) <> b.org_id::text or split_part(x, '/', 2) <> c.id::text or split_part(x, '/', 3) not like 'used-%')) then
+    raise exception 'USED_DOC';
+  end if;
+  if not _tests_valid(p_tests) then raise exception 'WO_TESTS'; end if;
+  if p_price is null or p_price <= 0 then raise exception 'USED_PRICE'; end if;
+  if p_method is null then raise exception 'USED_METHOD'; end if;
+  if p_method = 'cash' then
+    s := my_open_shift();
+    if s.id is null or s.branch_id <> b.id then raise exception 'USED_NO_SHIFT'; end if;
+  end if;
+
+  perform ensure_default_warehouse(b.id);
+  v_wh := default_warehouse(b.id);
+  select * into u from stock_units where company_id = b.company_id and identifier = v for update;
+  if found then
+    if u.status <> 'sold' then raise exception 'UNIT_EXISTS:%', v; end if;
+    update stock_units set status = 'in_stock', product_id = pr.id, branch_id = b.id, warehouse_id = v_wh, cost = round(p_price, 2),
+           received_at = now(), received_by = auth.uid(), updated_at = now()
+     where id = u.id;
+  else
+    insert into stock_units (org_id, company_id, branch_id, warehouse_id, product_id, identifier, cost, received_by)
+    values (b.org_id, b.company_id, b.id, v_wh, pr.id, v, round(p_price, 2), auth.uid())
+    returning * into u;
+  end if;
+  perform post_stock(b.id, v_wh, pr.id, 1, 'purchase', round(p_price, 2), 'used_purchases', v_id, 'Compra de usado');
+
+  if p_method = 'cash' then
+    select base_currency into v_cur from companies where id = b.company_id;
+    insert into cash_movements (branch_id, type, amount, currency, shift_id, description, created_by)
+    values (b.id, 'used_purchase', round(p_price, 2), v_cur, s.id, left(_unit_label(v) || ' · ' || pr.name || ' · ' || c.name, 300), auth.uid())
+    returning id into v_mov;
+  end if;
+
+  insert into used_purchases (id, org_id, company_id, branch_id, unit_id, product_id, customer_id, seller_doc, doc_front_path, doc_back_path,
+                              att_result, att_checked_by, att_checked_at, tests, notes, price, pay_method, cash_movement_id, created_by)
+  values (v_id, b.org_id, b.company_id, b.id, u.id, pr.id, c.id, trim(c.tax_id), p_doc_front, nullif(p_doc_back, ''),
+          case when v_imei then p_att end, case when v_imei then auth.uid() end, case when v_imei then now() end,
+          coalesce(p_tests, '{}'::jsonb), nullif(left(trim(coalesce(p_notes, '')), 500), ''), round(p_price, 2), p_method, v_mov, auth.uid());
+  return v_id;
+end $$;
+
+-- FUNCTION: used_seller(uuid, text, text, text)
+CREATE FUNCTION public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_doc text := upper(regexp_replace(trim(coalesce(p_tax_id, '')), '[\s.\-]', '', 'g')); v_id uuid;
+begin
+  b := _units_branch(p_branch, 'workshop.used_buy');
+  if v_doc = '' then raise exception 'USED_SELLER'; end if;
+  select id into v_id from customers
+   where company_id = b.company_id and not is_walk_in and deleted_at is null
+     and upper(regexp_replace(coalesce(tax_id, ''), '[\s.\-]', '', 'g')) = v_doc
+   order by created_at limit 1;
+  if v_id is null then
+    if coalesce(trim(p_name), '') = '' then raise exception 'USED_SELLER'; end if;
+    insert into customers (branch_id, name, tax_id, phone, created_by)
+    values (b.id, trim(p_name), trim(p_tax_id), nullif(trim(coalesce(p_phone, '')), ''), auth.uid())
+    returning id into v_id;
+  else
+    update customers set phone = coalesce(phone, nullif(trim(coalesce(p_phone, '')), '')) where id = v_id;
+  end if;
+  return jsonb_build_object('id', v_id, 'org', b.org_id, 'name', (select name from customers where id = v_id));
+end $$;
+
 -- FUNCTION: workshop_branches()
 CREATE FUNCTION public.workshop_branches() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1111,7 +1512,7 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
       'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
-      'workshop.units_view']
+      'workshop.units_view', 'workshop.used_buy']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
@@ -1145,7 +1546,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
-    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup'];
+    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -1229,6 +1630,15 @@ end $$;
 -- TRIGGER: sale_units cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.sale_units FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
+-- TRIGGER: shipments cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.shipments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: used_purchases cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.used_purchases FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: used_purchases used_purchases_audit
+CREATE TRIGGER used_purchases_audit AFTER INSERT OR DELETE OR UPDATE ON public.used_purchases FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
 -- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
@@ -1244,6 +1654,12 @@ ALTER TABLE public.receipt_counters ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: sale_units
 ALTER TABLE public.sale_units ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: shipments
+ALTER TABLE public.shipments ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: used_purchases
+ALTER TABLE public.used_purchases ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
@@ -1281,6 +1697,10 @@ GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
 REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
 
+-- ACL: FUNCTION _tests_valid(p_tests jsonb)
+REVOKE ALL ON FUNCTION public._tests_valid(p_tests jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._tests_valid(p_tests jsonb) TO service_role;
+
 -- ACL: FUNCTION _unit_label(p_identifier text)
 REVOKE ALL ON FUNCTION public._unit_label(p_identifier text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._unit_label(p_identifier text) TO service_role;
@@ -1296,6 +1716,10 @@ GRANT ALL ON FUNCTION public._units_match() TO service_role;
 -- ACL: FUNCTION _units_sell(p_item uuid, p_units jsonb)
 REVOKE ALL ON FUNCTION public._units_sell(p_item uuid, p_units jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._units_sell(p_item uuid, p_units jsonb) TO service_role;
+
+-- ACL: FUNCTION _used_doc_access(p_name text)
+REVOKE ALL ON FUNCTION public._used_doc_access(p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._used_doc_access(p_name text) TO service_role;
 
 -- ACL: FUNCTION _wo_assert_lines_open(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_assert_lines_open(w public.work_orders) FROM PUBLIC;
@@ -1462,6 +1886,29 @@ GRANT ALL ON FUNCTION public.set_order_receipt_no() TO service_role;
 REVOKE ALL ON FUNCTION public.set_payment_receipt_no() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_payment_receipt_no() TO service_role;
 
+-- ACL: FUNCTION transport_branches()
+REVOKE ALL ON FUNCTION public.transport_branches() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transport_branches() TO authenticated;
+GRANT ALL ON FUNCTION public.transport_branches() TO service_role;
+
+-- ACL: FUNCTION transport_form(p_branch uuid)
+REVOKE ALL ON FUNCTION public.transport_form(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transport_form(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.transport_form(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION transport_offered_keys(p_role text)
+REVOKE ALL ON FUNCTION public.transport_offered_keys(p_role text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transport_offered_keys(p_role text) TO service_role;
+
+-- ACL: FUNCTION transport_perm_keys()
+REVOKE ALL ON FUNCTION public.transport_perm_keys() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transport_perm_keys() TO service_role;
+
+-- ACL: FUNCTION transport_shipment_create(p_branch uuid, p_shipment jsonb, p_uuid uuid, p_customer uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_credit jsonb)
+REVOKE ALL ON FUNCTION public.transport_shipment_create(p_branch uuid, p_shipment jsonb, p_uuid uuid, p_customer uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_credit jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.transport_shipment_create(p_branch uuid, p_shipment jsonb, p_uuid uuid, p_customer uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_credit jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.transport_shipment_create(p_branch uuid, p_shipment jsonb, p_uuid uuid, p_customer uuid, p_pay_method public.payment_method, p_shift uuid, p_pay_uuid uuid, p_credit jsonb) TO service_role;
+
 -- ACL: FUNCTION units_list(p_branch uuid, p_search text)
 REVOKE ALL ON FUNCTION public.units_list(p_branch uuid, p_search text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.units_list(p_branch uuid, p_search text) TO authenticated;
@@ -1476,6 +1923,16 @@ GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, 
 REVOKE ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO service_role;
+
+-- ACL: FUNCTION used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method)
+REVOKE ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO authenticated;
+GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO service_role;
+
+-- ACL: FUNCTION used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text)
+REVOKE ALL ON FUNCTION public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text) TO authenticated;
+GRANT ALL ON FUNCTION public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text) TO service_role;
 
 -- ACL: FUNCTION workshop_branches()
 REVOKE ALL ON FUNCTION public.workshop_branches() FROM PUBLIC;
@@ -1521,6 +1978,13 @@ GRANT ALL ON TABLE public.receipt_counters TO service_role;
 
 -- ACL: TABLE sale_units
 GRANT ALL ON TABLE public.sale_units TO service_role;
+
+-- ACL: TABLE shipments
+GRANT ALL ON TABLE public.shipments TO authenticated;
+GRANT ALL ON TABLE public.shipments TO service_role;
+
+-- ACL: TABLE used_purchases
+GRANT ALL ON TABLE public.used_purchases TO service_role;
 
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;
