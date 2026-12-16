@@ -101,7 +101,7 @@ export default function PermissionsPage() {
   const street = cobranza || modules.includes('field_collection');
   const food = modules.includes('restaurant');
   // Tienda sin restaurante: el único servicio que se enciende aquí es el Delivery
-  const storeDelivery = !food && modules.includes('retail');
+  const storeDelivery = !food && (modules.includes('retail') || modules.includes('transport'));
   const infoKeys: DictKey[] = [
     ...(street ? (['perm.info.r1', 'perm.info.r2', 'perm.info.r3', 'perm.info.r4', 'perm.info.r5'] as DictKey[]) : []),
     ...(food ? (['perm.infoRest.r1', 'perm.infoRest.r2', 'perm.infoRest.r3', 'perm.infoRest.r4', 'perm.infoRest.r5', 'perm.infoRest.r6'] as DictKey[]) : []),

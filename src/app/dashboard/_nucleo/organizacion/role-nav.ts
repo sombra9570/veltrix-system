@@ -22,6 +22,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/supervisor/prestamos', icon: '💸', label: 'nav.loans', module: 'field_collection', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
+  { href: '/dashboard/supervisor/envios', icon: '🚐', label: 'ship.title', module: 'transport', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/delivery', icon: '🛵', label: 'nav.delivery', group: 'nav.g.sell', delivery: true },
   { href: '/dashboard/supervisor/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/ventas', icon: '🧾', label: 'nav.sales', module: POS_NAV, group: 'nav.g.sell' },

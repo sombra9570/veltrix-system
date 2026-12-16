@@ -20,6 +20,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
+import { ShipmentInfo, type Shipment } from '../transporte/envio-info';
 
 type Flash = (ok: boolean, text: string) => void;
 type Req = {
@@ -32,7 +33,11 @@ type Del = {
   paid: number; driver: string | null; mine: boolean; eta_min: number | null; items: { description: string; qty: number; sku?: string | null }[];
   lat: number | null; lng: number | null; phone: string | null; customer: string | null;
   cash_mode: 'none' | 'fee' | 'full'; expected: number; collected: { amount: number; status: 'with_driver' | 'received' } | null;
+  /** Transporte: envío (Mensajería) o flete (Carga por viaje); el repartidor cobra solo lo que paga quien recibe */
+  shipment: Shipment | null;
 };
+/** Lo que el repartidor cobra al entregar: en un envío, lo que paga quien recibe; si no, según el cobro de delivery */
+const dueOf = (o: Del) => (o.shipment ? Number(o.expected) : o.cash_mode === 'none' ? 0 : Number(o.expected));
 type Zone = { id: string; name: string; fee: number; free_over: number | null; eta_min: number; active: boolean; hour_fee: number | null; hour_from: string | null; hour_to: string | null };
 
 const mapsLink = (lat: number | null, lng: number | null) => (lat != null && lng != null ? `https://maps.google.com/?q=${lat},${lng}` : null);
@@ -131,7 +136,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
 
   const setStatus = async (o: Del, st: 'dispatched' | 'delivered' | 'failed') => {
     let collected: number | null = null;
-    if (st === 'delivered' && o.cash_mode !== 'none' && Number(o.expected) > 0) {
+    if (st === 'delivered' && dueOf(o) > 0) {
       const ans = window.prompt(t('dl.cashAsk'), String(Number(o.expected)));
       if (ans === null) return;
       const n = parseAmount(ans);
@@ -183,7 +188,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
       {list.length === 0 && <p className={`text-sm ${ui.muted}`}>{t('dl.empty')}</p>}
       <ul className="space-y-3">
         {list.map((o) => {
-          const due = o.cash_mode === 'none' ? 0 : Number(o.expected);
+          const due = dueOf(o);
           return (
             <li key={o.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
               <div className="flex items-start justify-between gap-2">
@@ -193,7 +198,9 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
                 </span>
               </div>
               {o.notes && <p className={`text-xs ${ui.muted}`}>{o.notes}</p>}
-              <ul className="mt-1 text-sm">{o.items.map((i, k) => <li key={k}>{i.qty} × {i.description}<SkuTag sku={i.sku} /></li>)}</ul>
+              {o.shipment ? <ShipmentInfo s={o.shipment} lang={lang} /> : (
+                <ul className="mt-1 text-sm">{o.items.map((i, k) => <li key={k}>{i.qty} × {i.description}<SkuTag sku={i.sku} /></li>)}</ul>
+              )}
               {(o.customer || o.phone) && <p className="mt-1 text-sm">{o.customer}{o.phone && <a href={`tel:${o.phone}`} className="font-semibold text-blue-600 dark:text-blue-400"> · 📞 {o.phone}</a>}</p>}
               {o.lat != null && o.lng != null && (
                 <a href={directionsUrl(Number(o.lat), Number(o.lng))} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-semibold text-blue-600 dark:text-blue-400">🧭 {t('dl.how')}</a>
@@ -201,7 +208,7 @@ export function DeliveryBoard({ branchId, currency, flash, showEmpty = false, dr
               {o.collected ? (
                 <p className="mt-1 text-sm font-extrabold">💵 {fmt(Number(o.collected.amount))} · {o.collected.status === 'received' ? `✅ ${t('dl.cashOk')}` : t('dl.cashWith')}</p>
               ) : (
-                <p className="mt-1 text-sm font-extrabold">{due > 0 ? `💵 ${t('dl.collect')}: ${fmt(due)}` : o.cash_mode !== 'none' && Number(o.total) - Number(o.paid) <= 0 ? `✅ ${t('dl.paid')}` : ''}</p>
+                <p className="mt-1 text-sm font-extrabold">{due > 0 ? `💵 ${t('dl.collect')}: ${fmt(due)}` : (o.shipment || o.cash_mode !== 'none') && Number(o.total) - Number(o.paid) <= 0 ? `✅ ${t('dl.paid')}` : ''}</p>
               )}
               <p className={`text-xs ${ui.muted}`}>{shortTime(o.at, lang)}{o.eta_min ? ` · ~${o.eta_min} min` : ''}{o.driver ? ` · ${ic} ${o.driver}` : ''}</p>
               {!readOnly && o.status === 'pending' && drivers && drivers.length > 0 && (

@@ -1,6 +1,7 @@
 /* Módulos que venden con punto de venta (Vender, Ventas y Caja). Es la misma lista que usa la base
-   (company_allows_withdrawals): la distribuidora mayorista vende igual que una tienda. Un solo lugar. */
-export const POS_MODULES = ['retail', 'distribution', 'restaurant', 'workshop'];
+   (company_allows_withdrawals): la distribuidora mayorista vende igual que una tienda, y transporte cobra sus envíos
+   en caja (en Vender registra envíos y fletes). Un solo lugar. */
+export const POS_MODULES = ['retail', 'distribution', 'transport', 'restaurant', 'workshop'];
 
 /** Para el campo module del menú */
 export const POS_NAV = POS_MODULES.join(',');

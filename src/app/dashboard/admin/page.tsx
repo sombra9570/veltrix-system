@@ -56,7 +56,7 @@ const ROLE_LABEL: Record<string, string> = {
 };
 const MOD_LABEL: Record<string, string> = {
   retail: 'Ventas', inventory: 'Inventario', purchasing: 'Compras', finance: 'Finanzas', restaurant: 'Restaurante',
-  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', hr: 'Personal',
+  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', hr: 'Personal',
 };
 
 const STAGE_INFO: Record<Stage, { label: string; badge: string }> = {

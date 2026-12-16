@@ -72,7 +72,7 @@ export function rolesFor(cats: string[], sp: Specifics): TeamRole[] {
 }
 
 export const hasRestaurant = (cats: string[]) => suggestedModules(cats).includes('restaurant');
-export const hasSales = (cats: string[]) => { const m = suggestedModules(cats); return m.includes('retail') || m.includes('distribution'); };
+export const hasSales = (cats: string[]) => { const m = suggestedModules(cats); return m.includes('retail') || m.includes('distribution') || m.includes('transport'); };
 
 /** Con 3 o más respuestas "no estoy seguro" el cliente se registra para que lo atendamos, no para crear empresa. */
 export const UNSURE_LIMIT = 3;

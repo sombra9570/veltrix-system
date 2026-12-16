@@ -19,8 +19,10 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   if (key === 'cash.withdraw') return conPuntoDeVenta(modules);
   // Permisos de gestión de supervisores: solo en cobranza en calle
   if (key === 'perms.manage' || key === 'reports.supervisors') return modules.includes('field_collection');
-  // Delivery: restaurante o tienda (cada negocio decide si lo enciende)
-  if (/^delivery\./.test(key)) return modules.some((m) => ['restaurant', 'retail'].includes(m));
+  // Delivery: restaurante, tienda o transporte (cada negocio decide si lo enciende)
+  if (/^delivery\./.test(key)) return modules.some((m) => ['restaurant', 'retail', 'transport'].includes(m));
+  // Transporte (Mixto): Mensajería y Carga por viaje
+  if (/^transport\./.test(key)) return modules.includes('transport');
   // Platos disponibles: solo restaurante
   if (key === 'store.portions') return modules.includes('restaurant');
   if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');

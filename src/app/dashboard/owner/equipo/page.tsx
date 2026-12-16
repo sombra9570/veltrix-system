@@ -19,7 +19,7 @@ const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waite
 // Roles que solo tienen sentido si el módulo de su rubro está activo
 const ROLE_MODULE: Partial<Record<(typeof ROLES)[number], string>> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', storekeeper: 'inventory' };
 // Delivery necesita tienda, restaurante o cobranza en ruta (se valida también en el servidor)
-const DELIVERY_MODULES = ['retail', 'restaurant', 'distribution'];
+const DELIVERY_MODULES = ['retail', 'restaurant', 'distribution', 'transport'];
 
 type Branch = { id: string; name: string; company_id: string };
 type Member = { id: string; user_id: string; role: string; branch_id: string | null; is_active: boolean; custom_role_id: string | null };

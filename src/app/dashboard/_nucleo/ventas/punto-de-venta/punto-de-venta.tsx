@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../../lib/supabase';
 import { Card } from '../../interfaz/shell';
 import { ui } from '../../../../site-header';
@@ -30,12 +30,38 @@ import { NoticeBox } from '../../interfaz/aviso';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
 import { IconClose } from '../../../../icons';
 import { UnitPicker, type Unit } from '../equipos';
+import { conPuntoDeVenta } from '../../organizacion/rubro-modulos';
+import { EnviosScreen } from '../../../_rubros/transporte/envios';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
- * Aquí viven los datos y las decisiones; las piezas visuales están en catalogo.tsx, pedido.tsx y sin-conexion.tsx.
+ * En una empresa de transporte, Vender es registrar envíos y fletes (Envíos); si además vende productos, elige entre los dos.
  */
 export function PosScreen() {
+  const { t } = useT();
+  const mods = useMyModules();
+  const [view, setView] = useState<'shipments' | 'sale'>('shipments');
+  if (mods === null) return <Loading />;
+  if (!mods.includes('transport')) return <VentaScreen />;
+  if (!conPuntoDeVenta(mods.filter((m) => m !== 'transport'))) return <EnviosScreen />;
+  const switcher = (
+    <div className="grid grid-cols-2 gap-2 sm:max-w-sm" role="group">
+      {(['shipments', 'sale'] as const).map((v) => (
+        <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+          className={`rounded-xl px-2 py-2 text-sm font-bold cursor-pointer ${view === v ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+          {v === 'shipments' ? `🚐 ${t('ship.title')}` : `🛒 ${t('pos.tabSell')}`}
+        </button>
+      ))}
+    </div>
+  );
+  return view === 'shipments' ? <EnviosScreen switcher={switcher} /> : <VentaScreen switcher={switcher} />;
+}
+
+/**
+ * Venta de productos.
+ * Aquí viven los datos y las decisiones; las piezas visuales están en catalogo.tsx, pedido.tsx y sin-conexion.tsx.
+ */
+function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const { t, lang } = useT();
   const [branches, setBranches] = useState<Branch[] | null>(null);
   const [branchId, setBranchId] = useState('');
@@ -424,6 +450,7 @@ export function PosScreen() {
   return (
     <div className="space-y-5 pb-24 desk:pb-0">
       <PosTabs />
+      {switcher}
       {pickingUnit && (
         <UnitPicker name={pickingUnit.name} units={pickingUnit.units ?? []} warrantyDays={pickingUnit.warranty_days}
           taken={cart.flatMap((l) => (l.unit ? [l.unit.id] : []))}

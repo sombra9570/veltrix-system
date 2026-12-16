@@ -7,7 +7,7 @@ export type BusinessKind = 'products' | 'services' | 'mixed';
 
 export type ModuleCode =
   | 'retail' | 'inventory' | 'purchasing' | 'finance' | 'restaurant'
-  | 'workshop' | 'field_collection' | 'distribution' | 'hr';
+  | 'workshop' | 'field_collection' | 'distribution' | 'transport' | 'hr';
 
 export type BusinessCategory = {
   id: string;
@@ -47,7 +47,7 @@ export const BUSINESS_CATEGORIES: BusinessCategory[] = [
   { id: 'education',    label: 'Educación / Cursos / Academia',   icon: '🎓', kind: 'services', modules: ['retail', 'field_collection'] },
   { id: 'laundry',      label: 'Lavandería / Tintorería',         icon: '🧺', kind: 'services', modules: ['workshop', 'retail'] },
   { id: 'lodging',      label: 'Hotel / Hospedaje',               icon: '🏨', kind: 'services', modules: ['retail', 'restaurant'] },
-  { id: 'transport',    label: 'Transporte / Mensajería',         icon: '🚐', kind: 'services', modules: ['distribution', 'field_collection'] },
+  { id: 'transport',    label: 'Transporte / Mensajería',         icon: '🚐', kind: 'services', modules: ['transport', 'field_collection'] },
   { id: 'microfinance', label: 'Préstamos / Microfinanzas',       icon: '💵', kind: 'services', modules: ['field_collection', 'finance'] },
   { id: 'collections',  label: 'Cobranza en calle',               icon: '🛵', kind: 'services', modules: ['field_collection', 'finance'] },
 ];
@@ -78,6 +78,7 @@ export const MODULE_LABELS: Record<ModuleCode, string> = {
   workshop: 'Órdenes de trabajo',
   field_collection: 'Créditos y cobranza en calle',
   distribution: 'Distribución y rutas',
+  transport: 'Transporte (mensajería y carga)',
   hr: 'Personal y asistencia',
 };
 
