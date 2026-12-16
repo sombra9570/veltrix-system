@@ -1,5 +1,5 @@
 'use client';
-import { useOrgBranding, OrgLogo } from '../organizacion/branding';
+import { useOrgBranding, OrgLogo, brandParts } from '../organizacion/branding';
 import { Fragment, Suspense, createContext, useCallback, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import Link from 'next/link';
@@ -98,6 +98,8 @@ export function AppShell({
   const [slot, setSlot] = useState<HeaderSlot | null>(null);
   const brand = useOrgBranding(orgId);
   const shownName = brand?.name ?? orgName;
+  // Lo que la empresa eligió mostrar arriba: logo y nombre, solo logo o solo nombre
+  const show = brandParts(brand);
 
   // Mensajes sin leer del equipo (insignia en "Mensajes")
   const loadUnread = useCallback(() => rpc<number>('chat_unread_total').then((n) => setUnread(n ?? 0)).catch(() => {}), []);
@@ -126,8 +128,8 @@ export function AppShell({
       <div className="px-5 py-5">
         <Link href="/" aria-label="Veltrix System"><BrandMark size={28} className="text-lg" /></Link>
         <div className="mt-2 flex items-center gap-2">
-          {(brand?.logo || brand?.logo_dark) && <OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={64} />}
-          <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{shownName}</p>
+          {show.logo && <OrgLogo day={brand?.logo} night={brand?.logo_dark} name={shownName} size={64} />}
+          {show.name && <p className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{shownName}</p>}
         </div>
       </div>
 
@@ -238,11 +240,11 @@ export function AppShell({
             <button type="button" onClick={slot.onBack} aria-label={t('cx.back')}
               className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-300 text-lg cursor-pointer dark:border-slate-700"><IconBack /></button>
           )}
-          {(brand?.logo || brand?.logo_dark) && !slot?.title && <span className="relative h-10 w-14 shrink-0 desk:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand.logo} night={brand.logo_dark} name={shownName} size={56} fit /></span></span>}
+          {show.logo && !slot?.title && <span className="relative h-10 w-14 shrink-0 desk:hidden"><span className="absolute left-0 top-1/2 -translate-y-1/2"><OrgLogo day={brand?.logo} night={brand?.logo_dark} name={shownName} size={56} fit /></span></span>}
           <button type="button" onClick={slot?.onTitle} disabled={!slot?.onTitle}
             className={`min-w-0 text-left ${slot ? '' : 'desk:hidden'} ${slot?.onTitle ? 'cursor-pointer' : 'cursor-default'}`}>
             {/* Si el nombre no cabe, la letra se achica un poco antes de cortarse con "…" */}
-            <FitText min={12} className="text-ellipsis text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? shownName}</FitText>
+            <FitText min={12} className="text-ellipsis text-sm font-bold text-blue-900 dark:text-white">{slot?.title ?? (show.name ? shownName : '')}</FitText>
             {slot?.subtitle && <FitText min={11} className="text-ellipsis text-[11px] text-slate-500 dark:text-slate-400">{slot.subtitle}</FitText>}
           </button>
           <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 rtl:ml-0 rtl:mr-auto">

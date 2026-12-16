@@ -5,9 +5,20 @@ import { prepareLogo, LOGO_ACCEPT } from '../datos/image';
 import { useT } from '../../../i18n';
 import { useNotice } from '../datos/notice';
 import { NoticeBox } from '../interfaz/aviso';
-import { useAlCambiar } from '../../../../lib/hooks';
 
-type Branding = { name: string; logo: string | null; logo_dark: string | null };
+/** Qué se muestra arriba del panel: logo y nombre, solo logo o solo nombre (el nombre registrado no cambia) */
+export type BrandDisplay = 'logo_name' | 'logo' | 'name';
+type Branding = { name: string; logo: string | null; logo_dark: string | null; display: BrandDisplay };
+const DISPLAYS: { v: BrandDisplay; k: 'brand.showLogoName' | 'brand.showLogo' | 'brand.showName' }[] = [
+  { v: 'logo_name', k: 'brand.showLogoName' }, { v: 'logo', k: 'brand.showLogo' }, { v: 'name', k: 'brand.showName' },
+];
+
+/** Qué partes de la marca se ven: sin logo subido siempre se ve el nombre */
+export function brandParts(b: Pick<Branding, 'logo' | 'logo_dark' | 'display'> | null | undefined) {
+  const hasLogo = !!(b?.logo || b?.logo_dark);
+  const display = b?.display ?? 'logo_name';
+  return { logo: hasLogo && display !== 'name', name: !hasLogo || display !== 'logo' };
+}
 const EVT = 'vx-branding';
 
 /** Los PNG se guardan con -t en el nombre para mostrarlos sin recuadro */
@@ -79,7 +90,7 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
       const path = `${orgId}/logo${dark ? '-n' : ''}-${Date.now()}${tag}.${ext}`;
       const { error } = await supabase.storage.from('org-logos').upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
       if (error) throw new Error(error.message);
-      await rpc('set_org_branding', { p_org: orgId, p_name: null, p_logo: path, p_dark: dark });
+      await rpc('set_org_branding', { p_org: orgId, p_logo: path, p_dark: dark });
       if (current && current !== other) await supabase.storage.from('org-logos').remove([current]);
       done(true, t('brand.saved'));
     } catch (e) {
@@ -90,7 +101,7 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
   const clear = async () => {
     setBusy(true);
     try {
-      await rpc('set_org_branding', { p_org: orgId, p_name: null, p_logo: null, p_clear: true, p_dark: dark });
+      await rpc('set_org_branding', { p_org: orgId, p_clear: true, p_dark: dark });
       if (current) await supabase.storage.from('org-logos').remove([current]);
       done(true, t('brand.saved'));
     } catch { done(false, t('brand.failed')); } finally { setBusy(false); }
@@ -112,21 +123,21 @@ function LogoSlot({ orgId, dark, current, label, busy, setBusy, done, other }: {
   );
 }
 
-/** Editor del administrador: nombre y logos (día y noche) de su empresa */
+/** Editor del administrador: logos (día y noche) de su empresa y qué se muestra arriba del panel.
+ *  El nombre es el registrado al crear la empresa y aquí no se cambia. */
 export function BrandingCard({ orgId }: { orgId: string }) {
   const { t } = useT();
   const b = useOrgBranding(orgId);
-  const [name, setName] = useState(b?.name ?? '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useNotice();
-  useAlCambiar([b?.name], () => { if (b) setName(b.name); }); // llegó (o cambió) el nombre guardado
 
   const done = (ok: boolean, text: string) => { setMsg({ ok, text }); if (ok) window.dispatchEvent(new Event(EVT)); };
-  const saveName = async () => {
+  const saveDisplay = async (display: BrandDisplay) => {
     setBusy(true);
-    try { await rpc('set_org_branding', { p_org: orgId, p_name: name, p_logo: null }); done(true, t('brand.saved')); }
+    try { await rpc('set_org_branding', { p_org: orgId, p_display: display }); done(true, t('brand.saved')); }
     catch { done(false, t('brand.failed')); } finally { setBusy(false); }
   };
+  const hasLogo = !!(b?.logo || b?.logo_dark);
 
   return (
     <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
@@ -135,12 +146,19 @@ export function BrandingCard({ orgId }: { orgId: string }) {
         <LogoSlot orgId={orgId} dark={false} current={b?.logo ?? null} other={b?.logo_dark ?? null} label={t('brand.logoDay')} busy={busy} setBusy={setBusy} done={done} />
         <LogoSlot orgId={orgId} dark current={b?.logo_dark ?? null} other={b?.logo ?? null} label={t('brand.logoNight')} busy={busy} setBusy={setBusy} done={done} />
       </div>
-      <label className="mt-3 block text-xs font-semibold">{t('brand.name')}
-        <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm dark:border-slate-700" />
-      </label>
-      <button type="button" disabled={busy || !name.trim() || name.trim() === b?.name} onClick={saveName}
-        className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 cursor-pointer">{t('brand.save')}</button>
+      <p className="mt-3 text-xs font-semibold">{t('brand.name')}</p>
+      <p className="mt-1 text-sm">{b?.name ?? ''}</p>
+      <p className="mt-3 text-xs font-semibold">{t('brand.display')}</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {DISPLAYS.map((d) => {
+          const on = (b?.display ?? 'logo_name') === d.v;
+          return (
+            <button key={d.v} type="button" aria-pressed={on} disabled={busy || on || (d.v !== 'name' && !hasLogo)} onClick={() => saveDisplay(d.v)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold cursor-pointer disabled:cursor-default ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 disabled:opacity-50 dark:border-slate-700'}`}>{t(d.k)}</button>
+          );
+        })}
+      </div>
+      {!hasLogo && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{t('brand.displayNoLogo')}</p>}
       <NoticeBox msg={msg} variant="text" className="mt-2 !text-xs !font-normal" />
     </div>
   );
