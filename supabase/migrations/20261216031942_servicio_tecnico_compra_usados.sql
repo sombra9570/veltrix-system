@@ -1,16 +1,5 @@
 -- Servicio técnico, fase 2, punto 4 (aprobado por el usuario, 15 dic): compra de equipos usados.
--- Solo el perfil 'devices'. Permiso nuevo, uno por acción: workshop.used_buy (por defecto solo gerente y supervisor).
---   * Vendedor = cliente de la empresa (se busca por su carnet; si no existe, se crea): used_seller.
---   * Verificación ATT (att.gob.bo/verificacion): con un IMEI es obligatoria; se anota el resultado, quién y cuándo.
---     Un IMEI "Reportado" no se compra (USED_ATT_REPORTED).
---   * Foto del carnet del vendedor (anverso obligatorio, reverso opcional) con su autorización, guardada en customer-files
---     bajo <org>/<cliente>/used-… (can_upload/access_customer_file permiten SOLO esos archivos a quien tiene workshop.used_buy).
---   * Prueba de funciones del equipo (misma regla que la orden: _tests_valid, que ahora usa también wo_set_tests).
---   * Precio pagado = costo del equipo; entra al inventario por IMEI (stock_units; si el equipo ya se vendió aquí, vuelve).
---   * Pago: efectivo sale de la caja abierta de quien compra (movimiento 'used_purchase'); QR/transferencia o tarjeta solo se anotan.
---   * units_list: muestra la compra del usado (vendedor, carnet, precio, ATT, fotos) y la venta solo si el equipo está vendido.
-
--- ---------- Una sola regla para la prueba de funciones ----------
+-- Solo el perfil 'devices'. Permiso nuevo: workshop.used_buy (por defecto solo gerente y supervisor).
 create or replace function public._tests_valid(p_tests jsonb)
 returns boolean language sql immutable set search_path = public as $$
   select jsonb_typeof(coalesce(p_tests, '{}'::jsonb)) = 'object'
@@ -35,7 +24,6 @@ begin
    where id = w.id;
 end $function$;
 
--- ---------- Compras de usados ----------
 create table if not exists public.used_purchases (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id),
@@ -69,7 +57,6 @@ create trigger cuenta_solo_lectura after insert or update or delete on public.us
 drop trigger if exists used_purchases_audit on public.used_purchases;
 create trigger used_purchases_audit after insert or update or delete on public.used_purchases for each row execute function public.audit_row();
 
--- ---------- Permiso ----------
 CREATE OR REPLACE FUNCTION public.workshop_perm_keys()
  RETURNS text[]
  LANGUAGE sql
@@ -102,7 +89,6 @@ AS $function$
     else '{}'::text[] end;
 $function$;
 
--- ---------- Fotos del carnet del vendedor: solo los archivos used-… para quien compra usados ----------
 create or replace function public._used_doc_access(p_name text)
 returns boolean language sql stable security definer set search_path = public as $$
   select split_part(p_name, '/', 3) like 'used-%' and exists (
@@ -152,7 +138,6 @@ AS $function$
     or _used_doc_access(p_name);
 $function$;
 
--- ---------- Vendedor: se busca por su carnet en la empresa; si no existe, se crea ----------
 create or replace function public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare b branches%rowtype; v_doc text := upper(regexp_replace(trim(coalesce(p_tax_id, '')), '[\s.\-]', '', 'g')); v_id uuid;
@@ -176,7 +161,6 @@ end $$;
 revoke all on function public.used_seller(uuid, text, text, text) from public, anon;
 grant execute on function public.used_seller(uuid, text, text, text) to authenticated;
 
--- ---------- Comprar el usado ----------
 create or replace function public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text,
   p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -196,11 +180,9 @@ begin
     raise;
   end;
   if v is null then raise exception 'USED_IDENT'; end if;
-  -- Verificación ATT: obligatoria para un IMEI; un equipo reportado no se compra
   v_imei := _imei_valid(v);
   if v_imei and coalesce(p_att, '') not in ('clear', 'reported') then raise exception 'USED_ATT'; end if;
   if p_att = 'reported' then raise exception 'USED_ATT_REPORTED'; end if;
-  -- Foto del carnet del vendedor, con su autorización
   if not coalesce(p_consent, false) then raise exception 'USED_CONSENT'; end if;
   if coalesce(p_doc_front, '') = '' then raise exception 'USED_DOC'; end if;
   if exists (select 1 from unnest(array[p_doc_front, p_doc_back]) x
@@ -210,7 +192,6 @@ begin
   if not _tests_valid(p_tests) then raise exception 'WO_TESTS'; end if;
   if p_price is null or p_price <= 0 then raise exception 'USED_PRICE'; end if;
   if p_method is null then raise exception 'USED_METHOD'; end if;
-  -- Efectivo: sale de la caja abierta de quien compra, en esta sucursal
   if p_method = 'cash' then
     s := my_open_shift();
     if s.id is null or s.branch_id <> b.id then raise exception 'USED_NO_SHIFT'; end if;
@@ -218,7 +199,6 @@ begin
 
   perform ensure_default_warehouse(b.id);
   v_wh := default_warehouse(b.id);
-  -- El equipo: nuevo en el inventario, o uno que ya se vendió aquí y vuelve
   select * into u from stock_units where company_id = b.company_id and identifier = v for update;
   if found then
     if u.status <> 'sold' then raise exception 'UNIT_EXISTS:%', v; end if;
@@ -249,7 +229,6 @@ end $$;
 revoke all on function public.used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method) from public, anon;
 grant execute on function public.used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method) to authenticated;
 
--- ---------- units_list: + compra del usado; la venta solo si el equipo está vendido ----------
 CREATE OR REPLACE FUNCTION public.units_list(p_branch uuid, p_search text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -278,7 +257,6 @@ begin
                      'customer', (select case when c.is_walk_in then null else c.name end from orders o join customers c on c.id = o.customer_id where o.id = s.order_id),
                      'receipt_no', (select o.receipt_no from orders o where o.id = s.order_id))
                    from sale_units s where s.unit_id = u.id and s.returned_at is null order by s.sold_at desc limit 1) end,
-          -- Comprado usado: a quién, su carnet, ATT (resultado, quién y cuándo) y las fotos del carnet (solo para quien compra usados)
           'used', (select jsonb_build_object('at', up.created_at, 'seller', c.name, 'doc', up.seller_doc,
                      'att', up.att_result, 'att_at', up.att_checked_at, 'att_by', (select full_name from profiles where id = up.att_checked_by),
                      'tests', up.tests, 'notes', up.notes,
