@@ -248,11 +248,15 @@ CREATE TABLE public.subscription_events (
     recorded_by uuid,
     note text,
     prev_state jsonb,
+    routes integer,
+    kind text DEFAULT 'period'::text NOT NULL,
     CONSTRAINT subscription_events_amount_paid_check CHECK (((amount_paid IS NULL) OR (amount_paid > (0)::numeric))),
     CONSTRAINT subscription_events_amount_usd_check CHECK ((amount_usd >= (0)::numeric)),
     CONSTRAINT subscription_events_gateway_check CHECK ((gateway = ANY (ARRAY['qr'::text, 'card'::text, 'manual'::text, 'lemonsqueezy'::text, 'paddle'::text]))),
+    CONSTRAINT subscription_events_kind_check CHECK ((kind = ANY (ARRAY['period'::text, 'extra_routes'::text]))),
     CONSTRAINT subscription_events_method_check CHECK (((method IS NULL) OR ((length(method) >= 1) AND (length(method) <= 40)))),
     CONSTRAINT subscription_events_months_check CHECK (((months IS NULL) OR ((months >= 1) AND (months <= 24)))),
+    CONSTRAINT subscription_events_routes_check CHECK (((routes IS NULL) OR (routes > 0))),
     CONSTRAINT subscription_events_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text])))
 );
 
@@ -542,7 +546,7 @@ begin
     'payments', coalesce((select jsonb_agg(jsonb_build_object(
         'id', e.id, 'at', e.created_at, 'status', e.status, 'gateway', e.gateway, 'ref', e.gateway_ref,
         'method', e.method, 'currency', e.currency, 'amount_paid', e.amount_paid, 'amount_usd', e.amount_usd,
-        'months', e.months, 'period_start', e.period_start, 'period_end', e.period_end, 'note', e.note,
+        'months', e.months, 'routes', e.routes, 'kind', e.kind, 'period_start', e.period_start, 'period_end', e.period_end, 'note', e.note,
         'recorded_by', (select pr.full_name from profiles pr where pr.id = e.recorded_by),
         'can_void', e.id = v_last,
         'void', (select jsonb_build_object('reason', vd.reason, 'at', vd.voided_at,
@@ -554,10 +558,22 @@ begin
         'method', pp.method, 'reference', pp.reference, 'path', pp.file_path, 'status', pp.status, 'note', pp.note,
         'decided_at', pp.decided_at, 'decided_by', (select pr.full_name from profiles pr where pr.id = pp.decided_by))
         order by pp.created_at desc) from payment_proofs pp where pp.org_id = p_org), '[]'::jsonb),
-    'price', (select jsonb_build_object('list', plan_price_for(o.plan_id, o.id), 'addons', org_addons_usd(o.id),
+    'price', (select jsonb_build_object('list', org_base_price(o.id), 'currency', org_billing_currency(o.id),
+                     'addons', round(org_addons_usd(o.id) * usd_rate(org_billing_currency(o.id)), 2),
                      'founder_pct', case when o.founder_until is not null and current_date < o.founder_until then o.founder_discount_pct else 0 end,
-                     'referral_pct', o.referral_credit_pct, 'now', org_price_usd(o.id))
+                     'referral_pct', o.referral_credit_pct, 'now', org_price_local(o.id), 'now_usd', org_price_usd(o.id),
+                     'rate', usd_rate(org_billing_currency(o.id)),
+                     'route_price', case when o.street_collectors is not null then
+                        (select case when org_billing_currency(o.id) = 'BOB' then sp.collector_bs else sp.collector_usd end from street_plan sp where sp.id) end)
                 from organizations o where o.id = p_org),
+    -- Otras cuentas del mismo dueño, para no registrar un pago o un piloto en la cuenta equivocada
+    'owner_accounts', coalesce((select jsonb_agg(jsonb_build_object('org_id', o2.id, 'name', o2.name,
+                     'state', org_account_state(o2.id)->>'state') order by o2.created_at)
+                from organizations o2
+               where o2.id <> p_org and o2.deleted_at is null
+                 and exists (select 1 from memberships m2 where m2.org_id = o2.id and m2.role = 'owner' and m2.deleted_at is null
+                               and m2.user_id = (select m.user_id from memberships m where m.org_id = p_org and m.role = 'owner'
+                                                   and m.deleted_at is null order by m.created_at limit 1))), '[]'::jsonb),
     'plans', coalesce((select jsonb_agg(jsonb_build_object('code', p.code, 'name', p.name, 'price_usd', p.price_usd,
                      'max_users', p.max_users, 'max_branches', p.max_branches, 'max_companies', p.max_companies) order by p.price_usd)
                 from plans p where p.is_active), '[]'::jsonb),
@@ -585,7 +601,7 @@ begin
                                 select jsonb_object_agg(k, jsonb_build_array(a.old_data->k, a.new_data->k))
                                   from unnest(array['plan_id','subscription_status','next_billing_date','trial_ends_at','grace_ends_at',
                                                     'is_pilot','founder_discount_pct','founder_until','referral_credit_pct','billing_email',
-                                                    'status','done_at']) k
+                                                    'street_collectors','status','done_at']) k
                                  where a.old_data->k is distinct from a.new_data->k)
                               when a.table_name = 'organizations' and a.action = 'INSERT' then null
                               else a.new_data - array['org_id','id','created_by','recorded_by','voided_by','file_path'] end)
@@ -598,7 +614,8 @@ begin
                        order by a.created_at desc limit 60) a
                where a.action <> 'UPDATE' or a.table_name <> 'organizations'
                   or exists (select 1 from unnest(array['plan_id','subscription_status','next_billing_date','trial_ends_at','grace_ends_at',
-                                                        'is_pilot','founder_discount_pct','founder_until','referral_credit_pct','billing_email']) k
+                                                        'is_pilot','founder_discount_pct','founder_until','referral_credit_pct','billing_email',
+                                                        'street_collectors']) k
                               where a.old_data->k is distinct from a.new_data->k)), '[]'::jsonb)
   );
 end $$;
@@ -641,7 +658,13 @@ begin
   select jsonb_build_object(
     'org_id', o.id, 'name', o.name, 'email', o.billing_email, 'created_at', o.created_at,
     'country', o.signup_country, 'city', o.signup_city,
-    'plan_code', p.code, 'plan', p.name, 'list_price', plan_price_for(o.plan_id, o.id),
+    'plan_code', p.code, 'plan', p.name, 'list_price', org_base_price(o.id), 'currency', org_billing_currency(o.id),
+    'routes', case when o.street_collectors is not null then
+                jsonb_build_object('contracted', o.street_collectors, 'used', street_routes_used(o.id)) end,
+    'owner', (select jsonb_build_object('user_id', m.user_id, 'name', pr.full_name, 'email', u.email)
+                from memberships m join profiles pr on pr.id = m.user_id join auth.users u on u.id = m.user_id
+               where m.org_id = o.id and m.role = 'owner' and m.deleted_at is null
+               order by m.created_at limit 1),
     'is_pilot', o.is_pilot, 'trial_ends_at', o.trial_ends_at, 'next_billing_date', o.next_billing_date,
     'founder_discount_pct', o.founder_discount_pct, 'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct,
     'cats', coalesce((select jsonb_agg(distinct cat) from companies c cross join lateral unnest(coalesce(c.business_categories, '{}')) cat
@@ -1422,27 +1445,36 @@ CREATE FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_mont
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare o organizations%rowtype; v_start date; v_end date;
+declare o organizations%rowtype; v_start date; v_end date; v_usd numeric; v_rate numeric;
         v_cur text := upper(coalesce(nullif(trim(p_currency), ''), 'USD'));
         v_method text := nullif(trim(coalesce(p_method, '')), '');
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
-  if p_amount is null or p_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
   if p_months is null or p_months < 1 or p_months > 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
   if v_cur !~ '^[A-Z]{3}$' then raise exception 'PAYMENT_CURRENCY_INVALID'; end if;
   if p_amount_paid is not null and p_amount_paid <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
   if v_method is not null and length(v_method) > 40 then raise exception 'PAYMENT_METHOD_INVALID'; end if;
+  -- Monto en dólares: el indicado, o el pagado en su moneda al cambio del día
+  v_usd := p_amount;
+  if v_usd is null and p_amount_paid is not null then
+    v_rate := usd_rate(v_cur);
+    if v_rate is null then raise exception 'PAYMENT_RATE_MISSING'; end if;
+    v_usd := p_amount_paid / v_rate;
+  end if;
+  if v_usd is null or v_usd <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
   select * into o from organizations where id = p_org and deleted_at is null for update;
   if not found then raise exception 'Organización inexistente'; end if;
   v_start := greatest(coalesce(o.next_billing_date, current_date), current_date);
   v_end := (v_start + make_interval(months => p_months))::date;
   insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end,
-                                   method, currency, amount_paid, months, recorded_by, note, prev_state)
-  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text), round(p_amount, 2), 'paid', v_start, v_end,
-          v_method, v_cur, round(coalesce(p_amount_paid, case when v_cur = 'USD' then p_amount end), 2), p_months, auth.uid(),
+                                   method, currency, amount_paid, months, recorded_by, note, prev_state, routes)
+  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text), round(v_usd, 2), 'paid', v_start, v_end,
+          v_method, v_cur, round(coalesce(p_amount_paid, case when v_cur = 'USD' then v_usd end), 2), p_months, auth.uid(),
           nullif(trim(coalesce(p_note, '')), ''),
           jsonb_build_object('is_pilot', o.is_pilot, 'next_billing_date', o.next_billing_date,
-                             'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at));
+                             'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at,
+                             'street_collectors', o.street_collectors),
+          o.street_collectors);
   update organizations set is_pilot = false where id = p_org;
   return v_end;
 end $_$;
@@ -1541,6 +1573,7 @@ CREATE FUNCTION public.admin_void_payment(p_event uuid, p_reason text) RETURNS j
     SET search_path TO 'public'
     AS $$
 declare e subscription_events%rowtype; o organizations%rowtype; v_new date; v_other boolean; v_grace timestamptz; v_prev text;
+        v_routes int;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
   if length(trim(coalesce(p_reason, ''))) < 3 then raise exception 'VOID_REASON_REQUIRED'; end if;
@@ -1556,6 +1589,11 @@ begin
                   and not exists (select 1 from subscription_voids v where v.event_id = x.id)) then
     raise exception 'VOID_ONLY_LAST';
   end if;
+  -- Cobro de rutas extra: las rutas vuelven a las de antes, si la cuenta ya no las usa
+  if e.kind = 'extra_routes' then
+    v_routes := (e.prev_state->>'street_collectors')::int;
+    if v_routes is not null and street_routes_used(e.org_id) > v_routes then raise exception 'VOID_ROUTES_IN_USE:%', v_routes; end if;
+  end if;
   insert into subscription_voids (event_id, org_id, reason) values (e.id, e.org_id, trim(p_reason));
   -- Vuelve a como estaba antes del pago (prev_state); los pagos viejos sin ese dato vuelven al inicio de su periodo
   v_new := coalesce((e.prev_state->>'next_billing_date')::date, e.period_start, current_date);
@@ -1565,6 +1603,7 @@ begin
                        and not exists (select 1 from subscription_voids v where v.event_id = x.id));
   update organizations
      set next_billing_date = v_new,
+         street_collectors = case when e.kind = 'extra_routes' and v_routes is not null then v_routes else street_collectors end,
          is_pilot = case when coalesce((e.prev_state->>'is_pilot')::boolean, false) and not v_other then true else is_pilot end,
          subscription_status = case when v_new >= current_date then 'active'
                                     when v_prev = 'past_due_grace' and v_grace > now() then 'past_due_grace'
@@ -2207,53 +2246,148 @@ CREATE FUNCTION public.platform_metrics() RETURNS jsonb
     AS $$
 declare
   v jsonb;
+  v_m0 timestamptz := date_trunc('month', now());
+  v_m1 timestamptz := date_trunc('month', now()) + interval '1 month';
+  v_mrr numeric := platform_mrr_usd();
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
 
-  with o as (
-    select o.*, p.price_usd, p.name as plan_name,
-           exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id)) as ever_paid,
-           case
-             when o.subscription_status = 'suspended'      then 'suspended'
-             when o.subscription_status = 'past_due_grace' then 'grace'
-             when o.trial_ends_at > now()
-                  and not exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id))
-                                                           then 'trial'
-             else 'paying'
-           end as stage
+  with pay as (
+    -- Pagos válidos: los anulados no cuentan
+    select e.org_id, e.amount_usd, e.created_at from subscription_events e
+     where e.status = 'paid' and not exists (select 1 from subscription_voids x where x.event_id = e.id)
+  ),
+  o as (
+    select o.id, o.name, o.street_collectors, org_billing_currency(o.id) as cur, o.billing_email, o.created_at, o.trial_ends_at, o.next_billing_date, o.is_demo,
+           p.name as plan_name, p.price_usd, s.st, s.st->>'state' as state, (s.st->>'days')::int as days,
+           coalesce((s.st->>'debt_usd')::numeric, 0) as debt, org_price_usd(o.id) as price_now,
+           (select min(pay.created_at) from pay where pay.org_id = o.id) as first_paid,
+           -- Descuento vigente de la cuenta (fundador y referidos), para valorar los cambios de plan y de rutas
+           coalesce(org_discount_factor(o.id), 1) as factor
       from organizations o join plans p on p.id = o.plan_id
+      cross join lateral (select org_account_state(o.id) as st) s
      where o.deleted_at is null
   ),
+  c as (select * from o where not is_demo),
+  -- Pasos a suspendida de cuentas que ya habían pagado: bajas reales
+  churn as (
+    select a.row_id as org_id, a.created_at, c.price_now
+      from audit_log a join c on c.id = a.row_id
+     where a.table_name = 'organizations' and a.old_data is not null
+       and a.new_data->>'subscription_status' = 'suspended'
+       and a.old_data->>'subscription_status' is distinct from 'suspended'
+       and exists (select 1 from pay where pay.org_id = a.row_id and pay.created_at <= a.created_at)
+  ),
+  -- Pagos que vuelven a activar una cuenta que se había dado de baja
+  react as (
+    select pay.org_id, pay.created_at, c.price_now
+      from pay join c on c.id = pay.org_id
+     where exists (select 1 from churn ch where ch.org_id = pay.org_id and ch.created_at < pay.created_at
+                     and not exists (select 1 from pay p2 where p2.org_id = pay.org_id
+                                       and p2.created_at > ch.created_at and p2.created_at < pay.created_at))
+  ),
+  -- Cambios de plan (rubros con plan) y de rutas contratadas (cobranza) de cuentas que ya pagaban, a precios actuales
+  plan_chg as (
+    select a.row_id as org_id, a.created_at,
+           round((plan_price_for((a.new_data->>'plan_id')::uuid, a.row_id) - plan_price_for((a.old_data->>'plan_id')::uuid, a.row_id)) * c.factor, 2) as delta
+      from audit_log a join c on c.id = a.row_id
+     where a.table_name = 'organizations' and a.old_data is not null and c.street_collectors is null
+       and a.old_data->>'plan_id' is not null and a.new_data->>'plan_id' is not null
+       and a.old_data->>'plan_id' <> a.new_data->>'plan_id'
+       and exists (select 1 from pay where pay.org_id = a.row_id and pay.created_at < a.created_at)
+    union all
+    select a.row_id, a.created_at,
+           round(((a.new_data->>'street_collectors')::int - (a.old_data->>'street_collectors')::int)
+                 * (select case when c.cur = 'BOB' then sp.collector_bs else sp.collector_usd end from street_plan sp where sp.id)
+                 * c.factor / usd_rate(c.cur), 2)
+      from audit_log a join c on c.id = a.row_id
+     where a.table_name = 'organizations' and a.old_data is not null and c.street_collectors is not null
+       and a.old_data->>'street_collectors' is not null and a.new_data->>'street_collectors' is not null
+       and a.old_data->>'street_collectors' <> a.new_data->>'street_collectors'
+       and exists (select 1 from pay where pay.org_id = a.row_id and pay.created_at < a.created_at)
+  ),
+  mov_months as (
+    select generate_series(date_trunc('month', now()) - interval '5 months', date_trunc('month', now()), interval '1 month') as m
+  ),
   months as (
-    select generate_series(date_trunc('month', now()) - interval '11 months',
-                           date_trunc('month', now()), interval '1 month') as m
-  )
+    select generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') as m
+  ),
+  paying as (select * from c where state in ('current', 'prepaid', 'due_soon', 'grace')),
+  debt as (select * from c where state in ('overdue', 'grace')),
+  -- Cartera vencida: deuda con días de atraso, por antigüedad
+  overdue as (select * from debt where days >= 1)
   select jsonb_build_object(
     'generated_at', now(),
     'funnel', jsonb_build_object(
-      'total',     (select count(*) from o),
-      'trial',     (select count(*) from o where stage = 'trial'),
-      'paying',    (select count(*) from o where stage = 'paying'),
-      'grace',     (select count(*) from o where stage = 'grace'),
-      'suspended', (select count(*) from o where stage = 'suspended')
+      'total',   (select count(*) from c),
+      'trial',   (select count(*) from c where state = 'trial'),
+      'pilot',   (select count(*) from c where state = 'pilot'),
+      'paid',    (select count(*) from c where state in ('current', 'prepaid', 'due_soon')),
+      'debt',    (select count(*) from debt),
+      'expired', (select count(*) from c where state = 'expired_trial'),
+      'demo',    (select count(*) from o where is_demo)
     ),
-    'mrr_usd', platform_mrr_usd(),
+    'mrr_usd', v_mrr,
+    'arpu_usd', case when (select count(*) from paying) > 0 then round(v_mrr / (select count(*) from paying), 2) end,
+    'paying_accounts', (select count(*) from paying),
+    'mrr_movements', (
+      select jsonb_agg(jsonb_build_object(
+               'month', to_char(m, 'YYYY-MM'),
+               -- Valor al primer pago: el precio de hoy menos los cambios de plan posteriores
+               'new_usd',          (select coalesce(sum(price_now - coalesce((select sum(pc.delta) from plan_chg pc where pc.org_id = c.id), 0)), 0)
+                                      from c where first_paid >= m and first_paid < m + interval '1 month'),
+               'new_count',        (select count(*) from c where first_paid >= m and first_paid < m + interval '1 month'),
+               'reactivation_usd', (select coalesce(sum(price_now), 0) from react where created_at >= m and created_at < m + interval '1 month'),
+               'expansion_usd',    (select coalesce(sum(delta), 0) from plan_chg where delta > 0 and created_at >= m and created_at < m + interval '1 month'),
+               'contraction_usd',  (select coalesce(-sum(delta), 0) from plan_chg where delta < 0 and created_at >= m and created_at < m + interval '1 month'),
+               'churn_usd',        (select coalesce(sum(price_now), 0) from churn where created_at >= m and created_at < m + interval '1 month'),
+               'churn_count',      (select count(distinct org_id) from churn where created_at >= m and created_at < m + interval '1 month'))
+             order by m)
+        from mov_months),
+    'month_billing', jsonb_build_object(
+      'collected_usd', (select coalesce(sum(amount_usd), 0) from pay where created_at >= v_m0 and created_at < v_m1),
+      'payments',      (select count(*) from pay where created_at >= v_m0 and created_at < v_m1),
+      'pending_usd',   (select coalesce(sum(price_now), 0) from c
+                         where first_paid is not null and state in ('current', 'due_soon', 'prepaid')
+                           and next_billing_date >= v_m0::date and next_billing_date < v_m1::date),
+      'pending_count', (select count(*) from c
+                         where first_paid is not null and state in ('current', 'due_soon', 'prepaid')
+                           and next_billing_date >= v_m0::date and next_billing_date < v_m1::date)
+    ),
+    'receivables', jsonb_build_object(
+      'total_usd', (select coalesce(sum(debt), 0) from overdue),
+      'buckets', jsonb_build_array(
+        jsonb_build_object('label', '1-30',  'count', (select count(*) from overdue where days between 1 and 30),  'usd', (select coalesce(sum(debt), 0) from overdue where days between 1 and 30)),
+        jsonb_build_object('label', '31-60', 'count', (select count(*) from overdue where days between 31 and 60), 'usd', (select coalesce(sum(debt), 0) from overdue where days between 31 and 60)),
+        jsonb_build_object('label', '61+',   'count', (select count(*) from overdue where days > 60),             'usd', (select coalesce(sum(debt), 0) from overdue where days > 60))
+      ),
+      'accounts', coalesce((
+        select jsonb_agg(jsonb_build_object('org_id', id, 'name', name, 'email', billing_email, 'days', days, 'debt_usd', debt) order by days desc)
+          from overdue), '[]'::jsonb)
+    ),
     'conversion', jsonb_build_object(
-      'trials_finished', (select count(*) from o where trial_ends_at <= now()),
-      'converted',       (select count(*) from o where trial_ends_at <= now() and ever_paid)
+      'trials_finished', (select count(*) from c where trial_ends_at <= now()),
+      'converted',       (select count(*) from c where trial_ends_at <= now() and first_paid is not null)
     ),
-    'churn_30d', (select count(*) from o where stage = 'suspended' and updated_at > now() - interval '30 days'),
+    'churn_30d',          (select count(distinct org_id) from churn where created_at > now() - interval '30 days'),
+    'churn_30d_usd',      (select coalesce(sum(price_now), 0) from (select distinct on (org_id) org_id, price_now from churn where created_at > now() - interval '30 days') x),
+    'churn_rate_30d', (
+      select case when start_n > 0 then round(100.0 * churned / start_n, 1) end
+        from (select (select count(distinct org_id) from churn where created_at > now() - interval '30 days') as churned,
+                     (select count(*) from paying)
+                     + (select count(distinct org_id) from churn where created_at > now() - interval '30 days')
+                     - (select count(*) from c where first_paid > now() - interval '30 days') as start_n) r),
+    'expired_trials_30d', (select count(*) from c where first_paid is null and trial_ends_at > now() - interval '30 days' and trial_ends_at <= now()),
     'trials_expiring', coalesce((
       select jsonb_agg(jsonb_build_object(
                'org_id', id, 'name', name, 'email', billing_email, 'plan', plan_name,
-               'trial_ends_at', trial_ends_at,
-               'days_left', greatest(0, ceil(extract(epoch from (trial_ends_at - now())) / 86400))::int)
-             order by trial_ends_at)
-        from o where stage = 'trial'), '[]'::jsonb),
+               'trial_ends_at', trial_ends_at, 'days_left', greatest(0, days))
+             order by days)
+        from c where state = 'trial'), '[]'::jsonb),
     'organizations', coalesce((
       select jsonb_agg(jsonb_build_object(
                'org_id', id, 'name', name, 'email', billing_email, 'plan', plan_name,
-               'price_usd', price_usd, 'stage', stage, 'created_at', created_at,
+               'price_usd', price_usd, 'state', state, 'created_at', created_at,
                'trial_ends_at', trial_ends_at, 'next_billing_date', next_billing_date)
              order by created_at desc)
         from o), '[]'::jsonb),
@@ -2261,9 +2395,8 @@ begin
       select jsonb_agg(jsonb_build_object(
                'month', to_char(m, 'YYYY-MM'),
                'new_orgs', (select count(*) from organizations x
-                             where x.deleted_at is null and date_trunc('month', x.created_at) = m),
-               'revenue_usd', (select coalesce(sum(e.amount_usd), 0) from subscription_events e
-                                where e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id) and date_trunc('month', e.created_at) = m))
+                             where x.deleted_at is null and not x.is_demo and date_trunc('month', x.created_at) = m),
+               'revenue_usd', (select coalesce(sum(amount_usd), 0) from pay where date_trunc('month', created_at) = m))
              order by m)
         from months)
   ) into v;
@@ -2440,7 +2573,7 @@ CREATE FUNCTION public.reward_referrer() RETURNS trigger
     AS $$
 declare v_ref uuid; v_n int; v_pct int; v_ref_price numeric; v_new_price numeric;
 begin
-  if new.status <> 'paid' then return new; end if;
+  if new.status <> 'paid' or new.kind = 'extra_routes' then return new; end if;
   perform set_config('veltrix.billing', 'on', true);
 
   if new.gateway in ('manual', 'qr', 'card') then
@@ -3357,3 +3490,9 @@ GRANT ALL ON TABLE public.support_tickets TO service_role;
 
 -- COMMENT: TABLE platform_account_notes
 COMMENT ON TABLE public.platform_account_notes IS 'Notas internas de la plataforma por cuenta. Sin regla de solo lectura de la cuenta (como support_*).';
+
+-- COMMENT: COLUMN subscription_events.routes
+COMMENT ON COLUMN public.subscription_events.routes IS 'Rutas de cobranza que cubre el pago (null en los demás rubros)';
+
+-- COMMENT: COLUMN subscription_events.kind
+COMMENT ON COLUMN public.subscription_events.kind IS 'period: pago de meses; extra_routes: cobro proporcional de rutas agregadas';

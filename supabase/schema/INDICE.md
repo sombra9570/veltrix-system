@@ -244,10 +244,11 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `save_route(uuid, uuid, text, uuid, boolean)`
 - function `set_customer_route(uuid, uuid)`
 - function `set_loan_policy(uuid, jsonb)`
-- function `street_decide_request(uuid, boolean, text)`
+- function `street_decide_request(uuid, boolean, text, text, text)`
 - function `street_first_route(uuid)`
 - function `street_first_route_trg()`
 - function `street_org(uuid)`
+- function `street_prorate(uuid, integer)`
 - function `street_reconcile_supervisors(uuid)`
 - function `street_request_collectors(uuid, integer)`
 - function `street_route_for_collector()`
@@ -677,10 +678,14 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `my_settings()`
 - function `org_account_state(uuid)`
 - function `org_addons_usd(uuid)`
+- function `org_base_price(uuid)`
+- function `org_billing_currency(uuid)`
 - function `org_branding(uuid)`
+- function `org_discount_factor(uuid)`
 - function `org_has_module(uuid, text)`
 - function `org_is_latam(uuid)`
 - function `org_limits(uuid)`
+- function `org_price_local(uuid)`
 - function `org_price_usd(uuid)`
 - function `org_reader(uuid)`
 - function `org_service(uuid, text)`
@@ -963,6 +968,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `units_list(uuid, text)`
 - function `units_product_setup(uuid, uuid, boolean, integer)`
 - function `units_receive(uuid, uuid, text[], numeric)`
+- function `usd_rate(text)`
 - function `used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)`
 - function `used_seller(uuid, text, text, text)`
 - function `workshop_branches()`

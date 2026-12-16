@@ -954,13 +954,15 @@ CREATE FUNCTION public.org_account_state(p_org uuid) RETURNS jsonb
 declare
   o organizations%rowtype; pl plans%rowtype;
   v_paid boolean; v_state text; v_until date; v_days int; v_months int; v_debt numeric;
-  v_ro timestamptz; v_purge_days int; v_price numeric; v_change timestamptz; v_login timestamptz; v_active timestamptz;
+  v_ro timestamptz; v_purge_days int; v_price numeric; v_local numeric; v_cur text; v_change timestamptz; v_login timestamptz; v_active timestamptz;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
   select * into o from organizations where id = p_org;
   if not found then return null; end if;
   select * into pl from plans where id = o.plan_id;
   v_price := org_price_usd(p_org);
+  v_local := org_price_local(p_org);
+  v_cur := org_billing_currency(p_org);
   v_paid := exists (select 1 from subscription_events e where e.org_id = p_org and e.status = 'paid'
                      and not exists (select 1 from subscription_voids v where v.event_id = e.id));
   -- Días en solo lectura antes del borrado: la misma regla que auto_purge_candidates
@@ -1025,6 +1027,9 @@ begin
     'months_ahead', v_months,
     'debt_usd', round(v_debt, 2),
     'price_now', v_price,
+    'currency', v_cur,
+    'price_local', v_local,
+    'debt_local', round(case when v_debt is not null then greatest(1, ceil(v_days / 30.0)) * v_local end, 2),
     'ever_paid', v_paid,
     'read_only_since', v_ro,
     'purge_on', case when v_ro is not null then (v_ro + make_interval(days => v_purge_days))::date end,
@@ -1053,6 +1058,32 @@ CREATE FUNCTION public.org_addons_usd(p_org uuid) RETURNS numeric
     from organizations o cross join addons a where o.id = p_org;
 $$;
 
+-- FUNCTION: org_base_price(uuid)
+CREATE FUNCTION public.org_base_price(p_org uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  -- Precio de lista en la moneda de la cuenta, sin descuentos ni adicionales
+  select case when o.street_collectors is null then plan_price_for(o.plan_id, o.id)
+              when org_billing_currency(o.id) = 'BOB' then sp.base_bs + sp.collector_bs * (greatest(o.street_collectors, 1) - 1)
+              else sp.base_usd + sp.collector_usd * (greatest(o.street_collectors, 1) - 1) end
+    from organizations o cross join street_plan sp
+   where o.id = p_org and sp.id;
+$$;
+
+-- FUNCTION: org_billing_currency(uuid)
+CREATE FUNCTION public.org_billing_currency(p_org uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when o.street_collectors is not null
+               and (select c.country_code from companies c where c.org_id = o.id and c.deleted_at is null
+                     order by c.created_at limit 1) = 'BO'
+               and usd_rate('BOB') is not null
+              then 'BOB' else 'USD' end
+    from organizations o where o.id = p_org;
+$$;
+
 -- FUNCTION: org_branding(uuid)
 CREATE FUNCTION public.org_branding(p_org uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1060,6 +1091,18 @@ CREATE FUNCTION public.org_branding(p_org uuid) RETURNS jsonb
     AS $$
   select case when public.is_org_member(p_org) then
     (select jsonb_build_object('name', o.name, 'logo', o.logo_path, 'logo_dark', o.logo_dark_path) from organizations o where o.id = p_org) end;
+$$;
+
+-- FUNCTION: org_discount_factor(uuid)
+CREATE FUNCTION public.org_discount_factor(p_org uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  -- Descuento de fundador (mientras dure) y por invitar, como factor sobre el precio de lista
+  select case when o.founder_until is not null and current_date < o.founder_until
+              then (100 - o.founder_discount_pct) / 100.0 else 1 end
+         * (100 - o.referral_credit_pct) / 100.0
+    from organizations o where o.id = p_org;
 $$;
 
 -- FUNCTION: org_has_module(uuid, text)
@@ -1099,17 +1142,23 @@ CREATE FUNCTION public.org_limits(p_org uuid) RETURNS TABLE(max_companies intege
    where o.id = p_org;
 $$;
 
+-- FUNCTION: org_price_local(uuid)
+CREATE FUNCTION public.org_price_local(p_org uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  -- Mensualidad de hoy en la moneda de la cuenta
+  select round(org_base_price(p_org) * org_discount_factor(p_org)
+               + org_addons_usd(p_org) * usd_rate(org_billing_currency(p_org)), 2);
+$$;
+
 -- FUNCTION: org_price_usd(uuid)
 CREATE FUNCTION public.org_price_usd(p_org uuid) RETURNS numeric
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select round(plan_price_for(o.plan_id, o.id)
-           * case when o.founder_until is not null and current_date < o.founder_until
-                  then (100 - o.founder_discount_pct) / 100.0 else 1 end
-           * (100 - o.referral_credit_pct) / 100.0
-           + org_addons_usd(o.id), 2)
-    from organizations o where o.id = p_org;
+  -- Mensualidad de hoy en dólares: la de la moneda de la cuenta al cambio del día
+  select round(org_price_local(p_org) / usd_rate(org_billing_currency(p_org)), 2);
 $$;
 
 -- FUNCTION: org_reader(uuid)
@@ -1787,10 +1836,25 @@ GRANT ALL ON FUNCTION public.org_account_state(p_org uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.org_addons_usd(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_addons_usd(p_org uuid) TO service_role;
 
+-- ACL: FUNCTION org_base_price(p_org uuid)
+REVOKE ALL ON FUNCTION public.org_base_price(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_base_price(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.org_base_price(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION org_billing_currency(p_org uuid)
+REVOKE ALL ON FUNCTION public.org_billing_currency(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_billing_currency(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.org_billing_currency(p_org uuid) TO service_role;
+
 -- ACL: FUNCTION org_branding(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_branding(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_branding(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.org_branding(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION org_discount_factor(p_org uuid)
+REVOKE ALL ON FUNCTION public.org_discount_factor(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_discount_factor(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.org_discount_factor(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION org_has_module(p_org uuid, p_module text)
 REVOKE ALL ON FUNCTION public.org_has_module(p_org uuid, p_module text) FROM PUBLIC;
@@ -1804,9 +1868,15 @@ GRANT ALL ON FUNCTION public.org_is_latam(p_org uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.org_limits(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_limits(p_org uuid) TO service_role;
 
+-- ACL: FUNCTION org_price_local(p_org uuid)
+REVOKE ALL ON FUNCTION public.org_price_local(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_price_local(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.org_price_local(p_org uuid) TO service_role;
+
 -- ACL: FUNCTION org_price_usd(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_price_usd(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_price_usd(p_org uuid) TO service_role;
+GRANT ALL ON FUNCTION public.org_price_usd(p_org uuid) TO authenticated;
 
 -- ACL: FUNCTION org_reader(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_reader(p_org uuid) FROM PUBLIC;

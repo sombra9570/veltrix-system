@@ -1416,6 +1416,16 @@ begin
   return cardinality(v_list);
 end $$;
 
+-- FUNCTION: usd_rate(text)
+CREATE FUNCTION public.usd_rate(p_currency text) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  -- Unidades de la moneda por 1 dólar, el último cambio guardado
+  select case when upper(coalesce(p_currency, 'USD')) = 'USD' then 1::numeric
+              else (select f.rate from fx_rates f where f.currency = upper(p_currency) order by f.day desc limit 1) end;
+$$;
+
 -- FUNCTION: used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)
 CREATE FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1965,6 +1975,11 @@ GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, 
 REVOKE ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO service_role;
+
+-- ACL: FUNCTION usd_rate(p_currency text)
+REVOKE ALL ON FUNCTION public.usd_rate(p_currency text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.usd_rate(p_currency text) TO authenticated;
+GRANT ALL ON FUNCTION public.usd_rate(p_currency text) TO service_role;
 
 -- ACL: FUNCTION used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method)
 REVOKE ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) FROM PUBLIC;
