@@ -675,6 +675,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `my_org_role_in(uuid, public.app_role[])`
 - function `my_org_services()`
 - function `my_settings()`
+- function `org_account_state(uuid)`
 - function `org_addons_usd(uuid)`
 - function `org_branding(uuid)`
 - function `org_has_module(uuid, text)`
@@ -785,11 +786,17 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `addon_cap(uuid, text, integer)`
 - function `addon_price(uuid, text, boolean)`
+- function `admin_account(uuid)`
+- function `admin_account_note_add(uuid, text, date, numeric)`
+- function `admin_account_note_done(uuid)`
+- function `admin_account_row(uuid)`
+- function `admin_accounts()`
 - function `admin_activity(integer)`
 - function `admin_addons()`
 - function `admin_announce(text, text, uuid, integer)`
 - function `admin_announcement_delete(uuid)`
 - function `admin_announcements()`
+- function `admin_change_plan(uuid, text)`
 - function `admin_clear_pilot(uuid)`
 - function `admin_decide_payment_proof(uuid, boolean, numeric, text)`
 - function `admin_demo_create(text, text, text, text[])`
@@ -799,6 +806,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_demo_seed_comida(uuid)`
 - function `admin_demo_seed_comida_datos(uuid)`
 - function `admin_demo_state()`
+- function `admin_extend_trial(uuid, integer)`
+- function `admin_log_reminder(uuid, text)`
 - function `admin_org_overview()`
 - function `admin_org_usage()`
 - function `admin_payment_methods()`
@@ -806,12 +815,13 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_pilots()`
 - function `admin_plans()`
 - function `admin_purge_org(uuid, text, uuid)`
-- function `admin_record_payment(uuid, numeric, integer, text)`
+- function `admin_record_payment(uuid, numeric, integer, text, text, text, numeric, text)`
 - function `admin_save_addon(text, numeric, numeric, integer)`
 - function `admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)`
 - function `admin_set_payment_methods(jsonb)`
 - function `admin_set_pilot(uuid, integer, integer, integer)`
 - function `admin_set_transfer_info(jsonb)`
+- function `admin_void_payment(uuid, text)`
 - function `apply_referral(text)`
 - function `auto_purge_candidates(boolean)`
 - function `auto_purge_org(uuid)`
@@ -876,6 +886,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `addons`
 - table `payment_proofs`
 - table `plans`
+- table `platform_account_notes`
 - table `platform_admins`
 - table `platform_events`
 - table `platform_messages`
@@ -966,6 +977,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `receipt_counters`
 - table `sale_units`
 - table `shipments`
+- table `subscription_voids`
 - table `used_purchases`
 - table `workshop_appointments`
 - table `workshop_commission_payouts`

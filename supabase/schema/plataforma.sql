@@ -91,6 +91,20 @@ CREATE TABLE public.plans (
     CONSTRAINT plans_purge_after_days_check CHECK ((purge_after_days >= 30))
 );
 
+-- TABLE: platform_account_notes
+CREATE TABLE public.platform_account_notes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    body text NOT NULL,
+    promise_date date,
+    promise_amount numeric(12,2),
+    done_at timestamp with time zone,
+    created_by uuid DEFAULT auth.uid() NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT platform_account_notes_body_check CHECK (((length(TRIM(BOTH FROM body)) >= 1) AND (length(TRIM(BOTH FROM body)) <= 2000))),
+    CONSTRAINT platform_account_notes_promise_amount_check CHECK (((promise_amount IS NULL) OR (promise_amount > (0)::numeric)))
+);
+
 -- TABLE: platform_admins
 CREATE TABLE public.platform_admins (
     user_id uuid NOT NULL,
@@ -227,8 +241,18 @@ CREATE TABLE public.subscription_events (
     period_start date,
     period_end date,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    method text,
+    currency character(3),
+    amount_paid numeric(12,2),
+    months integer,
+    recorded_by uuid,
+    note text,
+    prev_state jsonb,
+    CONSTRAINT subscription_events_amount_paid_check CHECK (((amount_paid IS NULL) OR (amount_paid > (0)::numeric))),
     CONSTRAINT subscription_events_amount_usd_check CHECK ((amount_usd >= (0)::numeric)),
     CONSTRAINT subscription_events_gateway_check CHECK ((gateway = ANY (ARRAY['qr'::text, 'card'::text, 'manual'::text, 'lemonsqueezy'::text, 'paddle'::text]))),
+    CONSTRAINT subscription_events_method_check CHECK (((method IS NULL) OR ((length(method) >= 1) AND (length(method) <= 40)))),
+    CONSTRAINT subscription_events_months_check CHECK (((months IS NULL) OR ((months >= 1) AND (months <= 24)))),
     CONSTRAINT subscription_events_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'failed'::text, 'refunded'::text])))
 );
 
@@ -316,6 +340,10 @@ ALTER TABLE ONLY public.plans
 -- CONSTRAINT: plans plans_pkey
 ALTER TABLE ONLY public.plans
     ADD CONSTRAINT plans_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: platform_account_notes platform_account_notes_pkey
+ALTER TABLE ONLY public.platform_account_notes
+    ADD CONSTRAINT platform_account_notes_pkey PRIMARY KEY (id);
 
 -- CONSTRAINT: platform_admins platform_admins_pkey
 ALTER TABLE ONLY public.platform_admins
@@ -407,6 +435,9 @@ CREATE INDEX payment_proofs_org_idx ON public.payment_proofs USING btree (org_id
 -- INDEX: payment_proofs_pending_idx
 CREATE INDEX payment_proofs_pending_idx ON public.payment_proofs USING btree (created_at) WHERE (status = 'pending'::text);
 
+-- INDEX: platform_account_notes_org
+CREATE INDEX platform_account_notes_org ON public.platform_account_notes USING btree (org_id, created_at DESC);
+
 -- INDEX: platform_events_unread
 CREATE INDEX platform_events_unread ON public.platform_events USING btree (created_at DESC) WHERE (read_at IS NULL);
 
@@ -425,6 +456,10 @@ CREATE INDEX support_tickets_org_idx ON public.support_tickets USING btree (org_
 -- FK CONSTRAINT: payment_proofs payment_proofs_org_id_fkey
 ALTER TABLE ONLY public.payment_proofs
     ADD CONSTRAINT payment_proofs_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_account_notes platform_account_notes_org_id_fkey
+ALTER TABLE ONLY public.platform_account_notes
+    ADD CONSTRAINT platform_account_notes_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: platform_admins platform_admins_user_id_fkey
 ALTER TABLE ONLY public.platform_admins
@@ -485,6 +520,167 @@ CREATE FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) RET
     (select plan_addon_price(pl.code, p_code, p_latam) from organizations o join plans pl on pl.id = o.plan_id where o.id = p_org),
     (select case when p_latam then a.price_usd else a.price_global_usd end from addons a where a.code = p_code));
 $$;
+
+-- FUNCTION: admin_account(uuid)
+CREATE FUNCTION public.admin_account(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_row jsonb; v_last uuid;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  v_row := admin_account_row(p_org);
+  if v_row is null then raise exception 'Organización inexistente'; end if;
+  -- Solo se puede anular el último pago válido, el que fijó el "pagado hasta" actual
+  select e.id into v_last from subscription_events e join organizations o on o.id = e.org_id
+   where e.org_id = p_org and e.status = 'paid' and e.gateway in ('manual', 'qr')
+     and e.period_end is not distinct from o.next_billing_date
+     and not exists (select 1 from subscription_voids v where v.event_id = e.id)
+   order by e.created_at desc limit 1;
+  return jsonb_build_object(
+    'account', v_row,
+    'payments', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', e.id, 'at', e.created_at, 'status', e.status, 'gateway', e.gateway, 'ref', e.gateway_ref,
+        'method', e.method, 'currency', e.currency, 'amount_paid', e.amount_paid, 'amount_usd', e.amount_usd,
+        'months', e.months, 'period_start', e.period_start, 'period_end', e.period_end, 'note', e.note,
+        'recorded_by', (select pr.full_name from profiles pr where pr.id = e.recorded_by),
+        'can_void', e.id = v_last,
+        'void', (select jsonb_build_object('reason', vd.reason, 'at', vd.voided_at,
+                          'by', (select pr.full_name from profiles pr where pr.id = vd.voided_by))
+                   from subscription_voids vd where vd.event_id = e.id))
+        order by e.created_at desc) from subscription_events e where e.org_id = p_org), '[]'::jsonb),
+    'proofs', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', pp.id, 'at', pp.created_at, 'months', pp.months, 'amount', pp.amount, 'currency', pp.currency,
+        'method', pp.method, 'reference', pp.reference, 'path', pp.file_path, 'status', pp.status, 'note', pp.note,
+        'decided_at', pp.decided_at, 'decided_by', (select pr.full_name from profiles pr where pr.id = pp.decided_by))
+        order by pp.created_at desc) from payment_proofs pp where pp.org_id = p_org), '[]'::jsonb),
+    'price', (select jsonb_build_object('list', plan_price_for(o.plan_id, o.id), 'addons', org_addons_usd(o.id),
+                     'founder_pct', case when o.founder_until is not null and current_date < o.founder_until then o.founder_discount_pct else 0 end,
+                     'referral_pct', o.referral_credit_pct, 'now', org_price_usd(o.id))
+                from organizations o where o.id = p_org),
+    'plans', coalesce((select jsonb_agg(jsonb_build_object('code', p.code, 'name', p.name, 'price_usd', p.price_usd,
+                     'max_users', p.max_users, 'max_branches', p.max_branches, 'max_companies', p.max_companies) order by p.price_usd)
+                from plans p where p.is_active), '[]'::jsonb),
+    'modules', coalesce((select jsonb_agg(om.module order by om.module) from org_modules om
+                where om.org_id = p_org and om.enabled), '[]'::jsonb),
+    'companies', coalesce((select jsonb_agg(jsonb_build_object('name', c.legal_name, 'type', c.business_type,
+                     'cats', coalesce(c.business_categories, '{}'),
+                     'branches', (select count(*) from branches b where b.company_id = c.id and b.deleted_at is null))
+                     order by c.created_at) from companies c where c.org_id = p_org and c.deleted_at is null), '[]'::jsonb),
+    'team', coalesce((select jsonb_agg(t order by t->>'role', t->>'name') from (
+        select jsonb_build_object('name', pr.full_name, 'role', string_agg(distinct m.role::text, ', '),
+                                  'active', bool_or(coalesce(m.is_active, true)),
+                                  'last_login', (select u.last_sign_in_at from auth.users u where u.id = m.user_id)) t
+          from memberships m join profiles pr on pr.id = m.user_id
+         where m.org_id = p_org and m.deleted_at is null
+         group by m.user_id, pr.full_name) x), '[]'::jsonb),
+    'notes', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'at', n.created_at, 'body', n.body,
+                     'promise_date', n.promise_date, 'promise_amount', n.promise_amount, 'done_at', n.done_at,
+                     'by', (select pr.full_name from profiles pr where pr.id = n.created_by))
+                     order by n.done_at is not null, n.created_at desc) from platform_account_notes n where n.org_id = p_org), '[]'::jsonb),
+    -- Lo que se hizo sobre la cuenta: cambios del superadmin y movimientos de cobro
+    'activity', coalesce((select jsonb_agg(jsonb_build_object('at', a.created_at, 'table', a.table_name, 'action', a.action,
+                     'by', (select pr.full_name from profiles pr where pr.id = a.actor_id),
+                     'data', case when a.action = 'UPDATE' then (
+                                select jsonb_object_agg(k, jsonb_build_array(a.old_data->k, a.new_data->k))
+                                  from unnest(array['plan_id','subscription_status','next_billing_date','trial_ends_at','grace_ends_at',
+                                                    'is_pilot','founder_discount_pct','founder_until','referral_credit_pct','billing_email',
+                                                    'status','done_at']) k
+                                 where a.old_data->k is distinct from a.new_data->k)
+                              when a.table_name = 'organizations' and a.action = 'INSERT' then null
+                              else a.new_data - array['org_id','id','created_by','recorded_by','voided_by','file_path'] end)
+                     order by a.created_at desc)
+                from (select * from audit_log a
+                       where a.org_id = p_org
+                         and (a.table_name in ('subscription_events','subscription_voids','payment_proofs','platform_account_notes')
+                              or (a.table_name = 'organizations' and a.action <> 'UPDATE')
+                              or (a.table_name = 'organizations' and exists (select 1 from platform_admins pa where pa.user_id = a.actor_id)))
+                       order by a.created_at desc limit 60) a
+               where a.action <> 'UPDATE' or a.table_name <> 'organizations'
+                  or exists (select 1 from unnest(array['plan_id','subscription_status','next_billing_date','trial_ends_at','grace_ends_at',
+                                                        'is_pilot','founder_discount_pct','founder_until','referral_credit_pct','billing_email']) k
+                              where a.old_data->k is distinct from a.new_data->k)), '[]'::jsonb)
+  );
+end $$;
+
+-- FUNCTION: admin_account_note_add(uuid, text, date, numeric)
+CREATE FUNCTION public.admin_account_note_add(p_org uuid, p_body text, p_promise_date date DEFAULT NULL::date, p_promise_amount numeric DEFAULT NULL::numeric) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_id uuid;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if length(trim(coalesce(p_body, ''))) = 0 then raise exception 'NOTE_EMPTY'; end if;
+  if p_promise_amount is not null and p_promise_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  if not exists (select 1 from organizations where id = p_org and deleted_at is null) then raise exception 'Organización inexistente'; end if;
+  insert into platform_account_notes (org_id, body, promise_date, promise_amount)
+  values (p_org, trim(p_body), p_promise_date, round(p_promise_amount, 2)) returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: admin_account_note_done(uuid)
+CREATE FUNCTION public.admin_account_note_done(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  update platform_account_notes set done_at = now() where id = p_id and done_at is null;
+  if not found then raise exception 'NOTE_NOT_FOUND'; end if;
+end $$;
+
+-- FUNCTION: admin_account_row(uuid)
+CREATE FUNCTION public.admin_account_row(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select jsonb_build_object(
+    'org_id', o.id, 'name', o.name, 'email', o.billing_email, 'created_at', o.created_at,
+    'country', o.signup_country, 'city', o.signup_city,
+    'plan_code', p.code, 'plan', p.name, 'list_price', plan_price_for(o.plan_id, o.id),
+    'is_pilot', o.is_pilot, 'trial_ends_at', o.trial_ends_at, 'next_billing_date', o.next_billing_date,
+    'founder_discount_pct', o.founder_discount_pct, 'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct,
+    'cats', coalesce((select jsonb_agg(distinct cat) from companies c cross join lateral unnest(coalesce(c.business_categories, '{}')) cat
+                       where c.org_id = o.id and c.deleted_at is null), '[]'::jsonb),
+    'status', org_account_state(o.id),
+    'last_payment', (select jsonb_build_object('at', e.created_at, 'amount_usd', e.amount_usd, 'method', coalesce(e.method, e.gateway),
+                             'currency', e.currency, 'amount_paid', e.amount_paid, 'months', e.months)
+                       from subscription_events e
+                      where e.org_id = o.id and e.status = 'paid'
+                        and not exists (select 1 from subscription_voids v where v.event_id = e.id)
+                      order by e.created_at desc limit 1),
+    'usage', (select jsonb_build_object('users', l.used_users, 'max_users', l.max_users,
+                       'branches', l.used_branches, 'max_branches', l.max_branches,
+                       'companies', l.used_companies, 'max_companies', l.max_companies,
+                       'storage_mb', round(coalesce((select sum((so.metadata->>'size')::numeric) from storage.objects so
+                                                      where (storage.foldername(so.name))[1] = o.id::text), 0) / 1048576.0, 2),
+                       'max_storage_mb', l.max_storage_mb)
+                from org_limits(o.id) l),
+    'pending_proofs', (select count(*) from payment_proofs pp where pp.org_id = o.id and pp.status = 'pending'),
+    'open_promise', (select jsonb_build_object('date', n.promise_date, 'amount', n.promise_amount)
+                       from platform_account_notes n
+                      where n.org_id = o.id and n.done_at is null and n.promise_date is not null
+                      order by n.promise_date limit 1)
+  ) into v
+  from organizations o join plans p on p.id = o.plan_id
+  where o.id = p_org and o.deleted_at is null;
+  return v;
+end $$;
+
+-- FUNCTION: admin_accounts()
+CREATE FUNCTION public.admin_accounts() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  return coalesce((select jsonb_agg(admin_account_row(o.id) order by o.created_at desc)
+                     from organizations o where o.deleted_at is null), '[]'::jsonb);
+end $$;
 
 -- FUNCTION: admin_activity(integer)
 CREATE FUNCTION public.admin_activity(p_limit integer DEFAULT 80) RETURNS jsonb
@@ -559,6 +755,25 @@ begin
     from platform_announcements a left join organizations o on o.id = a.org_id), '[]'::jsonb);
 end $$;
 
+-- FUNCTION: admin_change_plan(uuid, text)
+CREATE FUNCTION public.admin_change_plan(p_org uuid, p_plan text) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p plans%rowtype; l record;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select * into p from plans where code = p_plan and is_active;
+  if not found then raise exception 'Plan inexistente'; end if;
+  update organizations set plan_id = p.id, updated_at = now() where id = p_org and deleted_at is null;
+  if not found then raise exception 'Organización inexistente'; end if;
+  select * into l from org_limits(p_org);
+  if l.max_users is not null and l.used_users > l.max_users then raise exception 'PLAN_TOO_SMALL:users:%:%', l.used_users, l.max_users; end if;
+  if l.max_branches is not null and l.used_branches > l.max_branches then raise exception 'PLAN_TOO_SMALL:branches:%:%', l.used_branches, l.max_branches; end if;
+  if l.max_companies is not null and l.used_companies > l.max_companies then raise exception 'PLAN_TOO_SMALL:companies:%:%', l.used_companies, l.max_companies; end if;
+  return org_price_usd(p_org);
+end $$;
+
 -- FUNCTION: admin_clear_pilot(uuid)
 CREATE FUNCTION public.admin_clear_pilot(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -580,7 +795,10 @@ begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
   select * into r from payment_proofs where id = p_id for update;
   if not found or r.status <> 'pending' then raise exception 'Comprobante ya resuelto o inexistente'; end if;
-  if p_approve then v_until := admin_record_payment(r.org_id, p_amount_usd, r.months, 'transfer:' || r.id::text); end if;
+  if p_approve then
+    v_until := admin_record_payment(r.org_id, p_amount_usd, r.months, 'transfer:' || r.id::text,
+                                    r.method, r.currency, r.amount, p_note);
+  end if;
   update payment_proofs set status = case when p_approve then 'approved' else 'rejected' end,
          note = nullif(trim(coalesce(p_note, '')), ''), decided_by = auth.uid(), decided_at = now() where id = p_id;
   return jsonb_build_object('status', case when p_approve then 'approved' else 'rejected' end, 'until', v_until);
@@ -996,6 +1214,42 @@ CREATE FUNCTION public.admin_demo_state() RETURNS jsonb
      order by m.created_at desc limit 1) end;
 $$;
 
+-- FUNCTION: admin_extend_trial(uuid, integer)
+CREATE FUNCTION public.admin_extend_trial(p_org uuid, p_days integer) RETURNS date
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare o organizations%rowtype; v_end date;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if p_days is null or p_days not between 1 and 60 then raise exception 'TRIAL_DAYS_INVALID'; end if;
+  select * into o from organizations where id = p_org and deleted_at is null for update;
+  if not found then raise exception 'Organización inexistente'; end if;
+  if o.is_demo then raise exception 'TRIAL_DEMO'; end if;
+  if exists (select 1 from subscription_events e where e.org_id = p_org and e.status = 'paid'
+              and not exists (select 1 from subscription_voids v where v.event_id = e.id)) then
+    raise exception 'TRIAL_ALREADY_PAID';
+  end if;
+  v_end := greatest(coalesce(o.next_billing_date, o.trial_ends_at::date, current_date), current_date) + p_days;
+  update organizations
+     set trial_ends_at = v_end::timestamp at time zone 'UTC', next_billing_date = v_end,
+         subscription_status = 'active', grace_ends_at = null
+   where id = p_org;
+  return v_end;
+end $$;
+
+-- FUNCTION: admin_log_reminder(uuid, text)
+CREATE FUNCTION public.admin_log_reminder(p_org uuid, p_subject text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not exists (select 1 from organizations where id = p_org and deleted_at is null) then raise exception 'Organización inexistente'; end if;
+  insert into audit_log (org_id, table_name, row_id, action, actor_id, new_data)
+  values (p_org, 'organizations', p_org, 'reminder_sent', auth.uid(), jsonb_build_object('subject', left(coalesce(p_subject, ''), 150)));
+end $$;
+
 -- FUNCTION: admin_org_overview()
 CREATE FUNCTION public.admin_org_overview() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1080,7 +1334,7 @@ begin
              'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct, 'next_billing_date', o.next_billing_date,
              'status', o.subscription_status,
              'last_payment', (select max(created_at) from subscription_events e
-                               where e.org_id = o.id and e.status = 'paid'))
+                               where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id)))
            order by o.is_pilot desc, o.created_at desc)
       from organizations o join plans p on p.id = o.plan_id where o.deleted_at is null), '[]'::jsonb);
 end $$;
@@ -1163,26 +1417,35 @@ begin
                             'files_left', v_files);
 end $_$;
 
--- FUNCTION: admin_record_payment(uuid, numeric, integer, text)
-CREATE FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer DEFAULT 1, p_ref text DEFAULT NULL::text) RETURNS date
+-- FUNCTION: admin_record_payment(uuid, numeric, integer, text, text, text, numeric, text)
+CREATE FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer DEFAULT 1, p_ref text DEFAULT NULL::text, p_method text DEFAULT NULL::text, p_currency text DEFAULT NULL::text, p_amount_paid numeric DEFAULT NULL::numeric, p_note text DEFAULT NULL::text) RETURNS date
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$
+    AS $_$
 declare o organizations%rowtype; v_start date; v_end date;
+        v_cur text := upper(coalesce(nullif(trim(p_currency), ''), 'USD'));
+        v_method text := nullif(trim(coalesce(p_method, '')), '');
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
   if p_amount is null or p_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
   if p_months is null or p_months < 1 or p_months > 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
+  if v_cur !~ '^[A-Z]{3}$' then raise exception 'PAYMENT_CURRENCY_INVALID'; end if;
+  if p_amount_paid is not null and p_amount_paid <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  if v_method is not null and length(v_method) > 40 then raise exception 'PAYMENT_METHOD_INVALID'; end if;
   select * into o from organizations where id = p_org and deleted_at is null for update;
   if not found then raise exception 'Organización inexistente'; end if;
   v_start := greatest(coalesce(o.next_billing_date, current_date), current_date);
   v_end := (v_start + make_interval(months => p_months))::date;
-  insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end)
-  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text),
-          round(p_amount, 2), 'paid', v_start, v_end);
+  insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end,
+                                   method, currency, amount_paid, months, recorded_by, note, prev_state)
+  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text), round(p_amount, 2), 'paid', v_start, v_end,
+          v_method, v_cur, round(coalesce(p_amount_paid, case when v_cur = 'USD' then p_amount end), 2), p_months, auth.uid(),
+          nullif(trim(coalesce(p_note, '')), ''),
+          jsonb_build_object('is_pilot', o.is_pilot, 'next_billing_date', o.next_billing_date,
+                             'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at));
   update organizations set is_pilot = false where id = p_org;
   return v_end;
-end $$;
+end $_$;
 
 -- FUNCTION: admin_save_addon(text, numeric, numeric, integer)
 CREATE FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) RETURNS void
@@ -1272,6 +1535,47 @@ begin
   on conflict (key) do update set value = excluded.value, updated_at = now();
 end $$;
 
+-- FUNCTION: admin_void_payment(uuid, text)
+CREATE FUNCTION public.admin_void_payment(p_event uuid, p_reason text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare e subscription_events%rowtype; o organizations%rowtype; v_new date; v_other boolean; v_grace timestamptz; v_prev text;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if length(trim(coalesce(p_reason, ''))) < 3 then raise exception 'VOID_REASON_REQUIRED'; end if;
+  select * into e from subscription_events where id = p_event;
+  if not found or e.status <> 'paid' or exists (select 1 from subscription_voids v where v.event_id = e.id) then
+    raise exception 'VOID_NOT_ALLOWED';
+  end if;
+  if e.gateway not in ('manual', 'qr') then raise exception 'VOID_GATEWAY'; end if;
+  select * into o from organizations where id = e.org_id and deleted_at is null for update;
+  if not found then raise exception 'Organización inexistente'; end if;
+  if e.period_end is distinct from o.next_billing_date
+     or exists (select 1 from subscription_events x where x.org_id = e.org_id and x.status = 'paid' and x.created_at > e.created_at
+                  and not exists (select 1 from subscription_voids v where v.event_id = x.id)) then
+    raise exception 'VOID_ONLY_LAST';
+  end if;
+  insert into subscription_voids (event_id, org_id, reason) values (e.id, e.org_id, trim(p_reason));
+  -- Vuelve a como estaba antes del pago (prev_state); los pagos viejos sin ese dato vuelven al inicio de su periodo
+  v_new := coalesce((e.prev_state->>'next_billing_date')::date, e.period_start, current_date);
+  v_grace := (e.prev_state->>'grace_ends_at')::timestamptz;
+  v_prev := e.prev_state->>'status';
+  v_other := exists (select 1 from subscription_events x where x.org_id = e.org_id and x.status = 'paid' and x.id <> e.id
+                       and not exists (select 1 from subscription_voids v where v.event_id = x.id));
+  update organizations
+     set next_billing_date = v_new,
+         is_pilot = case when coalesce((e.prev_state->>'is_pilot')::boolean, false) and not v_other then true else is_pilot end,
+         subscription_status = case when v_new >= current_date then 'active'
+                                    when v_prev = 'past_due_grace' and v_grace > now() then 'past_due_grace'
+                                    else 'suspended' end::subscription_status,
+         grace_ends_at = case when v_new >= current_date then null
+                              when v_prev in ('suspended', 'past_due_grace') and v_grace is not null then v_grace
+                              else now() end
+   where id = e.org_id;
+  return jsonb_build_object('next_billing_date', v_new, 'read_only', v_new < current_date and v_prev is distinct from 'past_due_grace');
+end $$;
+
 -- FUNCTION: apply_referral(text)
 CREATE FUNCTION public.apply_referral(p_code text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1283,7 +1587,7 @@ begin
   if v_org is null or not is_org_owner(v_org) then return false; end if;
   select * into o from organizations where id = v_org;
   if o.referred_by is not null or o.created_at < now() - interval '2 days'
-     or exists (select 1 from subscription_events where org_id = v_org and status = 'paid') then
+     or exists (select 1 from subscription_events e where e.org_id = v_org and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id)) then
     return false;
   end if;
   select id into v_ref from organizations
@@ -1714,7 +2018,7 @@ begin
     'history', (select coalesce(jsonb_agg(jsonb_build_object(
                   'at', e.created_at, 'amount', e.amount_usd, 'status', e.status, 'gateway', e.gateway,
                   'period_end', e.period_end) order by e.created_at desc), '[]'::jsonb)
-                  from (select * from subscription_events where org_id = p_org order by created_at desc limit 24) e)
+                  from (select * from subscription_events e where e.org_id = p_org and not exists (select 1 from subscription_voids v where v.event_id = e.id) order by e.created_at desc limit 24) e)
   );
 end $$;
 
@@ -1908,12 +2212,12 @@ begin
 
   with o as (
     select o.*, p.price_usd, p.name as plan_name,
-           exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid') as ever_paid,
+           exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id)) as ever_paid,
            case
              when o.subscription_status = 'suspended'      then 'suspended'
              when o.subscription_status = 'past_due_grace' then 'grace'
              when o.trial_ends_at > now()
-                  and not exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid')
+                  and not exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id))
                                                            then 'trial'
              else 'paying'
            end as stage
@@ -1959,7 +2263,7 @@ begin
                'new_orgs', (select count(*) from organizations x
                              where x.deleted_at is null and date_trunc('month', x.created_at) = m),
                'revenue_usd', (select coalesce(sum(e.amount_usd), 0) from subscription_events e
-                                where e.status = 'paid' and date_trunc('month', e.created_at) = m))
+                                where e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id) and date_trunc('month', e.created_at) = m))
              order by m)
         from months)
   ) into v;
@@ -1973,7 +2277,7 @@ CREATE FUNCTION public.platform_mrr_usd() RETURNS numeric
     AS $$
   select coalesce(sum(org_price_usd(o.id)), 0) from organizations o
    where o.deleted_at is null and o.subscription_status <> 'suspended'
-     and exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid');
+     and exists (select 1 from subscription_events e where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id));
 $$;
 
 -- FUNCTION: process_subscriptions()
@@ -2390,6 +2694,9 @@ CREATE TRIGGER live_plat AFTER INSERT ON public.platform_messages FOR EACH ROW E
 -- TRIGGER: plans plans_updated_at
 CREATE TRIGGER plans_updated_at BEFORE UPDATE ON public.plans FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
+-- TRIGGER: platform_account_notes platform_account_notes_audit
+CREATE TRIGGER platform_account_notes_audit AFTER INSERT OR DELETE OR UPDATE ON public.platform_account_notes FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
 -- TRIGGER: subscription_events subs_events_immutable
 CREATE TRIGGER subs_events_immutable BEFORE DELETE OR UPDATE ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
 
@@ -2444,6 +2751,12 @@ CREATE POLICY plans_admin_upd ON public.plans FOR UPDATE TO authenticated USING 
 
 -- POLICY: plans plans_read
 CREATE POLICY plans_read ON public.plans FOR SELECT TO authenticated, anon USING (true);
+
+-- ROW SECURITY: platform_account_notes
+ALTER TABLE public.platform_account_notes ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: platform_account_notes platform_account_notes_admin
+CREATE POLICY platform_account_notes_admin ON public.platform_account_notes FOR SELECT TO authenticated USING (public.is_platform_admin());
 
 -- ROW SECURITY: platform_admins
 ALTER TABLE public.platform_admins ENABLE ROW LEVEL SECURITY;
@@ -2508,6 +2821,31 @@ GRANT ALL ON FUNCTION public.addon_cap(p_org uuid, p_code text, p_default intege
 REVOKE ALL ON FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.addon_price(p_org uuid, p_code text, p_latam boolean) TO service_role;
 
+-- ACL: FUNCTION admin_account(p_org uuid)
+REVOKE ALL ON FUNCTION public.admin_account(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_account(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_account(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION admin_account_note_add(p_org uuid, p_body text, p_promise_date date, p_promise_amount numeric)
+REVOKE ALL ON FUNCTION public.admin_account_note_add(p_org uuid, p_body text, p_promise_date date, p_promise_amount numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_account_note_add(p_org uuid, p_body text, p_promise_date date, p_promise_amount numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_account_note_add(p_org uuid, p_body text, p_promise_date date, p_promise_amount numeric) TO service_role;
+
+-- ACL: FUNCTION admin_account_note_done(p_id uuid)
+REVOKE ALL ON FUNCTION public.admin_account_note_done(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_account_note_done(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_account_note_done(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION admin_account_row(p_org uuid)
+REVOKE ALL ON FUNCTION public.admin_account_row(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_account_row(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_account_row(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION admin_accounts()
+REVOKE ALL ON FUNCTION public.admin_accounts() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_accounts() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_accounts() TO service_role;
+
 -- ACL: FUNCTION admin_activity(p_limit integer)
 REVOKE ALL ON FUNCTION public.admin_activity(p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_activity(p_limit integer) TO authenticated;
@@ -2532,6 +2870,11 @@ GRANT ALL ON FUNCTION public.admin_announcement_delete(p_id uuid) TO service_rol
 REVOKE ALL ON FUNCTION public.admin_announcements() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_announcements() TO authenticated;
 GRANT ALL ON FUNCTION public.admin_announcements() TO service_role;
+
+-- ACL: FUNCTION admin_change_plan(p_org uuid, p_plan text)
+REVOKE ALL ON FUNCTION public.admin_change_plan(p_org uuid, p_plan text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_change_plan(p_org uuid, p_plan text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_change_plan(p_org uuid, p_plan text) TO service_role;
 
 -- ACL: FUNCTION admin_clear_pilot(p_org uuid)
 REVOKE ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) FROM PUBLIC;
@@ -2575,6 +2918,16 @@ REVOKE ALL ON FUNCTION public.admin_demo_state() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_demo_state() TO authenticated;
 GRANT ALL ON FUNCTION public.admin_demo_state() TO service_role;
 
+-- ACL: FUNCTION admin_extend_trial(p_org uuid, p_days integer)
+REVOKE ALL ON FUNCTION public.admin_extend_trial(p_org uuid, p_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_extend_trial(p_org uuid, p_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_extend_trial(p_org uuid, p_days integer) TO service_role;
+
+-- ACL: FUNCTION admin_log_reminder(p_org uuid, p_subject text)
+REVOKE ALL ON FUNCTION public.admin_log_reminder(p_org uuid, p_subject text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_log_reminder(p_org uuid, p_subject text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_log_reminder(p_org uuid, p_subject text) TO service_role;
+
 -- ACL: FUNCTION admin_org_overview()
 REVOKE ALL ON FUNCTION public.admin_org_overview() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_org_overview() TO authenticated;
@@ -2609,10 +2962,10 @@ GRANT ALL ON FUNCTION public.admin_plans() TO service_role;
 REVOKE ALL ON FUNCTION public.admin_purge_org(p_org uuid, p_confirm text, p_actor uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_purge_org(p_org uuid, p_confirm text, p_actor uuid) TO service_role;
 
--- ACL: FUNCTION admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text)
-REVOKE ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO authenticated;
-GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text) TO service_role;
+-- ACL: FUNCTION admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text)
+REVOKE ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text) TO service_role;
 
 -- ACL: FUNCTION admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer)
 REVOKE ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) FROM PUBLIC;
@@ -2638,6 +2991,11 @@ GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_disco
 REVOKE ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) TO service_role;
+
+-- ACL: FUNCTION admin_void_payment(p_event uuid, p_reason text)
+REVOKE ALL ON FUNCTION public.admin_void_payment(p_event uuid, p_reason text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_void_payment(p_event uuid, p_reason text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_void_payment(p_event uuid, p_reason text) TO service_role;
 
 -- ACL: FUNCTION apply_referral(p_code text)
 REVOKE ALL ON FUNCTION public.apply_referral(p_code text) FROM PUBLIC;
@@ -2812,6 +3170,7 @@ GRANT ALL ON FUNCTION public.platform_metrics() TO service_role;
 -- ACL: FUNCTION platform_mrr_usd()
 REVOKE ALL ON FUNCTION public.platform_mrr_usd() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.platform_mrr_usd() TO service_role;
+GRANT ALL ON FUNCTION public.platform_mrr_usd() TO authenticated;
 
 -- ACL: FUNCTION process_subscriptions()
 REVOKE ALL ON FUNCTION public.process_subscriptions() FROM PUBLIC;
@@ -2929,6 +3288,10 @@ GRANT ALL ON TABLE public.payment_proofs TO service_role;
 GRANT ALL ON TABLE public.plans TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.plans TO authenticated;
 
+-- ACL: TABLE platform_account_notes
+GRANT ALL ON TABLE public.platform_account_notes TO authenticated;
+GRANT ALL ON TABLE public.platform_account_notes TO service_role;
+
 -- ACL: TABLE platform_admins
 GRANT ALL ON TABLE public.platform_admins TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.platform_admins TO authenticated;
@@ -2987,3 +3350,10 @@ GRANT ALL ON TABLE public.support_messages TO service_role;
 
 -- ACL: TABLE support_tickets
 GRANT ALL ON TABLE public.support_tickets TO service_role;
+
+-- ======================================================================
+-- Comentarios
+-- ======================================================================
+
+-- COMMENT: TABLE platform_account_notes
+COMMENT ON TABLE public.platform_account_notes IS 'Notas internas de la plataforma por cuenta. Sin regla de solo lectura de la cuenta (como support_*).';

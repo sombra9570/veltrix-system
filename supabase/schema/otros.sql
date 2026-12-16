@@ -114,6 +114,17 @@ CREATE TABLE public.shipments (
     CONSTRAINT shipments_payer_check CHECK ((payer = ANY (ARRAY['sender'::text, 'recipient'::text, 'credit'::text])))
 );
 
+-- TABLE: subscription_voids
+CREATE TABLE public.subscription_voids (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    event_id uuid NOT NULL,
+    org_id uuid NOT NULL,
+    reason text NOT NULL,
+    voided_by uuid DEFAULT auth.uid() NOT NULL,
+    voided_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT subscription_voids_reason_check CHECK (((length(TRIM(BOTH FROM reason)) >= 3) AND (length(TRIM(BOTH FROM reason)) <= 500)))
+);
+
 -- TABLE: used_purchases
 CREATE TABLE public.used_purchases (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -215,6 +226,14 @@ ALTER TABLE ONLY public.sale_units
 ALTER TABLE ONLY public.shipments
     ADD CONSTRAINT shipments_pkey PRIMARY KEY (order_id);
 
+-- CONSTRAINT: subscription_voids subscription_voids_event_id_key
+ALTER TABLE ONLY public.subscription_voids
+    ADD CONSTRAINT subscription_voids_event_id_key UNIQUE (event_id);
+
+-- CONSTRAINT: subscription_voids subscription_voids_pkey
+ALTER TABLE ONLY public.subscription_voids
+    ADD CONSTRAINT subscription_voids_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: used_purchases used_purchases_pkey
 ALTER TABLE ONLY public.used_purchases
     ADD CONSTRAINT used_purchases_pkey PRIMARY KEY (id);
@@ -258,6 +277,9 @@ CREATE INDEX sale_units_unit ON public.sale_units USING btree (unit_id, sold_at 
 
 -- INDEX: shipments_branch_idx
 CREATE INDEX shipments_branch_idx ON public.shipments USING btree (branch_id, created_at DESC);
+
+-- INDEX: subscription_voids_org
+CREATE INDEX subscription_voids_org ON public.subscription_voids USING btree (org_id);
 
 -- INDEX: used_purchases_branch
 CREATE INDEX used_purchases_branch ON public.used_purchases USING btree (branch_id, created_at DESC);
@@ -312,6 +334,14 @@ ALTER TABLE ONLY public.shipments
 -- FK CONSTRAINT: shipments shipments_zone_id_fkey
 ALTER TABLE ONLY public.shipments
     ADD CONSTRAINT shipments_zone_id_fkey FOREIGN KEY (zone_id) REFERENCES public.delivery_zones(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: subscription_voids subscription_voids_event_id_fkey
+ALTER TABLE ONLY public.subscription_voids
+    ADD CONSTRAINT subscription_voids_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.subscription_events(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: subscription_voids subscription_voids_org_id_fkey
+ALTER TABLE ONLY public.subscription_voids
+    ADD CONSTRAINT subscription_voids_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: used_purchases used_purchases_att_checked_by_fkey
 ALTER TABLE ONLY public.used_purchases
@@ -1636,6 +1666,12 @@ CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.sh
 -- TRIGGER: used_purchases cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.used_purchases FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
+-- TRIGGER: subscription_voids subscription_voids_audit
+CREATE TRIGGER subscription_voids_audit AFTER INSERT OR DELETE OR UPDATE ON public.subscription_voids FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: subscription_voids subscription_voids_immutable
+CREATE TRIGGER subscription_voids_immutable BEFORE DELETE OR UPDATE ON public.subscription_voids FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
+
 -- TRIGGER: used_purchases used_purchases_audit
 CREATE TRIGGER used_purchases_audit AFTER INSERT OR DELETE OR UPDATE ON public.used_purchases FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -1657,6 +1693,12 @@ ALTER TABLE public.sale_units ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: shipments
 ALTER TABLE public.shipments ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: subscription_voids
+ALTER TABLE public.subscription_voids ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: subscription_voids subscription_voids_read
+CREATE POLICY subscription_voids_read ON public.subscription_voids FOR SELECT TO authenticated USING ((public.is_org_owner(org_id) OR public.is_platform_admin()));
 
 -- ROW SECURITY: used_purchases
 ALTER TABLE public.used_purchases ENABLE ROW LEVEL SECURITY;
@@ -1983,6 +2025,10 @@ GRANT ALL ON TABLE public.sale_units TO service_role;
 GRANT ALL ON TABLE public.shipments TO authenticated;
 GRANT ALL ON TABLE public.shipments TO service_role;
 
+-- ACL: TABLE subscription_voids
+GRANT ALL ON TABLE public.subscription_voids TO authenticated;
+GRANT ALL ON TABLE public.subscription_voids TO service_role;
+
 -- ACL: TABLE used_purchases
 GRANT ALL ON TABLE public.used_purchases TO service_role;
 
@@ -2007,3 +2053,6 @@ COMMENT ON TABLE public.app_errors IS 'Errores de la app agrupados por tipo. Sol
 
 -- COMMENT: TABLE receipt_counters
 COMMENT ON TABLE public.receipt_counters IS 'Último número de recibo usado por empresa: ventas y cobros llevan series separadas.';
+
+-- COMMENT: TABLE subscription_voids
+COMMENT ON TABLE public.subscription_voids IS 'Pagos anulados. Tabla de la plataforma: sin regla de solo lectura de la cuenta (como subscription_events).';

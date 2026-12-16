@@ -1,6 +1,5 @@
 -- Un pago anulado deja de contar: métricas, MRR, pilotos (último pago), referidos e historial del dueño solo usan pagos válidos.
 
-
 create or replace function public.platform_metrics() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
