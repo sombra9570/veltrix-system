@@ -169,10 +169,12 @@ CREATE TABLE public.organizations (
     services jsonb DEFAULT '{}'::jsonb NOT NULL,
     is_demo boolean DEFAULT false NOT NULL,
     demo_niche text,
+    brand_display text DEFAULT 'logo_name'::text NOT NULL,
     CONSTRAINT organizations_addon_branches_check CHECK ((addon_branches >= 0)),
     CONSTRAINT organizations_addon_storage_units_check CHECK ((addon_storage_units >= 0)),
     CONSTRAINT organizations_addon_users_check CHECK ((addon_users >= 0)),
     CONSTRAINT organizations_ai_monthly_quota_check CHECK ((ai_monthly_quota >= 0)),
+    CONSTRAINT organizations_brand_display_check CHECK ((brand_display = ANY (ARRAY['logo_name'::text, 'logo'::text, 'name'::text]))),
     CONSTRAINT organizations_extra_branches_check CHECK ((extra_branches >= 0)),
     CONSTRAINT organizations_extra_storage_mb_check CHECK ((extra_storage_mb >= 0)),
     CONSTRAINT organizations_extra_users_check CHECK ((extra_users >= 0)),
@@ -1094,7 +1096,8 @@ CREATE FUNCTION public.org_branding(p_org uuid) RETURNS jsonb
     SET search_path TO 'public'
     AS $$
   select case when public.is_org_member(p_org) then
-    (select jsonb_build_object('name', o.name, 'logo', o.logo_path, 'logo_dark', o.logo_dark_path) from organizations o where o.id = p_org) end;
+    (select jsonb_build_object('name', o.name, 'logo', o.logo_path, 'logo_dark', o.logo_dark_path, 'display', o.brand_display)
+       from organizations o where o.id = p_org) end;
 $$;
 
 -- FUNCTION: org_discount_factor(uuid)
@@ -1377,15 +1380,16 @@ begin
    where id = auth.uid();
 end $$;
 
--- FUNCTION: set_org_branding(uuid, text, text, boolean, boolean)
-CREATE FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean DEFAULT false, p_dark boolean DEFAULT false) RETURNS void
+-- FUNCTION: set_org_branding(uuid, text, boolean, boolean, text)
+CREATE FUNCTION public.set_org_branding(p_org uuid, p_logo text DEFAULT NULL::text, p_clear boolean DEFAULT false, p_dark boolean DEFAULT false, p_display text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 begin
   if not public.can_brand(p_org) then raise exception 'forbidden'; end if;
-  if p_name is not null and length(btrim(p_name)) between 1 and 80 then
-    update organizations set name = btrim(p_name) where id = p_org;
+  if p_display is not null then
+    if p_display not in ('logo_name', 'logo', 'name') then raise exception 'BRAND_DISPLAY_INVALID'; end if;
+    update organizations set brand_display = p_display where id = p_org;
   end if;
   if p_dark then
     if p_clear then update organizations set logo_dark_path = null where id = p_org;
@@ -1954,10 +1958,10 @@ REVOKE ALL ON FUNCTION public.set_my_settings(p_name text, p_phone text, p_qr_pa
 GRANT ALL ON FUNCTION public.set_my_settings(p_name text, p_phone text, p_qr_path text, p_qr_note text) TO authenticated;
 GRANT ALL ON FUNCTION public.set_my_settings(p_name text, p_phone text, p_qr_path text, p_qr_note text) TO service_role;
 
--- ACL: FUNCTION set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean)
-REVOKE ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) TO authenticated;
-GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_name text, p_logo text, p_clear boolean, p_dark boolean) TO service_role;
+-- ACL: FUNCTION set_org_branding(p_org uuid, p_logo text, p_clear boolean, p_dark boolean, p_display text)
+REVOKE ALL ON FUNCTION public.set_org_branding(p_org uuid, p_logo text, p_clear boolean, p_dark boolean, p_display text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_logo text, p_clear boolean, p_dark boolean, p_display text) TO authenticated;
+GRANT ALL ON FUNCTION public.set_org_branding(p_org uuid, p_logo text, p_clear boolean, p_dark boolean, p_display text) TO service_role;
 
 -- ACL: FUNCTION set_org_service(p_org uuid, p_key text, p_on boolean)
 REVOKE ALL ON FUNCTION public.set_org_service(p_org uuid, p_key text, p_on boolean) FROM PUBLIC;

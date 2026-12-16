@@ -702,7 +702,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_branch_lang(uuid, text)`
 - function `set_my_lang(text)`
 - function `set_my_settings(text, text, text, text)`
-- function `set_org_branding(uuid, text, text, boolean, boolean)`
+- function `set_org_branding(uuid, text, boolean, boolean, text)`
 - function `set_org_service(uuid, text, boolean)`
 - function `set_updated_at()`
 - table `audit_log`
