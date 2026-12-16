@@ -1659,6 +1659,7 @@ const zh: Record<DictKey, string> = {
   'street.mine.qty': '数量',
   'street.mine.send': '申请',
   'street.mine.pending': '申请待批准：增加 {n} 条路线。',
+  'street.mine.prorate': '启用需支付 {price}：即距下次扣费（{date}）剩余 {days} 天的按比例费用。',
   'street.mine.sent': '申请已发送，批准后生效。',
   'street.mine.error': '无法发送申请。',
   'err.streetCollectors': '已达到已签约路线上限。请在“我的方案”中申请增加。',

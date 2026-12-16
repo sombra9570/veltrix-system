@@ -1659,6 +1659,7 @@ const pt: Record<DictKey, string> = {
   'street.mine.qty': 'Quantidade',
   'street.mine.send': 'Solicitar',
   'street.mine.pending': 'Solicitação pendente de aprovação: {n} rota(s) adicional(is).',
+  'street.mine.prorate': 'Para habilitá-la(s), cobra-se {price}: a parte proporcional dos {days} dias até sua próxima cobrança ({date}).',
   'street.mine.sent': 'Solicitação enviada. Será ativada quando aprovada.',
   'street.mine.error': 'Não foi possível enviar a solicitação.',
   'err.streetCollectors': 'Você atingiu o máximo de rotas contratadas. Solicite rotas adicionais em Meu plano.',

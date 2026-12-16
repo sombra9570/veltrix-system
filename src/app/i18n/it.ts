@@ -1659,6 +1659,7 @@ const it: Record<DictKey, string> = {
   'street.mine.qty': 'Quantità',
   'street.mine.send': 'Richiedi',
   'street.mine.pending': 'Richiesta in attesa di approvazione: {n} percorso/i aggiuntivo/i.',
+  'street.mine.prorate': 'Per attivarli si addebita {price}: la quota proporzionale dei {days} giorni fino al prossimo addebito ({date}).',
   'street.mine.sent': 'Richiesta inviata. Sarà attivata una volta approvata.',
   'street.mine.error': 'Impossibile inviare la richiesta.',
   'err.streetCollectors': 'Hai raggiunto il massimo di percorsi contrattati. Richiedine altri in Il mio piano.',

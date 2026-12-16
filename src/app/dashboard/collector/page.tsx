@@ -630,7 +630,8 @@ export default function CollectorPage() {
 
       {screen === 'home' && (
         <>
-          {blocked && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t(route.read_only ? 'err.suspended' : 'sp.locked')}</p>}
+          {/* Solo lectura por falta de pago ya lo avisa el marco del personal; aquí solo la ruta bloqueada */}
+          {route.locked && !route.read_only && <p className="mb-3 w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('sp.locked')}</p>}
           <TileGrid deskCols={4}>
             <MenuTile icon="pin" tone="blue" label={`${t('cx.nearby')}${nearCount === null ? '' : ` (${nearCount})`}`} onClick={() => go('near')} />
             <MenuTile icon="clock" tone="amber" label={`${t('cx.pending')} (${pendingCustomers.length})`} onClick={() => go('pending')} />

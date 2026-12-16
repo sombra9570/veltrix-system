@@ -1669,6 +1669,7 @@ const es = {
   'street.mine.qty': 'Cantidad',
   'street.mine.send': 'Solicitar',
   'street.mine.pending': 'Solicitud pendiente de aprobación: {n} ruta(s) adicional(es).',
+  'street.mine.prorate': 'Para habilitarla(s) se cobra {price}: la parte proporcional de los {days} días hasta tu próximo cobro ({date}).',
   'street.mine.sent': 'Solicitud enviada. Se activará cuando sea aprobada.',
   'street.mine.error': 'No se pudo enviar la solicitud.',
   'err.streetCollectors': 'Alcanzó el máximo de rutas contratadas. Solicite rutas adicionales en Mi plan.',

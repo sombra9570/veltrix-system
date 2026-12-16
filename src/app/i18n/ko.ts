@@ -1659,6 +1659,7 @@ const ko: Record<DictKey, string> = {
   'street.mine.qty': '수량',
   'street.mine.send': '요청',
   'street.mine.pending': '승인 대기 중인 요청: 경로 {n}개 추가.',
+  'street.mine.prorate': '활성화하려면 {price}이(가) 청구됩니다: 다음 결제일({date})까지 {days}일에 대한 일할 금액입니다.',
   'street.mine.sent': '요청을 보냈습니다. 승인되면 적용됩니다.',
   'street.mine.error': '요청을 보내지 못했습니다.',
   'err.streetCollectors': '계약된 경로 최대 수에 도달했습니다. 내 요금제에서 추가를 요청하세요.',

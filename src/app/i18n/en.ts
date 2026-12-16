@@ -1659,6 +1659,7 @@ const en: Record<DictKey, string> = {
   'street.mine.qty': 'Quantity',
   'street.mine.send': 'Request',
   'street.mine.pending': 'Request pending approval: {n} additional route(s).',
+  'street.mine.prorate': 'To enable them, {price} is charged: the prorated part for the {days} days until your next billing date ({date}).',
   'street.mine.sent': 'Request sent. It will be activated once approved.',
   'street.mine.error': 'The request could not be sent.',
   'err.streetCollectors': 'You have reached the maximum of contracted routes. Request additional routes in My plan.',

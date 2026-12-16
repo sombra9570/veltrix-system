@@ -1659,6 +1659,7 @@ const de: Record<DictKey, string> = {
   'street.mine.qty': 'Anzahl',
   'street.mine.send': 'Anfragen',
   'street.mine.pending': 'Anfrage wartet auf Genehmigung: {n} zusätzliche Route(n).',
+  'street.mine.prorate': 'Zur Freischaltung werden {price} berechnet: der anteilige Betrag für die {days} Tage bis zu Ihrer nächsten Abrechnung ({date}).',
   'street.mine.sent': 'Anfrage gesendet. Sie wird nach der Genehmigung aktiviert.',
   'street.mine.error': 'Die Anfrage konnte nicht gesendet werden.',
   'err.streetCollectors': 'Die Höchstzahl gebuchter Routen ist erreicht. Fordern Sie unter Mein Tarif weitere an.',

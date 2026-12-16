@@ -1659,6 +1659,7 @@ const hi: Record<DictKey, string> = {
   'street.mine.qty': 'मात्रा',
   'street.mine.send': 'अनुरोध करें',
   'street.mine.pending': 'स्वीकृति के लिए लंबित अनुरोध: {n} अतिरिक्त रूट।',
+  'street.mine.prorate': 'इन्हें चालू करने के लिए {price} लिया जाएगा: अगली बिलिंग ({date}) तक के {days} दिनों का आनुपातिक हिस्सा।',
   'street.mine.sent': 'अनुरोध भेज दिया गया। स्वीकृत होने पर सक्रिय होगा।',
   'street.mine.error': 'अनुरोध नहीं भेजा जा सका।',
   'err.streetCollectors': 'अनुबंधित रूट की अधिकतम सीमा पूरी हो गई। "मेरी योजना" में अतिरिक्त रूट का अनुरोध करें।',

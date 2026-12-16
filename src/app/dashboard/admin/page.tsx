@@ -12,7 +12,7 @@ import { StreetRequests } from './street-requests';
 import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
 import { SweepFiles, AutoPurgePanel } from './purge-org';
-import { ClientesPanel, RegistrarPago, type ClientFilter, type MailDraft } from './clientes-panel';
+import { ClientesPanel, RegistrarPago, loadPayTarget, targetLine, type ClientFilter, type MailDraft } from './clientes-panel';
 import { AvisosPanel } from './avisos-panel';
 import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
@@ -22,26 +22,37 @@ import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { useLoadOnOpen } from '../../../lib/hooks';
 
-// Lo que devuelve la función platform_metrics() de la base de datos
-type Stage = 'trial' | 'paying' | 'grace' | 'suspended';
+// Lo que devuelve la función platform_metrics() de la base de datos. Las demos van aparte y no cuentan en las cifras.
 type OrgRow = {
   org_id: string; name: string; email: string; plan: string; price_usd: number;
-  stage: Stage; created_at: string; trial_ends_at: string | null; next_billing_date: string | null;
+  state: string; created_at: string; trial_ends_at: string | null; next_billing_date: string | null;
+};
+type MrrMovement = {
+  month: string; new_usd: number; new_count: number; reactivation_usd: number;
+  expansion_usd: number; contraction_usd: number; churn_usd: number; churn_count: number;
 };
 type Metrics = {
   generated_at: string;
-  funnel: { total: number; trial: number; paying: number; grace: number; suspended: number };
+  funnel: { total: number; trial: number; pilot: number; paid: number; debt: number; expired: number; demo: number };
   mrr_usd: number;
+  arpu_usd: number | null;
+  paying_accounts: number;
+  mrr_movements: MrrMovement[];
+  month_billing: { collected_usd: number; payments: number; pending_usd: number; pending_count: number };
+  receivables: {
+    total_usd: number;
+    buckets: { label: string; count: number; usd: number }[];
+    accounts: { org_id: string; name: string; email: string; days: number; debt_usd: number }[];
+  };
   conversion: { trials_finished: number; converted: number };
   churn_30d: number;
+  churn_30d_usd: number;
+  churn_rate_30d: number | null;
+  expired_trials_30d: number;
   trials_expiring: { org_id: string; name: string; email: string; plan: string; trial_ends_at: string; days_left: number }[];
   organizations: OrgRow[];
   growth: { month: string; new_orgs: number; revenue_usd: number }[];
 };
-
-type Filter = 'all' | Stage;
-// Al tocar una etapa del Resumen, Clientes abre con el grupo equivalente del estado de cada cuenta
-const CLIENT_FILTER: Record<Filter, ClientFilter> = { all: 'all', trial: 'trial', paying: 'paid', grace: 'debt', suspended: 'readonly' };
 type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'tools';
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -82,7 +93,7 @@ export default function GlobalCoreAdminPage() {
   const [m, setM] = useState<Metrics | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<ClientFilter>('all');
   const [tab, setTab] = useState<AdminTab>('menu');
   // Correo desde el dominio de Veltrix (no desde el correo personal del teléfono)
   const [mail, setMail] = useState<MailDraft | null>(null);
@@ -110,6 +121,8 @@ export default function GlobalCoreAdminPage() {
     if (!pForm) return;
     setPMsg('');
     try {
+      const t = await loadPayTarget(pForm.org);
+      if (!window.confirm(`¿Activar piloto de ${pForm.a} días en ${targetLine(t)}?`)) return;
       await rpc('admin_set_pilot', { p_org: pForm.org, p_days: parseInt(pForm.a, 10), p_discount_pct: parseInt(pForm.b || '0', 10), p_founder_months: parseInt(pForm.c || '0', 10) });
       setPMsg('✅ Piloto activado.');
       setPForm(null);
@@ -246,22 +259,33 @@ export default function GlobalCoreAdminPage() {
     return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
   }
 
-  const f = m?.funnel ?? { total: 0, trial: 0, paying: 0, grace: 0, suspended: 0 };
+  const f = m?.funnel ?? { total: 0, trial: 0, pilot: 0, paid: 0, debt: 0, expired: 0, demo: 0 };
   const conv = m?.conversion ?? { trials_finished: 0, converted: 0 };
   const convPct = conv.trials_finished > 0 ? Math.round((conv.converted / conv.trials_finished) * 100) : null;
   const growth = m?.growth ?? [];
 
-  const cards: { key: Filter; label: string; value: number; on: string; text: string }[] = [
-    { key: 'all',       label: 'Organizaciones',  value: f.total,     on: 'bg-blue-950/40 border-blue-500',       text: 'text-blue-900 dark:text-white' },
-    { key: 'trial',     label: '🧪 En prueba',     value: f.trial,     on: 'bg-sky-950/40 border-sky-500',         text: 'text-sky-300' },
-    { key: 'paying',    label: '🟢 Pagando',       value: f.paying,    on: 'bg-emerald-950/40 border-emerald-500', text: 'text-emerald-300' },
-    { key: 'grace',     label: '🟡 En gracia',     value: f.grace,     on: 'bg-amber-950/40 border-amber-500',     text: 'text-amber-300' },
-    { key: 'suspended', label: '🔴 Suspendidas',   value: f.suspended, on: 'bg-red-950/40 border-red-500',         text: 'text-red-300' },
+  const mb = m?.month_billing ?? { collected_usd: 0, payments: 0, pending_usd: 0, pending_count: 0 };
+  const expected = Number(mb.collected_usd) + Number(mb.pending_usd);
+  const collectedPct = expected > 0 ? Math.round((Number(mb.collected_usd) / expected) * 100) : null;
+  const rec = m?.receivables ?? { total_usd: 0, buckets: [], accounts: [] };
+  const moves = m?.mrr_movements ?? [];
+  const net = (x: MrrMovement) => Number(x.new_usd) + Number(x.reactivation_usd) + Number(x.expansion_usd) - Number(x.contraction_usd) - Number(x.churn_usd);
+  const openClients = (k: ClientFilter) => { setFilter(k); setTab('clients'); };
+
+  // Etapas con los mismos grupos que la lista de Clientes
+  const cards: { key: ClientFilter; label: string; value: number; on: string; text: string }[] = [
+    { key: 'all',     label: 'Organizaciones',     value: f.total + f.demo, on: 'bg-blue-950/40 border-blue-500',       text: 'text-blue-900 dark:text-white' },
+    { key: 'trial',   label: '🧪 En prueba',        value: f.trial,          on: 'bg-sky-950/40 border-sky-500',         text: 'text-sky-300' },
+    { key: 'pilot',   label: '🤝 Piloto',           value: f.pilot,          on: 'bg-sky-950/40 border-sky-500',         text: 'text-sky-300' },
+    { key: 'paid',    label: '🟢 Pagando',          value: f.paid,           on: 'bg-emerald-950/40 border-emerald-500', text: 'text-emerald-300' },
+    { key: 'debt',    label: '🔴 Atrasados',        value: f.debt,           on: 'bg-red-950/40 border-red-500',         text: 'text-red-300' },
+    { key: 'expired', label: '⌛ Prueba vencida',    value: f.expired,        on: 'bg-amber-950/40 border-amber-500',     text: 'text-amber-300' },
+    { key: 'demo',    label: '🎭 Demo',             value: f.demo,           on: 'bg-slate-800/60 border-slate-500',     text: 'text-slate-300' },
   ];
 
 
-  const funnelEl = (onPick: (k: Filter) => void) => (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+  const funnelEl = (onPick: (k: ClientFilter) => void) => (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
       {cards.map((c) => (
         <button key={c.key} onClick={() => onPick(c.key)}
           className={`cursor-pointer rounded-xl border p-4 text-left transition ${filter === c.key && tab === 'clients' ? c.on : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-slate-400 dark:hover:border-slate-600'}`}>
@@ -272,8 +296,8 @@ export default function GlobalCoreAdminPage() {
     </div>
   );
   const TABS: { id: AdminTab; icon: string; label: string; d: string; n?: number }[] = [
-    { id: 'home', icon: '📊', label: 'Resumen', d: 'Embudo de clientes, conversión y bajas' },
-    { id: 'clients', icon: '🏢', label: 'Clientes', d: 'Organizaciones, empresas, sucursales, módulos y estado', n: f.total },
+    { id: 'home', icon: '📊', label: 'Resumen', d: 'Ingreso mensual, cobros del mes, cartera vencida, conversión y bajas' },
+    { id: 'clients', icon: '🏢', label: 'Clientes', d: 'Organizaciones, empresas, sucursales, módulos y estado', n: f.total + f.demo },
     { id: 'billing', icon: '💵', label: 'Cobros', d: 'Suscripciones, pagos y vencimientos' },
     { id: 'plans', icon: '🏷️', label: 'Planes', d: 'Precios, límites y funciones de cada plan' },
     { id: 'notices', icon: '📣', label: 'Avisos', d: 'Mensajes visibles para los clientes en su aplicación' },
@@ -349,10 +373,20 @@ export default function GlobalCoreAdminPage() {
 
         {tab === 'home' && (
         <>
-        {funnelEl((k) => { setFilter(k); setTab('clients'); })}
+        {funnelEl(openClients)}
 
-        {/* CONVERSIÓN Y BAJAS */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {/* INGRESO, CONVERSIÓN Y BAJAS */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
+            <p className="text-xs text-slate-400 font-semibold">Ingreso mensual (MRR)</p>
+            <p className="text-2xl font-extrabold mt-1 text-emerald-400">{formatMoney(m?.mrr_usd ?? 0)}</p>
+            <p className="text-[11px] text-slate-500 mt-1">{m?.paying_accounts ?? 0} cuentas con suscripción pagada</p>
+          </div>
+          <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
+            <p className="text-xs text-slate-400 font-semibold">Ingreso promedio por cuenta (ARPU)</p>
+            <p className="text-2xl font-extrabold mt-1 text-blue-900 dark:text-white">{m?.arpu_usd == null ? '—' : formatMoney(m.arpu_usd)}</p>
+            <p className="text-[11px] text-slate-500 mt-1">MRR dividido entre las cuentas que pagan</p>
+          </div>
           <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
             <p className="text-xs text-slate-400 font-semibold">Conversión de prueba a pago</p>
             <p className="text-2xl font-extrabold mt-1 text-blue-900 dark:text-white">{convPct === null ? '—' : `${convPct}%`}</p>
@@ -363,15 +397,114 @@ export default function GlobalCoreAdminPage() {
           <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
             <p className="text-xs text-slate-400 font-semibold">Bajas últimos 30 días</p>
             <p className="text-2xl font-extrabold mt-1 text-red-300">{m?.churn_30d ?? 0}</p>
-            <p className="text-[11px] text-slate-500 mt-1">Empresas suspendidas por falta de pago</p>
+            <p className="text-[11px] text-slate-500 mt-1">
+              Clientes que pagaban y pasaron a solo lectura
+              {(m?.churn_30d ?? 0) > 0 && ` · ${formatMoney(m?.churn_30d_usd ?? 0)} al mes`}
+              {m?.churn_rate_30d != null && ` · ${m.churn_rate_30d}%`}
+            </p>
           </div>
           <div className="p-4 rounded-xl border bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-800">
             <p className="text-xs text-slate-400 font-semibold">Pruebas activas</p>
             <p className="text-2xl font-extrabold mt-1 text-sky-300">{f.trial}</p>
-            <p className="text-[11px] text-slate-500 mt-1">14 días gratis desde que se registran</p>
+            <p className="text-[11px] text-slate-500 mt-1">7 días gratis desde que se registran · {m?.expired_trials_30d ?? 0} vencieron sin pagar en 30 días</p>
           </div>
         </div>
 
+        {/* COBROS DEL MES Y CARTERA VENCIDA */}
+        <div className="grid grid-cols-1 desk:grid-cols-2 gap-4">
+          <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <div>
+              <h2 className="text-sm font-bold">💵 Cobrado este mes</h2>
+              <p className="text-[11px] text-slate-500">Pagos registrados contra lo que vence en el mes</p>
+            </div>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
+              <p className="text-2xl font-extrabold text-emerald-400">{formatMoney(mb.collected_usd)}</p>
+              <p className="text-xs text-slate-400">de {formatMoney(expected)} esperado{collectedPct !== null && ` · ${collectedPct}%`}</p>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${collectedPct ?? 0}%` }} />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                <p className="text-slate-400">Pagos recibidos</p>
+                <p className="mt-0.5 text-base font-bold">{mb.payments}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                <p className="text-slate-400">Por cobrar en el mes</p>
+                <p className="mt-0.5 text-base font-bold text-amber-300">{formatMoney(mb.pending_usd)} · {mb.pending_count} cuentas</p>
+              </div>
+            </div>
+          </section>
+          <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold">🔴 Cartera vencida</h2>
+                <p className="text-[11px] text-slate-500">Deuda de clientes atrasados, por días de atraso</p>
+              </div>
+              <p className="text-lg font-extrabold text-red-300">{formatMoney(rec.total_usd)}</p>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              {rec.buckets.map((b) => (
+                <div key={b.label} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+                  <p className="text-slate-400">{b.label} días</p>
+                  <p className="mt-0.5 text-base font-bold">{formatMoney(b.usd)}</p>
+                  <p className="text-slate-500">{b.count} cuenta{b.count === 1 ? '' : 's'}</p>
+                </div>
+              ))}
+            </div>
+            {rec.accounts.length === 0 ? (
+              <p className="text-xs text-slate-500">No hay clientes atrasados.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {rec.accounts.slice(0, 5).map((x) => (
+                  <div key={x.org_id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs">
+                    <span className="min-w-0 truncate font-bold">{x.name}</span>
+                    <span className="shrink-0 text-slate-400">{x.days} días · <span className="font-bold text-red-300">{formatMoney(x.debt_usd)}</span></span>
+                  </div>
+                ))}
+                <button type="button" onClick={() => openClients('debt')} className="cursor-pointer text-xs font-bold text-blue-400 hover:underline">
+                  Ver todos los atrasados
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* MOVIMIENTOS DEL MRR */}
+        <section className="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold">📊 Movimientos del ingreso mensual</h2>
+            <p className="text-[11px] text-slate-500">Cuánto MRR entra y sale cada mes. Últimos 6 meses.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-xs">
+              <thead>
+                <tr className="text-left text-slate-400">
+                  <th className="py-1.5 pr-3 font-semibold">Mes</th>
+                  <th className="py-1.5 pr-3 font-semibold text-right">Nuevos</th>
+                  <th className="py-1.5 pr-3 font-semibold text-right">Reactivados</th>
+                  <th className="py-1.5 pr-3 font-semibold text-right">Subieron (plan o rutas)</th>
+                  <th className="py-1.5 pr-3 font-semibold text-right">Bajaron (plan o rutas)</th>
+                  <th className="py-1.5 pr-3 font-semibold text-right">Bajas</th>
+                  <th className="py-1.5 font-semibold text-right">Neto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {moves.map((x) => (
+                  <tr key={x.month} className="border-t border-slate-200 dark:border-slate-800">
+                    <td className="py-1.5 pr-3 font-semibold">{monthLabel(x.month)}</td>
+                    <td className="py-1.5 pr-3 text-right text-emerald-400">{formatMoney(x.new_usd)}{x.new_count > 0 && ` (${x.new_count})`}</td>
+                    <td className="py-1.5 pr-3 text-right text-emerald-400">{formatMoney(x.reactivation_usd)}</td>
+                    <td className="py-1.5 pr-3 text-right text-emerald-400">{formatMoney(x.expansion_usd)}</td>
+                    <td className="py-1.5 pr-3 text-right text-red-300">{formatMoney(x.contraction_usd)}</td>
+                    <td className="py-1.5 pr-3 text-right text-red-300">{formatMoney(x.churn_usd)}{x.churn_count > 0 && ` (${x.churn_count})`}</td>
+                    <td className={`py-1.5 text-right font-bold ${net(x) < 0 ? 'text-red-300' : 'text-blue-900 dark:text-white'}`}>{formatMoney(net(x))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
 
         {/* CRECIMIENTO */}
         <div className="grid grid-cols-1 desk:grid-cols-2 gap-4">
@@ -611,7 +744,7 @@ export default function GlobalCoreAdminPage() {
                   </div>
                 )}
                 {payOrg === o.org_id && (
-                  <RegistrarPago orgId={o.org_id} priceNow={Number(o.price_now)} onCancel={() => setPayOrg(null)}
+                  <RegistrarPago orgId={o.org_id} onCancel={() => setPayOrg(null)}
                     onDone={(until) => { setPayOrg(null); setPMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`); loadPilots(); refresh(); }} />
                 )}
               </div>
@@ -622,7 +755,7 @@ export default function GlobalCoreAdminPage() {
         )}
 
         {tab === 'clients' && (
-          <ClientesPanel key={filter} initialFilter={CLIENT_FILTER[filter]} onMail={setMail}
+          <ClientesPanel key={filter} initialFilter={filter} onMail={setMail}
             onChanged={() => { refresh(); loadPlans(); loadAi(); loadPilots(); }} />
         )}
 

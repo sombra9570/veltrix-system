@@ -5,12 +5,14 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { Skel } from '../../_nucleo/interfaz/fit';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { usePlanMoney } from '../../../plan-money';
+import { usePlanMoney, accountMoney } from '../../../plan-money';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
-type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number; pending_extra: number | null };
+type Charge = { charge: boolean; currency: string; days: number | null; until: string | null; amount: number | null };
+type State = { contracted: number; collectors_used: number; supervisors_allowed: number; supervisors_used: number; price_bs: number; collector_bs: number; price_usd: number; collector_usd: number;
+  now_bs: number; now_usd: number; pending_extra: number | null; pending_charge: Charge | null };
 
 /** Plan de cobranza en calle: cobradores contratados, monto mensual y solicitud de cobradores adicionales.
  *  Solo se muestra en las empresas con este plan. */
@@ -23,7 +25,7 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
   const [msg, setMsg] = useNotice();
 
   const load = useCallback(async () => {
-    try { const r = await rpc<State | null>('my_street_state', { p_org: orgId }); setS(r); onPrice?.(r ? Number(r.price_bs) : null); } catch { setS(null); onPrice?.(null); }
+    try { const r = await rpc<State | null>('my_street_state', { p_org: orgId }); setS(r); onPrice?.(r ? Number(r.now_bs) : null); } catch { setS(null); onPrice?.(null); }
   }, [orgId, onPrice]);
   useLoadOnOpen(load);
 
@@ -47,11 +49,20 @@ export function StreetPlan({ orgId, onPrice }: { orgId: string; onPrice?: (bs: n
       <ul className="space-y-1 text-sm font-semibold">
         <li>{t('street.mine.collectors', { n: s.contracted, used: s.collectors_used })}</li>
         <li>{t('street.mine.supervisors', { n: s.supervisors_allowed, used: s.supervisors_used })}</li>
-        <li>{t('street.mine.price', { price: money(s.price_bs, s.price_usd) })}</li>
+        {/* Mensualidad de hoy, con el descuento vigente de la cuenta */}
+        <li>{t('street.mine.price', { price: money(s.now_bs, s.now_usd) })}</li>
       </ul>
       {!isBo && <p className={`text-xs ${ui.muted}`}>{t('street.plan.tax')}</p>}
       {s.pending_extra ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{t('street.mine.pending', { n: s.pending_extra })}</p>
+        <div className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+          <p>{t('street.mine.pending', { n: s.pending_extra })}</p>
+          {s.pending_charge?.charge && s.pending_charge.amount != null && (
+            <p className="mt-1 font-normal">{t('street.mine.prorate', {
+              price: accountMoney(s.pending_charge.amount, s.pending_charge.currency),
+              days: s.pending_charge.days ?? 0,
+              date: s.pending_charge.until ? new Date(`${s.pending_charge.until}T12:00:00`).toLocaleDateString() : '' })}</p>
+          )}
+        </div>
       ) : (
         <div className="flex flex-wrap items-end gap-2">
           <label className="block">

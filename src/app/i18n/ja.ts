@@ -1659,6 +1659,7 @@ const ja: Record<DictKey, string> = {
   'street.mine.qty': '数量',
   'street.mine.send': '申請',
   'street.mine.pending': '承認待ちの申請：追加ルート {n} 本。',
+  'street.mine.prorate': '有効化には {price} がかかります：次回請求日（{date}）までの {days} 日分の日割り料金です。',
   'street.mine.sent': '申請を送信しました。承認されると有効になります。',
   'street.mine.error': '申請を送信できませんでした。',
   'err.streetCollectors': '契約済みルートの上限に達しました。「マイプラン」で追加を申請してください。',

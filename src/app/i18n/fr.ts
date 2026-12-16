@@ -1659,6 +1659,7 @@ const fr: Record<DictKey, string> = {
   'street.mine.qty': 'Quantité',
   'street.mine.send': 'Demander',
   'street.mine.pending': 'Demande en attente d’approbation : {n} tournée(s) supplémentaire(s).',
+  'street.mine.prorate': 'Pour les activer, {price} est facturé : la part proportionnelle des {days} jours jusqu’à votre prochaine facturation ({date}).',
   'street.mine.sent': 'Demande envoyée. Elle sera activée une fois approuvée.',
   'street.mine.error': 'La demande n’a pas pu être envoyée.',
   'err.streetCollectors': 'Vous avez atteint le maximum de tournées contractées. Demandez des tournées supplémentaires dans Mon forfait.',

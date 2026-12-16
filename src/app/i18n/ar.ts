@@ -1659,6 +1659,7 @@ const ar: Record<DictKey, string> = {
   'street.mine.qty': 'الكمية',
   'street.mine.send': 'طلب',
   'street.mine.pending': 'طلب بانتظار الموافقة: {n} مسار إضافي.',
+  'street.mine.prorate': 'لتفعيلها يُحتسب {price}: الجزء النسبي عن {days} يومًا حتى موعد الفوترة التالي ({date}).',
   'street.mine.sent': 'تم إرسال الطلب. سيُفعَّل عند الموافقة عليه.',
   'street.mine.error': 'تعذّر إرسال الطلب.',
   'err.streetCollectors': 'بلغتَ الحد الأقصى للمسارات المتعاقد عليها. اطلب مسارات إضافية من «خطتي».',

@@ -1,34 +1,38 @@
 'use client';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { rpc, supabase } from '../../../lib/supabase';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { useLanguage } from '../../language-selector';
 import { BUSINESS_CATEGORIES } from '../../business-catalog';
 import { parseAmount } from '../_nucleo/datos/format';
 import { PurgeOrg } from './purge-org';
+import { accountMoney } from '../../plan-money';
 
 // Clientes del superadmin: estado de pago de cada cuenta (calculado en la base por org_account_state),
 // lista con filtros y la ficha de la cuenta con sus pagos, comprobantes, plan, equipo, notas, historial y acciones.
+// La cuenta paga su suscripción en su moneda (cobranza de Bolivia en bolivianos); los ingresos se suman en USD al cambio del día.
 
 export type AccountState = 'demo' | 'expired_trial' | 'overdue' | 'grace' | 'pilot' | 'trial' | 'due_soon' | 'prepaid' | 'current';
 type Health = 'red' | 'yellow' | 'green' | 'none';
 type Status = {
   state: AccountState; until: string | null; days: number | null; months_ahead: number | null; debt_usd: number | null;
-  price_now: number; ever_paid: boolean; read_only_since: string | null; purge_on: string | null; purge_days: number;
+  currency: string; price_local: number; debt_local: number | null; price_now: number; ever_paid: boolean; read_only_since: string | null; purge_on: string | null; purge_days: number;
   purge_auto: boolean; last_change: string | null; last_login: string | null; last_active: string | null; health: Health;
 };
 type Usage = { users: number; max_users: number | null; branches: number; max_branches: number | null; companies: number;
   max_companies: number | null; storage_mb: number; max_storage_mb: number | null };
 type Account = {
   org_id: string; name: string; email: string | null; created_at: string; country: string | null; city: string | null;
-  plan_code: string; plan: string; list_price: number; is_pilot: boolean; trial_ends_at: string | null; next_billing_date: string | null;
+  plan_code: string; plan: string; list_price: number; currency: string; is_pilot: boolean; trial_ends_at: string | null; next_billing_date: string | null;
   founder_discount_pct: number; founder_until: string | null; referral_credit_pct: number; cats: string[]; status: Status;
   last_payment: { at: string; amount_usd: number; method: string; currency: string | null; amount_paid: number | null; months: number | null } | null;
   usage: Usage; pending_proofs: number; open_promise: { date: string; amount: number | null } | null;
+  routes: { contracted: number; used: number } | null; owner: { user_id: string; name: string | null; email: string | null } | null;
 };
 type Payment = {
   id: string; at: string; status: string; gateway: string; ref: string | null; method: string | null; currency: string | null;
-  amount_paid: number | null; amount_usd: number; months: number | null; period_start: string | null; period_end: string | null;
+  amount_paid: number | null; amount_usd: number; months: number | null; routes: number | null; kind: 'period' | 'extra_routes';
+  period_start: string | null; period_end: string | null;
   note: string | null; recorded_by: string | null; can_void: boolean; void: { reason: string; at: string; by: string | null } | null;
 };
 type Proof = { id: string; at: string; months: number; amount: number; currency: string; method: string; reference: string | null;
@@ -37,7 +41,8 @@ type Note = { id: string; at: string; body: string; promise_date: string | null;
 type Activity = { at: string; table: string; action: string; by: string | null; data: Record<string, unknown> | null };
 type Detail = {
   account: Account; payments: Payment[]; proofs: Proof[]; notes: Note[]; activity: Activity[];
-  price: { list: number; addons: number; founder_pct: number; referral_pct: number; now: number };
+  price: { list: number; currency: string; addons: number; founder_pct: number; referral_pct: number; now: number; now_usd: number; rate: number; route_price: number | null };
+  owner_accounts: { org_id: string; name: string; state: AccountState }[];
   plans: { code: string; name: string; price_usd: number; max_users: number; max_branches: number; max_companies: number }[];
   modules: string[];
   companies: { name: string; type: string; cats: string[]; branches: number }[];
@@ -114,6 +119,8 @@ function errText(e: unknown): string {
     VOID_NOT_ALLOWED: '⚠️ Este pago ya está anulado o no se puede anular.', VOID_GATEWAY: '⚠️ Los pagos con tarjeta se devuelven desde la pasarela.',
     TRIAL_DAYS_INVALID: '⚠️ Los días van de 1 a 60.', TRIAL_ALREADY_PAID: '⚠️ Esta cuenta ya pagó: no tiene prueba que extender.',
     TRIAL_DEMO: '⚠️ Las cuentas demo no tienen prueba.', NOTE_EMPTY: '⚠️ Escribe la nota.',
+    PAYMENT_RATE_MISSING: '⚠️ No hay tipo de cambio para esa moneda: escribe el monto en USD.',
+    VOID_ROUTES_IN_USE: '⚠️ No se puede anular: la cuenta usa más rutas de las que le quedarían. Primero desactiva las rutas que sobran.',
     PILOT_DAYS_INVALID: '⚠️ Días de piloto: 1 a 180.', PILOT_DISCOUNT_INVALID: '⚠️ Descuento: 0 a 90 %.', PILOT_MONTHS_INVALID: '⚠️ Meses con descuento: 0 a 24.',
   };
   const key = Object.keys(map).find((k) => m.includes(k));
@@ -121,7 +128,7 @@ function errText(e: unknown): string {
 }
 
 /** Frase del estado de la cuenta, igual en la lista y en la ficha */
-function stateText(s: Status, money: (n: number) => string): string {
+function stateText(s: Status): string {
   const d = s.days ?? 0;
   const ro = s.read_only_since ? ` · solo lectura desde ${fmtDate(s.read_only_since)}` : '';
   const purge = s.purge_on ? ` · se borra el ${fmtDate(s.purge_on)}${s.purge_auto ? '' : ' (borrado automático apagado)'}` : '';
@@ -130,7 +137,7 @@ function stateText(s: Status, money: (n: number) => string): string {
     case 'prepaid': return `Adelantado hasta ${fmtDate(s.until)} (${s.months_ahead ?? 0} meses)`;
     case 'due_soon': return d <= 0 ? `Por vencer: vence hoy` : `Por vencer: vence en ${d} ${d === 1 ? 'día' : 'días'} (${fmtDate(s.until)})`;
     case 'overdue':
-    case 'grace': return `Atrasado ${d} ${d === 1 ? 'día' : 'días'} · debe ${money(Number(s.debt_usd ?? 0))}${ro}${s.state === 'overdue' ? purge : ''}`;
+    case 'grace': return `Atrasado ${d} ${d === 1 ? 'día' : 'días'} · debe ${s.debt_local != null ? accountMoney(s.debt_local, s.currency) : accountMoney(Number(s.debt_usd ?? 0), 'USD')}${ro}${s.state === 'overdue' ? purge : ''}`;
     case 'expired_trial': return `Prueba vencida hace ${d} ${d === 1 ? 'día' : 'días'}${ro}${purge}`;
     case 'trial': return `En prueba hasta ${fmtDate(s.until)} (${d <= 0 ? 'vence hoy' : `${d} ${d === 1 ? 'día' : 'días'}`})`;
     case 'pilot': return `Piloto gratis hasta ${fmtDate(s.until)} (${d <= 0 ? 'vence hoy' : `${d} ${d === 1 ? 'día' : 'días'}`})`;
@@ -155,48 +162,125 @@ function csvCell(v: unknown) {
   return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** Registrar un pago a mano: monto en USD (lo que cuenta en ingresos), meses, método, moneda y monto que pagó, referencia y nota */
-export function RegistrarPago({ orgId, priceNow, onDone, onCancel }: { orgId: string; priceNow: number; onDone: (until: string) => void; onCancel: () => void }) {
-  const [f, setF] = useState({ usd: String(priceNow || ''), months: '1', method: 'qr', currency: 'BOB', paid: '', ref: '', note: '' });
+/** Datos de la cuenta que se muestran antes de registrar un pago o activar un piloto, para no hacerlo en la cuenta equivocada */
+export type PayTarget = {
+  name: string; owner: Account['owner']; email: string | null; routes: number | null; currency: string; price_local: number; price_usd: number;
+};
+export const payTargetOf = (a: Account): PayTarget => ({
+  name: a.name, owner: a.owner, email: a.email, routes: a.routes?.contracted ?? null,
+  currency: a.status.currency, price_local: Number(a.status.price_local), price_usd: Number(a.status.price_now),
+});
+export async function loadPayTarget(orgId: string): Promise<PayTarget> {
+  return payTargetOf((await rpc<Detail>('admin_account', { p_org: orgId })).account);
+}
+/** Cuenta, dueño, correo y rutas en una línea, para las confirmaciones */
+export const targetLine = (t: PayTarget) => [
+  t.name,
+  t.owner ? `dueño ${t.owner.name ?? 'sin nombre'}${t.owner.email ? ` (${t.owner.email})` : ''}` : null,
+  t.email && t.email !== t.owner?.email ? `correo de cobro ${t.email}` : null,
+  t.routes != null ? `${t.routes} ${t.routes === 1 ? 'ruta' : 'rutas'}` : null,
+].filter(Boolean).join(' · ');
+
+/** Registrar un pago a mano en la moneda de la cuenta: meses, monto que pagó, método, referencia y nota.
+ *  El monto en USD (lo que cuenta en ingresos) es opcional: si no se escribe, la base lo calcula al cambio del día.
+ *  Antes de guardar muestra la cuenta, el dueño, las rutas y el monto esperado, y avisa si el monto no coincide. */
+export function RegistrarPago({ orgId, target, onDone, onCancel }: {
+  orgId: string; target?: PayTarget; onDone: (until: string) => void; onCancel: () => void;
+}) {
+  const [t, setT] = useState<PayTarget | null>(target ?? null);
+  const [f, setF] = useState({ months: '1', method: 'qr', currency: target?.currency ?? 'BOB', paid: target ? String(target.price_local || '') : '', usd: '', ref: '', note: '' });
+  const [paidEdited, setPaidEdited] = useState(false);
+  const [step, setStep] = useState<'form' | 'confirm'>('form');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const load = useCallback(async () => {
+    try {
+      const x = await loadPayTarget(orgId);
+      setT(x);
+      setF((v) => ({ ...v, currency: x.currency, paid: String(x.price_local || '') }));
+    } catch (e) { setMsg(errText(e)); }
+  }, [orgId]);
+  useLoadOnOpen(load, !target);
+
+  const cur = f.currency.trim().toUpperCase() || 'USD';
+  const months = parseInt(f.months || '1', 10) || 1;
+  const expected = t ? Math.round(t.price_local * months * 100) / 100 : null;
+  const paid = f.paid.trim() ? parseAmount(f.paid) : null;
+  const usd = f.usd.trim() ? parseAmount(f.usd) : null;
+  const mismatch = t != null && (cur !== t.currency || paid == null || Math.abs(paid - (expected ?? 0)) > 0.01);
+
+  const setMonths = (v: string) => {
+    const m = parseInt(v || '1', 10) || 1;
+    setF((x) => ({ ...x, months: v, paid: !paidEdited && t && cur === t.currency ? String(Math.round(t.price_local * m * 100) / 100) : x.paid }));
+  };
+  const review = () => {
+    setMsg('');
+    if (!(months >= 1 && months <= 24)) { setMsg(errText('PAYMENT_MONTHS_INVALID')); return; }
+    if (!(paid != null && paid > 0) && !(usd != null && usd > 0)) { setMsg(errText('PAYMENT_AMOUNT_INVALID')); return; }
+    setStep('confirm');
+  };
   const save = async () => {
     setBusy(true); setMsg('');
     try {
-      const usd = parseAmount(f.usd);
-      const paid = f.paid.trim() ? parseAmount(f.paid) : null;
       const until = await rpc<string>('admin_record_payment', {
-        p_org: orgId, p_amount: usd, p_months: parseInt(f.months || '1', 10), p_ref: f.ref.trim() || null,
-        p_method: f.method, p_currency: f.currency.trim().toUpperCase() || 'USD', p_amount_paid: paid, p_note: f.note.trim() || null,
+        p_org: orgId, p_amount: usd, p_months: months, p_ref: f.ref.trim() || null,
+        p_method: f.method, p_currency: cur, p_amount_paid: paid, p_note: f.note.trim() || null,
       });
       onDone(until);
-    } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
+    } catch (e) { setMsg(errText(e)); setStep('form'); } finally { setBusy(false); }
   };
-  const field = (k: keyof typeof f, label: string, mode: 'text' | 'decimal' | 'numeric' = 'text') => (
+  const field = (k: keyof typeof f, label: string, mode: 'text' | 'decimal' | 'numeric' = 'text', onChange?: (v: string) => void, placeholder?: string) => (
     <label className="block text-[11px] font-semibold text-slate-500">{label}
-      <input value={f[k]} inputMode={mode} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={`${inp} mt-1`} />
+      <input value={f[k]} inputMode={mode} placeholder={placeholder} onChange={(e) => (onChange ? onChange(e.target.value) : setF({ ...f, [k]: e.target.value }))} className={`${inp} mt-1`} />
     </label>
   );
+  const row = (l: string, v: ReactNode) => <li className="flex justify-between gap-3"><span className="text-slate-500">{l}</span><b className="text-right">{v}</b></li>;
+
+  if (step === 'confirm' && t) {
+    return (
+      <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+        <p className="text-xs font-bold">💵 Confirma el pago</p>
+        <ul className="space-y-1 text-xs">
+          {row('Cuenta', t.name)}
+          {row('Dueño', t.owner ? `${t.owner.name ?? 'sin nombre'}${t.owner.email ? ` · ${t.owner.email}` : ''}` : '—')}
+          {t.email && t.email !== t.owner?.email && row('Correo de cobro', t.email)}
+          {t.routes != null && row('Rutas que cubre', t.routes)}
+          {row('Meses', months)}
+          {row('Monto pagado', paid != null ? accountMoney(paid, cur) : '—')}
+          {row('En USD', usd != null ? accountMoney(usd, 'USD') : 'al cambio del día')}
+          {row('Esperado', expected != null ? `${accountMoney(expected, t.currency)} (${months} × ${accountMoney(t.price_local, t.currency)})` : '—')}
+          {row('Método', `${METHOD_LABEL[f.method] ?? f.method}${f.ref.trim() ? ` · Ref. ${f.ref.trim()}` : ''}`)}
+        </ul>
+        {mismatch && <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">⚠️ El monto no coincide con lo esperado para esta cuenta. Revísalo antes de confirmar.</p>}
+        {msg && <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">{msg}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setStep('form')} className={btn}>Volver</button>
+          <button type="button" disabled={busy} onClick={save} className={btnMain}>{busy ? 'Guardando…' : 'Confirmar pago'}</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="space-y-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
-      <p className="text-xs font-bold">💵 Registrar pago</p>
+      <p className="text-xs font-bold">💵 Registrar pago{t ? ` · ${targetLine(t)}` : ''}</p>
+      {t && <p className="text-[11px] text-slate-500">Mensualidad de hoy: {accountMoney(t.price_local, t.currency)}{t.currency !== 'USD' ? ` (${accountMoney(t.price_usd, 'USD')})` : ''}</p>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {field('usd', 'Monto en USD', 'decimal')}
-        {field('months', 'Meses que paga', 'numeric')}
+        {field('months', 'Meses que paga', 'numeric', setMonths)}
+        {field('currency', 'Moneda en que pagó')}
+        {field('paid', `Monto pagado en ${cur}`, 'decimal', (v) => { setPaidEdited(true); setF({ ...f, paid: v }); })}
+        {field('usd', 'Monto en USD (opcional)', 'decimal', undefined, cur === 'USD' ? 'igual al monto' : 'al cambio del día')}
         <label className="block text-[11px] font-semibold text-slate-500">Método
           <select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value })} className={`${inp} mt-1`}>
             {['qr', 'transfer', 'cash', 'card', 'other'].map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
           </select>
         </label>
-        {field('currency', 'Moneda en que pagó')}
-        {field('paid', `Monto pagado en ${f.currency.trim().toUpperCase() || 'USD'}`, 'decimal')}
         {field('ref', 'Referencia (n.º de QR o transferencia)')}
         <div className="col-span-2">{field('note', 'Nota')}</div>
       </div>
       {msg && <p className="text-xs font-semibold text-amber-600 dark:text-amber-300">{msg}</p>}
       <div className="flex gap-2">
         <button type="button" onClick={onCancel} className={btn}>Cancelar</button>
-        <button type="button" disabled={busy || !f.usd.trim()} onClick={save} className={btnMain}>{busy ? 'Guardando…' : 'Guardar pago'}</button>
+        <button type="button" disabled={!t || (!f.paid.trim() && !f.usd.trim())} onClick={review} className={btnMain}>Revisar pago</button>
       </div>
     </div>
   );
@@ -250,7 +334,7 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
     const head = ['Cuenta', 'Correo', 'País', 'Rubros', 'Plan', 'Estado', 'Detalle', 'Hasta', 'Días', 'Deuda USD', 'Mensualidad USD',
       'Último pago', 'Último pago USD', 'Método', 'Última actividad', 'Usuarios', 'Sucursales', 'Empresas', 'Almacenamiento MB'];
     const lines = rows.map((a) => [a.name, a.email, a.country, a.cats.map((c) => CAT_LABEL[c]?.replace(/^\S+\s/, '') ?? c).join(' / '), a.plan,
-      STATE_INFO[a.status.state].label, stateText(a.status, (n) => `$${n}`), a.status.until, a.status.days, a.status.debt_usd ?? '', a.status.price_now,
+      STATE_INFO[a.status.state].label, stateText(a.status), a.status.until, a.status.days, a.status.debt_usd ?? '', a.status.price_now,
       a.last_payment?.at?.slice(0, 10) ?? '', a.last_payment?.amount_usd ?? '', a.last_payment ? METHOD_LABEL[a.last_payment.method] ?? a.last_payment.method : '',
       a.status.last_active?.slice(0, 10) ?? '', a.usage.users, a.usage.branches, a.usage.companies, a.usage.storage_mb].map(csvCell).join(','));
     const blob = new Blob([`﻿${[head.join(','), ...lines].join('\n')}`], { type: 'text/csv;charset=utf-8' });
@@ -323,9 +407,9 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
                 <span className="rounded-full border border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">Plan {a.plan}</span>
                 {a.pending_proofs > 0 && <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-bold text-amber-600 dark:text-amber-300">🧾 {a.pending_proofs} comprobante(s) por revisar</span>}
               </div>
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{stateText(a.status, money)}</p>
+              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">{stateText(a.status)}</p>
               <p className="truncate text-[11px] text-slate-500">
-                {a.email ?? 'Sin correo'}{a.country ? ` · 📍 ${[a.city, a.country].filter(Boolean).join(', ')}` : ''}
+                {a.owner?.name ? `${a.owner.name} · ` : ''}{a.email ?? 'Sin correo'}{a.country ? ` · 📍 ${[a.city, a.country].filter(Boolean).join(', ')}` : ''}
                 {a.cats.length > 0 ? ` · ${a.cats.map((c) => CAT_LABEL[c] ?? c).join(' · ')}` : ''}
               </p>
               <p className="text-[11px] text-slate-500">
@@ -336,8 +420,10 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
             </div>
             <div className="shrink-0 space-y-1 text-right">
               <p className="text-[11px] text-slate-400">Mensualidad</p>
-              <p className="text-lg font-bold text-emerald-500">{money(Number(a.status.price_now))}</p>
-              <p className="text-[11px] text-slate-500">{usageLine(a.usage).map(([i, n, max]) => `${i} ${n}${max != null ? `/${max}` : ''}`).join('  ')}</p>
+              <p className="text-lg font-bold text-emerald-500">{accountMoney(Number(a.status.price_local), a.status.currency)}</p>
+              <p className="text-[11px] text-slate-500">
+                {a.routes ? `🛣️ ${a.routes.used}/${a.routes.contracted}  ` : ''}{usageLine(a.usage).map(([i, n, max]) => `${i} ${n}${max != null ? `/${max}` : ''}`).join('  ')}
+              </p>
             </div>
           </div>
         </button>
@@ -349,7 +435,7 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
 const ACT_FIELD: Record<string, string> = {
   plan_id: 'Plan', subscription_status: 'Estado', next_billing_date: 'Pagado hasta', trial_ends_at: 'Prueba hasta', grace_ends_at: 'Solo lectura desde',
   is_pilot: 'Piloto', founder_discount_pct: 'Descuento fundador %', founder_until: 'Fundador hasta', referral_credit_pct: 'Descuento por invitar %',
-  billing_email: 'Correo de cobro', status: 'Estado', done_at: 'Cumplida',
+  billing_email: 'Correo de cobro', street_collectors: 'Rutas contratadas', status: 'Estado', done_at: 'Cumplida',
 };
 const SUB_STATUS: Record<string, string> = { active: 'Activa', past_due_grace: 'En gracia', suspended: 'Solo lectura', pending: 'Pendiente', approved: 'Aprobado', rejected: 'Rechazado' };
 const actVal = (k: string, v: unknown) => {
@@ -365,6 +451,7 @@ function activityText(a: Activity, money: (n: number) => string): string {
   if (a.table === 'subscription_events' && a.action === 'INSERT') {
     const m = d.months ? ` · ${d.months} mes(es)` : '';
     const how = d.method ? ` · ${METHOD_LABEL[String(d.method)] ?? d.method}` : d.gateway ? ` · ${METHOD_LABEL[String(d.gateway)] ?? d.gateway}` : '';
+    if (d.kind === 'extra_routes') return `🛣️ Cobro de ${String(d.routes ?? '')} ruta(s) extra: ${money(Number(d.amount_usd ?? 0))}${how}`;
     return `💵 Pago registrado: ${money(Number(d.amount_usd ?? 0))}${m}${how}`;
   }
   if (a.table === 'subscription_voids') return `↩️ Pago anulado: ${String(d.reason ?? '')}`;
@@ -382,10 +469,10 @@ function activityText(a: Activity, money: (n: number) => string): string {
   return `${a.table} · ${a.action}`;
 }
 
-function reminder(a: Account, money: (n: number) => string): MailDraft {
+function reminder(a: Account): MailDraft {
   const s = a.status;
   const base = { to: a.email ?? '', name: a.name, org_id: a.org_id };
-  const price = money(Number(s.price_now));
+  const price = accountMoney(Number(s.price_local), s.currency);
   if (s.state === 'overdue' || s.state === 'grace') {
     return { ...base, subject: `Tu suscripción de Veltrix está vencida`, text: `Hola,\n\nLa suscripción de ${a.name} venció el ${fmtDate(s.until)}${s.read_only_since ? ` y la cuenta quedó en solo lectura desde el ${fmtDate(s.read_only_since)}` : ''}. La mensualidad es de ${price}.\n\nPuedes renovarla desde Mi plan en Veltrix. Si ya pagaste, responde a este correo con el comprobante.\n\nGracias.` };
   }
@@ -435,8 +522,10 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
     });
   };
   const decide = (p: Proof, approve: boolean) => {
-    const amount = parseAmount(usd[p.id] ?? '');
-    if (approve && !(amount > 0)) { setMsg('⚠️ Indica el monto en USD a registrar.'); return; }
+    const typed = (usd[p.id] ?? '').trim();
+    const amount = typed ? parseAmount(typed) : null;
+    if (approve && amount != null && !(amount > 0)) { setMsg('⚠️ Revisa el monto en USD.'); return; }
+    if (approve && !window.confirm(`¿Aprobar el comprobante de ${accountMoney(Number(p.amount), p.currency)} (${p.months} mes(es)) en ${targetLine(payTargetOf(a))}?`)) return;
     const reason = approve ? '' : window.prompt('Motivo del rechazo (lo verá el cliente)');
     if (!approve && reason === null) return;
     run(async () => {
@@ -464,12 +553,21 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
           <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${STATE_INFO[s.state].badge}`}>{STATE_INFO[s.state].label}</span>
           <span className="rounded-full border border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">Plan {a.plan}</span>
         </div>
-        <p className="text-sm font-semibold">{stateText(s, money)}</p>
+        <p className="text-sm font-semibold">{stateText(s)}</p>
         <p className="text-xs text-slate-500">
           {a.email ?? 'Sin correo'}{a.country ? ` · 📍 ${[a.city, a.country].filter(Boolean).join(', ')}` : ''} · Registrada {fmtDate(a.created_at)}
           {' · '}Última actividad: {ago(s.last_active)}{s.last_login ? ` (último ingreso ${fmtDate(s.last_login)})` : ''}
         </p>
         <p className="text-xs text-slate-500">{healthWhy(s)}</p>
+        {a.owner && <p className="text-xs">Dueño: <b>{a.owner.name ?? 'sin nombre'}</b>{a.owner.email ? ` · ${a.owner.email}` : ''}</p>}
+        {a.routes && (
+          <p className="text-xs">🛣️ {['current', 'prepaid', 'due_soon', 'pilot'].includes(s.state) && s.until
+            ? `Cubre ${a.routes.contracted} ${a.routes.contracted === 1 ? 'ruta' : 'rutas'} hasta ${fmtDate(s.until)}`
+            : `${a.routes.contracted} ${a.routes.contracted === 1 ? 'ruta contratada' : 'rutas contratadas'}`} · {a.routes.used} en uso</p>
+        )}
+        {d.owner_accounts.length > 0 && (
+          <p className="text-xs text-amber-600 dark:text-amber-300">Mismo dueño: {d.owner_accounts.map((x) => `${x.name} (${STATE_INFO[x.state]?.label ?? x.state})`).join(' · ')}</p>
+        )}
 
         <div className="flex flex-wrap gap-2 border-t border-slate-200 dark:border-slate-800 pt-3">
           <button type="button" onClick={() => setForm(form === 'pay' ? null : 'pay')} className={btn}>💵 Registrar pago</button>
@@ -478,10 +576,10 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
           {a.founder_until && <button type="button" disabled={busy} className={btn}
             onClick={() => window.confirm('¿Quitar el descuento de fundador a esta empresa? Pagará el precio normal.') && run(async () => { await rpc('admin_clear_pilot', { p_org: a.org_id }); return '✅ Descuento retirado.'; })}>Retirar descuento</button>}
           <button type="button" onClick={() => { setNewPlan(a.plan_code); setForm(form === 'plan' ? null : 'plan'); }} className={btn}>🏷️ Cambiar plan</button>
-          {a.email && <button type="button" onClick={() => onMail(reminder(a, money))} className={btn}>✉️ Enviar recordatorio</button>}
+          {a.email && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>✉️ Enviar recordatorio</button>}
         </div>
 
-        {form === 'pay' && <RegistrarPago orgId={a.org_id} priceNow={Number(s.price_now)} onCancel={() => setForm(null)}
+        {form === 'pay' && <RegistrarPago orgId={a.org_id} target={payTargetOf(a)} onCancel={() => setForm(null)}
           onDone={(until) => { setForm(null); setMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`); load(); onChanged(); }} />}
         {form === 'trial' && (
           <div className="flex flex-wrap items-end gap-2 rounded-lg border border-slate-200 dark:border-slate-800 p-3">
@@ -500,7 +598,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
               </label>
             ))}
             <button type="button" disabled={busy} className={btnMain}
-              onClick={() => run(async () => {
+              onClick={() => window.confirm(`¿Activar piloto de ${pilot.days} días en ${targetLine(payTargetOf(a))}?`) && run(async () => {
                 await rpc('admin_set_pilot', { p_org: a.org_id, p_days: parseInt(pilot.days, 10), p_discount_pct: parseInt(pilot.pct || '0', 10), p_founder_months: parseInt(pilot.months || '0', 10) });
                 return '✅ Piloto activado.';
               })}>Activar</button>
@@ -536,7 +634,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                         {p.amount_paid != null && p.currency && p.currency !== 'USD' && <span className="block text-slate-500">{Number(p.amount_paid).toLocaleString('es-BO')} {p.currency}</span>}
                         {p.status !== 'paid' && <span className="block text-amber-500">{p.status}</span>}
                       </td>
-                      <td className={cell}>{p.months ? `${p.months} mes(es)` : ''}<span className="block text-slate-500">{fmtDate(p.period_start)} a {fmtDate(p.period_end)}</span></td>
+                      <td className={cell}>{p.kind === 'extra_routes' ? `${p.routes ?? ''} ruta(s) extra` : [p.months ? `${p.months} mes(es)` : '', p.routes ? `${p.routes} ruta(s)` : ''].filter(Boolean).join(' · ')}<span className="block text-slate-500">{fmtDate(p.period_start)} a {fmtDate(p.period_end)}</span></td>
                       <td className={cell}>{METHOD_LABEL[p.method ?? p.gateway] ?? p.method ?? p.gateway}{p.ref && !/^[0-9a-f-]{36}$/.test(p.ref) && <span className="block text-slate-500">Ref. {p.ref.replace(/^transfer:.*/, 'comprobante')}</span>}</td>
                       <td className={cell}>{p.recorded_by ?? '—'}{p.note && <span className="block text-slate-500">{p.note}</span>}</td>
                       <td className={cell}>
@@ -567,7 +665,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                     <button type="button" onClick={() => viewProof(p.path)} className="cursor-pointer font-semibold text-sky-600 dark:text-sky-300 hover:underline">Ver archivo</button>
                     {p.status === 'pending' && (
                       <>
-                        <input value={usd[p.id] ?? ''} inputMode="decimal" placeholder="Monto USD" onChange={(e) => setUsd({ ...usd, [p.id]: e.target.value })} className={`${inp} w-28 py-1`} />
+                        <input value={usd[p.id] ?? ''} inputMode="decimal" placeholder="USD (opcional)" title="Si lo dejas vacío, se calcula al cambio del día" onChange={(e) => setUsd({ ...usd, [p.id]: e.target.value })} className={`${inp} w-28 py-1`} />
                         <button type="button" disabled={busy} onClick={() => decide(p, true)} className={btnMain}>Aprobar</button>
                         <button type="button" disabled={busy} onClick={() => decide(p, false)} className={btn}>Rechazar</button>
                       </>
@@ -582,11 +680,13 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
         <div className={box}>
           <h3 className={h3}>🏷️ Plan y límites</h3>
           <ul className="space-y-1 text-xs">
-            <li className="flex justify-between"><span>Precio del plan {a.plan}</span><b>{money(Number(d.price.list))}</b></li>
-            {Number(d.price.addons) > 0 && <li className="flex justify-between"><span>Adicionales</span><b>{money(Number(d.price.addons))}</b></li>}
+            <li className="flex justify-between"><span>Precio del plan {a.plan}{a.routes ? ` (${a.routes.contracted} ${a.routes.contracted === 1 ? 'ruta' : 'rutas'})` : ''}</span><b>{accountMoney(Number(d.price.list), d.price.currency)}</b></li>
+            {d.price.route_price != null && <li className="flex justify-between text-slate-500"><span>Cada ruta adicional</span><span>{accountMoney(Number(d.price.route_price), d.price.currency)}</span></li>}
+            {Number(d.price.addons) > 0 && <li className="flex justify-between"><span>Adicionales</span><b>{accountMoney(Number(d.price.addons), d.price.currency)}</b></li>}
             {Number(d.price.founder_pct) > 0 && <li className="flex justify-between"><span>Descuento fundador hasta {fmtDate(a.founder_until)}</span><b>−{d.price.founder_pct}%</b></li>}
             {Number(d.price.referral_pct) > 0 && <li className="flex justify-between"><span>Descuento por invitar (próximo pago)</span><b>−{d.price.referral_pct}%</b></li>}
-            <li className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-1"><span>Mensualidad hoy</span><b className="text-emerald-500">{money(Number(d.price.now))}</b></li>
+            <li className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-1"><span>Mensualidad hoy</span><b className="text-emerald-500">{accountMoney(Number(d.price.now), d.price.currency)}</b></li>
+            {d.price.currency !== 'USD' && <li className="flex justify-between text-slate-500"><span>En USD al cambio de {Number(d.price.rate)}</span><span>{accountMoney(Number(d.price.now_usd), 'USD')}</span></li>}
           </ul>
           <div className="mt-3 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
             {([['👥 Usuarios', a.usage.users, a.usage.max_users], ['📍 Sucursales', a.usage.branches, a.usage.max_branches],

@@ -150,7 +150,12 @@ export function StaffProvider({
         userName={session.name || session.email}
         roleLabel={t(`role.${session.role}` as DictKey)}
         onLogout={logout}
-        banner={company?.readOnly ? <div className="bg-red-600 px-4 py-2.5 text-center text-sm font-semibold text-white">{t('err.suspended')}</div> : undefined}
+        banner={company?.readOnly ? (
+          // Un solo aviso de solo lectura para todas las pantallas del personal, con el candado
+          <div className="mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 md:px-8">
+            <p className="w-fit rounded-lg border border-red-300 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">🔒 {t('err.suspended')}</p>
+          </div>
+        ) : undefined}
       >
         {children}
       </AppShell>

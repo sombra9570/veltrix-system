@@ -10,6 +10,7 @@ import { supabase, rpc } from '../../../lib/supabase';
 import { AppShell, NavItem, navHas } from '../_nucleo/interfaz/shell';
 import { useT } from '../../i18n';
 import { Spinner } from '../../spinner';
+import { accountMoney } from '../../plan-money';
 import { allFoodCategories } from '../_nucleo/organizacion/rubro-comida';
 import { useOrgCredit } from '../_nucleo/organizacion/org-credit';
 import { RUBRO_ROLES, suggestedRoles } from '../../business-catalog';
@@ -22,6 +23,7 @@ export type Overview = {
     status: 'active' | 'past_due_grace' | 'suspended';
     trial_ends_at: string | null; next_billing_date: string | null; grace_ends_at: string | null;
     is_pilot?: boolean; founder_discount_pct?: number; founder_until?: string | null; price_now?: number;
+    price_local?: number; currency?: string;
   };
   street?: { collectors: { used: number; max: number }; supervisors: { used: number; max: number }; manager_min?: number; manager_ok?: boolean } | null;
   usage: Record<'companies' | 'branches' | 'users' | 'storage_mb', { used: number; max: number | null }>;
@@ -287,7 +289,10 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
         </div>
       );
     } else if (trialDays > 0 && o.is_pilot) {
-      const after = `US$ ${Number(o.price_now ?? o.price_usd).toFixed(2)}`;
+      // Mensualidad en la moneda en que se cobra la cuenta (bolivianos en cobranza de Bolivia)
+      const after = o.currency === 'BOB' && o.price_local != null
+        ? accountMoney(o.price_local, 'BOB')
+        : accountMoney(Number(o.price_now ?? o.price_usd), 'USD');
       banner = (
         <div className="bg-blue-600 px-4 py-2.5 text-center text-sm font-semibold text-white">
           {o.founder_until && Number(o.founder_discount_pct) > 0
