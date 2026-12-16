@@ -7,6 +7,7 @@ import { BUSINESS_CATEGORIES } from '../../business-catalog';
 import { parseAmount } from '../_nucleo/datos/format';
 import { PurgeOrg } from './purge-org';
 import { accountMoney } from '../../plan-money';
+import { FULL_ACCESS, type BillingAccess } from './cobros-permisos';
 
 // Clientes del superadmin: estado de pago de cada cuenta (calculado en la base por org_account_state),
 // lista con filtros y la ficha de la cuenta con sus pagos, comprobantes, plan, equipo, notas, historial y acciones.
@@ -554,8 +555,11 @@ export function reminder(a: Account): ReminderDraft {
   return { ...base, title: `Tu suscripción de Veltrix vence el ${fmtDate(s.until)}`, body: `La suscripción de ${a.name} está pagada hasta el ${fmtDate(s.until)}. La mensualidad es de ${price} y puedes renovarla desde Mi plan.` };
 }
 
-function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
+/** Ficha de una cuenta. El equipo de la plataforma ve solo las acciones de cobro que le dan sus permisos (access);
+ *  piloto, prueba, plan y borrado quedan para el superadmin. */
+export function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail, access = FULL_ACCESS, backLabel = '← Clientes' }: {
   orgId: string; money: (n: number) => string; onBack: () => void; onChanged: () => void; onPurged: (m: string) => void; onMail: (m: ReminderDraft) => void;
+  access?: BillingAccess; backLabel?: string;
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [msg, setMsg] = useState('');
@@ -577,7 +581,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
     catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
   };
 
-  if (!d) return <section className="space-y-3"><button type="button" onClick={onBack} className={btn}>← Clientes</button><p className={`${box} text-xs text-slate-500`}>{msg || 'Cargando…'}</p></section>;
+  if (!d) return <section className="space-y-3"><button type="button" onClick={onBack} className={btn}>{backLabel}</button><p className={`${box} text-xs text-slate-500`}>{msg || 'Cargando…'}</p></section>;
   const a = d.account;
   const s = a.status;
 
@@ -606,13 +610,13 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
     if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
   };
 
-  const canTrial = !s.ever_paid && s.state !== 'demo';
+  const canTrial = access.admin && !s.ever_paid && s.state !== 'demo';
   const h3 = 'mb-2 text-sm font-bold';
   const cell = 'py-1.5 pr-3 align-top';
 
   return (
     <section className="space-y-3">
-      <button type="button" onClick={onBack} className={btn}>← Clientes</button>
+      <button type="button" onClick={onBack} className={btn}>{backLabel}</button>
 
       <div className={`${box} space-y-2`}>
         <div className="flex flex-wrap items-center gap-2">
@@ -638,13 +642,13 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
         )}
 
         <div className="flex flex-wrap gap-2 border-t border-slate-200 dark:border-slate-800 pt-3">
-          <button type="button" onClick={() => setForm(form === 'pay' ? null : 'pay')} className={btn}>💵 Registrar pago</button>
+          {access.pay && <button type="button" onClick={() => setForm(form === 'pay' ? null : 'pay')} className={btn}>💵 Registrar pago</button>}
           {canTrial && <button type="button" onClick={() => setForm(form === 'trial' ? null : 'trial')} className={btn}>⏳ Extender prueba</button>}
-          {s.state !== 'demo' && <button type="button" onClick={() => setForm(form === 'pilot' ? null : 'pilot')} className={btn}>🤝 Activar piloto</button>}
-          {a.is_pilot && <button type="button" disabled={busy} className={btn}
+          {access.admin && s.state !== 'demo' && <button type="button" onClick={() => setForm(form === 'pilot' ? null : 'pilot')} className={btn}>🤝 Activar piloto</button>}
+          {access.admin && a.is_pilot && <button type="button" disabled={busy} className={btn}
             onClick={() => run(async () => (await terminarPiloto(a.org_id)) ? '✅ Piloto terminado.' : '')}>Terminar piloto</button>}
-          <button type="button" onClick={() => { setNewPlan(a.plan_code); setForm(form === 'plan' ? null : 'plan'); }} className={btn}>🏷️ Cambiar plan</button>
-          {a.owner && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>🔔 Enviar recordatorio</button>}
+          {access.admin && <button type="button" onClick={() => { setNewPlan(a.plan_code); setForm(form === 'plan' ? null : 'plan'); }} className={btn}>🏷️ Cambiar plan</button>}
+          {access.remind && a.owner && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>🔔 Enviar recordatorio</button>}
         </div>
 
         {form === 'pay' && <RegistrarPago orgId={a.org_id} target={payTargetOf(a)} onCancel={() => setForm(null)}
@@ -695,7 +699,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                       <td className={cell}>{p.recorded_by ?? '—'}{p.note && <span className="block text-slate-500">{p.note}</span>}</td>
                       <td className={cell}>
                         {p.void ? <span className="text-red-500">Anulado {fmtDate(p.void.at)}{p.void.by ? ` por ${p.void.by}` : ''}: {p.void.reason}</span>
-                          : p.can_void && <button type="button" disabled={busy} onClick={() => voidPay(p)} className="cursor-pointer text-xs font-semibold text-red-500 hover:underline">Anular</button>}
+                           : access.void && p.can_void && <button type="button" disabled={busy} onClick={() => voidPay(p)} className="cursor-pointer text-xs font-semibold text-red-500 hover:underline">Anular</button>}
                       </td>
                     </tr>
                   ))}
@@ -719,7 +723,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                   {p.status !== 'pending' && <p className="text-slate-500">{p.decided_by ? `${p.decided_by} · ` : ''}{fmtDate(p.decided_at)}{p.note ? ` · ${p.note}` : ''}</p>}
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" onClick={() => viewProof(p.path)} className="cursor-pointer font-semibold text-sky-600 dark:text-sky-300 hover:underline">Ver archivo</button>
-                    {p.status === 'pending' && (
+                    {access.proofs && p.status === 'pending' && (
                       <>
                         <input value={usd[p.id] ?? ''} inputMode="decimal" placeholder="USD (opcional)" title="Si lo dejas vacío, se calcula al cambio del día" onChange={(e) => setUsd({ ...usd, [p.id]: e.target.value })} className={`${inp} w-28 py-1`} />
                         <button type="button" disabled={busy} onClick={() => decide(p, true)} className={btnMain}>Aprobar</button>
@@ -755,7 +759,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
           </div>
         </div>
 
-        <div className={box}>
+        {access.admin && <div className={box}>
           <h3 className={h3}>🏢 Empresas y equipo</h3>
           <ul className="space-y-1 text-xs">
             {d.companies.map((c) => (
@@ -773,12 +777,12 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
 
         <div className={box}>
           <h3 className={h3}>📝 Notas y promesas de pago</h3>
-          <div className="space-y-2">
-            <textarea rows={2} value={note.body} maxLength={2000} onChange={(e) => setNote({ ...note, body: e.target.value })} placeholder="Nota interna (solo la ve el superadmin)" className={inp} />
+          {access.notes && <div className="space-y-2">
+            <textarea rows={2} value={note.body} maxLength={2000} onChange={(e) => setNote({ ...note, body: e.target.value })} placeholder="Nota interna (solo la ve el equipo de Veltrix)" className={inp} />
             <div className="flex flex-wrap items-end gap-2">
               <label className="block text-[11px] font-semibold text-slate-500">Promesa de pago (fecha)
                 <input type="date" value={note.date} onChange={(e) => setNote({ ...note, date: e.target.value })} className={`${inp} mt-1`} />
@@ -793,7 +797,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                   return '✅ Nota guardada.';
                 })}>Guardar nota</button>
             </div>
-          </div>
+          </div>}
           <ul className="mt-3 space-y-2 text-xs">
             {d.notes.map((n) => (
               <li key={n.id} className={`rounded-lg border border-slate-200 dark:border-slate-800 p-2 ${n.done_at ? 'opacity-60' : ''}`}>
@@ -803,7 +807,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
                   {n.promise_date && ` · Promete pagar el ${fmtDate(n.promise_date)}${n.promise_amount ? ` (${money(Number(n.promise_amount))})` : ''}`}
                   {n.done_at && ` · Cumplida ${fmtDate(n.done_at)}`}
                 </p>
-                {!n.done_at && n.promise_date && (
+                {access.notes && !n.done_at && n.promise_date && (
                   <button type="button" disabled={busy} onClick={() => run(async () => { await rpc('admin_account_note_done', { p_id: n.id }); return '✅ Promesa marcada como cumplida.'; })}
                     className="mt-1 cursor-pointer font-semibold text-emerald-600 dark:text-emerald-300 hover:underline">Marcar cumplida</button>
                 )}
@@ -827,7 +831,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
         </div>
       </div>
 
-      <div className="flex justify-end"><PurgeOrg orgId={a.org_id} name={a.name} onDone={onPurged} /></div>
+      {access.admin && <div className="flex justify-end"><PurgeOrg orgId={a.org_id} name={a.name} onDone={onPurged} /></div>}
     </section>
   );
 }

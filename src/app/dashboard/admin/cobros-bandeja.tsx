@@ -6,6 +6,7 @@ import { accountMoney } from '../../plan-money';
 import {
   RegistrarPago, STATE_INFO, ago, fmtDate, payTargetOf, reminder, stateText, type Account, type ReminderDraft,
 } from './clientes-panel';
+import { FULL_ACCESS, type BillingAccess } from './cobros-permisos';
 
 // Cobros del día: las cuentas que piden una acción hoy, calculadas en la base (admin_collections),
 // una vez cada una y de la más urgente a la menos urgente. Cada fila muestra el último recordatorio enviado.
@@ -32,8 +33,8 @@ function amountOf(r: Row): string {
   return `${accountMoney(Number(s.price_local), s.currency)}/mes`;
 }
 
-export function CobrosBandeja({ onMail, onOpen, onChanged, reloadWith }: {
-  onMail: (m: ReminderDraft) => void; onOpen: (orgId: string) => void; onChanged: () => void; reloadWith?: unknown;
+export function CobrosBandeja({ onMail, onOpen, onChanged, reloadWith, access = FULL_ACCESS }: {
+  onMail: (m: ReminderDraft) => void; onOpen: (orgId: string) => void; onChanged: () => void; reloadWith?: unknown; access?: BillingAccess;
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -86,8 +87,8 @@ export function CobrosBandeja({ onMail, onOpen, onChanged, reloadWith }: {
                   <p className="font-bold text-sm text-emerald-600 dark:text-emerald-400">{amountOf(r)}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setPayOrg(payOrg === r.org_id ? null : r.org_id)} className={btnPay}>💵 Registrar pago</button>
-                  {r.owner && <button type="button" onClick={() => onMail(reminder(r))} className={btn}>🔔 Enviar recordatorio</button>}
+                  {access.pay && <button type="button" onClick={() => setPayOrg(payOrg === r.org_id ? null : r.org_id)} className={btnPay}>💵 Registrar pago</button>}
+                  {access.remind && r.owner && <button type="button" onClick={() => onMail(reminder(r))} className={btn}>🔔 Enviar recordatorio</button>}
                   <button type="button" onClick={() => onOpen(r.org_id)} className={btn}>Abrir ficha</button>
                 </div>
                 {payOrg === r.org_id && (

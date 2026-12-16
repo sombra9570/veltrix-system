@@ -14,13 +14,16 @@ import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { useDelNavegador, useAlCambiar } from '../../../../lib/hooks';
 import { IconCheck, EN_LINEA } from '../../../icons';
+import { CobrosEquipo } from '../cobros-equipo';
+import { useBillingAccess } from '../cobros-permisos';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
   ticket: { id: string; subject: string; status: Ticket['status']; priority: string; created_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; opener: string | null };
   messages: { id: string; kind: 'customer' | 'staff'; body: string; internal: boolean; at: string; by: string | null }[];
 };
-type Staff = { user_id: string; name: string; email: string; func: string; can_reply: boolean; can_assign: boolean; can_approve_street?: boolean; can_see_orgs: boolean; can_edit_knowledge?: boolean; can_verify_knowledge?: boolean; is_active: boolean };
+type Billing = { can_billing_view?: boolean; can_billing_pay?: boolean; can_billing_proofs?: boolean; can_billing_void?: boolean; can_billing_remind?: boolean; can_billing_notes?: boolean };
+type Staff = Billing & { user_id: string; name: string; email: string; func: string; can_reply: boolean; can_assign: boolean; can_approve_street?: boolean; can_see_orgs: boolean; can_edit_knowledge?: boolean; can_verify_knowledge?: boolean; is_active: boolean };
 type Contact = { id: string; name: string; func: string; unread: number };
 type Chat = { id: string; mine: boolean; body: string; at: string };
 
@@ -34,6 +37,15 @@ const card = 'rounded-2xl border border-slate-800 bg-slate-900 p-4';
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-sky-500';
 const btn = 'rounded-lg bg-sky-600 px-4 py-2 text-sm font-bold text-white hover:bg-sky-500 disabled:opacity-50 cursor-pointer';
 const ghost = 'rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 cursor-pointer';
+// Permisos de cobros, uno por acción. Ver la bandeja es la base: sin él, las acciones no se pueden usar.
+const BILLING: [keyof Billing, string][] = [
+  ['can_billing_view', 'Ve la bandeja de cobros y el estado de las cuentas'],
+  ['can_billing_pay', 'Registra pagos'],
+  ['can_billing_proofs', 'Aprueba o rechaza comprobantes de pago'],
+  ['can_billing_void', 'Anula el último pago de una cuenta'],
+  ['can_billing_remind', 'Envía recordatorios de pago al dueño'],
+  ['can_billing_notes', 'Escribe notas y promesas de pago'],
+];
 const err = (e: unknown) => (e instanceof Error ? e.message : 'Error').replace(/^.*PERM_DENIED.*$/, 'No tienes permiso para esto.');
 
 export default function SupportPage() {
@@ -41,9 +53,10 @@ export default function SupportPage() {
   const { loaded, session, logout } = useVeltrixAuth();
   const isAdmin = session?.role === 'superadmin';
   // Pestaña: la elegida, o la del enlace (?tab=leads) al entrar
-  const [tabPicked, setTab] = useState<'tickets' | 'leads' | 'team' | 'chat' | null>(null);
+  const [tabPicked, setTab] = useState<'tickets' | 'leads' | 'billing' | 'team' | 'chat' | null>(null);
   const tabFromLink = useDelNavegador(() => (new URLSearchParams(window.location.search).get('tab') === 'leads' ? 'leads' : 'tickets'), 'tickets');
   const tab = tabPicked ?? tabFromLink;
+  const billing = useBillingAccess();
 
   useEffect(() => {
     if (loaded && (!session || (session.role !== 'superadmin' && session.role !== 'support'))) router.replace('/');
@@ -58,6 +71,7 @@ export default function SupportPage() {
   }
 
   const tabs: [typeof tab, string][] = [['tickets', '🎫 Tickets'], ['leads', '🆘 Solicitudes']];
+  if (!isAdmin && billing?.view) tabs.push(['billing', '💵 Cobros']);
   if (isAdmin) tabs.push(['team', '👥 Equipo']);
   tabs.push(['chat', '💬 Chat directo']);
 
@@ -87,6 +101,7 @@ export default function SupportPage() {
 
         {tab === 'tickets' && <Tickets myId={session.userId} />}
         {tab === 'leads' && <LeadsPanel />}
+        {tab === 'billing' && !isAdmin && billing?.view && <CobrosEquipo access={billing} />}
         {tab === 'team' && isAdmin && <Team />}
         {tab === 'chat' && <ChatTab />}
       </div>
@@ -205,11 +220,14 @@ function Tickets({ myId }: { myId: string }) {
   );
 }
 
+const NEW_STAFF = { name: '', email: '', password: '', func: 'support', canReply: true, canAssign: false, canSeeOrgs: true, canEditKnowledge: false, canVerifyKnowledge: false,
+  billing: {} as Billing };
+
 function Team() {
   const [list, setList] = useState<Staff[]>([]);
   const [msg, setMsg] = useNotice();
   const [show, setShow] = useState(false);
-  const [f, setF] = useState({ name: '', email: '', password: '', func: 'support', canReply: true, canAssign: false, canSeeOrgs: true, canEditKnowledge: false, canVerifyKnowledge: false });
+  const [f, setF] = useState<typeof NEW_STAFF>(NEW_STAFF);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -227,7 +245,7 @@ function Team() {
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? 'No se pudo crear');
-      setShow(false); setF({ name: '', email: '', password: '', func: 'support', canReply: true, canAssign: false, canSeeOrgs: true, canEditKnowledge: false, canVerifyKnowledge: false });
+      setShow(false); setF(NEW_STAFF);
       setMsg({ ok: true, text: 'Cuenta creada. Entra con su correo y contraseña.' }); await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
     setBusy(false);
@@ -236,7 +254,9 @@ function Team() {
   const update = async (s: Staff, patch: Partial<Staff>) => {
     const n = { ...s, ...patch };
     try {
-      await rpc('staff_update', { p_user: n.user_id, p_func: n.func, p_reply: n.can_reply, p_assign: n.can_assign, p_orgs: n.can_see_orgs, p_active: n.is_active, p_street: !!n.can_approve_street, p_kb_edit: !!n.can_edit_knowledge, p_kb_verify: !!n.can_verify_knowledge });
+      await rpc('staff_update', { p_user: n.user_id, p_func: n.func, p_reply: n.can_reply, p_assign: n.can_assign, p_orgs: n.can_see_orgs, p_active: n.is_active, p_street: !!n.can_approve_street, p_kb_edit: !!n.can_edit_knowledge, p_kb_verify: !!n.can_verify_knowledge,
+        p_billing_view: !!n.can_billing_view, p_billing_pay: !!n.can_billing_pay, p_billing_proofs: !!n.can_billing_proofs,
+        p_billing_void: !!n.can_billing_void, p_billing_remind: !!n.can_billing_remind, p_billing_notes: !!n.can_billing_notes });
       await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
   };
@@ -264,6 +284,10 @@ function Team() {
             <Chk on={f.canSeeOrgs} label="Ve el nombre y plan de la empresa" onChange={(v) => setF({ ...f, canSeeOrgs: v })} />
             <Chk on={f.canEditKnowledge} label="Redacta y edita borradores de la biblioteca de la IA" onChange={(v) => setF({ ...f, canEditKnowledge: v })} />
             <Chk on={f.canVerifyKnowledge} label="Verifica, publica y retira entradas de la biblioteca de la IA" onChange={(v) => setF({ ...f, canVerifyKnowledge: v })} />
+            {BILLING.map(([k, l]) => (
+              <Chk key={k} on={!!f.billing[k]} label={l} disabled={k !== 'can_billing_view' && !f.billing.can_billing_view}
+                onChange={(v) => setF({ ...f, billing: { ...f.billing, [k]: v } })} />
+            ))}
           </div>
           <button type="button" disabled={busy || !f.name || !f.email || f.password.length < 8} className={btn} onClick={create}>Crear cuenta</button>
         </div>
@@ -286,6 +310,9 @@ function Team() {
                 <Chk on={!!s.can_edit_knowledge} label="Redacta borradores de la biblioteca de la IA" onChange={(v) => update(s, { can_edit_knowledge: v })} />
                 <Chk on={!!s.can_verify_knowledge} label="Verifica, publica y retira entradas de la biblioteca de la IA" onChange={(v) => update(s, { can_verify_knowledge: v })} />
                 <Chk on={!!s.can_approve_street} label="Aprueba cobradores adicionales (cobranza en calle)" onChange={(v) => update(s, { can_approve_street: v })} />
+                {BILLING.map(([k, l]) => (
+                  <Chk key={k} on={!!s[k]} label={l} disabled={k !== 'can_billing_view' && !s.can_billing_view} onChange={(v) => update(s, { [k]: v })} />
+                ))}
               </div>
             </li>
           ))}
@@ -296,8 +323,8 @@ function Team() {
 }
 
 /** Casilla de un permiso del equipo de atención */
-function Chk({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }) {
-  return <label className="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} /> {label}</label>;
+function Chk({ on, label, onChange, disabled = false }: { on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <label className={`flex items-center gap-2 text-xs text-slate-300 ${disabled ? 'opacity-50' : ''}`}><input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /> {label}</label>;
 }
 
 function ChatTab() {

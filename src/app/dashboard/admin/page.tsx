@@ -20,10 +20,10 @@ import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
 import { ConocimientoPanel } from './conocimiento-panel';
 import { DemoPanel } from './demo-panel';
-import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
+import { IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { useLoadOnOpen } from '../../../lib/hooks';
-import { pushNotify } from '../../push-client';
+import { RecordatorioModal } from './recordatorio';
 
 // Lo que devuelve la función platform_metrics() de la base de datos. Las demos van aparte y no cuentan en las cifras.
 type OrgRow = {
@@ -200,26 +200,6 @@ export default function GlobalCoreAdminPage() {
   // Borrar empresas de prueba: pasos y clave de borrado en purge-org.tsx
   const [purgeDone, setPurgeDone] = useState('');
   const [mailMsg, setMailMsg] = useState('');
-  const [sending, setSending] = useState(false);
-  // Recordatorio interno: llega al dueño en la campana de Veltrix y como notificación push si la activó.
-  // Queda en el historial de la cuenta y en la bandeja de cobros como último recordatorio.
-  const sendMail = async () => {
-    if (!mail) return;
-    setSending(true);
-    setMailMsg('');
-    try {
-      const r = await rpc<{ sent: number; ids: string[] }>('admin_send_reminder', { p_org: mail.org_id, p_title: mail.title, p_body: mail.body });
-      (r?.ids ?? []).forEach((id) => pushNotify(id, 'notice'));
-      setMail(null); setMailMsg('✅ Recordatorio enviado al dueño.'); setSentMails((n) => n + 1);
-    } catch (e) {
-      const m = e instanceof Error ? e.message : '';
-      setMailMsg(m.includes('REMINDER_NO_OWNER') ? '⚠️ La cuenta no tiene dueño activo.'
-        : m.includes('REMINDER_TEXT_REQUIRED') ? '⚠️ Escriba el título y el mensaje.'
-        : '⚠️ No se pudo enviar el recordatorio. Intente nuevamente.');
-    } finally {
-      setSending(false);
-    }
-  };
 
   useEffect(() => {
     if (loaded && (!session || session.role !== 'superadmin')) router.replace('/');
@@ -756,24 +736,7 @@ export default function GlobalCoreAdminPage() {
       {mailMsg && !mail && (
         <div className="fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-[calc(100vw-1.5rem)] break-words text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm font-semibold shadow-xl">{mailMsg}</div>
       )}
-      {mail && (
-        <div className="fixed inset-x-0 top-0 z-50 h-dvh">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setMail(null)} />
-          <div className="absolute inset-x-0 bottom-0 mx-auto max-h-[90dvh] max-w-xl space-y-3 overflow-y-auto rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold">🔔 Recordatorio a {mail.name}</h2>
-              <button type="button" onClick={() => setMail(null)} className="h-9 w-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"><IconClose /></button>
-            </div>
-            <p className="text-xs text-slate-400">Le llega al dueño de la cuenta en la campana de Veltrix, y como notificación si la activó en su equipo.</p>
-            <input value={mail.title} maxLength={150} onChange={(e) => setMail({ ...mail, title: e.target.value })} aria-label="Título" className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
-            <textarea rows={7} value={mail.body} maxLength={2000} onChange={(e) => setMail({ ...mail, body: e.target.value })} aria-label="Mensaje" className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
-            {mailMsg && <p className="text-sm font-semibold text-amber-300">{mailMsg}</p>}
-            <button type="button" disabled={sending} onClick={sendMail} className="w-full rounded-xl bg-blue-600 py-3 font-bold cursor-pointer disabled:opacity-50">
-              {sending ? 'Enviando…' : 'Enviar recordatorio'}
-            </button>
-          </div>
-        </div>
-      )}
+      {mail && <RecordatorioModal draft={mail} onDraft={setMail} onSent={() => { setMailMsg('✅ Recordatorio enviado al dueño.'); setSentMails((n) => n + 1); }} />}
     </main>
   );
 }
