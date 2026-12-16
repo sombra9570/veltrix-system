@@ -11,8 +11,8 @@ import { TransferAdmin } from './transfer-admin';
 import { StreetRequests } from './street-requests';
 import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
-import { PurgeOrg, SweepFiles, AutoPurgePanel } from './purge-org';
-import { BUSINESS_CATEGORIES } from '../../business-catalog';
+import { SweepFiles, AutoPurgePanel } from './purge-org';
+import { ClientesPanel, RegistrarPago, type ClientFilter, type MailDraft } from './clientes-panel';
 import { AvisosPanel } from './avisos-panel';
 import { RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
@@ -20,7 +20,6 @@ import { ConocimientoPanel } from './conocimiento-panel';
 import { DemoPanel } from './demo-panel';
 import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
-import { parseAmount } from '../_nucleo/datos/format';
 import { useLoadOnOpen } from '../../../lib/hooks';
 
 // Lo que devuelve la función platform_metrics() de la base de datos
@@ -41,30 +40,9 @@ type Metrics = {
 };
 
 type Filter = 'all' | Stage;
+// Al tocar una etapa del Resumen, Clientes abre con el grupo equivalente del estado de cada cuenta
+const CLIENT_FILTER: Record<Filter, ClientFilter> = { all: 'all', trial: 'trial', paying: 'paid', grace: 'debt', suspended: 'readonly' };
 type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'tools';
-// Estructura de cada organización (solo cuántas empresas, sucursales, usuarios y módulos; nunca sus datos de negocio)
-type OrgOverview = {
-  org_id: string; signup_country?: string | null; signup_city?: string | null; users: number; modules: string[]; roles: Record<string, number>;
-  limits: { companies: number; branches: number; users: number };
-  companies: { name: string; type: string; cats: string[]; branches: string[] }[];
-};
-const CAT_LABEL: Record<string, string> = Object.fromEntries(BUSINESS_CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label.split(' / ')[0]}`]));
-const ROLE_LABEL: Record<string, string> = {
-  owner: 'Dueño', supervisor: 'Supervisor', cashier: 'Cajero', vendor: 'Vendedor', collector: 'Cobrador', waiter: 'Mesero',
-  kitchen: 'Cocina', technician: 'Técnico', storekeeper: 'Almacén', accountant: 'Contador', director: 'Director',
-  secretary: 'Secretariado', reception: 'Recepción', delivery: 'Delivery', manager: 'Gerente',
-};
-const MOD_LABEL: Record<string, string> = {
-  retail: 'Ventas', inventory: 'Inventario', purchasing: 'Compras', finance: 'Finanzas', restaurant: 'Restaurante',
-  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', hr: 'Personal',
-};
-
-const STAGE_INFO: Record<Stage, { label: string; badge: string }> = {
-  trial:     { label: '🧪 En prueba',  badge: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
-  paying:    { label: '🟢 Pagando',    badge: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' },
-  grace:     { label: '🟡 En gracia',  badge: 'bg-amber-500/10 text-amber-300 border-amber-500/30' },
-  suspended: { label: '🔴 Suspendida', badge: 'bg-red-500/10 text-red-300 border-red-500/30' },
-};
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(2, 4);
@@ -106,10 +84,8 @@ export default function GlobalCoreAdminPage() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [tab, setTab] = useState<AdminTab>('menu');
-  const [ov, setOv] = useState<Record<string, OrgOverview>>({});
-  const [open, setOpen] = useState<string | null>(null);
   // Correo desde el dominio de Veltrix (no desde el correo personal del teléfono)
-  const [mail, setMail] = useState<{ to: string; name: string; subject: string; text: string } | null>(null);
+  const [mail, setMail] = useState<MailDraft | null>(null);
   // Veltrix IA: cupo mensual por organización
   const [ai, setAi] = useState<{ org_id: string; name: string; quota: number; used: number; tokens_in: number; tokens_out: number }[]>([]);
   const [aiEdit, setAiEdit] = useState<Record<string, string>>({});
@@ -125,7 +101,8 @@ export default function GlobalCoreAdminPage() {
     pilot_ends: string | null; founder_discount_pct: number; founder_until: string | null; referral_credit_pct?: number; next_billing_date: string | null;
     status: string; last_payment: string | null };
   const [pilots, setPilots] = useState<Pilot[]>([]);
-  const [pForm, setPForm] = useState<{ org: string; kind: 'pilot' | 'pay'; a: string; b: string; c: string } | null>(null);
+  const [pForm, setPForm] = useState<{ org: string; a: string; b: string; c: string } | null>(null);
+  const [payOrg, setPayOrg] = useState<string | null>(null);
   const [pMsg, setPMsg] = useState('');
   const loadPilots = useCallback(async () => { try { setPilots(await rpc<Pilot[]>('admin_pilots') ?? []); } catch { /* */ } }, []);
   useLoadOnOpen(loadPilots, isSuper);
@@ -133,13 +110,8 @@ export default function GlobalCoreAdminPage() {
     if (!pForm) return;
     setPMsg('');
     try {
-      if (pForm.kind === 'pilot') {
-        await rpc('admin_set_pilot', { p_org: pForm.org, p_days: parseInt(pForm.a, 10), p_discount_pct: parseInt(pForm.b || '0', 10), p_founder_months: parseInt(pForm.c || '0', 10) });
-        setPMsg('✅ Piloto activado.');
-      } else {
-        const until = await rpc<string>('admin_record_payment', { p_org: pForm.org, p_amount: parseAmount(pForm.a), p_months: parseInt(pForm.b || '1', 10), p_ref: pForm.c || null });
-        setPMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`);
-      }
+      await rpc('admin_set_pilot', { p_org: pForm.org, p_days: parseInt(pForm.a, 10), p_discount_pct: parseInt(pForm.b || '0', 10), p_founder_months: parseInt(pForm.c || '0', 10) });
+      setPMsg('✅ Piloto activado.');
       setPForm(null);
       await Promise.all([loadPilots(), refresh()]);
     } catch (e) {
@@ -223,7 +195,6 @@ export default function GlobalCoreAdminPage() {
   };
   // Borrar empresas de prueba: pasos y clave de borrado en purge-org.tsx
   const [purgeDone, setPurgeDone] = useState('');
-  const afterPurge = async (m: string) => { setPurgeDone(m); await Promise.all([refresh(), loadPlans(), loadAi(), loadPilots()]); };
   const [mailMsg, setMailMsg] = useState('');
   const [sending, setSending] = useState(false);
   const sendMail = async () => {
@@ -238,7 +209,11 @@ export default function GlobalCoreAdminPage() {
         body: JSON.stringify({ to: mail.to, subject: mail.subject, text: mail.text }),
       });
       const j = await res.json().catch(() => ({}));
-      if (res.ok) { setMail(null); setMailMsg('✅ Correo enviado desde Veltrix.'); }
+      if (res.ok) {
+        // Recordatorio desde la ficha de una cuenta: queda en su historial
+        if (mail.org_id) await rpc('admin_log_reminder', { p_org: mail.org_id, p_subject: mail.subject }).catch(() => undefined);
+        setMail(null); setMailMsg('✅ Correo enviado desde Veltrix.');
+      }
       else setMailMsg(j.error === 'EMAIL_NOT_CONFIGURED'
         ? '⚠️ Falta configurar el correo de Veltrix (Resend).'
         : '⚠️ No se pudo enviar el correo. Intente nuevamente.');
@@ -253,13 +228,6 @@ export default function GlobalCoreAdminPage() {
     if (loaded && (!session || session.role !== 'superadmin')) router.replace('/');
   }, [loaded, session, router]);
 
-  const loadOv = useCallback(async () => {
-    try {
-      const rows = await rpc<OrgOverview[]>('admin_org_overview');
-      setOv(Object.fromEntries((rows ?? []).map((r) => [r.org_id, r])));
-    } catch { /* la lista básica sigue funcionando */ }
-  }, []);
-
   const refresh = useCallback(async () => {
     setBusy(true);
     setError('');
@@ -273,7 +241,6 @@ export default function GlobalCoreAdminPage() {
   }, []);
 
   useLoadOnOpen(refresh, isSuper);
-  useLoadOnOpen(loadOv, isSuper);
 
   if (!loaded || !session || session.role !== 'superadmin') {
     return <div className="grid min-h-dvh place-items-center bg-slate-50 dark:bg-slate-950"><Spinner /></div>;
@@ -282,7 +249,6 @@ export default function GlobalCoreAdminPage() {
   const f = m?.funnel ?? { total: 0, trial: 0, paying: 0, grace: 0, suspended: 0 };
   const conv = m?.conversion ?? { trials_finished: 0, converted: 0 };
   const convPct = conv.trials_finished > 0 ? Math.round((conv.converted / conv.trials_finished) * 100) : null;
-  const orgs = (m?.organizations ?? []).filter((o) => filter === 'all' || o.stage === filter);
   const growth = m?.growth ?? [];
 
   const cards: { key: Filter; label: string; value: number; on: string; text: string }[] = [
@@ -624,19 +590,16 @@ export default function GlobalCoreAdminPage() {
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setPForm({ org: o.org_id, kind: 'pilot', a: '60', b: '50', c: '12' })} className="bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">🧪 Activar piloto</button>
-                  <button type="button" onClick={() => setPForm({ org: o.org_id, kind: 'pay', a: String(o.price_now), b: '1', c: '' })} className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">💵 Registrar pago</button>
+                  <button type="button" onClick={() => { setPayOrg(null); setPForm({ org: o.org_id, a: '60', b: '50', c: '12' }); }} className="bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">🧪 Activar piloto</button>
+                  <button type="button" onClick={() => { setPForm(null); setPayOrg(o.org_id); }} className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">💵 Registrar pago</button>
                   {o.founder_until && <button type="button" onClick={() => clearPilot(o.org_id)} className="border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Retirar descuento</button>}
                 </div>
                 {pForm?.org === o.org_id && (
                   <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end border-t border-slate-200 dark:border-slate-800 pt-2">
-                    {(pForm.kind === 'pilot'
-                      ? [['a', 'Días gratis'], ['b', 'Descuento fundador %'], ['c', 'Meses con descuento']]
-                      : [['a', 'Monto USD'], ['b', 'Meses que paga'], ['c', 'Referencia (n.º de QR o transferencia)']]
-                    ).map(([k, label]) => (
+                    {[['a', 'Días gratis'], ['b', 'Descuento fundador %'], ['c', 'Meses con descuento']].map(([k, label]) => (
                       <label key={k} className="block">
                         <span className="block text-[11px] text-slate-400 mb-1">{label}</span>
-                        <input value={pForm[k as 'a' | 'b' | 'c']} inputMode={k === 'c' && pForm.kind === 'pay' ? 'text' : 'decimal'}
+                        <input value={pForm[k as 'a' | 'b' | 'c']} inputMode="decimal"
                           onChange={(e) => setPForm({ ...pForm, [k]: e.target.value })}
                           className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-sm" />
                       </label>
@@ -647,6 +610,10 @@ export default function GlobalCoreAdminPage() {
                     </div>
                   </div>
                 )}
+                {payOrg === o.org_id && (
+                  <RegistrarPago orgId={o.org_id} priceNow={Number(o.price_now)} onCancel={() => setPayOrg(null)}
+                    onDone={(until) => { setPayOrg(null); setPMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`); loadPilots(); refresh(); }} />
+                )}
               </div>
             ))}
           </div>
@@ -655,93 +622,8 @@ export default function GlobalCoreAdminPage() {
         )}
 
         {tab === 'clients' && (
-          <section className="space-y-3">
-            {funnelEl((k) => setFilter(k))}
-            <h2 className="text-sm font-bold">
-              🏢 {filter === 'all' ? 'Todas las organizaciones' : STAGE_INFO[filter].label} ({orgs.length})
-            </h2>
-            {orgs.length === 0 && (
-              <p className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 p-4 text-xs text-slate-500">
-                {busy ? 'Cargando…' : 'No hay organizaciones en esta etapa.'}
-              </p>
-            )}
-            {orgs.map((o) => {
-              const d = ov[o.org_id];
-              const nBranches = d ? d.companies.reduce((a, c) => a + c.branches.length, 0) : 0;
-              const cats: string[] = d ? Array.from(new Set<string>(d.companies.flatMap((c) => c.cats))) : [];
-              const isOpen = open === o.org_id;
-              return (
-                <div key={o.org_id} className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4">
-                  <div className="flex flex-col justify-between gap-3 md:flex-row">
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold">{o.name}</h3>
-                        <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${STAGE_INFO[o.stage].badge}`}>{STAGE_INFO[o.stage].label}</span>
-                        <span className="rounded-full border border-slate-300 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">Plan {o.plan}</span>
-                      </div>
-                      <p className="truncate text-xs text-slate-400">{o.email}</p>
-                      {d?.signup_country && <p className="text-[11px] text-slate-400">📍 {[d.signup_city, d.signup_country].filter(Boolean).join(', ')}</p>}
-                      <p className="text-[11px] text-slate-500">
-                        Registrada: {fmtDate(o.created_at)}
-                        {o.trial_ends_at && ` · Prueba hasta: ${fmtDate(o.trial_ends_at)}`}
-                        {` · Próximo cobro: ${fmtDate(o.next_billing_date)}`}
-                      </p>
-                    </div>
-                    <div className="self-end text-right md:self-center">
-                      <p className="text-[11px] text-slate-400">Mensualidad</p>
-                      <p className="text-lg font-bold text-emerald-400">{formatMoney(Number(o.price_usd))}</p>
-                    </div>
-                  </div>
-
-                  {d && (
-                    <>
-                      <div className="grid grid-cols-3 gap-2 text-center">
-                        {([['🏢 Empresas', d.companies.length, d.limits.companies], ['📍 Sucursales', nBranches, d.limits.branches], ['👥 Usuarios', d.users, d.limits.users]] as const).map(([l, n, max]) => (
-                          <div key={l} className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950/50 px-2 py-2">
-                            <p className="text-[10px] font-semibold text-slate-400">{l}</p>
-                            <p className="text-base font-extrabold">{n}<span className="text-xs font-semibold text-slate-500"> / {max}</span></p>
-                          </div>
-                        ))}
-                      </div>
-                      {cats.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {cats.map((c) => <span key={c} className="rounded-full bg-blue-500/10 px-2.5 py-1 text-[11px] font-semibold text-blue-300">{CAT_LABEL[c] ?? c}</span>)}
-                        </div>
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        {d.modules.map((x) => <span key={x} className="rounded-md border border-slate-300 dark:border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-slate-300">{MOD_LABEL[x] ?? x}</span>)}
-                      </div>
-                      <button type="button" onClick={() => setOpen(isOpen ? null : o.org_id)} className="cursor-pointer text-xs font-semibold text-sky-300 hover:underline">
-                        {isOpen ? '▲ Ocultar detalle' : '▼ Ver empresas, sucursales y equipo'}
-                      </button>
-                      {isOpen && (
-                        <div className="grid gap-3 md:grid-cols-2">
-                          <ul className="space-y-2">
-                            {d.companies.map((c) => (
-                              <li key={c.name} className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950/50 p-3 text-xs">
-                                <p className="font-bold">{c.name}</p>
-                                <p className="text-slate-400">{c.cats.map((x) => CAT_LABEL[x] ?? x).join(' · ') || '—'}</p>
-                                <p className="mt-1 text-slate-500">📍 {c.branches.join(' · ') || 'Sin sucursales'}</p>
-                              </li>
-                            ))}
-                          </ul>
-                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-950/50 p-3 text-xs">
-                            <p className="mb-1 font-bold">Equipo por cargo</p>
-                            <ul className="space-y-0.5">
-                              {Object.entries(d.roles).map(([r, n]) => (
-                                <li key={r} className="flex justify-between"><span className="text-slate-700 dark:text-slate-300">{ROLE_LABEL[r] ?? r}</span><span className="font-bold">{n}</span></li>
-                              ))}
-                            </ul>
-                          </div>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  <div className="flex justify-end"><PurgeOrg orgId={o.org_id} name={o.name} onDone={afterPurge} /></div>
-                </div>
-              );
-            })}
-          </section>
+          <ClientesPanel key={filter} initialFilter={CLIENT_FILTER[filter]} onMail={setMail}
+            onChanged={() => { refresh(); loadPlans(); loadAi(); loadPilots(); }} />
         )}
 
 
