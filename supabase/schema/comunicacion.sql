@@ -500,6 +500,7 @@ declare r delivery_requests%rowtype; v_comp uuid; v_ref text; v_msg uuid; v_n in
 begin
   if p_event = 'driver' then return push_claim_driver(p_request); end if;
   if p_event = 'ready' then return push_claim_ready(p_request); end if;
+  if p_event = 'notice' then return push_claim_notice(p_request); end if;
   select * into r from delivery_requests where id = p_request;
   if not found then return push_claim_table(p_request, p_event); end if;
   if p_event = 'new' then
@@ -538,6 +539,24 @@ begin
   end loop;
   perform set_config('request.jwt.claim.sub', '', true);
   return jsonb_build_object('customer', r.customer_name, 'kind', r.kind, 'subs', v_subs);
+end $$;
+
+-- FUNCTION: push_claim_notice(uuid)
+CREATE FUNCTION public.push_claim_notice(p_notice uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare n platform_notices%rowtype; v_subs jsonb := '[]'::jsonb; s record;
+begin
+  update platform_notices set pushed_at = now()
+   where id = p_notice and pushed_at is null and created_at > now() - interval '10 minutes'
+  returning * into n;
+  if not found then return null; end if;
+  for s in select endpoint, p256dh, auth, lang from push_subscriptions where user_id = n.user_id loop
+    v_subs := v_subs || jsonb_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'lang', s.lang,
+                                           'role', 'owner', 'url', '/dashboard/owner/plan');
+  end loop;
+  return jsonb_build_object('title', n.title, 'body', n.body, 'subs', v_subs);
 end $$;
 
 -- FUNCTION: push_drop(text)
@@ -729,6 +748,10 @@ GRANT ALL ON FUNCTION public.my_announcements() TO service_role;
 -- ACL: FUNCTION push_claim(p_request uuid, p_event text)
 REVOKE ALL ON FUNCTION public.push_claim(p_request uuid, p_event text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.push_claim(p_request uuid, p_event text) TO service_role;
+
+-- ACL: FUNCTION push_claim_notice(p_notice uuid)
+REVOKE ALL ON FUNCTION public.push_claim_notice(p_notice uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.push_claim_notice(p_notice uuid) TO service_role;
 
 -- ACL: FUNCTION push_drop(p_endpoint text)
 REVOKE ALL ON FUNCTION public.push_drop(p_endpoint text) FROM PUBLIC;

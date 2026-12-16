@@ -134,6 +134,23 @@ CREATE TABLE public.platform_messages (
     CONSTRAINT platform_messages_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 2000)))
 );
 
+-- TABLE: platform_notices
+CREATE TABLE public.platform_notices (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    kind text NOT NULL,
+    title text NOT NULL,
+    body text NOT NULL,
+    created_by uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    read_at timestamp with time zone,
+    pushed_at timestamp with time zone,
+    CONSTRAINT platform_notices_body_check CHECK (((btrim(body) <> ''::text) AND (length(body) <= 2000))),
+    CONSTRAINT platform_notices_kind_check CHECK ((kind = 'payment_reminder'::text)),
+    CONSTRAINT platform_notices_title_check CHECK (((btrim(title) <> ''::text) AND (length(title) <= 150)))
+);
+
 -- TABLE: platform_settings
 CREATE TABLE public.platform_settings (
     key text NOT NULL,
@@ -361,6 +378,10 @@ ALTER TABLE ONLY public.platform_events
 ALTER TABLE ONLY public.platform_messages
     ADD CONSTRAINT platform_messages_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: platform_notices platform_notices_pkey
+ALTER TABLE ONLY public.platform_notices
+    ADD CONSTRAINT platform_notices_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: platform_settings platform_settings_pkey
 ALTER TABLE ONLY public.platform_settings
     ADD CONSTRAINT platform_settings_pkey PRIMARY KEY (key);
@@ -448,6 +469,9 @@ CREATE INDEX platform_events_unread ON public.platform_events USING btree (creat
 -- INDEX: platform_messages_idx
 CREATE INDEX platform_messages_idx ON public.platform_messages USING btree (from_id, to_id, created_at DESC);
 
+-- INDEX: platform_notices_user_idx
+CREATE INDEX platform_notices_user_idx ON public.platform_notices USING btree (user_id, org_id, created_at DESC);
+
 -- INDEX: support_messages_idx
 CREATE INDEX support_messages_idx ON public.support_messages USING btree (ticket_id, created_at);
 
@@ -468,6 +492,18 @@ ALTER TABLE ONLY public.platform_account_notes
 -- FK CONSTRAINT: platform_admins platform_admins_user_id_fkey
 ALTER TABLE ONLY public.platform_admins
     ADD CONSTRAINT platform_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_notices platform_notices_created_by_fkey
+ALTER TABLE ONLY public.platform_notices
+    ADD CONSTRAINT platform_notices_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: platform_notices platform_notices_org_id_fkey
+ALTER TABLE ONLY public.platform_notices
+    ADD CONSTRAINT platform_notices_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_notices platform_notices_user_id_fkey
+ALTER TABLE ONLY public.platform_notices
+    ADD CONSTRAINT platform_notices_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: platform_staff platform_staff_user_id_fkey
 ALTER TABLE ONLY public.platform_staff
@@ -812,6 +848,39 @@ begin
          trial_ends_at = case when is_pilot then least(trial_ends_at, now()) else trial_ends_at end,
          is_pilot = false, founder_discount_pct = 0, founder_until = null
    where id = p_org and deleted_at is null;
+end $$;
+
+-- FUNCTION: admin_collections()
+CREATE FUNCTION public.admin_collections() RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb;
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  select coalesce(jsonb_agg(x.j || jsonb_build_object('bucket', x.bucket, 'last_reminder', x.rem)
+                            order by x.ord, x.due nulls last, x.j->>'name'), '[]'::jsonb)
+    into v
+    from (
+      select r.j, b.bucket, array_position(array['promise', 'overdue', 'due', 'ending', 'expired'], b.bucket) as ord,
+             case when b.bucket = 'promise' then (r.j->'open_promise'->>'date')::date
+                  when b.bucket = 'due' and r.j->'status'->>'state' = 'pilot' then (r.j->'status'->>'next_charge')::date
+                  else (r.j->'status'->>'until')::date end as due,
+             (select max(a.created_at) from audit_log a
+               where a.org_id = o.id and a.table_name = 'organizations' and a.action = 'reminder_sent') as rem
+        from organizations o
+        cross join lateral (select admin_account_row(o.id) as j) r
+        cross join lateral (select case
+            when (r.j->'open_promise'->>'date')::date <= current_date then 'promise'
+            when r.j->'status'->>'state' in ('overdue', 'grace') then 'overdue'
+            when r.j->'status'->>'state' = 'due_soon'
+              or (r.j->'status'->>'state' = 'pilot' and (r.j->'status'->>'next_charge')::date <= current_date + 7) then 'due'
+            when r.j->'status'->>'state' in ('trial', 'pilot') and (r.j->'status'->>'days')::int <= 7 then 'ending'
+            when r.j->'status'->>'state' = 'expired_trial' and (r.j->'status'->>'days')::int <= 30 then 'expired'
+          end as bucket) b
+       where o.deleted_at is null and not o.is_demo and b.bucket is not null
+    ) x;
+  return v;
 end $$;
 
 -- FUNCTION: admin_decide_payment_proof(uuid, boolean, numeric, text)
@@ -1524,6 +1593,30 @@ begin
          chat_retention_days = p_chat_retention_days, updated_at = now()
    where code = p_code;
   if not found then raise exception 'Plan inexistente'; end if;
+end $$;
+
+-- FUNCTION: admin_send_reminder(uuid, text, text)
+CREATE FUNCTION public.admin_send_reminder(p_org uuid, p_title text, p_body text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_ids uuid[];
+begin
+  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not exists (select 1 from organizations where id = p_org and deleted_at is null) then raise exception 'Organización inexistente'; end if;
+  if coalesce(btrim(p_title), '') = '' or coalesce(btrim(p_body), '') = '' then raise exception 'REMINDER_TEXT_REQUIRED'; end if;
+  with ins as (
+    insert into platform_notices (org_id, user_id, kind, title, body, created_by)
+    select distinct on (m.user_id) p_org, m.user_id, 'payment_reminder', left(btrim(p_title), 150), left(btrim(p_body), 2000), auth.uid()
+      from memberships m join profiles pr on pr.id = m.user_id
+     where m.org_id = p_org and m.role = 'owner' and m.is_active and m.deleted_at is null and pr.is_active
+    returning id)
+  select array_agg(id) into v_ids from ins;
+  if v_ids is null then raise exception 'REMINDER_NO_OWNER'; end if;
+  insert into audit_log (org_id, table_name, row_id, action, actor_id, new_data)
+  values (p_org, 'organizations', p_org, 'reminder_sent', auth.uid(),
+          jsonb_build_object('subject', left(btrim(p_title), 150), 'channel', 'app', 'owners', cardinality(v_ids)));
+  return jsonb_build_object('sent', cardinality(v_ids), 'ids', to_jsonb(v_ids));
 end $$;
 
 -- FUNCTION: admin_set_payment_methods(jsonb)
@@ -2849,6 +2942,9 @@ CREATE TRIGGER plans_updated_at BEFORE UPDATE ON public.plans FOR EACH ROW EXECU
 -- TRIGGER: platform_account_notes platform_account_notes_audit
 CREATE TRIGGER platform_account_notes_audit AFTER INSERT OR DELETE OR UPDATE ON public.platform_account_notes FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
+-- TRIGGER: platform_notices platform_notices_live
+CREATE TRIGGER platform_notices_live AFTER INSERT ON public.platform_notices FOR EACH ROW EXECUTE FUNCTION public.live_ping('notices');
+
 -- TRIGGER: subscription_events subs_events_immutable
 CREATE TRIGGER subs_events_immutable BEFORE DELETE OR UPDATE ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.forbid_change();
 
@@ -2918,6 +3014,12 @@ ALTER TABLE public.platform_events ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: platform_messages
 ALTER TABLE public.platform_messages ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_notices
+ALTER TABLE public.platform_notices ENABLE ROW LEVEL SECURITY;
+
+-- POLICY: platform_notices platform_notices_own
+CREATE POLICY platform_notices_own ON public.platform_notices FOR SELECT TO authenticated USING ((user_id = auth.uid()));
 
 -- ROW SECURITY: platform_settings
 ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
@@ -3033,6 +3135,11 @@ REVOKE ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_clear_pilot(p_org uuid) TO service_role;
 
+-- ACL: FUNCTION admin_collections()
+REVOKE ALL ON FUNCTION public.admin_collections() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_collections() TO authenticated;
+GRANT ALL ON FUNCTION public.admin_collections() TO service_role;
+
 -- ACL: FUNCTION admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text)
 REVOKE ALL ON FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, p_amount_usd numeric, p_note text) TO authenticated;
@@ -3128,6 +3235,11 @@ GRANT ALL ON FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, 
 REVOKE ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_save_plan(p_code text, p_name text, p_price_usd numeric, p_price_global_usd numeric, p_max_companies integer, p_max_branches integer, p_max_users integer, p_max_storage_mb integer, p_max_store_products integer, p_chat_retention_days integer) TO service_role;
+
+-- ACL: FUNCTION admin_send_reminder(p_org uuid, p_title text, p_body text)
+REVOKE ALL ON FUNCTION public.admin_send_reminder(p_org uuid, p_title text, p_body text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_send_reminder(p_org uuid, p_title text, p_body text) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_send_reminder(p_org uuid, p_title text, p_body text) TO service_role;
 
 -- ACL: FUNCTION admin_set_payment_methods(p_value jsonb)
 REVOKE ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) FROM PUBLIC;
@@ -3454,6 +3566,10 @@ GRANT ALL ON TABLE public.platform_events TO service_role;
 
 -- ACL: TABLE platform_messages
 GRANT ALL ON TABLE public.platform_messages TO service_role;
+
+-- ACL: TABLE platform_notices
+GRANT ALL ON TABLE public.platform_notices TO authenticated;
+GRANT ALL ON TABLE public.platform_notices TO service_role;
 
 -- ACL: TABLE platform_settings
 GRANT ALL ON TABLE public.platform_settings TO service_role;

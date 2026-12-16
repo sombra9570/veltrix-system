@@ -774,6 +774,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `live_ping_req()`
 - function `my_announcements()`
 - function `push_claim(uuid, text)`
+- function `push_claim_notice(uuid)`
 - function `push_drop(text)`
 - function `push_subscribe(text, text, text, text)`
 - function `push_unsubscribe(text)`
@@ -803,6 +804,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_announcements()`
 - function `admin_change_plan(uuid, text)`
 - function `admin_clear_pilot(uuid)`
+- function `admin_collections()`
 - function `admin_decide_payment_proof(uuid, boolean, numeric, text)`
 - function `admin_demo_create(text, text, text, text[])`
 - function `admin_demo_enter(text, text)`
@@ -823,6 +825,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_record_payment(uuid, numeric, integer, text, text, text, numeric, text)`
 - function `admin_save_addon(text, numeric, numeric, integer)`
 - function `admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)`
+- function `admin_send_reminder(uuid, text, text)`
 - function `admin_set_payment_methods(jsonb)`
 - function `admin_set_pilot(uuid, date, integer)`
 - function `admin_set_transfer_info(jsonb)`
@@ -895,6 +898,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `platform_admins`
 - table `platform_events`
 - table `platform_messages`
+- table `platform_notices`
 - table `platform_settings`
 - table `platform_staff`
 - table `public_holidays`
@@ -951,6 +955,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `fits_whole_installments(uuid, uuid, numeric)`
 - function `handle_business_event(public.business_events)`
 - function `my_open_shift()`
+- function `my_platform_notices()`
+- function `my_platform_notices_read()`
 - function `my_workshop_profile()`
 - function `next_receipt_no(uuid, text)`
 - function `phone_key(text)`

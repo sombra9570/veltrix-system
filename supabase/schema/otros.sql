@@ -1027,6 +1027,31 @@ CREATE FUNCTION public.my_open_shift() RETURNS public.register_shifts
      and s.org_id = (select p.org_id from profiles p where p.id = auth.uid());
 $$;
 
+-- FUNCTION: my_platform_notices()
+CREATE FUNCTION public.my_platform_notices() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object(
+    'eligible', is_org_owner(p.org_id),
+    'unread', (select count(*) from platform_notices n where n.user_id = auth.uid() and n.org_id = p.org_id and n.read_at is null),
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', x.id, 'kind', x.kind, 'title', x.title, 'body', x.body,
+                                                           'at', x.created_at, 'read', x.read_at is not null) order by x.created_at desc)
+                         from (select * from platform_notices n where n.user_id = auth.uid() and n.org_id = p.org_id
+                                order by n.created_at desc limit 30) x), '[]'::jsonb))
+    from profiles p where p.id = auth.uid();
+$$;
+
+-- FUNCTION: my_platform_notices_read()
+CREATE FUNCTION public.my_platform_notices_read() RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update platform_notices set read_at = now()
+   where user_id = auth.uid() and read_at is null
+     and org_id = (select org_id from profiles where id = auth.uid());
+$$;
+
 -- FUNCTION: my_workshop_profile()
 CREATE FUNCTION public.my_workshop_profile() RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1896,6 +1921,16 @@ GRANT ALL ON FUNCTION public.handle_business_event(e public.business_events) TO 
 REVOKE ALL ON FUNCTION public.my_open_shift() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_open_shift() TO authenticated;
 GRANT ALL ON FUNCTION public.my_open_shift() TO service_role;
+
+-- ACL: FUNCTION my_platform_notices()
+REVOKE ALL ON FUNCTION public.my_platform_notices() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_platform_notices() TO authenticated;
+GRANT ALL ON FUNCTION public.my_platform_notices() TO service_role;
+
+-- ACL: FUNCTION my_platform_notices_read()
+REVOKE ALL ON FUNCTION public.my_platform_notices_read() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.my_platform_notices_read() TO authenticated;
+GRANT ALL ON FUNCTION public.my_platform_notices_read() TO service_role;
 
 -- ACL: FUNCTION my_workshop_profile()
 REVOKE ALL ON FUNCTION public.my_workshop_profile() FROM PUBLIC;
