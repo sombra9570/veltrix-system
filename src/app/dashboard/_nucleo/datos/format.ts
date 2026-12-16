@@ -26,6 +26,11 @@ export function shortTime(iso: string, lang: string) {
 }
 
 /** Convierte lo que escribe el usuario (con coma o punto) a número */
+/** Fecha de calendario AAAA-MM-DD (vencimientos, garantías) en el idioma de la persona, sin correrse por la zona horaria */
+export function dayLabel(d: string, lang: string) {
+  try { return new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString(lang, { timeZone: 'UTC' }); } catch { return d; }
+}
+
 export function parseAmount(v: string): number {
   const n = Number(v.replace(/\s/g, '').replace(',', '.'));
   return Number.isFinite(n) ? n : NaN;

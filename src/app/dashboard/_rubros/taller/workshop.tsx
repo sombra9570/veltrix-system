@@ -18,16 +18,17 @@ import { WorkshopReminders } from './recordatorios';
 import { WorkshopReports } from './reportes';
 import { PartsPending } from './repuestos';
 import { WorkshopPackages } from './paquetes';
+import { WorkshopUnits } from './equipos';
 import { useLive } from '../../_nucleo/datos/live';
 import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
 import { useWorkshopSetup, usePerfilTaller } from './perfil';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
 
-type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'reports';
+type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'units' | 'reports';
 
 type Branch = { id: string; name: string; currency: string };
 
-/** Taller: órdenes de trabajo, citas, recordatorios de mantenimiento, repuestos por llegar, paquetes y reportes.
+/** Taller: órdenes de trabajo, citas, recordatorios de mantenimiento, repuestos por llegar, paquetes, equipos por IMEI (servicio técnico) y reportes.
  *  Lo usan el asesor de servicio, el técnico, el cajero, el almacén y el administrador; cada uno ve y hace según sus permisos.
  *  La lista se actualiza sola cuando alguien cambia una orden (aviso en vivo "workshop"). */
 export function WorkshopScreen() {
@@ -77,7 +78,7 @@ export function WorkshopScreen() {
   const tabs: Tab[] = !p ? [] : ([
     (p.create || p.view_all || p.progress || p.diagnose || p.invoice || p.deliver || p.quote) && 'orders',
     p.appointments && 'appointments', p.reminders && perfil.mantenimiento && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
-    p.packages && 'packages', p.reports && 'reports',
+    p.packages && 'packages', p.units_view && perfil.equipos && 'units', p.reports && 'reports',
   ].filter(Boolean) as Tab[]);
   const current: Tab | null = tab && tabs.includes(tab) ? tab : tabs[0] ?? null;
   useScrollMemory(current !== 'orders' ? current ?? 'list' : !desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
@@ -128,6 +129,7 @@ export function WorkshopScreen() {
       {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
       {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
       {current === 'packages' && <WorkshopPackages branchId={branchId} perfil={perfil} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'units' && p && <WorkshopUnits branchId={branchId} perms={p} fmt={(n) => fmt(n)} flash={flash} />}
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 
       {current === 'orders' && <>

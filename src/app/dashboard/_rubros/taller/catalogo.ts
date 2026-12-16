@@ -19,5 +19,5 @@ export function useCatalog(branchId: string, on: boolean, refresh?: unknown): Ca
   return catalog;
 }
 
-/** Solo productos con inventario (los repuestos) */
-export const goodsOf = (c: CatalogItem[]) => c.filter((x) => x.type === 'good');
+/** Solo productos con inventario (los repuestos); los equipos con IMEI se venden, no son repuestos */
+export const goodsOf = (c: CatalogItem[]) => c.filter((x) => x.type === 'good' && !x.units);

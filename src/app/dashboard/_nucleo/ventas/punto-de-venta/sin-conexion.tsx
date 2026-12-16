@@ -6,7 +6,7 @@ import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import { money, shortTime } from '../../datos/format';
 import {
-  cacheCatalog, isNetworkError, saleArgs, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
+  cacheCatalog, isNetworkError, minusPending, saleArgs, loadPending, loadRejected, savePending, saveRejected, type PendingSale, type RejectedSale,
 } from '../../datos/offline-sales';
 import { esCuentaSuspendida } from '../../datos/errores';
 import { posError, type Product } from './tipos';
@@ -73,10 +73,7 @@ export function useOfflineSales({ userId, onSynced, setCatalog }: {
     savePending(userId, next);
     setPending(next);
     setCatalog((cur) => {
-      const upd = cur.map((p) => {
-        const it = sale.items.find((i) => i.product_id === p.id);
-        return it && p.stock !== null ? { ...p, stock: Number(p.stock) - it.qty } : p;
-      });
+      const upd = cur.map((p) => minusPending(p, sale.items));
       cacheCatalog(sale.branchId, upd);
       return upd;
     });

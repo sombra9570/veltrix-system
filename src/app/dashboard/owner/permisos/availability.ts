@@ -9,10 +9,11 @@ export function roleAvailable(role: string, modules: string[]): boolean {
 }
 
 /** `taller`: lo que incluye el perfil del taller de la empresa (lo decide perfil.ts) */
-export function keyAvailable(key: string, modules: string[], taller?: Pick<PerfilTaller, 'pruebas' | 'imei'>): boolean {
+export function keyAvailable(key: string, modules: string[], taller?: Pick<PerfilTaller, 'pruebas' | 'imei' | 'equipos'>): boolean {
   if (modules.length === 0) return true;
   if (key === 'workshop.tests') return modules.includes('workshop') && (taller?.pruebas ?? true);
   if (key === 'workshop.owner_change') return modules.includes('workshop') && (taller?.imei ?? true);
+  if (/^workshop\.units_/.test(key)) return modules.includes('workshop') && (taller?.equipos ?? true);
   if (/^(loans|routes|collector|payments\.record)/.test(key)) return modules.includes('field_collection');
   // Retiros de caja: solo en rubros con caja (en microfinanzas y cobranza en calle todo egreso es un gasto)
   if (key === 'cash.withdraw') return conPuntoDeVenta(modules);

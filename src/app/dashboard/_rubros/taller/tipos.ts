@@ -3,6 +3,7 @@ import type { DictKey } from '../../../i18n/es';
 import { friendlyError, type ErrorRule, type Translate } from '../../_nucleo/datos/errores';
 import { whatsappLink } from '../../_nucleo/datos/format';
 import { publicUrl } from '../../../copy';
+import { UNITS_ERRORS } from '../../_nucleo/ventas/equipos';
 
 export type Status = 'received' | 'diagnosing' | 'waiting_approval' | 'waiting_parts' | 'in_progress' | 'done' | 'delivered' | 'cancelled';
 export const STATUSES: Status[] = ['received', 'diagnosing', 'waiting_approval', 'waiting_parts', 'in_progress', 'done', 'delivered', 'cancelled'];
@@ -29,7 +30,8 @@ export const hasDamageMap = (kind: string | null | undefined) => ['light', 'heav
 export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add_labor' | 'price' | 'remove_line' | 'quote'
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
-  | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change', boolean>;
+  | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
+  | 'units_view' | 'units_receive' | 'units_setup', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -64,7 +66,7 @@ export const publicLink = (token: string) => publicUrl(`/taller/${token}`);
 
 export type Tech = { id: string; name: string };
 /** Producto del catálogo de la sucursal (pos_catalog) */
-export type CatalogItem = { id: string; name: string; price: number; stock: number | null; type: string };
+export type CatalogItem = { id: string; name: string; price: number; stock: number | null; type: string; units?: unknown[] | null };
 /** Acción sobre la orden: llama a la base, avisa y vuelve a cargar; devuelve si salió bien */
 /** Llama a la base; onResult recibe lo que devolvió (por ejemplo, el cobro del adelanto para su recibo) */
 export type Call = (fn: string, args: Record<string, unknown>, ok?: string, onResult?: (r: unknown) => void) => Promise<boolean>;
@@ -142,6 +144,7 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_PKG_BRAND/, key: 'shop.e.pkBrand' },
   { match: /WO_PKG_DUP/, key: 'shop.e.pkDup' },
   { match: /WO_PKG_FIT/, key: 'shop.e.pkFit' },
+  ...UNITS_ERRORS,
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

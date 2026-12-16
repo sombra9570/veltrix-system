@@ -8,7 +8,8 @@ import type { DictKey } from '../../../i18n/es';
  * el menú y las pantallas solo lo consultan. La base decide el perfil (_workshop_profile).
  *
  * - automotive (taller mecánico): automotores, kilometraje, inspección por semáforo y recordatorios de mantenimiento.
- * - devices (servicio técnico): celulares y equipos, IMEI o serie, prueba de funciones antes y después.
+ * - devices (servicio técnico): celulares y equipos, IMEI o serie, prueba de funciones antes y después,
+ *   inventario de los equipos que se venden por IMEI con garantía de venta.
  * - general (otros rubros con órdenes de trabajo): equipos y otros.
  */
 export type Profile = 'automotive' | 'devices' | 'general';
@@ -25,6 +26,8 @@ export type PerfilTaller = {
   pruebas: boolean;
   /** IMEI validado y aviso de equipo ya registrado, con orden abierta o de otro dueño (cambio de dueño con permiso) */
   imei: boolean;
+  /** Inventario de equipos por IMEI (celulares que se venden) con garantía de venta: pestaña Equipos */
+  equipos: boolean;
   /** Inspección por semáforo con presupuesto por punto */
   inspeccion: boolean;
   /** Próximo servicio al entregar y pestaña de recordatorios */
@@ -36,8 +39,8 @@ export type PerfilTaller = {
 const PAQUETES: PerfilTaller['catalogo'] = { icono: '🧰', pestana: 'shop.tab.packages', agregar: 'shop.pk.add', agregado: 'shop.pk.added', nuevo: 'shop.pk.new', vacio: 'shop.pk.empty', nombre: 'shop.pk.name' };
 const REPARACIONES: PerfilTaller['catalogo'] = { icono: '📱', pestana: 'shop.tab.repairs', agregar: 'shop.rp.add', agregado: 'shop.rp.added', nuevo: 'shop.rp.new', vacio: 'shop.rp.empty', nombre: 'shop.rp.name' };
 
-const TALLER: PerfilTaller = { profile: 'automotive', icono: '🔧', nombre: 'nav.workshop', subtitulo: 'shop.subtitle', identificador: 'shop.identifier', pruebas: false, imei: false, inspeccion: true, mantenimiento: true, catalogo: PAQUETES };
-const SERVICIO: PerfilTaller = { profile: 'devices', icono: '📱', nombre: 'nav.repair', subtitulo: 'shop.subtitleRepair', identificador: 'shop.imei', pruebas: true, imei: true, inspeccion: false, mantenimiento: false, catalogo: REPARACIONES };
+const TALLER: PerfilTaller = { profile: 'automotive', icono: '🔧', nombre: 'nav.workshop', subtitulo: 'shop.subtitle', identificador: 'shop.identifier', pruebas: false, imei: false, equipos: false, inspeccion: true, mantenimiento: true, catalogo: PAQUETES };
+const SERVICIO: PerfilTaller = { profile: 'devices', icono: '📱', nombre: 'nav.repair', subtitulo: 'shop.subtitleRepair', identificador: 'shop.imei', pruebas: true, imei: true, equipos: true, inspeccion: false, mantenimiento: false, catalogo: REPARACIONES };
 const GENERAL: PerfilTaller = { ...TALLER, profile: 'general', identificador: 'shop.serial', inspeccion: true, mantenimiento: false };
 
 export function perfilTaller(p: string | null | undefined): PerfilTaller {

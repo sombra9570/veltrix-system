@@ -2,14 +2,15 @@
 // Taller: recepción del vehículo o equipo. Busca al cliente por placa, teléfono o nombre para no cargarlo de nuevo.
 // Anota el checklist de recepción, puede abrir un retorno en garantía y, si viene de una cita, la marca como atendida.
 // Servicio técnico: mientras se escribe el IMEI se revisa si es válido, si el equipo ya está registrado, si tiene una orden
-// abierta o si figura a nombre de otro cliente (para recibirlo hay que confirmar el cambio de dueño, con permiso).
+// abierta o si figura a nombre de otro cliente (para recibirlo hay que confirmar el cambio de dueño, con permiso),
+// y si el equipo se vendió aquí: hasta cuándo tiene garantía de venta.
 import { useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { parseAmount } from '../../_nucleo/datos/format';
+import { dayLabel, parseAmount } from '../../_nucleo/datos/format';
 import { IconClose } from '../../../icons';
 import type { PerfilTaller } from './perfil';
 import { KINDS, hasKm, statusLabel, woError, type Appointment, type Perms, type Status, type Tech } from './tipos';
@@ -28,6 +29,8 @@ type IdCheck = {
   imei: 'ok' | 'bad' | null;
   asset?: { id: string; brand: string | null; model: string | null; owner: string | null; same_owner: boolean } | null;
   open?: { id: string; status: Status; received_at: string } | null;
+  /** Vendido por la empresa (equipos por IMEI): fecha, producto y garantía de venta */
+  sale?: { at: string; product: string; until: string | null; active: boolean } | null;
 };
 function useIdentifierCheck(on: boolean, branchId: string, identifier: string, kind: string, customer: string | null) {
   const [r, setR] = useState<{ key: string; v: IdCheck } | null>(null);
@@ -82,9 +85,10 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
   // Cobro de revisión: se cobra solo si el cliente no aprueba la reparación
   const fee = f.fee.trim() === '' ? 0 : parseAmount(f.fee);
   const feeBad = Number.isNaN(fee) || fee < 0;
-  const chk = useIdentifierCheck(perfil.imei && !asset, branchId, f.identifier, newKind, cust?.id ?? null);
-  const imeiBad = chk?.imei === 'bad';
-  const otherOwner = !!chk?.asset && !chk.asset.same_owner;
+  // Equipo nuevo: se revisa lo que se escribe; equipo ya registrado: su IMEI guardado (para ver su garantía de venta)
+  const chk = useIdentifierCheck(perfil.imei, branchId, asset ? asset.identifier ?? '' : f.identifier, kind, cust?.id ?? null);
+  const imeiBad = !asset && chk?.imei === 'bad';
+  const otherOwner = !asset && !!chk?.asset && !chk.asset.same_owner;
   const ownerBlock = otherOwner && !(perms.owner_change && ownerOk);
 
   const submit = async (e: React.FormEvent) => {
@@ -176,8 +180,19 @@ export function NewOrder({ branchId, technicians, perms, from, perfil, kinds, on
             {kmBad && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{t('shop.e.km')}</p>}
           </div>
         )}
+        {/* Vendido aquí: garantía de venta vigente o vencida */}
+        {chk?.sale && (
+          <div className={`rounded-xl border p-3 text-sm sm:col-span-2 ${chk.sale.active ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/40 dark:bg-emerald-500/10' : 'border-slate-300 dark:border-slate-700'}`}>
+            <p>🛡️ {t('shop.idSold', { date: new Date(chk.sale.at).toLocaleDateString(lang), product: chk.sale.product })}</p>
+            <p className="font-semibold">
+              {!chk.sale.until ? t('units.noWarranty')
+                : chk.sale.active ? t('units.warrantyUntil', { date: dayLabel(chk.sale.until, lang) })
+                  : t('units.warrantyOver', { date: dayLabel(chk.sale.until, lang) })}
+            </p>
+          </div>
+        )}
         {/* Servicio técnico: el equipo tiene una orden abierta o figura a nombre de otro cliente */}
-        {chk && (chk.open || otherOwner) && (
+        {!asset && chk && (chk.open || otherOwner) && (
           <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm sm:col-span-2 dark:border-amber-500/40 dark:bg-amber-500/10">
             {chk.open && <p>⚠️ {t('shop.idOpen', { status: t(statusLabel(chk.open.status)), date: new Date(chk.open.received_at).toLocaleDateString(lang) })}</p>}
             {otherOwner && <>

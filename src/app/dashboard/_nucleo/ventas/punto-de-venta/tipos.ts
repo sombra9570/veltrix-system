@@ -1,5 +1,6 @@
 import { MODS_ERRORS, pickedKey, type Mod, type Picked } from '../../../_rubros/restaurante/mods';
 import { friendlyError, type ErrorRule, type Translate } from '../../datos/errores';
+import { UNITS_ERRORS, type Unit } from '../equipos';
 
 /** Tipos y utilidades del punto de venta. */
 
@@ -7,16 +8,21 @@ export type Branch = { id: string; name: string; company: string; currency: stri
 export type Product = {
   id: string; sku: string; name: string; price: number; type: string; unit: string; stock: number | null;
   mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null;
+  /** Equipo con IMEI: los disponibles (se vende eligiendo cuál) y su garantía de venta en días */
+  units?: Unit[] | null; warranty_days?: number | null;
 };
 export type PosCat = { id: string; name: string };
-export type Line = { product: Product; qty: number; opts?: Picked | null };
+/** Renglón del pedido; `unit`: el equipo (IMEI) elegido, un renglón por equipo */
+export type Line = { product: Product; qty: number; opts?: Picked | null; unit?: Unit | null };
 export type Cust = { id: string; name: string; tax_id: string | null; credit_status: string; balance: number; credit_limit: number };
 export type PayMethod = 'cash' | 'qr_transfer' | 'card';
 /** Distribuidora: Autoventa (counter, se entrega en la visita) o Preventa (field_presale, se entrega desde Despacho) */
 export type SaleType = 'counter' | 'field_presale';
 
-/** Renglón del pedido: mismo producto con las mismas opciones */
-export const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}`;
+/** Renglón del pedido: mismo producto con las mismas opciones (y el mismo equipo, si tiene IMEI) */
+export const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}${l.unit ? `|${l.unit.id}` : ''}`;
+/** Nombre del renglón: producto, opciones y el IMEI del equipo */
+export const lname = (l: Line) => [l.product.name, l.opts?.label, l.unit?.identifier].filter(Boolean).join(' · ');
 /** Precio de un renglón: producto más lo que suman sus opciones */
 export const lprice = (l: Line) => Number(l.product.price) + Number(l.opts?.delta ?? 0);
 
@@ -38,6 +44,7 @@ export const addDays = (d: number) => {
 /** Errores propios de vender (además de los comunes) */
 export const POS_ERRORS: ErrorRule[] = [
   ...MODS_ERRORS,
+  ...UNITS_ERRORS,
   // Distribuidora: Preventa y Autoventa, según los permisos del vendedor
   { match: 'PRESALE_OFF', key: 'pos.e.presaleOff' },
   { match: 'PRESALE_CUSTOMER', key: 'pos.presaleCustomer' },

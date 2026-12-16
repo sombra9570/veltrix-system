@@ -10,7 +10,7 @@ import { money, parseAmount, parsePercent } from '../../datos/format';
 import { useOrgCredit } from '../../organizacion/org-credit';
 import { ModsPicker, pickedKey, type Picked } from '../../../_rubros/restaurante/mods';
 import { useSoloLectura, useVeltrixAuth } from '../../../../auth-system';
-import { cacheBranches, cacheCatalog, isNetworkError, loadPending, readBranches, readCatalog, saleArgs, type PendingSale } from '../../datos/offline-sales';
+import { cacheBranches, cacheCatalog, isNetworkError, loadPending, minusPending, readBranches, readCatalog, saleArgs, type PendingSale } from '../../datos/offline-sales';
 import { Loading } from '../../interfaz/fit';
 import { useManyBranches } from '../../organizacion/many-branches';
 import { useNotice } from '../../datos/notice';
@@ -21,7 +21,7 @@ import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
 import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
-import { addDays, lkey, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
+import { addDays, lkey, lname, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
 import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, SaleKind, ServeKind } from './pedido';
 import { useMyModules } from '../../organizacion/my-modules';
@@ -29,6 +29,7 @@ import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
 import { IconClose } from '../../../../icons';
+import { UnitPicker, type Unit } from '../equipos';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -111,11 +112,11 @@ export function PosScreen() {
       if (restaurant) rpc<{ id: string; name: string }[]>('pos_tables', { p_branch: branchId }).then((x) => setPosTables(x ?? [])).catch(() => setPosTables([]));
       // El stock mostrado descuenta lo vendido sin internet que todavía no llegó al servidor
       const waiting = userId ? loadPending(userId).filter((q) => q.branchId === branchId) : [];
+      const waitingItems = waiting.flatMap((q) => q.items);
       const shown = (c ?? []).map((p) => {
         // Plato marcado agotado por la cocina: no se puede vender hasta que lo vuelvan a activar
         if ((p as Product & { sold_out?: boolean }).sold_out) return { ...p, stock: 0 };
-        const used = waiting.reduce((n, q) => n + (q.items.find((i) => i.product_id === p.id)?.qty ?? 0), 0);
-        return used && p.stock !== null ? { ...p, stock: Number(p.stock) - used } : p;
+        return minusPending(p, waitingItems);
       });
       setCatalog(shown);
       cacheCatalog(branchId, shown);
@@ -223,7 +224,13 @@ export function PosScreen() {
     const k = `${p.id}|${pickedKey(opts)}`;
     setCart((c) => (c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: l.qty + 1 } : l)) : [...c, { product: p, qty: 1, opts }]));
   };
-  const add = (p: Product) => (p.mods?.length ? setPicking(p) : addLine(p, null));
+  // Equipo con IMEI: primero se elige cuál sale (un renglón por equipo)
+  const [pickingUnit, setPickingUnit] = useState<Product | null>(null);
+  const addUnit = (p: Product, u: Unit) => {
+    if (cart.some((l) => l.unit?.id === u.id)) return;
+    setCart((c) => [...c, { product: p, qty: 1, opts: null, unit: u }]);
+  };
+  const add = (p: Product) => (p.units ? setPickingUnit(p) : p.mods?.length ? setPicking(p) : addLine(p, null));
   /** id = renglón (producto|opciones) o producto (en el producto: se cambia su último renglón, o se quitan todos) */
   const change = (id: string, delta: number) => {
     setCart((c) => {
@@ -237,7 +244,7 @@ export function PosScreen() {
       return c
         .map((l) => {
           if (lkey(l) !== target) return l;
-          const max = l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
+          const max = l.unit ? 1 : l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
           return { ...l, qty: Math.min(max, l.qty + delta) };
         })
         .filter((l) => l.qty > 0);
@@ -262,6 +269,7 @@ export function PosScreen() {
       const items = cart.map((l) => ({
         product_id: l.product.id, qty: l.qty, price: Number(l.product.price),
         ...(l.opts?.ids.length ? { options: l.opts.ids, delta: Number(l.opts.delta) } : {}),
+        ...(l.unit ? { units: [l.unit.id] } : {}),
       }));
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
@@ -277,7 +285,7 @@ export function PosScreen() {
         // Cada venta lleva su identificador: si la señal falla al confirmar y se reintenta, no se duplica
         const sale: PendingSale = {
           id: crypto.randomUUID(), branchId, items, notes, discount: pct, at: new Date().toISOString(),
-          total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: l.opts?.label ? `${l.product.name} · ${l.opts.label}` : l.product.name, qty: l.qty })),
+          total: Math.round(total * 100) / 100, currency, lines: cart.map((l) => ({ name: lname(l), qty: l.qty })),
           ...(restaurant ? { type: serve, table: serve === 'counter' && serveTable ? serveTable : null } : {}),
           // Preventa: se entrega después, desde Despacho
           ...(presale ? { type: 'field_presale' as const } : {}),
@@ -416,6 +424,11 @@ export function PosScreen() {
   return (
     <div className="space-y-5 pb-24 desk:pb-0">
       <PosTabs />
+      {pickingUnit && (
+        <UnitPicker name={pickingUnit.name} units={pickingUnit.units ?? []} warrantyDays={pickingUnit.warranty_days}
+          taken={cart.flatMap((l) => (l.unit ? [l.unit.id] : []))}
+          onClose={() => setPickingUnit(null)} onPick={(u) => { addUnit(pickingUnit, u); setPickingUnit(null); }} />
+      )}
       {picking && (
         <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
           onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />

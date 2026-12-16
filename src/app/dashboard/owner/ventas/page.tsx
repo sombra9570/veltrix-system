@@ -5,7 +5,7 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
-import { money, shortTime } from '../../_nucleo/datos/format';
+import { dayLabel, money, shortTime } from '../../_nucleo/datos/format';
 import { useOrgCredit } from '../../_nucleo/organizacion/org-credit';
 import { Sheet, BranchOpt } from '../../_nucleo/interfaz/sheet';
 import { PeriodoPicker, usePeriodo } from '../../_nucleo/interfaz/periodo';
@@ -32,7 +32,7 @@ type List = {
 type Detail = {
   id: string; at: string; status: string; condition: string; approval: string | null; total: number; paid: number;
   currency: string; notes: string | null; customer: string | null; vendor: string | null;
-  items: { description: string; qty: number; price: number; total: number; sku?: string | null }[];
+  items: { description: string; qty: number; price: number; total: number; sku?: string | null; warranty?: string | null }[];
   installments: { number: number; due: string; amount: number; paid: number }[];
   payments: { at: string; method: string; amount: number; by: string | null; origin: string }[];
 };
@@ -215,7 +215,8 @@ export default function SalesPage() {
             <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               {detail.items.map((i, k) => (
                 <li key={k} className="flex justify-between gap-3 p-3 text-sm">
-                  <span className="min-w-0"><span className="font-semibold">{Number(i.qty)} ×</span> {i.description}<SkuTag sku={i.sku} /> <span className={ui.muted}>({fmt(i.price)})</span></span>
+                  <span className="min-w-0"><span className="font-semibold">{Number(i.qty)} ×</span> {i.description}<SkuTag sku={i.sku} /> <span className={ui.muted}>({fmt(i.price)})</span>
+                    {i.warranty && <span className="block text-xs font-semibold text-blue-700 dark:text-blue-300">🛡️ {t('units.warrantyUntil', { date: dayLabel(i.warranty, lang) })}</span>}</span>
                   <span className="shrink-0 font-semibold">{fmt(i.total)}</span>
                 </li>
               ))}

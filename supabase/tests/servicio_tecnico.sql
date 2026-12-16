@@ -2,7 +2,8 @@
 -- PRUEBAS DEL SERVICIO TÉCNICO (celulares y equipos), fase 1
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
---   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño.
+--   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
+--   inventario por IMEI de los equipos que se venden, con garantía de venta.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -15,6 +16,7 @@ declare
   k_gen uuid; k_brand uuid; k_model uuid; k_other uuid; v_part uuid;
   w1 uuid; w2 uuid; w3 uuid; w4 uuid; w5 uuid; d jsonb; e text; reg uuid; sh uuid; v_cust uuid; v_asset uuid; s jsonb; p jsonb;
   fails text := ''; oks int := 0; nf int := 0;
+  v_phone uuid; v_acc uuid; v_wh uuid; v_sale uuid; u1 uuid; u2 uuid; n int;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
     $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true) $$ $f$;
@@ -204,6 +206,98 @@ begin
   if (select asset_id from work_orders where id = w5) = v_asset and (select c.name from assets a join customers c on c.id = a.customer_id where a.id = v_asset) = 'Dora Prueba'
      and (select count(*) from assets where company_id = co and identifier = '356789101234563' and deleted_at is null) = 1 then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | cambio de dueño confirmado'; end if;
+
+  -- ---------- 11. Equipos por IMEI: inventario, venta con garantía, anulación y la regla del stock ----------
+  insert into products (org_id, company_id, sku, name, unit_price, currency, product_type, track_stock, cost)
+  values (o, co, 'PRB-CEL-1', 'Celular de prueba X1', 1500, (select base_currency from companies where id = co), 'good', true, 1000)
+  returning id into v_phone;
+  insert into products (org_id, company_id, sku, name, unit_price, currency, product_type, track_stock)
+  values (o, co, 'PRB-ACC-1', 'Funda de prueba', 50, (select base_currency from companies where id = co), 'good', true)
+  returning id into v_acc;
+  perform ensure_default_warehouse(b);
+  v_wh := default_warehouse(b);
+  -- Recepción: ve los equipos, pero no los ingresa ni marca productos (permisos por defecto)
+  perform pg_temp.as_user(rec);
+  p := wo_my_perms(b);
+  if (p->>'units_view')::boolean and not (p->>'units_receive')::boolean and not (p->>'units_setup')::boolean then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | recepción permisos de equipos: ' || p::text; end if;
+  e := pg_temp.try(format('select units_product_setup(%L, %L, true, 90)', b, v_phone));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción marcó un producto con IMEI: ' || e; end if;
+  perform pg_temp.as_user(tec); p := wo_my_perms(b);
+  if not (p->>'units_view')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico ve equipos por defecto'; end if;
+  -- Gerente: marca el producto (90 días de garantía) e ingresa 3 equipos
+  perform pg_temp.as_user(ger);
+  perform units_product_setup(b, v_phone, true, 90);
+  n := units_receive(b, v_phone, array['4901 5420 3237 518', '490154203237526', '49-0154-2032-3753-4'], 1000);
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  if n = 3 and (select qty from stock_levels where warehouse_id = v_wh and product_id = v_phone) = 3
+     and (select count(*) from stock_units where product_id = v_phone and status = 'in_stock') = 3 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | ingreso de equipos: ' || n; end if;
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000)', b, v_phone, '490154203237519'));
+  if e like '%UNIT_IMEI%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó un IMEI inválido: ' || e; end if;
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000)', b, v_phone, '490154203237518'));
+  if e like '%UNIT_EXISTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó un IMEI repetido: ' || e; end if;
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L, %L], 1000)', b, v_phone, '490154203237542', '490154203237542'));
+  if e like '%UNIT_DUP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó dos veces el mismo IMEI: ' || e; end if;
+  -- Regla del stock: un ajuste suelto (sin IMEI) no puede descuadrar el inventario de equipos
+  begin
+    perform post_stock(b, v_wh, v_phone, 1, 'adjustment', 0, null, null, 'prueba');
+    set constraints stock_movements_units immediate;
+    e := '';
+  exception when others then e := sqlerrm; end;
+  set constraints stock_movements_units deferred;
+  if e like '%UNITS_REQUIRED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ajuste suelto descuadró el inventario de equipos: ' || e; end if;
+  -- Un producto con stock sin IMEI no se marca hasta dejarlo en cero
+  perform post_stock(b, v_wh, v_acc, 2, 'adjustment', 0, null, null, 'prueba');
+  e := pg_temp.try(format('select units_product_setup(%L, %L, true, 0)', b, v_acc));
+  if e like '%UNITS_HAS_STOCK%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se marcó con IMEI un producto con stock: ' || e; end if;
+  d := units_list(b, '3237518');
+  if jsonb_array_length(d->'units') = 1 and d->'units'->0->>'status' = 'in_stock' and (d->'units'->0->>'cost')::numeric = 1000 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | lista de equipos: ' || (d->'units')::text; end if;
+  -- Cajero: el punto de venta muestra los equipos; se vende eligiendo cuál
+  perform pg_temp.as_user(caja);
+  select x into d from jsonb_array_elements(pos_catalog(b)) x where x->>'id' = v_phone::text;
+  if jsonb_array_length(d->'units') = 3 and (d->>'warranty_days')::int = 90 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | punto de venta sin equipos: ' || coalesce(d::text, 'null'); end if;
+  select id into u1 from stock_units where product_id = v_phone and identifier = '490154203237518';
+  select id into u2 from stock_units where product_id = v_phone and identifier = '490154203237526';
+  e := pg_temp.try(format('select create_sale(%L, %L::jsonb, null)', b, jsonb_build_array(jsonb_build_object('product_id', v_phone, 'qty', 1))));
+  if e like '%SALE_UNITS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | venta sin elegir el equipo: ' || e; end if;
+  e := pg_temp.try(format('select create_sale(%L, %L::jsonb, null)', b, jsonb_build_array(jsonb_build_object('product_id', v_phone, 'qty', 2, 'units', jsonb_build_array(u1)))));
+  if e like '%SALE_UNITS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | venta con menos equipos que la cantidad: ' || e; end if;
+  e := pg_temp.try(format('select create_sale(%L, %L::jsonb, null)', b, jsonb_build_array(jsonb_build_object('product_id', v_acc, 'qty', 1, 'units', jsonb_build_array(u1)))));
+  if e like '%UNITS_NOT_SERIAL%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | IMEI en un producto sin IMEI: ' || e; end if;
+  v_sale := create_sale(b, jsonb_build_array(jsonb_build_object('product_id', v_phone, 'qty', 1, 'units', jsonb_build_array(u1))), null);
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  perform pg_temp.as_user(ger);
+  d := sale_detail(v_sale);
+  perform pg_temp.as_user(caja);
+  if (select status from stock_units where id = u1) = 'sold'
+     and (select warranty_until from sale_units where unit_id = u1 and order_id = v_sale) = branch_today(b) + 90
+     and d->'items'->0->>'description' like '%IMEI 490154203237518%' and (d->'items'->0->>'warranty')::date = branch_today(b) + 90
+     and (receipt_data(v_sale)->'items'->0->>'warranty')::date = branch_today(b) + 90
+     and (select qty from stock_levels where warehouse_id = v_wh and product_id = v_phone) = 2 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | venta del equipo con garantía: ' || d::text; end if;
+  e := pg_temp.try(format('select create_sale(%L, %L::jsonb, null)', b, jsonb_build_array(jsonb_build_object('product_id', v_phone, 'qty', 1, 'units', jsonb_build_array(u1)))));
+  if e like '%UNIT_NOT_AVAILABLE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se vendió dos veces el mismo equipo: ' || e; end if;
+  -- Recepción: el equipo vuelve al servicio técnico y se reconoce la garantía de venta
+  perform pg_temp.as_user(rec);
+  d := wo_identifier_check(b, '490154203237518', 'device', null);
+  if (d->'sale'->>'active')::boolean and d->'sale'->>'product' = 'Celular de prueba X1' and (d->'sale'->>'until')::date = branch_today(b) + 90 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | garantía de venta al recibir: ' || d::text; end if;
+  -- Gerente: anula la venta y el equipo vuelve al inventario
+  perform pg_temp.as_user(ger);
+  perform cancel_sale(v_sale, 'Prueba');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  if (select status from stock_units where id = u1) = 'in_stock' and (select returned_at from sale_units where unit_id = u1 and order_id = v_sale) is not null
+     and (select qty from stock_levels where warehouse_id = v_wh and product_id = v_phone) = 3
+     and wo_identifier_check(b, '490154203237518', 'device', null)->'sale' = 'null'::jsonb then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | anulación de la venta del equipo'; end if;
+  e := pg_temp.try(format('select units_product_setup(%L, %L, false, 0)', b, v_phone));
+  if e like '%UNITS_IN_STOCK%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se quitó el IMEI con equipos en inventario: ' || e; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

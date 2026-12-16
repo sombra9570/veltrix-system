@@ -8,7 +8,7 @@
 export type PendingSale = {
   id: string; branchId: string;
   /** price: precio del producto que vio el cajero · delta: lo que sumaron sus opciones (la venta usa ese precio si fue real) */
-  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number }[];
+  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number; units?: string[] }[];
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];
@@ -30,6 +30,20 @@ export const saleArgs = (s: PendingSale) => ({
   p_pay_method: s.pay?.method ?? null, p_shift: s.pay?.shift ?? null, p_pay_uuid: s.pay?.id ?? null,
   p_customer: s.customer ?? null,
 });
+
+/** Producto del catálogo sin lo vendido que todavía no llegó al servidor: baja su stock (todos sus renglones)
+ *  y quita los equipos (IMEI) que ya salieron en esas ventas */
+export function minusPending<P extends { id: string; stock: number | null; units?: { id: string }[] | null }>(p: P, items: PendingSale['items']): P {
+  const mine = items.filter((i) => i.product_id === p.id);
+  if (!mine.length) return p;
+  const qty = mine.reduce((n, i) => n + i.qty, 0);
+  const sold = mine.flatMap((i) => i.units ?? []);
+  return {
+    ...p,
+    stock: p.stock === null ? null : Number(p.stock) - qty,
+    ...(p.units && sold.length ? { units: p.units.filter((u) => !sold.includes(u.id)) } : {}),
+  };
+}
 
 const k = (user: string, what: string) => `vx_sales_${what}_${user}`;
 function read<T>(key: string, d: T): T { try { return JSON.parse(localStorage.getItem(key) ?? 'null') ?? d; } catch { return d; } }

@@ -59,12 +59,14 @@ export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: numb
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{l.product.name}</p>
             {l.opts?.label && <p className={`truncate text-xs ${ui.muted}`}>{l.opts.label}</p>}
+            {l.unit && <p className="truncate font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">{l.unit.identifier}</p>}
             <p className={`text-xs ${ui.muted}`}>{fmt(lprice(l))}</p>
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => onChange(lkey(l), -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
             <span className="w-8 text-center font-bold">{l.qty}</span>
-            <button type="button" onClick={() => onChange(lkey(l), 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">+</button>
+            {/* Un equipo con IMEI es un renglón por equipo: no se suma, se elige otro desde el producto */}
+            <button type="button" disabled={!!l.unit} onClick={() => onChange(lkey(l), 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer disabled:opacity-30 dark:border-slate-700">+</button>
           </div>
           <span className="w-20 shrink-0 text-right text-sm font-bold">{fmt(l.qty * lprice(l))}</span>
         </li>
