@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -145,6 +145,15 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: /WO_PKG_DUP/, key: 'shop.e.pkDup' },
   { match: /WO_PKG_FIT/, key: 'shop.e.pkFit' },
   ...UNITS_ERRORS,
+  { match: 'USED_ATT_REPORTED', key: 'used.e.reported' },
+  { match: 'USED_ATT', key: 'used.e.att' },
+  { match: 'USED_SELLER', key: 'used.e.seller' },
+  { match: 'USED_IDENT', key: 'used.e.ident' },
+  { match: 'USED_CONSENT', key: 'used.e.consent' },
+  { match: 'USED_DOC', key: 'used.e.doc' },
+  { match: 'USED_PRICE', key: 'used.e.price' },
+  { match: 'USED_METHOD', key: 'used.e.method' },
+  { match: 'USED_NO_SHIFT', key: 'used.e.noShift' },
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

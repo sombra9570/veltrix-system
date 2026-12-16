@@ -3,7 +3,7 @@
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
 --   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
---   inventario por IMEI de los equipos que se venden, con garantía de venta.
+--   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -17,6 +17,7 @@ declare
   w1 uuid; w2 uuid; w3 uuid; w4 uuid; w5 uuid; d jsonb; e text; reg uuid; sh uuid; v_cust uuid; v_asset uuid; s jsonb; p jsonb;
   fails text := ''; oks int := 0; nf int := 0;
   v_phone uuid; v_acc uuid; v_wh uuid; v_sale uuid; u1 uuid; u2 uuid; n int;
+  v_seller uuid; v_doc text; reg2 uuid; sh2 uuid; v_used uuid;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
     $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true) $$ $f$;
@@ -298,6 +299,62 @@ begin
   else nf := nf + 1; fails := fails || ' | anulación de la venta del equipo'; end if;
   e := pg_temp.try(format('select units_product_setup(%L, %L, false, 0)', b, v_phone));
   if e like '%UNITS_IN_STOCK%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se quitó el IMEI con equipos en inventario: ' || e; end if;
+
+  -- ---------- 12. Compra de usados: vendedor por carnet, ATT, foto del carnet, prueba de funciones y pago ----------
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select used_seller(%L, %L, %L, null)', b, 'Vendedor Prueba', '1234567 LP'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción compró usados sin permiso: ' || e; end if;
+  perform pg_temp.as_user(ger);
+  v_seller := (used_seller(b, 'Vendedor Prueba', '1234567 LP', '70000888')->>'id')::uuid;
+  if (used_seller(b, null, '1234567lp', null)->>'id')::uuid = v_seller then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | el vendedor se duplicó con el mismo carnet'; end if;
+  v_doc := o || '/' || v_seller || '/used-doc-1.webp';
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', v_doc, '{}', 'qr_transfer'));
+  if e like '%USED_ATT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | compra sin verificar en ATT: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'reported', v_doc, '{}', 'qr_transfer'));
+  if e like '%USED_ATT_REPORTED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se compró un equipo reportado: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, false, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'qr_transfer'));
+  if e like '%USED_CONSENT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | compra sin autorización del vendedor: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', o || '/' || v_seller || '/doc-1.webp', '{}', 'qr_transfer'));
+  if e like '%USED_DOC%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | foto del carnet en otra ruta: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'cash'));
+  if e like '%USED_NO_SHIFT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | pago en efectivo sin caja abierta: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237526', 'clear', v_doc, '{}', 'qr_transfer'));
+  if e like '%UNIT_EXISTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se compró un equipo que ya está en inventario: ' || e; end if;
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{"touch":"roto"}', 'qr_transfer'));
+  if e like '%WO_TESTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | prueba de funciones inválida: ' || e; end if;
+  v_used := used_purchase(b, v_seller, v_phone, '490154203237542', 'clear', v_doc, null, true, '{"touch":"ok","camera":"fail"}'::jsonb, 'Pantalla rayada', 700, 'qr_transfer');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  if (select status from stock_units where company_id = co and identifier = '490154203237542') = 'in_stock'
+     and (select cost from stock_units where company_id = co and identifier = '490154203237542') = 700
+     and (select att_result = 'clear' and att_checked_by = ger and att_checked_at is not null and cash_movement_id is null from used_purchases where id = v_used)
+     and (select qty from stock_levels where warehouse_id = v_wh and product_id = v_phone) = 4 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | compra del usado con QR'; end if;
+  d := units_list(b, '3237542');
+  if d->'units'->0->'used'->>'seller' = 'Vendedor Prueba' and d->'units'->0->'used'->>'att' = 'clear' and d->'units'->0->'used'->>'doc_front' = v_doc then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | lista con la compra del usado: ' || (d->'units')::text; end if;
+  if _used_doc_access(v_doc) and not _used_doc_access(o || '/' || v_seller || '/doc-1.webp') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | acceso a la foto del carnet (gerente)'; end if;
+  perform pg_temp.as_user(rec);
+  if not _used_doc_access(v_doc) then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción ve el carnet sin permiso'; end if;
+  -- Un equipo vendido aquí vuelve comprado como usado, pagado en efectivo de la caja de quien compra
+  perform pg_temp.as_user(caja);
+  v_sale := create_sale(b, jsonb_build_array(jsonb_build_object('product_id', v_phone, 'qty', 1, 'units', jsonb_build_array(u2))), null);
+  -- El gerente también es cajero (rol multi): abre su caja y paga en efectivo
+  insert into memberships (org_id, user_id, company_id, branch_id, role) values (o, ger, co, b, 'cashier');
+  perform pg_temp.as_user(ger);
+  insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja prueba 2') returning id into reg2;
+  sh2 := open_shift(reg2, 1000);
+  v_used := used_purchase(b, v_seller, v_phone, '4901 5420 3237 526', 'clear', v_doc, null, true, '{}'::jsonb, null, 500, 'cash');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  d := units_list(b, '3237526');
+  if (select status from stock_units where id = u2) = 'in_stock'
+     and (select m.type::text || m.amount from cash_movements m join used_purchases up on up.cash_movement_id = m.id where up.id = v_used) = 'used_purchase500.00'
+     and _shift_expected_cash(sh2) = 500
+     and d->'units'->0->'sale' = 'null'::jsonb and d->'units'->0->'used'->>'seller' = 'Vendedor Prueba' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | recompra del equipo vendido en efectivo: ' || coalesce(_shift_expected_cash(sh2)::text, 'null') || ' ' || (d->'units')::text; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

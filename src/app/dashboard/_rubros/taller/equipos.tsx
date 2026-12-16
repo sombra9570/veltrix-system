@@ -2,22 +2,31 @@
 // Servicio técnico: inventario de los equipos que se venden (celulares), cada uno con su IMEI o serie.
 // Quien tiene el permiso marca qué productos se controlan por IMEI y su garantía de venta, e ingresa los equipos que llegan.
 // Al vender, el punto de venta pide elegir el equipo; aquí se ve cuáles quedan, a quién se vendió cada uno y hasta cuándo
-// tiene garantía. Todas las reglas las aplica la base (units_product_setup, units_receive, units_list).
+// tiene garantía, y se compran equipos usados (usados.tsx). Todas las reglas las aplica la base
+// (units_product_setup, units_receive, units_list, used_purchase).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
+import type { DictKey } from '../../../i18n/es';
 import { dayLabel, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { receiptNo } from '../../_nucleo/ventas/receipt';
-import { woError, type Perms } from './tipos';
+import { customerFileUrl } from '../../_nucleo/clientes/archivos';
+import { UsedPurchase } from './usados';
+import { woError, type Perms, type TestResult } from './tipos';
 
 type UnitProduct = { id: string; name: string; price: number; serialized: boolean; warranty_days: number; stock: number };
 type UnitRow = {
   id: string; identifier: string; status: 'in_stock' | 'sold'; product: string; received_at: string; cost: number | null;
   sale: { at: string; until: string | null; active: boolean; customer: string | null; receipt_no: number | null } | null;
+  /** Comprado usado: vendedor, carnet, ATT (resultado, quién y cuándo) y fotos del carnet (solo con permiso de compra) */
+  used: {
+    at: string; seller: string; doc: string; att: 'clear' | 'reported' | null; att_at: string | null; att_by: string | null;
+    tests: Record<string, TestResult>; notes: string | null; doc_front: string | null; doc_back: string | null;
+  } | null;
 };
 type Data = { products: UnitProduct[]; units: UnitRow[] };
 
@@ -28,7 +37,7 @@ export function WorkshopUnits({ branchId, perms, fmt, flash }: {
   const [data, setData] = useState<Data | null>(null);
   const [q, setQ] = useState('');
   const [query, setQuery] = useState(''); // lo buscado, un momento después de dejar de escribir
-  const [mode, setMode] = useState<'receive' | 'setup' | null>(null);
+  const [mode, setMode] = useState<'receive' | 'setup' | 'used' | null>(null);
   const [busy, setBusy] = useState(false);
   // Ingresar equipos
   const [rcv, setRcv] = useState({ product: '', imeis: '', cost: '' });
@@ -72,20 +81,35 @@ export function WorkshopUnits({ branchId, perms, fmt, flash }: {
     } catch (err) { flash(false, woError((err as Error).message, t)); } finally { setBusy(false); }
   };
 
+  // Foto del carnet del vendedor: enlace temporal, se abre aparte
+  const viewDoc = async (path: string) => {
+    const url = await customerFileUrl(path);
+    if (url) window.open(url, '_blank', 'noopener'); else flash(false, t('err.generic'));
+  };
+  const actions = [perms.units_receive, perms.used_buy, perms.units_setup].filter(Boolean).length;
+
   if (data === null) return <Loading />;
   return (
     <div className="space-y-4">
-      {(perms.units_receive || perms.units_setup) && (
-        <div className={`grid gap-2 ${perms.units_receive && perms.units_setup ? 'grid-cols-2' : 'grid-cols-1'}`}>
+      {actions > 0 && (
+        <div className={`grid gap-2 ${actions === 3 ? 'grid-cols-3' : actions === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {perms.units_receive && (
-            <button type="button" onClick={() => setMode(mode === 'receive' ? null : 'receive')} className={mode === 'receive' ? ui.btnGhost : ui.btnPrimary}>
+            <button type="button" onClick={() => setMode(mode === 'receive' ? null : 'receive')} className={`${mode === 'receive' ? ui.btnGhost : ui.btnPrimary} !px-2 text-sm`}>
               + {t('units.receive')}
             </button>
           )}
+          {perms.used_buy && (
+            <button type="button" onClick={() => setMode(mode === 'used' ? null : 'used')} className={`${ui.btnGhost} !px-2 text-sm`}>♻️ {t('units.buyUsed')}</button>
+          )}
           {perms.units_setup && (
-            <button type="button" onClick={() => setMode(mode === 'setup' ? null : 'setup')} className={ui.btnGhost}>📱 {t('units.setup')}</button>
+            <button type="button" onClick={() => setMode(mode === 'setup' ? null : 'setup')} className={`${ui.btnGhost} !px-2 text-sm`}>📱 {t('units.setup')}</button>
           )}
         </div>
+      )}
+
+      {mode === 'used' && (
+        <UsedPurchase branchId={branchId} products={serial} fmt={fmt} flash={flash}
+          onCancel={() => setMode(null)} onDone={() => { setMode(null); void load(); }} />
       )}
 
       {mode === 'receive' && (
@@ -160,6 +184,30 @@ export function WorkshopUnits({ branchId, perms, fmt, flash }: {
                 <p className={`text-xs ${ui.muted}`}>
                   {[`📥 ${new Date(u.received_at).toLocaleDateString(lang)}`, u.cost != null && fmt(u.cost)].filter(Boolean).join(' · ')}
                 </p>
+                {u.used && (
+                  <div className="space-y-0.5 text-xs">
+                    <p>♻️ {t('used.info', { seller: u.used.seller, doc: u.used.doc, date: new Date(u.used.at).toLocaleDateString(lang) })}</p>
+                    {u.used.att && (
+                      <p className={u.used.att === 'clear' ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'}>
+                        🔎 {t('used.attInfo', {
+                          result: t(u.used.att === 'clear' ? 'used.attClear' : 'used.attReported'),
+                          by: u.used.att_by ?? '—', date: u.used.att_at ? new Date(u.used.att_at).toLocaleString(lang) : '—',
+                        })}
+                      </p>
+                    )}
+                    {/* Prueba de funciones al comprarlo: lo que falló */}
+                    {Object.values(u.used.tests).some((v) => v === 'fail') && (
+                      <p className={ui.muted}>❌ {Object.entries(u.used.tests).filter(([, v]) => v === 'fail').map(([k]) => t(`shop.ts.${k}` as DictKey)).join(', ')}</p>
+                    )}
+                    {u.used.notes && <p className={ui.muted}>{u.used.notes}</p>}
+                    {(u.used.doc_front || u.used.doc_back) && (
+                      <div className="flex gap-2 pt-1">
+                        {u.used.doc_front && <button type="button" onClick={() => viewDoc(u.used!.doc_front!)} className={`${ui.btnGhost} !px-2.5 !py-1 text-xs`}>🪪 {t('used.viewDoc')}</button>}
+                        {u.used.doc_back && <button type="button" onClick={() => viewDoc(u.used!.doc_back!)} className={`${ui.btnGhost} !px-2.5 !py-1 text-xs`}>🪪 {t('used.viewDocBack')}</button>}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {u.sale && (
                   <p className="text-xs">
                     {[u.sale.receipt_no && `🧾 ${receiptNo('V', u.sale.receipt_no, '')}`, new Date(u.sale.at).toLocaleDateString(lang), u.sale.customer].filter(Boolean).join(' · ')}

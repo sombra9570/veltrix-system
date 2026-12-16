@@ -23,7 +23,8 @@ import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
 import { friendlyError, type ErrorRule, type Translate } from '../_nucleo/datos/errores';
 
 type Method = 'cash' | 'qr_transfer' | 'card';
-type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund';
+/** used_purchase: pago en efectivo de un equipo usado (servicio técnico); se registra desde la compra, no desde aquí */
+type MovType = 'expense' | 'withdrawal' | 'deposit' | 'change_fund' | 'used_purchase';
 
 type Home = {
   shift: null | {
@@ -854,7 +855,7 @@ function CloseTab({
   const { t } = useT();
   // El resumen solo se muestra a quien puede ver lo esperado: si no, el cierre ciego dejaría de serlo
   const byMethod = (['cash', 'qr_transfer', 'card'] as Method[]).map((m) => ({ m, v: payments.filter((p) => p.method === m).reduce((a, p) => a + Number(p.amount), 0) })).filter((x) => x.v !== 0);
-  const byMov = (['expense', 'withdrawal', 'deposit', 'change_fund'] as MovType[]).map((m) => ({ m, v: movements.filter((x) => x.type === m).reduce((a, x) => a + Number(x.amount), 0) })).filter((x) => x.v !== 0);
+  const byMov = (['expense', 'withdrawal', 'deposit', 'change_fund', 'used_purchase'] as MovType[]).map((m) => ({ m, v: movements.filter((x) => x.type === m).reduce((a, x) => a + Number(x.amount), 0) })).filter((x) => x.v !== 0);
   const [declared, setDeclared] = useState('');
   const [confirming, setConfirming] = useState(false);
   const n = parseAmount(declared);
