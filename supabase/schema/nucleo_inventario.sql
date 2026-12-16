@@ -127,6 +127,24 @@ CREATE TABLE public.stock_movements (
     CONSTRAINT stock_movements_qty_check CHECK ((qty <> (0)::numeric))
 );
 
+-- TABLE: stock_units
+CREATE TABLE public.stock_units (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    identifier text NOT NULL,
+    status text DEFAULT 'in_stock'::text NOT NULL,
+    cost numeric(14,2) DEFAULT 0 NOT NULL,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    received_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT stock_units_cost_check CHECK ((cost >= (0)::numeric)),
+    CONSTRAINT stock_units_status_check CHECK ((status = ANY (ARRAY['in_stock'::text, 'sold'::text])))
+);
+
 -- TABLE: supplier_payments
 CREATE TABLE public.supplier_payments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -239,6 +257,10 @@ ALTER TABLE ONLY public.stock_lots
 ALTER TABLE ONLY public.stock_movements
     ADD CONSTRAINT stock_movements_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: stock_units stock_units_pkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: supplier_payments supplier_payments_pkey
 ALTER TABLE ONLY public.supplier_payments
     ADD CONSTRAINT supplier_payments_pkey PRIMARY KEY (id);
@@ -318,6 +340,15 @@ CREATE INDEX stock_movements_product ON public.stock_movements USING btree (prod
 -- INDEX: stock_movements_ref
 CREATE INDEX stock_movements_ref ON public.stock_movements USING btree (ref_table, ref_id);
 
+-- INDEX: stock_units_branch
+CREATE INDEX stock_units_branch ON public.stock_units USING btree (branch_id, received_at DESC);
+
+-- INDEX: stock_units_identifier
+CREATE UNIQUE INDEX stock_units_identifier ON public.stock_units USING btree (company_id, identifier);
+
+-- INDEX: stock_units_in_stock
+CREATE INDEX stock_units_in_stock ON public.stock_units USING btree (warehouse_id, product_id) WHERE (status = 'in_stock'::text);
+
 -- FK CONSTRAINT: inventory_evidence inventory_evidence_branch_id_fkey
 ALTER TABLE ONLY public.inventory_evidence
     ADD CONSTRAINT inventory_evidence_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
@@ -365,6 +396,30 @@ ALTER TABLE ONLY public.stock_movements
 -- FK CONSTRAINT: stock_movements stock_movements_product_id_fkey
 ALTER TABLE ONLY public.stock_movements
     ADD CONSTRAINT stock_movements_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: stock_units stock_units_branch_id_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: stock_units stock_units_company_id_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id);
+
+-- FK CONSTRAINT: stock_units stock_units_org_id_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id);
+
+-- FK CONSTRAINT: stock_units stock_units_product_id_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: stock_units stock_units_received_by_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_received_by_fkey FOREIGN KEY (received_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: stock_units stock_units_warehouse_id_fkey
+ALTER TABLE ONLY public.stock_units
+    ADD CONSTRAINT stock_units_warehouse_id_fkey FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id);
 
 -- FK CONSTRAINT: supplier_payments supplier_payments_account_id_fkey
 ALTER TABLE ONLY public.supplier_payments
@@ -468,6 +523,12 @@ declare v_wh uuid := coalesce(p_warehouse, default_warehouse(p_branch)); it reco
 begin
   v_type := case when p_sign < 0 then 'sale_return'
                  when p_type = 'work_order' then 'work_order' else 'sale' end;
+  -- Venta anulada o devuelta: sus equipos (IMEI) vuelven al inventario
+  if p_sign < 0 then
+    update stock_units u set status = 'in_stock', updated_at = now()
+      from sale_units s where s.unit_id = u.id and s.order_id = p_order and s.returned_at is null and u.status = 'sold';
+    update sale_units set returned_at = now() where order_id = p_order and returned_at is null;
+  end if;
   for it in
     select oi.product_id, oi.qty, p.track_stock, p.cost
       from order_items oi join products p on p.id = oi.product_id
@@ -1035,6 +1096,9 @@ CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.st
 -- TRIGGER: stock_movements cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
+-- TRIGGER: stock_units cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.stock_units FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: supplier_payments cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
@@ -1071,8 +1135,14 @@ CREATE TRIGGER stock_movements_level AFTER INSERT ON public.stock_movements FOR 
 -- TRIGGER: stock_movements stock_movements_scope
 CREATE TRIGGER stock_movements_scope BEFORE INSERT OR UPDATE OF branch_id ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
+-- TRIGGER: stock_movements stock_movements_units
+CREATE CONSTRAINT TRIGGER stock_movements_units AFTER INSERT ON public.stock_movements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION public._units_match();
+
 -- TRIGGER: stock_movements stock_movements_zlots
 CREATE TRIGGER stock_movements_zlots BEFORE INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.stock_lots_apply();
+
+-- TRIGGER: stock_units stock_units_audit
+CREATE TRIGGER stock_units_audit AFTER INSERT OR DELETE OR UPDATE ON public.stock_units FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
 -- TRIGGER: supplier_payments supplier_payments_audit
 CREATE TRIGGER supplier_payments_audit AFTER INSERT OR DELETE OR UPDATE ON public.supplier_payments FOR EACH ROW EXECUTE FUNCTION public.audit_row();
@@ -1164,6 +1234,9 @@ ALTER TABLE public.stock_movements ENABLE ROW LEVEL SECURITY;
 
 -- POLICY: stock_levels stock_read
 CREATE POLICY stock_read ON public.stock_levels FOR SELECT TO authenticated USING ((public.org_reader(org_id) OR public.is_branch_member(branch_id)));
+
+-- ROW SECURITY: stock_units
+ALTER TABLE public.stock_units ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: supplier_payments
 ALTER TABLE public.supplier_payments ENABLE ROW LEVEL SECURITY;
@@ -1360,6 +1433,9 @@ GRANT ALL ON TABLE public.stock_lots TO service_role;
 -- ACL: TABLE stock_movements
 GRANT ALL ON TABLE public.stock_movements TO authenticated;
 GRANT ALL ON TABLE public.stock_movements TO service_role;
+
+-- ACL: TABLE stock_units
+GRANT ALL ON TABLE public.stock_units TO service_role;
 
 -- ACL: TABLE supplier_payments
 GRANT ALL ON TABLE public.supplier_payments TO authenticated;

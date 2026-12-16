@@ -1100,6 +1100,8 @@ begin
     insert into order_item_modifiers (org_id, order_item_id, option_id, name, price_delta)
     select b.org_id, v_item, mo.id, mo.name, mo.price_delta from modifier_options mo
      where mo.id in (select x::uuid from jsonb_array_elements_text(v_opt->'ids') x);
+    -- Producto controlado por IMEI: los equipos elegidos salen vendidos, con su garantía
+    perform _units_sell(v_item, it->'units');
   end loop;
   update orders set status = 'confirmed' where id = v_order;
   if v_pct > 0 then
@@ -1475,7 +1477,12 @@ begin
              'unit', p.unit, 'sold_out', p.sold_out or coalesce(portions_left(p.id, p_branch), 1) <= 0, 'left', portions_left(p.id, p_branch), 'mods', product_mods_json(p.id), 'station', p.kitchen_station, 'category', p.category_id, 'photo', p.photo_path,
              'stock', case when p.track_stock
                            then coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p.id), 0)
-                      end)
+                      end,
+             'units', case when p.serialized then
+                        (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'identifier', u.identifier) order by u.received_at), '[]'::jsonb)
+                           from stock_units u where u.warehouse_id = v_wh and u.product_id = p.id and u.status = 'in_stock')
+                      end,
+             'warranty_days', case when p.serialized then p.warranty_days end)
            order by p.name), '[]'::jsonb)
       from products p
      where p.company_id = v_company and p.is_active and p.is_sellable and p.deleted_at is null
@@ -1514,7 +1521,8 @@ begin
     'branch', (select jsonb_build_object('name', b.name, 'address', b.address, 'timezone', b.timezone) from branches b where b.id = o.branch_id),
     'customer', (select case when c.is_walk_in then null else c.name end from customers c where c.id = o.customer_id),
     'vendor', (select full_name from profiles where id = o.vendor_id),
-    'items', (select coalesce(jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'price', i.unit_price, 'total', i.line_total) order by i.created_at), '[]'::jsonb) from order_items i where i.order_id = o.id),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'price', i.unit_price, 'total', i.line_total,
+                'warranty', _item_warranty(i.id)) order by i.created_at), '[]'::jsonb) from order_items i where i.order_id = o.id),
     'installments', (select coalesce(jsonb_agg(jsonb_build_object('number', i.number, 'due', i.due_date, 'amount', i.amount) order by i.number), '[]'::jsonb) from installments i where i.order_id = o.id));
 end $$;
 
@@ -1703,7 +1711,8 @@ begin
     'customer', (select case when is_walk_in then null else name end from customers where id = o.customer_id),
     'vendor', (select full_name from profiles where id = o.vendor_id),
     'items', (select coalesce(jsonb_agg(jsonb_build_object(
-                'description', i.description, 'qty', i.qty, 'price', i.unit_price, 'total', i.line_total, 'sku', case when v_sku then (select pr.sku from products pr where pr.id = i.product_id) end)
+                'description', i.description, 'qty', i.qty, 'price', i.unit_price, 'total', i.line_total, 'sku', case when v_sku then (select pr.sku from products pr where pr.id = i.product_id) end,
+                'warranty', _item_warranty(i.id))
                 order by i.created_at), '[]'::jsonb) from order_items i where i.order_id = o.id),
     'installments', (select coalesce(jsonb_agg(jsonb_build_object(
                 'number', i.number, 'due', i.due_date, 'amount', i.amount, 'paid', installment_paid(i.id))

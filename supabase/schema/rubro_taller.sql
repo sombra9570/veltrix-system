@@ -833,7 +833,7 @@ CREATE FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_k
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v text; a assets%rowtype; w work_orders%rowtype;
+declare b branches%rowtype; v text; a assets%rowtype; w work_orders%rowtype; v_sale jsonb;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found or not can_work_shop(b.id) then raise exception 'Sin permiso'; end if;
@@ -851,13 +851,20 @@ begin
     select * into w from work_orders where asset_id = a.id and status not in ('delivered', 'cancelled')
      order by received_at desc limit 1;
   end if;
+  select jsonb_build_object('at', s.sold_at, 'product', p.name, 'until', s.warranty_until,
+           'active', s.warranty_until is not null and s.warranty_until >= branch_today(b.id))
+    into v_sale
+    from stock_units u join sale_units s on s.unit_id = u.id and s.returned_at is null join products p on p.id = u.product_id
+   where u.company_id = b.company_id and u.identifier = v and u.status = 'sold'
+   order by s.sold_at desc limit 1;
   return jsonb_build_object(
     'identifier', v,
     'imei', case when _imei_valid(v) then 'ok' end,
     'asset', case when a.id is not null then jsonb_build_object('id', a.id, 'kind', a.kind, 'brand', a.brand, 'model', a.model,
       'owner', (select name from customers where id = a.customer_id),
       'same_owner', p_customer is not null and a.customer_id = p_customer) end,
-    'open', case when w.id is not null then jsonb_build_object('id', w.id, 'status', w.status, 'received_at', w.received_at) end);
+    'open', case when w.id is not null then jsonb_build_object('id', w.id, 'status', w.status, 'received_at', w.received_at) end,
+    'sale', v_sale);
 end $$;
 
 -- FUNCTION: wo_inspection_decide(uuid, boolean)

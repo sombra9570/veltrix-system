@@ -6,30 +6,6 @@
 -- Tablas
 -- ======================================================================
 
--- TABLE: audit_log
-CREATE TABLE public.audit_log (
-    id bigint NOT NULL,
-    org_id uuid,
-    branch_id uuid,
-    table_name text NOT NULL,
-    row_id uuid,
-    action text NOT NULL,
-    actor_id uuid,
-    old_data jsonb,
-    new_data jsonb,
-    created_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
--- SEQUENCE: audit_log_id_seq
-ALTER TABLE public.audit_log ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.audit_log_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
 -- TABLE: branches
 CREATE TABLE public.branches (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -56,6 +32,30 @@ CREATE TABLE public.branches (
     CONSTRAINT branches_delivery_cash_limit_check CHECK (((delivery_cash_limit IS NULL) OR (delivery_cash_limit > (0)::numeric))),
     CONSTRAINT branches_delivery_cash_mode_check CHECK ((delivery_cash_mode = ANY (ARRAY['none'::text, 'fee'::text, 'full'::text]))),
     CONSTRAINT branches_lang_check CHECK ((lang = ANY (ARRAY['es'::text, 'en'::text, 'pt'::text, 'it'::text, 'fr'::text, 'de'::text, 'zh'::text, 'ja'::text, 'ru'::text, 'ar'::text, 'ko'::text, 'hi'::text])))
+);
+
+-- TABLE: audit_log
+CREATE TABLE public.audit_log (
+    id bigint NOT NULL,
+    org_id uuid,
+    branch_id uuid,
+    table_name text NOT NULL,
+    row_id uuid,
+    action text NOT NULL,
+    actor_id uuid,
+    old_data jsonb,
+    new_data jsonb,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- SEQUENCE: audit_log_id_seq
+ALTER TABLE public.audit_log ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.audit_log_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
 );
 
 -- TABLE: companies
@@ -1490,6 +1490,10 @@ ALTER TABLE public.user_devices ENABLE ROW LEVEL SECURITY;
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: TABLE branches
+GRANT ALL ON TABLE public.branches TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.branches TO authenticated;
+
 -- ACL: FUNCTION accept_terms(p_version text)
 REVOKE ALL ON FUNCTION public.accept_terms(p_version text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.accept_terms(p_version text) TO authenticated;
@@ -1796,10 +1800,6 @@ GRANT SELECT,INSERT,UPDATE ON TABLE public.audit_log TO authenticated;
 -- ACL: SEQUENCE audit_log_id_seq
 GRANT ALL ON SEQUENCE public.audit_log_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.audit_log_id_seq TO service_role;
-
--- ACL: TABLE branches
-GRANT ALL ON TABLE public.branches TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.branches TO authenticated;
 
 -- ACL: TABLE companies
 GRANT ALL ON TABLE public.companies TO service_role;

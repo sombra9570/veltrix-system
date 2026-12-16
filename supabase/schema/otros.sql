@@ -80,6 +80,18 @@ CREATE TABLE public.receipt_counters (
     CONSTRAINT receipt_counters_kind_check CHECK ((kind = ANY (ARRAY['sale'::text, 'payment'::text])))
 );
 
+-- TABLE: sale_units
+CREATE TABLE public.sale_units (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    unit_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    sold_at timestamp with time zone DEFAULT now() NOT NULL,
+    warranty_until date,
+    returned_at timestamp with time zone
+);
+
 -- TABLE: workshop_appointments
 CREATE TABLE public.workshop_appointments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -146,6 +158,10 @@ ALTER TABLE ONLY public.business_events
 ALTER TABLE ONLY public.receipt_counters
     ADD CONSTRAINT receipt_counters_pkey PRIMARY KEY (company_id, kind);
 
+-- CONSTRAINT: sale_units sale_units_pkey
+ALTER TABLE ONLY public.sale_units
+    ADD CONSTRAINT sale_units_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
@@ -174,6 +190,15 @@ CREATE INDEX business_events_org ON public.business_events USING btree (org_id, 
 -- INDEX: business_events_pending
 CREATE INDEX business_events_pending ON public.business_events USING btree (next_at, id) WHERE ((done_at IS NULL) AND (failed_at IS NULL));
 
+-- INDEX: sale_units_item
+CREATE INDEX sale_units_item ON public.sale_units USING btree (order_item_id);
+
+-- INDEX: sale_units_order
+CREATE INDEX sale_units_order ON public.sale_units USING btree (order_id);
+
+-- INDEX: sale_units_unit
+CREATE INDEX sale_units_unit ON public.sale_units USING btree (unit_id, sold_at DESC);
+
 -- INDEX: workshop_appointments_day_idx
 CREATE INDEX workshop_appointments_day_idx ON public.workshop_appointments USING btree (branch_id, scheduled_at);
 
@@ -186,6 +211,22 @@ CREATE INDEX workshop_packages_company_idx ON public.workshop_packages USING btr
 -- FK CONSTRAINT: receipt_counters receipt_counters_company_id_fkey
 ALTER TABLE ONLY public.receipt_counters
     ADD CONSTRAINT receipt_counters_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: sale_units sale_units_order_id_fkey
+ALTER TABLE ONLY public.sale_units
+    ADD CONSTRAINT sale_units_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
+
+-- FK CONSTRAINT: sale_units sale_units_order_item_id_fkey
+ALTER TABLE ONLY public.sale_units
+    ADD CONSTRAINT sale_units_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES public.order_items(id);
+
+-- FK CONSTRAINT: sale_units sale_units_org_id_fkey
+ALTER TABLE ONLY public.sale_units
+    ADD CONSTRAINT sale_units_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id);
+
+-- FK CONSTRAINT: sale_units sale_units_unit_id_fkey
+ALTER TABLE ONLY public.sale_units
+    ADD CONSTRAINT sale_units_unit_id_fkey FOREIGN KEY (unit_id) REFERENCES public.stock_units(id);
 
 -- FK CONSTRAINT: workshop_appointments workshop_appointments_asset_id_fkey
 ALTER TABLE ONLY public.workshop_appointments
@@ -248,6 +289,14 @@ CREATE FUNCTION public._imei_valid(p text) RETURNS boolean
     select sum(case when i % 2 = 1 then (d * 2) / 10 + (d * 2) % 10 else d end) % 10 = 0
       from (select substr(reverse(p), i + 1, 1)::int as d, i from generate_series(0, 14) i) x);
 $_$;
+
+-- FUNCTION: _item_warranty(uuid)
+CREATE FUNCTION public._item_warranty(p_item uuid) RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select max(warranty_until) from sale_units where order_item_id = p_item and returned_at is null;
+$$;
 
 -- FUNCTION: _norm_label(text)
 CREATE FUNCTION public._norm_label(p text) RETURNS text
@@ -355,6 +404,72 @@ begin
     v_total := v_total + round(v_qty * v_cost, 2);
   end loop;
   return v_total;
+end $$;
+
+-- FUNCTION: _unit_label(text)
+CREATE FUNCTION public._unit_label(p_identifier text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when _imei_valid(p_identifier) then 'IMEI ' else 'S/N ' end || p_identifier;
+$$;
+
+-- FUNCTION: _units_branch(uuid, text)
+CREATE FUNCTION public._units_branch(p_branch uuid, p_perm text) RETURNS public.branches
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not can_work_shop(b.id) then raise exception 'Sin permiso'; end if;
+  if _workshop_profile(b.company_id) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
+  if not has_perm(p_perm, b.id) then raise exception 'PERM_DENIED'; end if;
+  return b;
+end $$;
+
+-- FUNCTION: _units_match()
+CREATE FUNCTION public._units_match() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_level numeric; v_units integer; v_name text;
+begin
+  select name into v_name from products where id = new.product_id and serialized;
+  if v_name is null then return null; end if;
+  select coalesce(sum(qty), 0) into v_level from stock_levels where warehouse_id = new.warehouse_id and product_id = new.product_id;
+  select count(*) into v_units from stock_units where warehouse_id = new.warehouse_id and product_id = new.product_id and status = 'in_stock';
+  if v_level <> v_units then raise exception 'UNITS_REQUIRED:%', v_name; end if;
+  return null;
+end $$;
+
+-- FUNCTION: _units_sell(uuid, jsonb)
+CREATE FUNCTION public._units_sell(p_item uuid, p_units jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare it order_items%rowtype; o orders%rowtype; pr products%rowtype; v_ids uuid[]; v_wh uuid; v_n integer; v_label text; v_until date;
+begin
+  select * into it from order_items where id = p_item;
+  select * into pr from products where id = it.product_id;
+  if not coalesce(pr.serialized, false) then
+    if jsonb_typeof(p_units) = 'array' and jsonb_array_length(p_units) > 0 then raise exception 'UNITS_NOT_SERIAL'; end if;
+    return;
+  end if;
+  if jsonb_typeof(p_units) is distinct from 'array' then raise exception 'SALE_UNITS:%', pr.name; end if;
+  select array_agg(distinct x::uuid) into v_ids from jsonb_array_elements_text(p_units) x;
+  if coalesce(cardinality(v_ids), 0) <> it.qty then raise exception 'SALE_UNITS:%', pr.name; end if;
+  select * into o from orders where id = it.order_id;
+  v_wh := coalesce(o.warehouse_id, default_warehouse(o.branch_id));
+  perform 1 from stock_units where id = any(v_ids) order by id for update;
+  select count(*), string_agg(_unit_label(identifier), ', ' order by identifier) into v_n, v_label
+    from stock_units where id = any(v_ids) and product_id = pr.id and warehouse_id = v_wh and status = 'in_stock';
+  if v_n <> cardinality(v_ids) then raise exception 'UNIT_NOT_AVAILABLE'; end if;
+  v_until := case when pr.warranty_days > 0 then branch_today(o.branch_id) + pr.warranty_days end;
+  update stock_units set status = 'sold', updated_at = now() where id = any(v_ids);
+  insert into sale_units (org_id, unit_id, order_id, order_item_id, warranty_until)
+  select o.org_id, u, o.id, it.id, v_until from unnest(v_ids) u;
+  update order_items set description = left(description || ' · ' || v_label, 1000) where id = it.id;
 end $$;
 
 -- FUNCTION: _wo_assert_lines_open(public.work_orders)
@@ -873,6 +988,95 @@ begin
   return new;
 end $$;
 
+-- FUNCTION: units_list(uuid, text)
+CREATE FUNCTION public.units_list(p_branch uuid, p_search text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date;
+begin
+  b := _units_branch(p_branch, 'workshop.units_view');
+  v_wh := default_warehouse(b.id);
+  v_cost := is_branch_manager(b.id);
+  v_today := branch_today(b.id);
+  return jsonb_build_object(
+    'products', (select coalesce(jsonb_agg(jsonb_build_object(
+        'id', p.id, 'name', p.name, 'price', p.unit_price, 'serialized', p.serialized, 'warranty_days', p.warranty_days,
+        'stock', coalesce((select sum(qty) from stock_levels where product_id = p.id and warehouse_id = v_wh), 0))
+        order by p.serialized desc, p.name), '[]'::jsonb)
+      from products p where p.company_id = b.company_id and p.is_active and p.deleted_at is null and p.product_type = 'good'),
+    'units', (select coalesce(jsonb_agg(x.j order by x.received_at desc), '[]'::jsonb) from (
+      select u.received_at, jsonb_build_object(
+          'id', u.id, 'identifier', u.identifier, 'imei', _imei_valid(u.identifier), 'status', u.status, 'product', p.name,
+          'received_at', u.received_at, 'cost', case when v_cost then u.cost end,
+          'sale', (select jsonb_build_object('at', s.sold_at, 'until', s.warranty_until,
+                     'active', s.warranty_until is not null and s.warranty_until >= v_today,
+                     'customer', (select case when c.is_walk_in then null else c.name end from orders o join customers c on c.id = o.customer_id where o.id = s.order_id),
+                     'receipt_no', (select o.receipt_no from orders o where o.id = s.order_id))
+                   from sale_units s where s.unit_id = u.id and s.returned_at is null order by s.sold_at desc limit 1)) j
+        from stock_units u join products p on p.id = u.product_id
+       where u.branch_id = b.id
+         and (q is null or u.identifier ilike '%' || regexp_replace(upper(q), '[\s\-./]', '', 'g') || '%' or p.name ilike '%' || q || '%')
+       order by u.received_at desc limit 200) x));
+end $$;
+
+-- FUNCTION: units_product_setup(uuid, uuid, boolean, integer)
+CREATE FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; pr products%rowtype;
+begin
+  b := _units_branch(p_branch, 'workshop.units_setup');
+  select * into pr from products where id = p_product and company_id = b.company_id and deleted_at is null for update;
+  if not found then raise exception 'Producto no disponible'; end if;
+  if p_warranty_days is null or p_warranty_days < 0 or p_warranty_days > 3650 then raise exception 'UNITS_WARRANTY'; end if;
+  if coalesce(p_serialized, false) and not pr.serialized then
+    if pr.product_type <> 'good' then raise exception 'UNITS_GOOD'; end if;
+    if exists (select 1 from stock_levels where product_id = pr.id and qty <> 0) then raise exception 'UNITS_HAS_STOCK'; end if;
+  elsif not coalesce(p_serialized, false) and pr.serialized then
+    if exists (select 1 from stock_units where product_id = pr.id and status = 'in_stock') then raise exception 'UNITS_IN_STOCK'; end if;
+  end if;
+  update products set serialized = coalesce(p_serialized, false), warranty_days = p_warranty_days,
+         track_stock = track_stock or coalesce(p_serialized, false)
+   where id = pr.id;
+end $$;
+
+-- FUNCTION: units_receive(uuid, uuid, text[], numeric)
+CREATE FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; pr products%rowtype; v_wh uuid; x text; v text; v_list text[] := '{}'; v_cost numeric;
+begin
+  b := _units_branch(p_branch, 'workshop.units_receive');
+  select * into pr from products where id = p_product and company_id = b.company_id and is_active and deleted_at is null;
+  if not found then raise exception 'Producto no disponible'; end if;
+  if not pr.serialized then raise exception 'UNITS_NOT_SERIAL'; end if;
+  if coalesce(cardinality(p_identifiers), 0) = 0 or cardinality(p_identifiers) > 100 then raise exception 'UNITS_COUNT'; end if;
+  v_cost := coalesce(p_cost, pr.cost, 0);
+  if v_cost < 0 then raise exception 'Costo inválido'; end if;
+  foreach x in array p_identifiers loop
+    begin
+      v := _wo_identifier(x, b.company_id, 'device');
+    exception when raise_exception then
+      if sqlerrm = 'WO_IMEI' then raise exception 'UNIT_IMEI:%', trim(x); end if;
+      raise;
+    end;
+    if v is null then continue; end if;
+    if v = any(v_list) then raise exception 'UNIT_DUP:%', v; end if;
+    if exists (select 1 from stock_units where company_id = b.company_id and identifier = v) then raise exception 'UNIT_EXISTS:%', v; end if;
+    v_list := v_list || v;
+  end loop;
+  if cardinality(v_list) = 0 then raise exception 'UNITS_COUNT'; end if;
+  perform ensure_default_warehouse(b.id);
+  v_wh := default_warehouse(b.id);
+  insert into stock_units (org_id, company_id, branch_id, warehouse_id, product_id, identifier, cost, received_by)
+  select b.org_id, b.company_id, b.id, v_wh, pr.id, u, v_cost, auth.uid() from unnest(v_list) u;
+  perform post_stock(b.id, v_wh, pr.id, cardinality(v_list), 'purchase', v_cost, 'stock_units', null, 'Ingreso por IMEI');
+  return cardinality(v_list);
+end $$;
+
 -- FUNCTION: workshop_branches()
 CREATE FUNCTION public.workshop_branches() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -906,8 +1110,9 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role = 'reception' then array_remove(array_remove(workshop_perm_keys(), 'workshop.advance'), 'workshop.pay_commission')
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
       'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
-    when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit']
-    when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive']
+    when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
+      'workshop.units_view']
+    when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
 
@@ -922,10 +1127,10 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
       'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests',
-      'workshop.owner_change')
+      'workshop.owner_change', 'workshop.units_view')
     when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests')
-    when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance')
-    when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive')
+    when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance', 'workshop.units_view')
+    when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive')
     else false end;
 $$;
 
@@ -939,7 +1144,8 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.cancel', 'workshop.advance', 'workshop.parts_order',
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
-    'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change'];
+    'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
+    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -1017,6 +1223,13 @@ begin
 end $$;
 
 -- ======================================================================
+-- Triggers
+-- ======================================================================
+
+-- TRIGGER: sale_units cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.sale_units FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- ======================================================================
 -- Seguridad por fila (RLS)
 -- ======================================================================
 
@@ -1028,6 +1241,9 @@ ALTER TABLE public.business_events ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: receipt_counters
 ALTER TABLE public.receipt_counters ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: sale_units
+ALTER TABLE public.sale_units ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
@@ -1049,6 +1265,10 @@ ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON FUNCTION public._imei_valid(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._imei_valid(p text) TO service_role;
 
+-- ACL: FUNCTION _item_warranty(p_item uuid)
+REVOKE ALL ON FUNCTION public._item_warranty(p_item uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._item_warranty(p_item uuid) TO service_role;
+
 -- ACL: FUNCTION _norm_label(p text)
 REVOKE ALL ON FUNCTION public._norm_label(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._norm_label(p text) TO service_role;
@@ -1060,6 +1280,22 @@ GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
 -- ACL: FUNCTION _stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer)
 REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) TO service_role;
+
+-- ACL: FUNCTION _unit_label(p_identifier text)
+REVOKE ALL ON FUNCTION public._unit_label(p_identifier text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._unit_label(p_identifier text) TO service_role;
+
+-- ACL: FUNCTION _units_branch(p_branch uuid, p_perm text)
+REVOKE ALL ON FUNCTION public._units_branch(p_branch uuid, p_perm text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._units_branch(p_branch uuid, p_perm text) TO service_role;
+
+-- ACL: FUNCTION _units_match()
+REVOKE ALL ON FUNCTION public._units_match() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._units_match() TO service_role;
+
+-- ACL: FUNCTION _units_sell(p_item uuid, p_units jsonb)
+REVOKE ALL ON FUNCTION public._units_sell(p_item uuid, p_units jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._units_sell(p_item uuid, p_units jsonb) TO service_role;
 
 -- ACL: FUNCTION _wo_assert_lines_open(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_assert_lines_open(w public.work_orders) FROM PUBLIC;
@@ -1226,6 +1462,21 @@ GRANT ALL ON FUNCTION public.set_order_receipt_no() TO service_role;
 REVOKE ALL ON FUNCTION public.set_payment_receipt_no() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_payment_receipt_no() TO service_role;
 
+-- ACL: FUNCTION units_list(p_branch uuid, p_search text)
+REVOKE ALL ON FUNCTION public.units_list(p_branch uuid, p_search text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.units_list(p_branch uuid, p_search text) TO authenticated;
+GRANT ALL ON FUNCTION public.units_list(p_branch uuid, p_search text) TO service_role;
+
+-- ACL: FUNCTION units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer)
+REVOKE ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) TO service_role;
+
+-- ACL: FUNCTION units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric)
+REVOKE ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO service_role;
+
 -- ACL: FUNCTION workshop_branches()
 REVOKE ALL ON FUNCTION public.workshop_branches() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.workshop_branches() TO authenticated;
@@ -1267,6 +1518,9 @@ GRANT ALL ON SEQUENCE public.business_events_id_seq TO service_role;
 
 -- ACL: TABLE receipt_counters
 GRANT ALL ON TABLE public.receipt_counters TO service_role;
+
+-- ACL: TABLE sale_units
+GRANT ALL ON TABLE public.sale_units TO service_role;
 
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;

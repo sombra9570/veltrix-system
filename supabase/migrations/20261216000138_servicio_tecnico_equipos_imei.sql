@@ -1,29 +1,12 @@
 -- Servicio técnico, fase 2, punto 3 (aprobado por el usuario, 15 dic):
 -- inventario por IMEI de los celulares (y equipos) que se venden, con garantía de venta.
 -- Solo el perfil 'devices' (servicio técnico): el taller mecánico y los demás rubros siguen igual.
---   * products.serialized: el producto se controla unidad por unidad (cada equipo con su IMEI o serie).
---     products.warranty_days: garantía de venta en días (0 = sin garantía).
---   * stock_units: cada equipo, con su IMEI / serie, almacén, costo y si está en inventario o vendido.
---     sale_units: en qué venta salió cada equipo y hasta cuándo tiene garantía (returned_at si la venta se anuló).
---   * Regla única del inventario (_units_match, al confirmar la transacción): en un producto controlado por IMEI,
---     el stock del almacén es SIEMPRE igual a la cantidad de equipos en inventario. Ningún movimiento suelto
---     (compra, ajuste, traspaso, orden de trabajo) puede descuadrarlo: falla con UNITS_REQUIRED.
---   * create_sale: un producto con IMEI se vende eligiendo sus equipos (items[].units); _units_sell los marca vendidos,
---     anota su garantía y agrega el IMEI a la descripción (sale en el recibo y en el detalle de la venta).
---   * apply_order_stock: si la venta se anula o se devuelve, sus equipos vuelven al inventario.
---   * units_product_setup / units_receive / units_list: la pestaña "Equipos" del servicio técnico.
---   * pos_catalog: lista los equipos disponibles de cada producto con IMEI. sale_detail y receipt_data: garantía por ítem.
---   * wo_identifier_check: al recibir un equipo, avisa si se vendió aquí y si su garantía de venta sigue vigente.
--- Permisos nuevos, uno por acción: workshop.units_view, workshop.units_receive, workshop.units_setup.
-
--- ---------- Producto controlado por IMEI y su garantía de venta ----------
 alter table public.products
   add column if not exists serialized boolean not null default false,
   add column if not exists warranty_days integer not null default 0;
 alter table public.products drop constraint if exists products_warranty_days_check;
 alter table public.products add constraint products_warranty_days_check check (warranty_days between 0 and 3650);
 
--- ---------- Equipos (cada unidad con su IMEI / serie) ----------
 create table if not exists public.stock_units (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id),
@@ -38,7 +21,6 @@ create table if not exists public.stock_units (
   received_by uuid references public.profiles(id),
   updated_at timestamptz not null default now()
 );
--- Un IMEI / serie es un solo equipo en toda la empresa
 create unique index if not exists stock_units_identifier on public.stock_units (company_id, identifier);
 create index if not exists stock_units_in_stock on public.stock_units (warehouse_id, product_id) where status = 'in_stock';
 create index if not exists stock_units_branch on public.stock_units (branch_id, received_at desc);
@@ -57,7 +39,6 @@ create index if not exists sale_units_unit on public.sale_units (unit_id, sold_a
 create index if not exists sale_units_order on public.sale_units (order_id);
 create index if not exists sale_units_item on public.sale_units (order_item_id);
 
--- Solo se leen y escriben por las funciones de abajo
 alter table public.stock_units enable row level security;
 alter table public.sale_units enable row level security;
 revoke all on public.stock_units, public.sale_units from anon, authenticated;
@@ -69,7 +50,6 @@ create trigger cuenta_solo_lectura after insert or update or delete on public.sa
 drop trigger if exists stock_units_audit on public.stock_units;
 create trigger stock_units_audit after insert or update or delete on public.stock_units for each row execute function public.audit_row();
 
--- ---------- Regla única: stock del almacén = equipos en inventario ----------
 create or replace function public._units_match()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_level numeric; v_units integer; v_name text;
@@ -86,21 +66,18 @@ drop trigger if exists stock_movements_units on public.stock_movements;
 create constraint trigger stock_movements_units after insert on public.stock_movements
   deferrable initially deferred for each row execute function public._units_match();
 
--- Garantía de venta de un renglón vendido (la usan el detalle de la venta y el recibo)
 create or replace function public._item_warranty(p_item uuid)
 returns date language sql stable security definer set search_path = public as $$
   select max(warranty_until) from sale_units where order_item_id = p_item and returned_at is null;
 $$;
 revoke all on function public._item_warranty(uuid) from public, anon, authenticated;
 
--- IMEI o serie, como se escribe en la venta y el recibo
 create or replace function public._unit_label(p_identifier text)
 returns text language sql immutable set search_path = public as $$
   select case when _imei_valid(p_identifier) then 'IMEI ' else 'S/N ' end || p_identifier;
 $$;
 revoke all on function public._unit_label(text) from public, anon, authenticated;
 
--- ---------- Vender los equipos de un renglón ----------
 create or replace function public._units_sell(p_item uuid, p_units jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 declare it order_items%rowtype; o orders%rowtype; pr products%rowtype; v_ids uuid[]; v_wh uuid; v_n integer; v_label text; v_until date;
@@ -128,7 +105,6 @@ begin
 end $$;
 revoke all on function public._units_sell(uuid, jsonb) from public, anon, authenticated;
 
--- ---------- create_sale: igual que antes + los equipos del renglón (_units_sell) ----------
 CREATE OR REPLACE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p_discount numeric DEFAULT 0, p_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_customer uuid DEFAULT NULL::uuid, p_type order_type DEFAULT 'counter'::order_type)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -210,7 +186,6 @@ begin
   return v_order;
 end $function$;
 
--- ---------- apply_order_stock: igual que antes + los equipos de una venta anulada vuelven al inventario ----------
 CREATE OR REPLACE FUNCTION public.apply_order_stock(p_order uuid, p_branch uuid, p_warehouse uuid, p_type text, p_sign integer)
  RETURNS void
  LANGUAGE plpgsql
@@ -252,7 +227,6 @@ begin
   end loop;
 end $function$;
 
--- ---------- Permisos (uno por acción) ----------
 CREATE OR REPLACE FUNCTION public.workshop_perm_keys()
  RETURNS text[]
  LANGUAGE sql
@@ -304,7 +278,6 @@ AS $function$
     else '{}'::text[] end;
 $function$;
 
--- Sucursal del servicio técnico con el permiso pedido (regla común de las funciones de equipos)
 create or replace function public._units_branch(p_branch uuid, p_perm text)
 returns branches language plpgsql stable security definer set search_path = public as $$
 declare b branches%rowtype;
@@ -317,7 +290,6 @@ begin
 end $$;
 revoke all on function public._units_branch(uuid, text) from public, anon, authenticated;
 
--- ---------- Marcar un producto como equipo con IMEI y fijar su garantía de venta ----------
 create or replace function public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer)
 returns void language plpgsql security definer set search_path = public as $$
 declare b branches%rowtype; pr products%rowtype;
@@ -328,7 +300,6 @@ begin
   if p_warranty_days is null or p_warranty_days < 0 or p_warranty_days > 3650 then raise exception 'UNITS_WARRANTY'; end if;
   if coalesce(p_serialized, false) and not pr.serialized then
     if pr.product_type <> 'good' then raise exception 'UNITS_GOOD'; end if;
-    -- Lo que ya hay en stock no tiene IMEI: primero se deja en cero
     if exists (select 1 from stock_levels where product_id = pr.id and qty <> 0) then raise exception 'UNITS_HAS_STOCK'; end if;
   elsif not coalesce(p_serialized, false) and pr.serialized then
     if exists (select 1 from stock_units where product_id = pr.id and status = 'in_stock') then raise exception 'UNITS_IN_STOCK'; end if;
@@ -340,7 +311,6 @@ end $$;
 revoke all on function public.units_product_setup(uuid, uuid, boolean, integer) from public, anon;
 grant execute on function public.units_product_setup(uuid, uuid, boolean, integer) to authenticated;
 
--- ---------- Ingresar equipos al inventario, cada uno con su IMEI / serie ----------
 create or replace function public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric)
 returns integer language plpgsql security definer set search_path = public as $$
 declare b branches%rowtype; pr products%rowtype; v_wh uuid; x text; v text; v_list text[] := '{}'; v_cost numeric;
@@ -375,7 +345,6 @@ end $$;
 revoke all on function public.units_receive(uuid, uuid, text[], numeric) from public, anon;
 grant execute on function public.units_receive(uuid, uuid, text[], numeric) to authenticated;
 
--- ---------- Pestaña Equipos: productos con IMEI y equipos (en inventario y vendidos, con su garantía) ----------
 create or replace function public.units_list(p_branch uuid, p_search text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date;
@@ -385,7 +354,6 @@ begin
   v_cost := is_branch_manager(b.id);
   v_today := branch_today(b.id);
   return jsonb_build_object(
-    -- Productos de inventario de la empresa: los que ya son equipos con IMEI y los que se pueden marcar
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'name', p.name, 'price', p.unit_price, 'serialized', p.serialized, 'warranty_days', p.warranty_days,
         'stock', coalesce((select sum(qty) from stock_levels where product_id = p.id and warehouse_id = v_wh), 0))
@@ -408,7 +376,6 @@ end $$;
 revoke all on function public.units_list(uuid, text) from public, anon;
 grant execute on function public.units_list(uuid, text) to authenticated;
 
--- ---------- pos_catalog: igual que antes + los equipos disponibles de cada producto con IMEI ----------
 CREATE OR REPLACE FUNCTION public.pos_catalog(p_branch uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -427,7 +394,6 @@ begin
              'stock', case when p.track_stock
                            then coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p.id), 0)
                       end,
-             -- Equipo con IMEI: se vende eligiendo cuál (con su garantía de venta)
              'units', case when p.serialized then
                         (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'identifier', u.identifier) order by u.received_at), '[]'::jsonb)
                            from stock_units u where u.warehouse_id = v_wh and u.product_id = p.id and u.status = 'in_stock')
@@ -439,7 +405,6 @@ begin
        and p.product_type in ('good', 'service', 'combo'));
 end $function$;
 
--- ---------- sale_detail y receipt_data: igual que antes + garantía de venta por ítem ----------
 CREATE OR REPLACE FUNCTION public.sale_detail(p_order uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -500,7 +465,6 @@ begin
     'installments', (select coalesce(jsonb_agg(jsonb_build_object('number', i.number, 'due', i.due_date, 'amount', i.amount) order by i.number), '[]'::jsonb) from installments i where i.order_id = o.id));
 end $function$;
 
--- ---------- wo_identifier_check: igual que antes + si el equipo se vendió aquí y su garantía de venta ----------
 CREATE OR REPLACE FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -525,7 +489,6 @@ begin
     select * into w from work_orders where asset_id = a.id and status not in ('delivered', 'cancelled')
      order by received_at desc limit 1;
   end if;
-  -- Vendido por la empresa: fecha, producto y garantía de venta
   select jsonb_build_object('at', s.sold_at, 'product', p.name, 'until', s.warranty_until,
            'active', s.warranty_until is not null and s.warranty_until >= branch_today(b.id))
     into v_sale

@@ -65,10 +65,13 @@ CREATE TABLE public.products (
     sold_out boolean DEFAULT false NOT NULL,
     portions jsonb,
     store_heading_id uuid,
+    serialized boolean DEFAULT false NOT NULL,
+    warranty_days integer DEFAULT 0 NOT NULL,
     CONSTRAINT products_cost_check CHECK ((cost >= (0)::numeric)),
     CONSTRAINT products_min_stock_check CHECK ((min_stock >= (0)::numeric)),
     CONSTRAINT products_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric))),
-    CONSTRAINT products_unit_price_check CHECK ((unit_price >= (0)::numeric))
+    CONSTRAINT products_unit_price_check CHECK ((unit_price >= (0)::numeric)),
+    CONSTRAINT products_warranty_days_check CHECK (((warranty_days >= 0) AND (warranty_days <= 3650)))
 );
 
 -- ======================================================================
