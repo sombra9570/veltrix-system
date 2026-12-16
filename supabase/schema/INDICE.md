@@ -824,7 +824,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `admin_save_addon(text, numeric, numeric, integer)`
 - function `admin_save_plan(text, text, numeric, numeric, integer, integer, integer, integer, integer, integer)`
 - function `admin_set_payment_methods(jsonb)`
-- function `admin_set_pilot(uuid, integer, integer, integer)`
+- function `admin_set_pilot(uuid, date, integer)`
 - function `admin_set_transfer_info(jsonb)`
 - function `admin_void_payment(uuid, text)`
 - function `apply_referral(text)`

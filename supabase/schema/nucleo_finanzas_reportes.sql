@@ -628,7 +628,9 @@ begin
                'next_billing_date', o.next_billing_date, 'grace_ends_at', o.grace_ends_at,
                'is_pilot', o.is_pilot, 'founder_discount_pct', o.founder_discount_pct,
                'founder_until', o.founder_until, 'price_now', org_price_usd(o.id),
-               'price_local', org_price_local(o.id), 'currency', org_billing_currency(o.id))
+               'price_local', org_price_local(o.id), 'currency', org_billing_currency(o.id),
+               -- Precio original, el que paga al terminar el piloto
+               'price_list_local', round(org_base_price(o.id) + org_addons_usd(o.id) * usd_rate(org_billing_currency(o.id)), 2))
               from organizations o join plans p on p.id = o.plan_id where o.id = p_org),
     'street', case when sc is null then null else jsonb_build_object(
                'collectors', jsonb_build_object('used', uc, 'max', sc),

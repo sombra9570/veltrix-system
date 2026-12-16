@@ -802,9 +802,15 @@ CREATE FUNCTION public.admin_clear_pilot(p_org uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
+declare v_paid_until date;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
-  update organizations set is_pilot = false, founder_discount_pct = 0, founder_until = null
+  select max(e.period_end) into v_paid_until from subscription_events e
+   where e.org_id = p_org and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id);
+  update organizations
+     set next_billing_date = case when is_pilot then greatest(coalesce(v_paid_until, current_date), current_date) else next_billing_date end,
+         trial_ends_at = case when is_pilot then least(trial_ends_at, now()) else trial_ends_at end,
+         is_pilot = false, founder_discount_pct = 0, founder_until = null
    where id = p_org and deleted_at is null;
 end $$;
 
@@ -1353,8 +1359,11 @@ begin
     select jsonb_agg(jsonb_build_object(
              'org_id', o.id, 'name', o.name, 'plan', p.name, 'price_usd', p.price_usd,
              'price_now', org_price_usd(o.id), 'is_pilot', o.is_pilot,
-             'pilot_ends', o.trial_ends_at, 'founder_discount_pct', o.founder_discount_pct,
+             'pilot_ends', case when o.is_pilot then o.founder_until end,
+             'founder_discount_pct', o.founder_discount_pct,
              'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct, 'next_billing_date', o.next_billing_date,
+             'currency', org_billing_currency(o.id), 'price_local', org_price_local(o.id),
+             'list_local', round(org_base_price(o.id) + org_addons_usd(o.id) * usd_rate(org_billing_currency(o.id)), 2),
              'status', o.subscription_status,
              'last_payment', (select max(created_at) from subscription_events e
                                where e.org_id = o.id and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id)))
@@ -1475,7 +1484,9 @@ begin
                              'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at,
                              'street_collectors', o.street_collectors),
           o.street_collectors);
-  update organizations set is_pilot = false where id = p_org;
+  -- El piloto sigue hasta su fecha; un piloto ya vencido se cierra con el pago
+  update organizations set is_pilot = is_pilot and founder_until is not null and founder_until > current_date
+   where id = p_org;
   return v_end;
 end $_$;
 
@@ -1528,32 +1539,36 @@ begin
   on conflict (key) do update set value = excluded.value, updated_at = now();
 end $$;
 
--- FUNCTION: admin_set_pilot(uuid, integer, integer, integer)
-CREATE FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer DEFAULT 50, p_founder_months integer DEFAULT 12) RETURNS jsonb
+-- FUNCTION: admin_set_pilot(uuid, date, integer)
+CREATE FUNCTION public.admin_set_pilot(p_org uuid, p_until date, p_discount_pct integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_end date;
+declare v_paid_until date; v_next date;
 begin
   if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
-  if p_days is null or p_days < 1 or p_days > 180 then raise exception 'PILOT_DAYS_INVALID'; end if;
-  if coalesce(p_discount_pct, 0) not between 0 and 90 then raise exception 'PILOT_DISCOUNT_INVALID'; end if;
-  if coalesce(p_founder_months, 0) not between 0 and 24 then raise exception 'PILOT_MONTHS_INVALID'; end if;
-  v_end := current_date + p_days;
+  if p_until is null or p_until <= current_date or p_until > current_date + 730 then raise exception 'PILOT_UNTIL_INVALID'; end if;
+  if p_discount_pct is null or p_discount_pct not between 0 and 100 then raise exception 'PILOT_DISCOUNT_INVALID'; end if;
+  perform 1 from organizations where id = p_org and deleted_at is null for update;
+  if not found then raise exception 'Organización inexistente'; end if;
+  -- Hasta dónde cubren los pagos válidos de la cuenta
+  select max(e.period_end) into v_paid_until from subscription_events e
+   where e.org_id = p_org and e.status = 'paid' and not exists (select 1 from subscription_voids v where v.event_id = e.id);
+  -- Al 100 % el próximo cobro es al terminar el piloto; con menos, desde hoy, salvo lo ya pagado
+  v_next := case when p_discount_pct = 100 then greatest(p_until, coalesce(v_paid_until, p_until))
+                 else greatest(coalesce(v_paid_until, current_date), current_date) end;
   update organizations
      set is_pilot = true,
-         trial_ends_at = v_end::timestamp at time zone 'UTC',
-         next_billing_date = v_end,
+         founder_discount_pct = p_discount_pct,
+         founder_until = p_until,
+         trial_ends_at = p_until::timestamp at time zone 'UTC',
+         next_billing_date = v_next,
          subscription_status = 'active',
-         grace_ends_at = null,
-         founder_discount_pct = coalesce(p_discount_pct, 0),
-         founder_until = case when coalesce(p_discount_pct, 0) > 0 and coalesce(p_founder_months, 0) > 0
-                              then (v_end + make_interval(months => p_founder_months))::date end
-   where id = p_org and deleted_at is null;
-  if not found then raise exception 'Organización inexistente'; end if;
-  return jsonb_build_object('pilot_ends', v_end,
-    'founder_until', (select founder_until from organizations where id = p_org),
-    'price_after', org_price_usd(p_org));
+         grace_ends_at = null
+   where id = p_org;
+  return jsonb_build_object('pilot_until', p_until, 'discount_pct', p_discount_pct,
+    'next_charge', case when p_discount_pct < 100 then v_next end,
+    'price_now', org_price_local(p_org), 'currency', org_billing_currency(p_org));
 end $$;
 
 -- FUNCTION: admin_set_transfer_info(jsonb)
@@ -2312,7 +2327,8 @@ begin
   months as (
     select generate_series(date_trunc('month', now()) - interval '11 months', date_trunc('month', now()), interval '1 month') as m
   ),
-  paying as (select * from c where state in ('current', 'prepaid', 'due_soon', 'grace')),
+  -- Cuentas que pagan: también los pilotos con menos de 100 % que ya pagaron
+  paying as (select * from c where state in ('current', 'prepaid', 'due_soon', 'grace') or (state = 'pilot' and first_paid is not null and (st->>'pilot_pct')::int < 100)),
   debt as (select * from c where state in ('overdue', 'grace')),
   -- Cartera vencida: deuda con días de atraso, por antigüedad
   overdue as (select * from debt where days >= 1)
@@ -2419,10 +2435,14 @@ CREATE FUNCTION public.process_subscriptions() RETURNS void
     SET search_path TO 'public'
     AS $$
 begin
+  -- Piloto que llegó a su fecha: termina
+  update organizations set is_pilot = false
+   where is_pilot and (founder_until is null or founder_until <= current_date) and deleted_at is null;
   -- Vence la prueba gratis o el periodo pagado sin pago: pasa directo a solo lectura.
   -- grace_ends_at guarda desde cuándo está en solo lectura (desde ahí corre el plazo de borrado definitivo).
   update organizations set subscription_status = 'suspended', grace_ends_at = now()
-   where subscription_status = 'active' and next_billing_date < current_date and deleted_at is null;
+   where subscription_status = 'active' and next_billing_date < current_date and deleted_at is null
+     and not (is_pilot and founder_discount_pct = 100 and founder_until > current_date);
   update organizations set subscription_status = 'suspended'
    where subscription_status = 'past_due_grace' and grace_ends_at < now();
 end $$;
@@ -3115,10 +3135,10 @@ REVOKE ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) FROM PUBL
 GRANT ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.admin_set_payment_methods(p_value jsonb) TO service_role;
 
--- ACL: FUNCTION admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer)
-REVOKE ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) TO authenticated;
-GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_days integer, p_discount_pct integer, p_founder_months integer) TO service_role;
+-- ACL: FUNCTION admin_set_pilot(p_org uuid, p_until date, p_discount_pct integer)
+REVOKE ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_until date, p_discount_pct integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_until date, p_discount_pct integer) TO authenticated;
+GRANT ALL ON FUNCTION public.admin_set_pilot(p_org uuid, p_until date, p_discount_pct integer) TO service_role;
 
 -- ACL: FUNCTION admin_set_transfer_info(p_value jsonb)
 REVOKE ALL ON FUNCTION public.admin_set_transfer_info(p_value jsonb) FROM PUBLIC;

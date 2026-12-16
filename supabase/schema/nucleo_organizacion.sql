@@ -176,7 +176,7 @@ CREATE TABLE public.organizations (
     CONSTRAINT organizations_extra_branches_check CHECK ((extra_branches >= 0)),
     CONSTRAINT organizations_extra_storage_mb_check CHECK ((extra_storage_mb >= 0)),
     CONSTRAINT organizations_extra_users_check CHECK ((extra_users >= 0)),
-    CONSTRAINT organizations_founder_discount_pct_check CHECK (((founder_discount_pct >= 0) AND (founder_discount_pct <= 90))),
+    CONSTRAINT organizations_founder_discount_pct_check CHECK (((founder_discount_pct >= 0) AND (founder_discount_pct <= 100))),
     CONSTRAINT organizations_referral_bonus_users_check CHECK (((referral_bonus_users >= 0) AND (referral_bonus_users <= 5))),
     CONSTRAINT organizations_referral_credit_pct_check CHECK (((referral_credit_pct >= 0) AND (referral_credit_pct <= 90))),
     CONSTRAINT organizations_street_collectors_check CHECK (((street_collectors IS NULL) OR (street_collectors >= 1)))
@@ -987,9 +987,10 @@ begin
     v_state := case when v_paid then 'overdue' else 'expired_trial' end;
     v_until := o.next_billing_date;
     v_days := current_date - o.next_billing_date;
-  elsif o.is_pilot then
+  elsif o.is_pilot and o.founder_until > current_date then
+    -- Piloto: hasta la fecha que fijó el superadmin, con su descuento (100 % = sin cobro)
     v_state := 'pilot';
-    v_until := coalesce(o.next_billing_date, o.trial_ends_at::date);
+    v_until := o.founder_until;
     v_days := v_until - current_date;
   elsif not v_paid then
     v_state := 'trial';
@@ -1023,6 +1024,8 @@ begin
   return jsonb_build_object(
     'state', v_state,
     'until', v_until,
+    'pilot_pct', case when v_state = 'pilot' then o.founder_discount_pct end,
+    'next_charge', case when v_state = 'pilot' and o.founder_discount_pct < 100 then o.next_billing_date end,
     'days', v_days,
     'months_ahead', v_months,
     'debt_usd', round(v_debt, 2),
@@ -1042,6 +1045,7 @@ begin
       when v_state = 'demo' then 'none'
       when v_state in ('overdue', 'grace', 'expired_trial') then 'red'
       when v_active is null or v_active < now() - interval '7 days' then 'red'
+      when v_state = 'pilot' and o.founder_discount_pct < 100 and o.next_billing_date - current_date <= 7 then 'yellow'
       when v_state in ('due_soon', 'trial', 'pilot') and v_days <= 7 then 'yellow'
       else 'green' end
   );
