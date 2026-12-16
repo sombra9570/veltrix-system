@@ -16,6 +16,7 @@ import type { StoreHeading } from '../headings';
 import { Carta } from '../carta';
 import { useDelNavegador, leerAlmacen } from '../../../lib/hooks';
 import { habitacionDelEnlace, enlaceSinHabitacion } from '../habitacion';
+import { leerUbicacion } from '../../dashboard/_nucleo/datos/ubicacion';
 
 type Product = { id: string; name: string; price: number; type: string; description: string | null; photo: string | null; unit: string; available: boolean; left?: number | null; heading?: string | null; model?: string | null; size?: string | null; color?: string | null };
 type Store = { room_service?: boolean; slug: string; name: string; description: string | null; whatsapp: string | null; logo: string | null; theme?: string; address?: string | null; map_url?: string | null; currency: string; products: Product[]; headings?: StoreHeading[]; delivery?: boolean; page_bg?: string | null; carta_mode?: string; zones?: Zone[] };
@@ -115,9 +116,10 @@ export function StoreView({ slug }: { slug: string }) {
   const needZone = isDelivery && !room && zones.length > 0 && !zone;
   const units = cart.reduce((s, l) => s + l.qty, 0);
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((pos) => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }), () => setDErr(t('dl.noLocation')), { enableHighAccuracy: true, timeout: 10000 });
+  // El cliente tocó "usar mi ubicación": aquí sí se puede pedir el permiso
+  const pedirMiUbicacion = async () => {
+    const { g } = await leerUbicacion('usuario', { precisa: true, espera: 10000, antiguedad: 0 });
+    if (g) setCoords(g); else setDErr(t('dl.noLocation'));
   };
   const isPickup = useDelNavegador(() => leerAlmacen(`${DREQ_KEY}_pk`) === '1', false);
   const dAgain = () => { try { localStorage.removeItem(DREQ_KEY); localStorage.removeItem(`${DREQ_KEY}_pk`); } catch { /* */ } setDReq(null); setDStatus(null); };
@@ -362,7 +364,7 @@ export function StoreView({ slug }: { slug: string }) {
                 {zone?.free_over != null && fee > 0 && <p className={`text-xs ${ui.muted}`}>{t('dl.zoneFreeOver')} {fmt(Number(zone.free_over))}</p>}
                 <input value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} placeholder={t('pk.address')} className={ui.input} />
                 <input value={reference} onChange={(e) => setReference(e.target.value)} maxLength={150} placeholder={t('pk.reference')} className={ui.input} />
-                <button type="button" onClick={useMyLocation} className={`${ui.btnGhost} w-full !py-2 text-sm`}>{coords ? `✅ ${t('dl.locationSet')}` : `📍 ${t('dl.useLocation')}`}</button>
+                <button type="button" onClick={() => void pedirMiUbicacion()} className={`${ui.btnGhost} w-full !py-2 text-sm`}>{coords ? `✅ ${t('dl.locationSet')}` : `📍 ${t('dl.useLocation')}`}</button>
               </div>
             )}
             <div>

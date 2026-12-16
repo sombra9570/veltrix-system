@@ -5,6 +5,7 @@ import { ui } from '../../site-header';
 import { useT } from '../../i18n';
 import { DeliveryMap, type MapPoint } from '../_rubros/delivery/delivery-map';
 import { useLoadOnOpen } from '../../../lib/hooks';
+import { leerUbicacion } from '../_nucleo/datos/ubicacion';
 import { IconRefresh, EN_LINEA } from '../../icons';
 
 export const NEAR_METERS = 100;
@@ -30,16 +31,13 @@ export function NearbyScreen({ customers, onOpen }: { customers: NearCustomer[];
   const [pos, setPos] = useState<{ lat: number; lng: number } | null>(null);
   const [state, setState] = useState<'locating' | 'ready' | 'denied'>('locating');
 
-  const locate = useCallback(() => {
-    if (!('geolocation' in navigator)) { setState('denied'); return; }
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setState('ready'); },
-      () => setState('denied'),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
-    );
+  // La persona abrió Cercanos: aquí sí se puede pedir el permiso
+  const locate = useCallback(async () => {
+    const r = await leerUbicacion('usuario', { precisa: true, espera: 15000, antiguedad: 10000 });
+    if (r.g) { setPos(r.g); setState('ready'); } else setState('denied');
   }, []);
   useLoadOnOpen(locate);
-  const retry = () => { setState('locating'); locate(); };
+  const retry = () => { setState('locating'); void locate(); };
 
   const near = useMemo(() => {
     if (!pos) return [];

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../../../i18n';
 import { ui } from '../../../site-header';
+import { ubicacionConcedida } from '../../_nucleo/datos/ubicacion';
 
 /* Mapa con OpenStreetMap + Leaflet (gratis). Leaflet se carga bajo demanda desde un CDN, sin dependencias nuevas. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -60,15 +61,21 @@ export function DeliveryMap({ points, height = 260, names = false }: { points: M
     return () => { dead = true; if (map.current) { map.current.remove(); map.current = null; } };
   }, []);
 
-  // Posición propia en vivo
+  // Posición propia en vivo, solo si el permiso ya está concedido: el mapa no muestra el aviso del permiso
+  // (se concede una vez desde la acción que lo necesita) y funciona igual sin ella
   useEffect(() => {
     if (!('geolocation' in navigator)) return;
-    const id = navigator.geolocation.watchPosition(
-      (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => { /* sin permiso: el mapa funciona igual */ },
-      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
-    );
-    return () => navigator.geolocation.clearWatch(id);
+    let id: number | null = null;
+    let dead = false;
+    void ubicacionConcedida().then((ok) => {
+      if (!ok || dead) return;
+      id = navigator.geolocation.watchPosition(
+        (p) => setPos({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        () => { /* sin señal: el mapa funciona igual */ },
+        { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
+      );
+    });
+    return () => { dead = true; if (id !== null) navigator.geolocation.clearWatch(id); };
   }, []);
 
   const key = points.map((p) => `${p.lat},${p.lng},${p.label}`).join('|');

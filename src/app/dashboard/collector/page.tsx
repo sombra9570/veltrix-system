@@ -40,6 +40,7 @@ import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
 import { PaymentReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
 import { useAlCambiar, useDatoPorClave, useEnLinea } from '../../../lib/hooks';
+import { leerUbicacion, type ModoUbicacion } from '../_nucleo/datos/ubicacion';
 
 /* ------------------------------------------------------------------
  * Cobrador de calle: trabaja SIN internet.
@@ -113,17 +114,8 @@ function normalizeDay(d: Day): Day {
 const load = <T,>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') ?? d; } catch { return d; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* lleno */ } };
 
-/** Ubicación aproximada, sin bloquear si el teléfono no la da en 5 s */
-function getPosition(): Promise<{ lat: number; lng: number } | null> {
-  return new Promise((resolve) => {
-    if (!('geolocation' in navigator)) return resolve(null);
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }),
-      () => resolve(null),
-      { enableHighAccuracy: false, timeout: 5000, maximumAge: 120000 },
-    );
-  });
-}
+/** Ubicación aproximada, sin bloquear si el teléfono no la da en 5 s; el permiso se pide según el modo (ver ubicacion.ts) */
+const getPosition = (modo: ModoUbicacion) => leerUbicacion(modo).then((r) => r.g);
 
 export default function CollectorPage() {
   const { t, lang } = useT();
@@ -484,7 +476,7 @@ export default function CollectorPage() {
     enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order, pay: kind });
     flash(true, online ? t('col.paySaved') : t('col.savedOffline'));
     setLastPay({ id, name: route.customers.find((c) => c.id === customer)?.name ?? '' });
-    if (geoOn) getPosition().then((pos) => {
+    if (geoOn) getPosition('una-vez').then((pos) => {
       if (!pos) return;
       const q = load<Op[]>(QUEUE_KEY, []);
       if (q.some((o) => o.id === id)) {
@@ -528,7 +520,7 @@ export default function CollectorPage() {
   useEffect(() => {
     if (screen !== 'home' || !nearList) return;
     let live = true;
-    getPosition().then((pos) => {
+    getPosition('fondo').then((pos) => {
       if (!live) return;
       if (!pos) { setNearCount(null); return; }
       setNearCount(nearList.filter((c) => c.lat != null && c.lng != null && distanceM(pos, { lat: c.lat, lng: c.lng }) <= NEAR_METERS).length);
@@ -717,7 +709,7 @@ export default function CollectorPage() {
             )}
             {sel && panel === 'visit' && (
               <VisitForm onDone={async (v) => {
-                const pos = await getPosition();
+                const pos = await getPosition('una-vez');
                 enqueue({ kind: 'visit', id: crypto.randomUUID(), at: new Date().toISOString(), route: route.id, customer: sel.id, ...v, ...(pos ?? {}) });
                 flash(true, online ? t('col.visitSaved') : t('col.savedOffline'));
                 setSel(null); setPanel(null);

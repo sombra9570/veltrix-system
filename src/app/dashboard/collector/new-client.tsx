@@ -8,6 +8,7 @@ import { compressImage, extFor } from '../_nucleo/datos/image';
 import { PhotoPicker, photoErrorKey } from '../_nucleo/interfaz/photo-picker';
 import { isNetworkError } from '../_nucleo/datos/offline-sales';
 import { putFile } from './offline-files';
+import { leerUbicacion, type GpsRead } from '../_nucleo/datos/ubicacion';
 
 export type CustomerOp = {
   kind: 'customer'; id: string; at: string; route: string; name: string; ci: string; phone: string; address: string; lat: number; lng: number;
@@ -18,17 +19,9 @@ export type CustomerOp = {
 const BUCKET = 'customer-files';
 type Gps = { lat: number; lng: number } | null;
 
-/** Ubicación precisa del teléfono (hasta 15 s). Devuelve también el motivo si falla: 'denied' (permiso negado) u 'other'. */
-type GpsRead = { g: Gps; err: 'denied' | 'other' | null };
+/** Ubicación precisa del teléfono (hasta 15 s), al tocar el botón GPS. Devuelve también el motivo si falla: 'denied' (permiso negado) u 'other'. */
 function readGps(): Promise<GpsRead> {
-  const once = (high: boolean, timeout: number, maxAge: number) => new Promise<GpsRead>((resolve) => {
-    if (!('geolocation' in navigator)) return resolve({ g: null, err: 'other' });
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ g: { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }, err: null }),
-      (e) => resolve({ g: null, err: e.code === 1 ? 'denied' : 'other' }),
-      { enableHighAccuracy: high, timeout, maximumAge: maxAge },
-    );
-  });
+  const once = (high: boolean, timeout: number, maxAge: number) => leerUbicacion('usuario', { precisa: high, espera: timeout, antiguedad: maxAge });
   // Celular: GPS preciso. Computador (sin GPS): si falla, se reintenta con la ubicación aproximada de la red.
   // Si el permiso está negado no se reintenta: hay que activarlo en el navegador.
   return once(true, 10000, 0).then((r) => (r.g || r.err === 'denied' ? r : once(false, 15000, 0)));

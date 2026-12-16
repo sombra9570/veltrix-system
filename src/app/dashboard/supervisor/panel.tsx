@@ -27,6 +27,7 @@ import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox } from '../_nucleo/interfaz/aviso';
 import { useLoadOnOpen, useAlCambiar } from '../../../lib/hooks';
 import { IconStar } from '../../icons';
+import { leerUbicacion } from '../_nucleo/datos/ubicacion';
 
 /* Panel del supervisor de cobranza: sus rutas asignadas; cada acción queda grabada y al terminar se envía el reporte al administrador */
 type Cust = { id: string; name: string; phone: string | null; address: string | null; tax_id: string | null; lat: number | null; lng: number | null; rating: string; sup_rating: string | null; balance: number; overdue: number; credits: Credit[];
@@ -271,11 +272,11 @@ export default function SupPanel() {
     catch (e) { const m = (e as Error).message; setMsg({ ok: false, text: m.includes('REPORT_ALREADY_SENT') ? t('rep.sent') : m.includes('SUPERVISION_NOT_STARTED') ? t('err.generic') : m }); await loadList(); }
     finally { setBusy(false); }
   };
-  const setLoc = (c: Cust) => {
-    if (!('geolocation' in navigator)) { setMsg({ ok: false, text: t('sp.noGps') }); return; }
-    navigator.geolocation.getCurrentPosition(
-      (p) => run(async () => { await rpc('sup_update_customer', { p_route: rid, p_customer: c.id, p_phone: null, p_lat: p.coords.latitude, p_lng: p.coords.longitude }); patchCust(c.id, { lat: p.coords.latitude, lng: p.coords.longitude }); }, t('sp.done')),
-      () => setMsg({ ok: false, text: t('sp.noGps') }), { enableHighAccuracy: true, timeout: 20000 });
+  // El supervisor tocó guardar ubicación: aquí sí se puede pedir el permiso
+  const setLoc = async (c: Cust) => {
+    const { g } = await leerUbicacion('usuario', { precisa: true, espera: 20000, antiguedad: 0 });
+    if (!g) { setMsg({ ok: false, text: t('sp.noGps') }); return; }
+    run(async () => { await rpc('sup_update_customer', { p_route: rid, p_customer: c.id, p_phone: null, p_lat: g.lat, p_lng: g.lng }); patchCust(c.id, { lat: g.lat, lng: g.lng }); }, t('sp.done'));
   };
 
   return (
@@ -377,7 +378,7 @@ export default function SupPanel() {
                   onClick={() => run(async () => { await rpc('sup_update_customer', { p_route: rid, p_customer: sel.id, p_phone: phone, p_lat: null, p_lng: null }); patchCust(sel.id, { phone: phone.trim() }); }, t('sp.done'))}
                   className={`${ui.btnPrimary} shrink-0 !px-3 text-xs`}>{t('sp.savePhone')}</button>
               </div>
-              <button type="button" disabled={busy} onClick={() => setLoc(sel)} className={`${ui.btnGhost} w-full !py-2 text-xs`}>📍 {t('sp.setLoc')}</button>
+              <button type="button" disabled={busy} onClick={() => void setLoc(sel)} className={`${ui.btnGhost} w-full !py-2 text-xs`}>📍 {t('sp.setLoc')}</button>
               {(d.can_delete_credits || d.can_delete_customers) && (
                 <SupDeleteActions routeId={d.id} customerId={sel.id} credits={sel.credits} canCredits={!!d.can_delete_credits} canCustomer={!!d.can_delete_customers}
                   onError={(text) => setMsg({ ok: false, text })}
