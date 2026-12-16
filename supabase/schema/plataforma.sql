@@ -170,6 +170,12 @@ CREATE TABLE public.platform_staff (
     can_approve_street boolean DEFAULT false NOT NULL,
     can_edit_knowledge boolean DEFAULT false NOT NULL,
     can_verify_knowledge boolean DEFAULT false NOT NULL,
+    can_billing_view boolean DEFAULT false NOT NULL,
+    can_billing_pay boolean DEFAULT false NOT NULL,
+    can_billing_proofs boolean DEFAULT false NOT NULL,
+    can_billing_void boolean DEFAULT false NOT NULL,
+    can_billing_remind boolean DEFAULT false NOT NULL,
+    can_billing_notes boolean DEFAULT false NOT NULL,
     CONSTRAINT platform_staff_func_check CHECK ((func = ANY (ARRAY['support'::text, 'technical'::text, 'billing'::text, 'sales'::text, 'accounting'::text])))
 );
 
@@ -566,9 +572,9 @@ CREATE FUNCTION public.admin_account(p_org uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_row jsonb; v_last uuid;
+declare v_row jsonb; v_last uuid; v_out jsonb;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
   v_row := admin_account_row(p_org);
   if v_row is null then raise exception 'Organización inexistente'; end if;
   -- Solo se puede anular el último pago válido, el que fijó el "pagado hasta" actual
@@ -577,7 +583,7 @@ begin
      and e.period_end is not distinct from o.next_billing_date
      and not exists (select 1 from subscription_voids v where v.event_id = e.id)
    order by e.created_at desc limit 1;
-  return jsonb_build_object(
+  v_out := jsonb_build_object(
     'account', v_row,
     'payments', coalesce((select jsonb_agg(jsonb_build_object(
         'id', e.id, 'at', e.created_at, 'status', e.status, 'gateway', e.gateway, 'ref', e.gateway_ref,
@@ -646,7 +652,7 @@ begin
                        where a.org_id = p_org
                          and (a.table_name in ('subscription_events','subscription_voids','payment_proofs','platform_account_notes')
                               or (a.table_name = 'organizations' and a.action <> 'UPDATE')
-                              or (a.table_name = 'organizations' and exists (select 1 from platform_admins pa where pa.user_id = a.actor_id)))
+                              or (a.table_name = 'organizations' and exists (select 1 from platform_admins pa where pa.user_id = a.actor_id union all select 1 from platform_staff ps where ps.user_id = a.actor_id)))
                        order by a.created_at desc limit 60) a
                where a.action <> 'UPDATE' or a.table_name <> 'organizations'
                   or exists (select 1 from unnest(array['plan_id','subscription_status','next_billing_date','trial_ends_at','grace_ends_at',
@@ -654,6 +660,10 @@ begin
                                                         'street_collectors']) k
                               where a.old_data->k is distinct from a.new_data->k)), '[]'::jsonb)
   );
+  if not is_platform_admin() then
+    v_out := v_out || jsonb_build_object('plans', '[]'::jsonb, 'modules', '[]'::jsonb, 'companies', '[]'::jsonb, 'team', '[]'::jsonb);
+  end if;
+  return v_out;
 end $$;
 
 -- FUNCTION: admin_account_note_add(uuid, text, date, numeric)
@@ -663,7 +673,7 @@ CREATE FUNCTION public.admin_account_note_add(p_org uuid, p_body text, p_promise
     AS $$
 declare v_id uuid;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_notes') then raise exception 'PERM_DENIED'; end if;
   if length(trim(coalesce(p_body, ''))) = 0 then raise exception 'NOTE_EMPTY'; end if;
   if p_promise_amount is not null and p_promise_amount <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
   if not exists (select 1 from organizations where id = p_org and deleted_at is null) then raise exception 'Organización inexistente'; end if;
@@ -678,7 +688,7 @@ CREATE FUNCTION public.admin_account_note_done(p_id uuid) RETURNS void
     SET search_path TO 'public'
     AS $$
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_notes') then raise exception 'PERM_DENIED'; end if;
   update platform_account_notes set done_at = now() where id = p_id and done_at is null;
   if not found then raise exception 'NOTE_NOT_FOUND'; end if;
 end $$;
@@ -690,7 +700,7 @@ CREATE FUNCTION public.admin_account_row(p_org uuid) RETURNS jsonb
     AS $$
 declare v jsonb;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
   select jsonb_build_object(
     'org_id', o.id, 'name', o.name, 'email', o.billing_email, 'created_at', o.created_at,
     'country', o.signup_country, 'city', o.signup_city,
@@ -857,7 +867,7 @@ CREATE FUNCTION public.admin_collections() RETURNS jsonb
     AS $$
 declare v jsonb;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
   select coalesce(jsonb_agg(x.j || jsonb_build_object('bucket', x.bucket, 'last_reminder', x.rem)
                             order by x.ord, x.due nulls last, x.j->>'name'), '[]'::jsonb)
     into v
@@ -890,11 +900,11 @@ CREATE FUNCTION public.admin_decide_payment_proof(p_id uuid, p_approve boolean, 
     AS $$
 declare r payment_proofs%rowtype; v_until date;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_proofs') then raise exception 'PERM_DENIED'; end if;
   select * into r from payment_proofs where id = p_id for update;
   if not found or r.status <> 'pending' then raise exception 'Comprobante ya resuelto o inexistente'; end if;
   if p_approve then
-    v_until := admin_record_payment(r.org_id, p_amount_usd, r.months, 'transfer:' || r.id::text,
+    v_until := billing_record_payment(r.org_id, p_amount_usd, r.months, 'transfer:' || r.id::text,
                                     r.method, r.currency, r.amount, p_note);
   end if;
   update payment_proofs set status = case when p_approve then 'approved' else 'rejected' end,
@@ -1409,10 +1419,10 @@ CREATE FUNCTION public.admin_payment_proofs(p_status text DEFAULT 'pending'::tex
     SET search_path TO 'public'
     AS $$
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_proofs') then raise exception 'PERM_DENIED'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', pp.id, 'at', pp.created_at, 'org_id', o.id, 'org', o.name,
             'email', o.billing_email, 'plan', pl.name, 'plan_usd', pl.price_usd, 'months', pp.months, 'amount', pp.amount,
-            'currency', pp.currency, 'reference', pp.reference, 'path', pp.file_path, 'status', pp.status, 'note', pp.note, 'method', pp.method) order by pp.created_at)
+            'currency', pp.currency, 'reference', pp.reference, 'path', pp.file_path, 'status', pp.status, 'note', pp.note, 'method', pp.method, 'method_name', (select o->>'name' from platform_settings ps, jsonb_array_elements(coalesce(ps.value->'others', '[]'::jsonb)) o where ps.key = 'payment_methods' and o->>'id' = pp.method limit 1)) order by pp.created_at)
      from payment_proofs pp join organizations o on o.id = pp.org_id left join plans pl on pl.id = o.plan_id
     where pp.status = coalesce(p_status, 'pending')), '[]'::jsonb);
 end $$;
@@ -1522,42 +1532,11 @@ end $_$;
 CREATE FUNCTION public.admin_record_payment(p_org uuid, p_amount numeric, p_months integer DEFAULT 1, p_ref text DEFAULT NULL::text, p_method text DEFAULT NULL::text, p_currency text DEFAULT NULL::text, p_amount_paid numeric DEFAULT NULL::numeric, p_note text DEFAULT NULL::text) RETURNS date
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $_$
-declare o organizations%rowtype; v_start date; v_end date; v_usd numeric; v_rate numeric;
-        v_cur text := upper(coalesce(nullif(trim(p_currency), ''), 'USD'));
-        v_method text := nullif(trim(coalesce(p_method, '')), '');
+    AS $$
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
-  if p_months is null or p_months < 1 or p_months > 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
-  if v_cur !~ '^[A-Z]{3}$' then raise exception 'PAYMENT_CURRENCY_INVALID'; end if;
-  if p_amount_paid is not null and p_amount_paid <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
-  if v_method is not null and length(v_method) > 40 then raise exception 'PAYMENT_METHOD_INVALID'; end if;
-  -- Monto en dólares: el indicado, o el pagado en su moneda al cambio del día
-  v_usd := p_amount;
-  if v_usd is null and p_amount_paid is not null then
-    v_rate := usd_rate(v_cur);
-    if v_rate is null then raise exception 'PAYMENT_RATE_MISSING'; end if;
-    v_usd := p_amount_paid / v_rate;
-  end if;
-  if v_usd is null or v_usd <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
-  select * into o from organizations where id = p_org and deleted_at is null for update;
-  if not found then raise exception 'Organización inexistente'; end if;
-  v_start := greatest(coalesce(o.next_billing_date, current_date), current_date);
-  v_end := (v_start + make_interval(months => p_months))::date;
-  insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end,
-                                   method, currency, amount_paid, months, recorded_by, note, prev_state, routes)
-  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text), round(v_usd, 2), 'paid', v_start, v_end,
-          v_method, v_cur, round(coalesce(p_amount_paid, case when v_cur = 'USD' then v_usd end), 2), p_months, auth.uid(),
-          nullif(trim(coalesce(p_note, '')), ''),
-          jsonb_build_object('is_pilot', o.is_pilot, 'next_billing_date', o.next_billing_date,
-                             'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at,
-                             'street_collectors', o.street_collectors),
-          o.street_collectors);
-  -- El piloto sigue hasta su fecha; un piloto ya vencido se cierra con el pago
-  update organizations set is_pilot = is_pilot and founder_until is not null and founder_until > current_date
-   where id = p_org;
-  return v_end;
-end $_$;
+  if not staff_can('billing_pay') then raise exception 'PERM_DENIED'; end if;
+  return billing_record_payment(p_org, p_amount, p_months, p_ref, p_method, p_currency, p_amount_paid, p_note);
+end $$;
 
 -- FUNCTION: admin_save_addon(text, numeric, numeric, integer)
 CREATE FUNCTION public.admin_save_addon(p_code text, p_price_usd numeric, p_price_global_usd numeric, p_max_units integer) RETURNS void
@@ -1602,7 +1581,7 @@ CREATE FUNCTION public.admin_send_reminder(p_org uuid, p_title text, p_body text
     AS $$
 declare v_ids uuid[];
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_remind') then raise exception 'PERM_DENIED'; end if;
   if not exists (select 1 from organizations where id = p_org and deleted_at is null) then raise exception 'Organización inexistente'; end if;
   if coalesce(btrim(p_title), '') = '' or coalesce(btrim(p_body), '') = '' then raise exception 'REMINDER_TEXT_REQUIRED'; end if;
   with ins as (
@@ -1683,7 +1662,7 @@ CREATE FUNCTION public.admin_void_payment(p_event uuid, p_reason text) RETURNS j
 declare e subscription_events%rowtype; o organizations%rowtype; v_new date; v_other boolean; v_grace timestamptz; v_prev text;
         v_routes int;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_void') then raise exception 'PERM_DENIED'; end if;
   if length(trim(coalesce(p_reason, ''))) < 3 then raise exception 'VOID_REASON_REQUIRED'; end if;
   select * into e from subscription_events where id = p_event;
   if not found or e.status <> 'paid' or exists (select 1 from subscription_voids v where v.event_id = e.id) then
@@ -1709,6 +1688,7 @@ begin
   v_prev := e.prev_state->>'status';
   v_other := exists (select 1 from subscription_events x where x.org_id = e.org_id and x.status = 'paid' and x.id <> e.id
                        and not exists (select 1 from subscription_voids v where v.event_id = x.id));
+  perform set_config('veltrix.billing', 'on', true);
   update organizations
      set next_billing_date = v_new,
          street_collectors = case when e.kind = 'extra_routes' and v_routes is not null then v_routes else street_collectors end,
@@ -1720,6 +1700,7 @@ begin
                               when v_prev in ('suspended', 'past_due_grace') and v_grace is not null then v_grace
                               else now() end
    where id = e.org_id;
+  perform set_config('veltrix.billing', 'off', true);
   return jsonb_build_object('next_billing_date', v_new, 'read_only', v_new < current_date and v_prev is distinct from 'past_due_grace');
 end $$;
 
@@ -1886,6 +1867,16 @@ begin
   return v_org;
 end $$;
 
+-- FUNCTION: billing_my_access()
+CREATE FUNCTION public.billing_my_access() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('admin', is_platform_admin(), 'view', staff_can('billing_view'), 'pay', staff_can('billing_pay'),
+    'proofs', staff_can('billing_proofs'), 'void', staff_can('billing_void'), 'remind', staff_can('billing_remind'),
+    'notes', staff_can('billing_notes'));
+$$;
+
 -- FUNCTION: billing_payment_methods()
 CREATE FUNCTION public.billing_payment_methods() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1899,6 +1890,49 @@ CREATE FUNCTION public.billing_payment_methods() RETURNS jsonb
     'others', coalesce((select jsonb_agg(o) from jsonb_array_elements(coalesce(m.v->'others', '[]')) o where coalesce((o->>'enabled')::boolean, false)), '[]'::jsonb))
   from m, tr;
 $$;
+
+-- FUNCTION: billing_record_payment(uuid, numeric, integer, text, text, text, numeric, text)
+CREATE FUNCTION public.billing_record_payment(p_org uuid, p_amount numeric, p_months integer DEFAULT 1, p_ref text DEFAULT NULL::text, p_method text DEFAULT NULL::text, p_currency text DEFAULT NULL::text, p_amount_paid numeric DEFAULT NULL::numeric, p_note text DEFAULT NULL::text) RETURNS date
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare o organizations%rowtype; v_start date; v_end date; v_usd numeric; v_rate numeric;
+        v_cur text := upper(coalesce(nullif(trim(p_currency), ''), 'USD'));
+        v_method text := nullif(trim(coalesce(p_method, '')), '');
+begin
+  -- El permiso lo revisa quien la llama (admin_record_payment o admin_decide_payment_proof)
+  if p_months is null or p_months < 1 or p_months > 24 then raise exception 'PAYMENT_MONTHS_INVALID'; end if;
+  if v_cur !~ '^[A-Z]{3}$' then raise exception 'PAYMENT_CURRENCY_INVALID'; end if;
+  if p_amount_paid is not null and p_amount_paid <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  if v_method is not null and length(v_method) > 40 then raise exception 'PAYMENT_METHOD_INVALID'; end if;
+  -- Monto en dólares: el indicado, o el pagado en su moneda al cambio del día
+  v_usd := p_amount;
+  if v_usd is null and p_amount_paid is not null then
+    v_rate := usd_rate(v_cur);
+    if v_rate is null then raise exception 'PAYMENT_RATE_MISSING'; end if;
+    v_usd := p_amount_paid / v_rate;
+  end if;
+  if v_usd is null or v_usd <= 0 then raise exception 'PAYMENT_AMOUNT_INVALID'; end if;
+  select * into o from organizations where id = p_org and deleted_at is null for update;
+  if not found then raise exception 'Organización inexistente'; end if;
+  v_start := greatest(coalesce(o.next_billing_date, current_date), current_date);
+  v_end := (v_start + make_interval(months => p_months))::date;
+  insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end,
+                                   method, currency, amount_paid, months, recorded_by, note, prev_state, routes)
+  values (p_org, 'manual', coalesce(nullif(trim(p_ref), ''), gen_random_uuid()::text), round(v_usd, 2), 'paid', v_start, v_end,
+          v_method, v_cur, round(coalesce(p_amount_paid, case when v_cur = 'USD' then v_usd end), 2), p_months, auth.uid(),
+          nullif(trim(coalesce(p_note, '')), ''),
+          jsonb_build_object('is_pilot', o.is_pilot, 'next_billing_date', o.next_billing_date,
+                             'status', o.subscription_status, 'grace_ends_at', o.grace_ends_at,
+                             'street_collectors', o.street_collectors),
+          o.street_collectors);
+  -- El piloto sigue hasta su fecha; un piloto ya vencido se cierra con el pago
+  perform set_config('veltrix.billing', 'on', true);
+  update organizations set is_pilot = is_pilot and founder_until is not null and founder_until > current_date
+   where id = p_org;
+  perform set_config('veltrix.billing', 'off', true);
+  return v_end;
+end $_$;
 
 -- FUNCTION: billing_transfer_info()
 CREATE FUNCTION public.billing_transfer_info() RETURNS jsonb
@@ -1914,7 +1948,7 @@ CREATE FUNCTION public.can_access_billing_file(p_name text, p_write boolean) RET
     AS $_$
   select case
     when split_part(p_name, '/', 1) = 'platform' then (not p_write and auth.uid() is not null) or is_platform_admin()
-    when split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$' then is_org_owner(split_part(p_name, '/', 1)::uuid) or (not p_write and is_platform_admin())
+    when split_part(p_name, '/', 1) ~ '^[0-9a-f-]{36}$' then is_org_owner(split_part(p_name, '/', 1)::uuid) or (not p_write and staff_can('billing_view'))
     else false end;
 $_$;
 
@@ -2212,10 +2246,12 @@ CREATE FUNCTION public.on_subscription_paid() RETURNS trigger
     AS $$
 begin
   if new.status = 'paid' then
+    perform set_config('veltrix.billing', 'on', true);
     update organizations
        set subscription_status = 'active', grace_ends_at = null,
            next_billing_date = coalesce(new.period_end, (coalesce(next_billing_date, current_date) + interval '1 month')::date)
      where id = new.org_id;
+    perform set_config('veltrix.billing', 'off', true);
   end if;
   return new;
 end $$;
@@ -3286,10 +3322,19 @@ GRANT ALL ON FUNCTION public.auto_purge_settings_set(p_actor uuid, p_enabled boo
 REVOKE ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.billing_apply(p_provider text, p_event text, p_org uuid, p_plan_code text, p_data jsonb) TO service_role;
 
+-- ACL: FUNCTION billing_my_access()
+REVOKE ALL ON FUNCTION public.billing_my_access() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.billing_my_access() TO authenticated;
+GRANT ALL ON FUNCTION public.billing_my_access() TO service_role;
+
 -- ACL: FUNCTION billing_payment_methods()
 REVOKE ALL ON FUNCTION public.billing_payment_methods() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.billing_payment_methods() TO authenticated;
 GRANT ALL ON FUNCTION public.billing_payment_methods() TO service_role;
+
+-- ACL: FUNCTION billing_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text)
+REVOKE ALL ON FUNCTION public.billing_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.billing_record_payment(p_org uuid, p_amount numeric, p_months integer, p_ref text, p_method text, p_currency text, p_amount_paid numeric, p_note text) TO service_role;
 
 -- ACL: FUNCTION billing_transfer_info()
 REVOKE ALL ON FUNCTION public.billing_transfer_info() FROM PUBLIC;

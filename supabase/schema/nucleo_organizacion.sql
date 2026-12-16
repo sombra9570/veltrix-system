@@ -958,7 +958,7 @@ declare
   v_paid boolean; v_state text; v_until date; v_days int; v_months int; v_debt numeric;
   v_ro timestamptz; v_purge_days int; v_price numeric; v_local numeric; v_cur text; v_change timestamptz; v_login timestamptz; v_active timestamptz;
 begin
-  if not is_platform_admin() then raise exception 'Solo el superadmin'; end if;
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
   select * into o from organizations where id = p_org;
   if not found then return null; end if;
   select * into pl from plans where id = o.plan_id;

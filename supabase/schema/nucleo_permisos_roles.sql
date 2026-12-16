@@ -681,7 +681,14 @@ CREATE FUNCTION public.staff_can(p text) RETURNS boolean
   select is_platform_admin() or exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active
     and case p when 'reply' then s.can_reply when 'assign' then s.can_assign when 'orgs' then s.can_see_orgs
                when 'street' then s.can_approve_street
-               when 'kb_edit' then s.can_edit_knowledge when 'kb_verify' then s.can_verify_knowledge else false end);
+               when 'kb_edit' then s.can_edit_knowledge when 'kb_verify' then s.can_verify_knowledge
+               when 'billing_view' then s.can_billing_view
+               when 'billing_pay' then s.can_billing_view and s.can_billing_pay
+               when 'billing_proofs' then s.can_billing_view and s.can_billing_proofs
+               when 'billing_void' then s.can_billing_view and s.can_billing_void
+               when 'billing_remind' then s.can_billing_view and s.can_billing_remind
+               when 'billing_notes' then s.can_billing_view and s.can_billing_notes
+               else false end);
 $$;
 
 -- FUNCTION: staff_list()
@@ -694,12 +701,15 @@ begin
   return coalesce((select jsonb_agg(jsonb_build_object('user_id', s.user_id, 'name', p.full_name, 'email', p.email, 'func', s.func,
       'can_reply', s.can_reply, 'can_assign', s.can_assign, 'can_see_orgs', s.can_see_orgs,
       'can_approve_street', s.can_approve_street, 'can_edit_knowledge', s.can_edit_knowledge,
-      'can_verify_knowledge', s.can_verify_knowledge, 'is_active', s.is_active) order by p.full_name)
+      'can_verify_knowledge', s.can_verify_knowledge,
+      'can_billing_view', s.can_billing_view, 'can_billing_pay', s.can_billing_pay, 'can_billing_proofs', s.can_billing_proofs,
+      'can_billing_void', s.can_billing_void, 'can_billing_remind', s.can_billing_remind, 'can_billing_notes', s.can_billing_notes,
+      'is_active', s.is_active) order by p.full_name)
     from platform_staff s left join profiles p on p.id = s.user_id), '[]'::jsonb);
 end $$;
 
--- FUNCTION: staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
-CREATE FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean DEFAULT false, p_kb_edit boolean DEFAULT NULL::boolean, p_kb_verify boolean DEFAULT NULL::boolean) RETURNS void
+-- FUNCTION: staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
+CREATE FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean DEFAULT false, p_kb_edit boolean DEFAULT NULL::boolean, p_kb_verify boolean DEFAULT NULL::boolean, p_billing_view boolean DEFAULT NULL::boolean, p_billing_pay boolean DEFAULT NULL::boolean, p_billing_proofs boolean DEFAULT NULL::boolean, p_billing_void boolean DEFAULT NULL::boolean, p_billing_remind boolean DEFAULT NULL::boolean, p_billing_notes boolean DEFAULT NULL::boolean) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -707,7 +717,10 @@ begin
   if not is_platform_admin() then raise exception 'PERM_DENIED'; end if;
   update platform_staff set func = p_func, can_reply = p_reply, can_assign = p_assign, can_see_orgs = p_orgs,
          can_approve_street = coalesce(p_street, false), is_active = p_active,
-         can_edit_knowledge = coalesce(p_kb_edit, can_edit_knowledge), can_verify_knowledge = coalesce(p_kb_verify, can_verify_knowledge)
+         can_edit_knowledge = coalesce(p_kb_edit, can_edit_knowledge), can_verify_knowledge = coalesce(p_kb_verify, can_verify_knowledge),
+         can_billing_view = coalesce(p_billing_view, can_billing_view), can_billing_pay = coalesce(p_billing_pay, can_billing_pay),
+         can_billing_proofs = coalesce(p_billing_proofs, can_billing_proofs), can_billing_void = coalesce(p_billing_void, can_billing_void),
+         can_billing_remind = coalesce(p_billing_remind, can_billing_remind), can_billing_notes = coalesce(p_billing_notes, can_billing_notes)
    where user_id = p_user;
   update profiles set is_active = p_active where id = p_user;
 end $$;
@@ -936,10 +949,10 @@ REVOKE ALL ON FUNCTION public.staff_list() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.staff_list() TO authenticated;
 GRANT ALL ON FUNCTION public.staff_list() TO service_role;
 
--- ACL: FUNCTION staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean)
-REVOKE ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean) TO authenticated;
-GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean) TO service_role;
+-- ACL: FUNCTION staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean)
+REVOKE ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean) TO service_role;
 
 -- ACL: FUNCTION user_slots(p_org uuid, p_user uuid, p_new_role public.app_role, p_new_custom uuid)
 REVOKE ALL ON FUNCTION public.user_slots(p_org uuid, p_user uuid, p_new_role public.app_role, p_new_custom uuid) FROM PUBLIC;

@@ -626,7 +626,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_user_permission(uuid, text, boolean)`
 - function `staff_can(text)`
 - function `staff_list()`
-- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
+- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
 - function `user_slots(uuid, uuid, public.app_role, uuid)`
 - function `validate_shift_staff()`
 - table `custom_roles`
@@ -836,7 +836,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `auto_purge_settings_get()`
 - function `auto_purge_settings_set(uuid, boolean)`
 - function `billing_apply(text, text, uuid, text, jsonb)`
+- function `billing_my_access()`
 - function `billing_payment_methods()`
+- function `billing_record_payment(uuid, numeric, integer, text, text, text, numeric, text)`
 - function `billing_transfer_info()`
 - function `can_access_billing_file(text, boolean)`
 - function `clear_referred_by()`
