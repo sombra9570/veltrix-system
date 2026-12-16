@@ -1,4 +1,4 @@
-// Avisos push (funcionan con la app cerrada) para los pedidos de la tienda.
+// Avisos push (funcionan con la app cerrada) para los pedidos de la tienda y los avisos de Veltrix al dueño.
 // Corre SOLO en el servidor. Variables en Vercel (las pone el dueño, nunca van en el código):
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (ej. mailto:soporte@veltrixsystem.app)
 // Genera las claves con:  node scripts/vapid-keys.mjs
@@ -95,12 +95,12 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return Response.json({ error: 'bad_json' }, { status: 400 }); }
   const id = String(body.request ?? '');
   const ev = String(body.event ?? '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table', 'driver', 'ready'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !['new', 'msg', 'assigned', 'table', 'driver', 'ready', 'notice'].includes(ev)) return Response.json({ error: 'bad_input' }, { status: 400 });
 
   const admin = conServicio();
   const { data, error } = await admin.rpc('push_claim', { p_request: id, p_event: ev });
   if (error) return Response.json({ error: 'claim_failed' }, { status: 500 });
-  const claim = data as { customer: string; kind: string; subs: (Sub & { url?: string })[] } | null;
+  const claim = data as { customer?: string; kind?: string; title?: string; body?: string; subs: (Sub & { url?: string })[] } | null;
   if (!claim || !claim.subs.length) return Response.json({ sent: 0 });
 
   let sent = 0;
@@ -108,10 +108,12 @@ export async function POST(req: Request) {
     const tx = TXT[s.lang] ?? TXT[s.lang.slice(0, 2)] ?? TXT.es;
     // Pedido de mesa (menú QR): título propio y se abre en Mesas o Caja según quién lo recibe
     // Repartidor: aviso de pedido asignado para entregar
-    const title = ev === 'ready' ? (claim.kind === 'togo' ? `🥡 ${tx.togo}` : `✅ ${tx.ready}`)
+    // Aviso de Veltrix: título y texto los escribió el superadmin y los guarda la base
+    const title = ev === 'notice' ? `📣 ${claim.title ?? ''}`
+      : ev === 'ready' ? (claim.kind === 'togo' ? `🥡 ${tx.togo}` : `✅ ${tx.ready}`)
       : ev === 'table' ? `🍽️ ${tx.table}` : ev === 'driver' ? `🛵 ${tx.assigned}` : `🧾 ${tx[ev as 'new' | 'msg' | 'assigned']}`;
-    const text = [claim.customer, claim.kind === 'delivery' ? tx.delivery : ''].filter(Boolean).join(' · ');
-    const payload = JSON.stringify({ title, body: text, url: s.url ?? `/dashboard/${s.role}/tienda`, tag: `order-${id}` });
+    const text = ev === 'notice' ? (claim.body ?? '') : [claim.customer, claim.kind === 'delivery' ? tx.delivery : ''].filter(Boolean).join(' · ');
+    const payload = JSON.stringify({ title, body: text, url: s.url ?? `/dashboard/${s.role}/tienda`, tag: `${ev === 'notice' ? 'notice' : 'order'}-${id}` });
     try {
       const st = await send(s, payload);
       if (st === 404 || st === 410) await admin.rpc('push_drop', { p_endpoint: s.endpoint });

@@ -109,6 +109,11 @@ const MANAGER_PAGES: { path: string; keys: string[] }[] = [
 ];
 
 const DAY = 86_400_000;
+/** El pago con fecha 'YYYY-MM-DD' vence hoy o en los próximos 7 días */
+const dueWithin7 = (date: string, now: number) => {
+  const end = new Date(date.slice(0, 10) + 'T23:59:59').getTime();
+  return end >= now && end - now < 8 * DAY;
+};
 /** Pantallas que viven como pestañas dentro de "Punto de venta" */
 const POS_INSIDE = ['/dashboard/owner/mesas', '/dashboard/owner/mi-caja', '/dashboard/owner/caja', '/dashboard/owner/ventas'];
 
@@ -288,6 +293,17 @@ export function OwnerProvider({ children }: { children: React.ReactNode }) {
       banner = (
         <div className="bg-amber-500 px-4 py-2.5 text-center text-sm font-semibold text-white">
           {t('owner.grace', { date: o.grace_ends_at ? new Date(o.grace_ends_at).toLocaleDateString() : '' })}
+        </div>
+      );
+    } else if (o.status === 'active' && o.next_billing_date && (o.is_pilot ? Number(o.founder_discount_pct ?? 100) < 100 : trialDays <= 0)
+               && dueWithin7(o.next_billing_date, ahora)) {
+      // Recordatorio automático: el próximo pago vence en 7 días o menos (cuenta que ya paga, o piloto con descuento menor a 100 %)
+      banner = (
+        <div className="bg-amber-500 px-4 py-2.5 text-center text-sm font-semibold text-white">
+          {t('owner.dueSoon', {
+            price: accountMoney(Number(o.price_local ?? o.price_now ?? 0), o.currency ?? 'USD'),
+            date: new Date(o.next_billing_date.slice(0, 10) + 'T12:00:00').toLocaleDateString(),
+          })}
         </div>
       );
     } else if (trialDays > 0 && o.is_pilot) {

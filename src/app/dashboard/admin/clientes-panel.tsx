@@ -22,7 +22,7 @@ type Status = {
 };
 type Usage = { users: number; max_users: number | null; branches: number; max_branches: number | null; companies: number;
   max_companies: number | null; storage_mb: number; max_storage_mb: number | null };
-type Account = {
+export type Account = {
   org_id: string; name: string; email: string | null; created_at: string; country: string | null; city: string | null;
   plan_code: string; plan: string; list_price: number; currency: string; is_pilot: boolean; trial_ends_at: string | null; next_billing_date: string | null;
   founder_discount_pct: number; founder_until: string | null; referral_credit_pct: number; cats: string[]; status: Status;
@@ -49,7 +49,8 @@ type Detail = {
   companies: { name: string; type: string; cats: string[]; branches: number }[];
   team: { name: string; role: string; active: boolean; last_login: string | null }[];
 };
-export type MailDraft = { to: string; name: string; subject: string; text: string; org_id?: string };
+/** Recordatorio de Veltrix al dueño de una cuenta: le llega a la campana de Veltrix y como notificación. */
+export type ReminderDraft = { org_id: string; name: string; title: string; body: string };
 
 const CAT_LABEL: Record<string, string> = Object.fromEntries(BUSINESS_CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label.split(' / ')[0]}`]));
 const MOD_LABEL: Record<string, string> = {
@@ -64,7 +65,7 @@ const ROLE_LABEL: Record<string, string> = {
 export const METHOD_LABEL: Record<string, string> = {
   cash: 'Efectivo', qr: 'QR', transfer: 'Transferencia', card: 'Tarjeta', other: 'Otro', manual: 'Manual', paddle: 'Tarjeta (Paddle)', lemonsqueezy: 'Tarjeta',
 };
-const STATE_INFO: Record<AccountState, { label: string; badge: string }> = {
+export const STATE_INFO: Record<AccountState, { label: string; badge: string }> = {
   overdue:       { label: 'Atrasado',       badge: 'bg-red-500/10 text-red-500 dark:text-red-300 border-red-500/30' },
   grace:         { label: 'Atrasado',       badge: 'bg-red-500/10 text-red-500 dark:text-red-300 border-red-500/30' },
   expired_trial: { label: 'Prueba vencida', badge: 'bg-red-500/10 text-red-500 dark:text-red-300 border-red-500/30' },
@@ -77,8 +78,8 @@ const STATE_INFO: Record<AccountState, { label: string; badge: string }> = {
 };
 const HEALTH_DOT: Record<Health, string> = { red: 'bg-red-500', yellow: 'bg-amber-400', green: 'bg-emerald-500', none: 'bg-slate-400' };
 
-const fmtDate = (d: string | null | undefined) => (d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('es-BO') : '—');
-const ago = (d: string | null) => {
+export const fmtDate = (d: string | null | undefined) => (d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('es-BO') : '—');
+export const ago = (d: string | null) => {
   if (!d) return 'sin actividad';
   const days = Math.floor((Date.now() - new Date(d).getTime()) / 86400000);
   return days <= 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`;
@@ -129,7 +130,7 @@ function errText(e: unknown): string {
 }
 
 /** Frase del estado de la cuenta, igual en la lista y en la ficha */
-function stateText(s: Status): string {
+export function stateText(s: Status): string {
   const d = s.days ?? 0;
   const ro = s.read_only_since ? ` · solo lectura desde ${fmtDate(s.read_only_since)}` : '';
   const purge = s.purge_on ? ` · se borra el ${fmtDate(s.purge_on)}${s.purge_auto ? '' : ' (borrado automático apagado)'}` : '';
@@ -349,8 +350,8 @@ export async function terminarPiloto(orgId: string): Promise<boolean> {
   return true;
 }
 
-export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
-  initialFilter?: ClientFilter; onMail: (m: MailDraft) => void; onChanged: () => void;
+export function ClientesPanel({ initialFilter = 'all', initialOpen = null, onMail, onChanged }: {
+  initialFilter?: ClientFilter; initialOpen?: string | null; onMail: (m: ReminderDraft) => void; onChanged: () => void;
 }) {
   const { formatMoney } = useLanguage();
   const money = useCallback((n: number) => formatMoney(n), [formatMoney]);
@@ -363,7 +364,7 @@ export function ClientesPanel({ initialFilter = 'all', onMail, onChanged }: {
   const [cat, setCat] = useState('');
   const [country, setCountry] = useState('');
   const [sort, setSort] = useState<Sort>('due');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpen);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -521,7 +522,7 @@ function activityText(a: Activity, money: (n: number) => string): string {
   if (a.table === 'payment_proofs') return a.action === 'INSERT' ? '🧾 El cliente envió un comprobante' : `🧾 Comprobante ${actVal('status', (d.status as unknown[] | undefined)?.[1])?.toLowerCase()}`;
   if (a.table === 'platform_account_notes') return a.action === 'INSERT' ? `📝 Nota: ${String(d.body ?? '')}` : '✅ Promesa de pago marcada como cumplida';
   if (a.action === 'INSERT') return '🆕 Cuenta creada';
-  if (a.action === 'reminder_sent') return `✉️ Recordatorio enviado: ${String(d.subject ?? '')}`;
+  if (a.action === 'reminder_sent') return `🔔 Recordatorio enviado: ${String(d.subject ?? '')}`;
   if (a.action === 'trial_plan_change') return `🏷️ El dueño cambió el plan a ${String(d.plan ?? '')}`;
   if (a.action === 'UPDATE') {
     return '⚙️ ' + Object.entries(d).map(([k, v]) => {
@@ -532,28 +533,29 @@ function activityText(a: Activity, money: (n: number) => string): string {
   return `${a.table} · ${a.action}`;
 }
 
-function reminder(a: Account): MailDraft {
+/** Texto del recordatorio según el estado de la cuenta; el superadmin lo puede editar antes de enviarlo. */
+export function reminder(a: Account): ReminderDraft {
   const s = a.status;
-  const base = { to: a.email ?? '', name: a.name, org_id: a.org_id };
+  const base = { name: a.name, org_id: a.org_id };
   const price = accountMoney(Number(s.price_local), s.currency);
   if (s.state === 'overdue' || s.state === 'grace') {
-    return { ...base, subject: `Tu suscripción de Veltrix está vencida`, text: `Hola,\n\nLa suscripción de ${a.name} venció el ${fmtDate(s.until)}${s.read_only_since ? ` y la cuenta quedó en solo lectura desde el ${fmtDate(s.read_only_since)}` : ''}. La mensualidad es de ${price}.\n\nPuedes renovarla desde Mi plan en Veltrix. Si ya pagaste, responde a este correo con el comprobante.\n\nGracias.` };
+    return { ...base, title: `Tu suscripción de Veltrix está vencida`, body: `La suscripción de ${a.name} venció el ${fmtDate(s.until)}${s.read_only_since ? ` y la cuenta quedó en solo lectura desde el ${fmtDate(s.read_only_since)}` : ''}. La mensualidad es de ${price}.\n\nPuedes renovarla desde Mi plan. Si ya pagaste, sube el comprobante en Mi plan.` };
   }
   if (s.state === 'expired_trial') {
-    return { ...base, subject: `Tu prueba de Veltrix terminó`, text: `Hola,\n\nLa prueba de ${a.name} terminó el ${fmtDate(s.until)} y la cuenta quedó en solo lectura. Tus datos siguen guardados.\n\nPara seguir usando Veltrix puedes elegir un plan desde Mi plan. La mensualidad de tu plan es de ${price}.\n\nGracias.` };
+    return { ...base, title: `Tu prueba de Veltrix terminó`, body: `La prueba de ${a.name} terminó el ${fmtDate(s.until)} y la cuenta quedó en solo lectura. Tus datos siguen guardados.\n\nPara seguir usando Veltrix puedes elegir un plan desde Mi plan. La mensualidad de tu plan es de ${price}.` };
   }
   if (s.state === 'pilot') {
     const after = accountMoney(Number(a.list_price), a.currency);
-    return { ...base, subject: `Tu período piloto de Veltrix termina el ${fmtDate(s.until)}`, text: `Hola,\n\nEl período piloto de ${a.name} termina el ${fmtDate(s.until)}. Desde esa fecha la mensualidad es de ${after}${s.next_charge ? `, y hasta entonces tu próximo pago es el ${fmtDate(s.next_charge)} por ${price}` : ''}.\n\nGracias.` };
+    return { ...base, title: `Tu período piloto de Veltrix termina el ${fmtDate(s.until)}`, body: `El período piloto de ${a.name} termina el ${fmtDate(s.until)}. Desde esa fecha la mensualidad es de ${after}${s.next_charge ? `, y hasta entonces tu próximo pago es el ${fmtDate(s.next_charge)} por ${price}` : ''}.` };
   }
   if (s.state === 'trial') {
-    return { ...base, subject: `Tu prueba de Veltrix vence el ${fmtDate(s.until)}`, text: `Hola,\n\nLa prueba de ${a.name} vence el ${fmtDate(s.until)}. Para seguir sin interrupciones puedes elegir tu plan desde Mi plan. La mensualidad de tu plan es de ${price}.\n\nGracias.` };
+    return { ...base, title: `Tu prueba de Veltrix vence el ${fmtDate(s.until)}`, body: `La prueba de ${a.name} vence el ${fmtDate(s.until)}. Para seguir sin interrupciones puedes elegir tu plan desde Mi plan. La mensualidad de tu plan es de ${price}.` };
   }
-  return { ...base, subject: `Tu suscripción de Veltrix vence el ${fmtDate(s.until)}`, text: `Hola,\n\nLa suscripción de ${a.name} está pagada hasta el ${fmtDate(s.until)}. La mensualidad es de ${price} y puedes renovarla desde Mi plan.\n\nGracias.` };
+  return { ...base, title: `Tu suscripción de Veltrix vence el ${fmtDate(s.until)}`, body: `La suscripción de ${a.name} está pagada hasta el ${fmtDate(s.until)}. La mensualidad es de ${price} y puedes renovarla desde Mi plan.` };
 }
 
 function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
-  orgId: string; money: (n: number) => string; onBack: () => void; onChanged: () => void; onPurged: (m: string) => void; onMail: (m: MailDraft) => void;
+  orgId: string; money: (n: number) => string; onBack: () => void; onChanged: () => void; onPurged: (m: string) => void; onMail: (m: ReminderDraft) => void;
 }) {
   const [d, setD] = useState<Detail | null>(null);
   const [msg, setMsg] = useState('');
@@ -642,7 +644,7 @@ function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail }: {
           {a.is_pilot && <button type="button" disabled={busy} className={btn}
             onClick={() => run(async () => (await terminarPiloto(a.org_id)) ? '✅ Piloto terminado.' : '')}>Terminar piloto</button>}
           <button type="button" onClick={() => { setNewPlan(a.plan_code); setForm(form === 'plan' ? null : 'plan'); }} className={btn}>🏷️ Cambiar plan</button>
-          {a.email && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>✉️ Enviar recordatorio</button>}
+          {a.owner && <button type="button" onClick={() => onMail(reminder(a))} className={btn}>🔔 Enviar recordatorio</button>}
         </div>
 
         {form === 'pay' && <RegistrarPago orgId={a.org_id} target={payTargetOf(a)} onCancel={() => setForm(null)}

@@ -5,14 +5,15 @@ import { useLanguage } from '../../language-selector';
 import { BrandMark } from '../../site-header';
 import { LanguageDropdown, RegionalStatusBar, translations } from './regional-tools';
 import { useVeltrixAuth } from '../../auth-system';
-import { rpc, supabase } from '../../../lib/supabase';
+import { rpc } from '../../../lib/supabase';
 import { Spinner } from '../../spinner';
 import { TransferAdmin } from './transfer-admin';
 import { StreetRequests } from './street-requests';
+import { CobrosBandeja } from './cobros-bandeja';
 import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
 import { SweepFiles, AutoPurgePanel } from './purge-org';
-import { ActivarPiloto, ClientesPanel, RegistrarPago, pilotLabel, terminarPiloto, type ClientFilter, type MailDraft } from './clientes-panel';
+import { ActivarPiloto, ClientesPanel, RegistrarPago, pilotLabel, terminarPiloto, type ClientFilter, type ReminderDraft } from './clientes-panel';
 import { accountMoney } from '../../plan-money';
 import { AvisosPanel } from './avisos-panel';
 import { RecursosPanel } from './recursos-panel';
@@ -22,6 +23,7 @@ import { DemoPanel } from './demo-panel';
 import { IconClose, IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { useLoadOnOpen } from '../../../lib/hooks';
+import { pushNotify } from '../../push-client';
 
 // Lo que devuelve la función platform_metrics() de la base de datos. Las demos van aparte y no cuentan en las cifras.
 type OrgRow = {
@@ -97,7 +99,11 @@ export default function GlobalCoreAdminPage() {
   const [filter, setFilter] = useState<ClientFilter>('all');
   const [tab, setTab] = useState<AdminTab>('menu');
   // Correo desde el dominio de Veltrix (no desde el correo personal del teléfono)
-  const [mail, setMail] = useState<MailDraft | null>(null);
+  const [mail, setMail] = useState<ReminderDraft | null>(null);
+  // Recordatorios enviados: la bandeja de Cobros vuelve a leer su último recordatorio
+  const [sentMails, setSentMails] = useState(0);
+  // Cuenta que se abre en Clientes desde la bandeja de Cobros
+  const [openOrg, setOpenOrg] = useState<string | null>(null);
   // Veltrix IA: cupo mensual por organización
   const [ai, setAi] = useState<{ org_id: string; name: string; quota: number; used: number; tokens_in: number; tokens_out: number }[]>([]);
   const [aiEdit, setAiEdit] = useState<Record<string, string>>({});
@@ -195,28 +201,21 @@ export default function GlobalCoreAdminPage() {
   const [purgeDone, setPurgeDone] = useState('');
   const [mailMsg, setMailMsg] = useState('');
   const [sending, setSending] = useState(false);
+  // Recordatorio interno: llega al dueño en la campana de Veltrix y como notificación push si la activó.
+  // Queda en el historial de la cuenta y en la bandeja de cobros como último recordatorio.
   const sendMail = async () => {
     if (!mail) return;
     setSending(true);
     setMailMsg('');
     try {
-      const { data: s } = await supabase.auth.getSession();
-      const res = await fetch('/api/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.session?.access_token ?? ''}` },
-        body: JSON.stringify({ to: mail.to, subject: mail.subject, text: mail.text }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok) {
-        // Recordatorio desde la ficha de una cuenta: queda en su historial
-        if (mail.org_id) await rpc('admin_log_reminder', { p_org: mail.org_id, p_subject: mail.subject }).catch(() => undefined);
-        setMail(null); setMailMsg('✅ Correo enviado desde Veltrix.');
-      }
-      else setMailMsg(j.error === 'EMAIL_NOT_CONFIGURED'
-        ? '⚠️ Falta configurar el correo de Veltrix (Resend).'
-        : '⚠️ No se pudo enviar el correo. Intente nuevamente.');
-    } catch {
-      setMailMsg('⚠️ Sin conexión.');
+      const r = await rpc<{ sent: number; ids: string[] }>('admin_send_reminder', { p_org: mail.org_id, p_title: mail.title, p_body: mail.body });
+      (r?.ids ?? []).forEach((id) => pushNotify(id, 'notice'));
+      setMail(null); setMailMsg('✅ Recordatorio enviado al dueño.'); setSentMails((n) => n + 1);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : '';
+      setMailMsg(m.includes('REMINDER_NO_OWNER') ? '⚠️ La cuenta no tiene dueño activo.'
+        : m.includes('REMINDER_TEXT_REQUIRED') ? '⚠️ Escriba el título y el mensaje.'
+        : '⚠️ No se pudo enviar el recordatorio. Intente nuevamente.');
     } finally {
       setSending(false);
     }
@@ -255,7 +254,7 @@ export default function GlobalCoreAdminPage() {
   const rec = m?.receivables ?? { total_usd: 0, buckets: [], accounts: [] };
   const moves = m?.mrr_movements ?? [];
   const net = (x: MrrMovement) => Number(x.new_usd) + Number(x.reactivation_usd) + Number(x.expansion_usd) - Number(x.contraction_usd) - Number(x.churn_usd);
-  const openClients = (k: ClientFilter) => { setFilter(k); setTab('clients'); };
+  const openClients = (k: ClientFilter) => { setFilter(k); setOpenOrg(null); setTab('clients'); };
 
   // Etapas con los mismos grupos que la lista de Clientes
   const cards: { key: ClientFilter; label: string; value: number; on: string; text: string }[] = [
@@ -335,7 +334,7 @@ export default function GlobalCoreAdminPage() {
         {tab === 'menu' ? (
           <nav className="grid grid-cols-2 gap-3 desk:grid-cols-3 xl:grid-cols-4" aria-label="Secciones">
             {TABS.map((x) => (
-              <button key={x.id} type="button" onClick={() => setTab(x.id)}
+              <button key={x.id} type="button" onClick={() => { setOpenOrg(null); setTab(x.id); }}
                 className="flex min-h-32 cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 text-start transition hover:border-blue-500 hover:bg-slate-900">
                 <span className="flex w-full items-center justify-between"><span className="text-3xl" aria-hidden>{x.icon}</span>{x.n !== undefined && <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-bold text-blue-900 dark:text-slate-200">{x.n}</span>}</span>
                 <span className="text-base font-bold">{x.label}</span>
@@ -539,13 +538,13 @@ export default function GlobalCoreAdminPage() {
                     <button
                       type="button"
                       onClick={() => setMail({
-                        to: x.email, name: x.name,
-                        subject: 'Su período de prueba de Veltrix',
-                        text: `Estimado equipo de ${x.name}:\n\nLe escribimos porque a su período de prueba de Veltrix le ${x.days_left === 1 ? 'queda 1 día' : `quedan ${x.days_left} días`}. ¿Cómo ha sido su experiencia? Si tiene consultas o requiere asistencia para configurar su negocio, responda a este correo y le atenderemos.\n\nAtentamente,\nEquipo Veltrix`,
+                        org_id: x.org_id, name: x.name,
+                        title: `Tu prueba de Veltrix vence ${x.days_left === 0 ? 'hoy' : x.days_left === 1 ? 'en 1 día' : `en ${x.days_left} días`}`,
+                        body: `A la prueba de ${x.name} le ${x.days_left === 0 ? 'queda hoy' : x.days_left === 1 ? 'queda 1 día' : `quedan ${x.days_left} días`}. Para seguir sin interrupciones puedes elegir tu plan desde Mi plan.`,
                       })}
                       className="bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer"
                     >
-                      ✉️ Escribir
+                      🔔 Recordatorio
                     </button>
                   </div>
                 </div>
@@ -677,6 +676,9 @@ export default function GlobalCoreAdminPage() {
         {/* PAGOS POR TRANSFERENCIA O QR */}
         <TransferAdmin />
         <StreetRequests />
+        <CobrosBandeja onMail={setMail} reloadWith={sentMails}
+          onOpen={(id) => { setFilter('all'); setOpenOrg(id); setTab('clients'); }}
+          onChanged={() => { refresh(); loadPilots(); }} />
 
         {/* PILOTOS */}
         <section className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -727,7 +729,7 @@ export default function GlobalCoreAdminPage() {
         )}
 
         {tab === 'clients' && (
-          <ClientesPanel key={filter} initialFilter={filter} onMail={setMail}
+          <ClientesPanel key={`${filter}:${openOrg ?? ''}`} initialFilter={filter} initialOpen={openOrg} onMail={setMail}
             onChanged={() => { refresh(); loadPlans(); loadAi(); loadPilots(); }} />
         )}
 
@@ -759,16 +761,15 @@ export default function GlobalCoreAdminPage() {
           <div className="absolute inset-0 bg-black/60" onClick={() => setMail(null)} />
           <div className="absolute inset-x-0 bottom-0 mx-auto max-h-[90dvh] max-w-xl space-y-3 overflow-y-auto rounded-t-3xl bg-white dark:bg-slate-900 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:rounded-3xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold">✉️ Correo a {mail.name}</h2>
+              <h2 className="font-bold">🔔 Recordatorio a {mail.name}</h2>
               <button type="button" onClick={() => setMail(null)} className="h-9 w-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"><IconClose /></button>
             </div>
-            <p className="text-xs text-slate-400">Se envía desde el correo institucional de Veltrix (veltrixsystem.app), no desde un correo personal.</p>
-            <p className="text-sm"><span className="text-slate-400">Para:</span> {mail.to}</p>
-            <input value={mail.subject} onChange={(e) => setMail({ ...mail, subject: e.target.value })} className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
-            <textarea rows={9} value={mail.text} onChange={(e) => setMail({ ...mail, text: e.target.value })} className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            <p className="text-xs text-slate-400">Le llega al dueño de la cuenta en la campana de Veltrix, y como notificación si la activó en su equipo.</p>
+            <input value={mail.title} maxLength={150} onChange={(e) => setMail({ ...mail, title: e.target.value })} aria-label="Título" className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
+            <textarea rows={7} value={mail.body} maxLength={2000} onChange={(e) => setMail({ ...mail, body: e.target.value })} aria-label="Mensaje" className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2.5 text-sm" />
             {mailMsg && <p className="text-sm font-semibold text-amber-300">{mailMsg}</p>}
             <button type="button" disabled={sending} onClick={sendMail} className="w-full rounded-xl bg-blue-600 py-3 font-bold cursor-pointer disabled:opacity-50">
-              {sending ? 'Enviando…' : 'Enviar desde Veltrix'}
+              {sending ? 'Enviando…' : 'Enviar recordatorio'}
             </button>
           </div>
         </div>

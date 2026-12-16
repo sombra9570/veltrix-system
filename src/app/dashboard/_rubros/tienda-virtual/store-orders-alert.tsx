@@ -12,6 +12,7 @@ import { useNotificationPermission, usePush } from '../../../push-client';
 import { BellPanel } from '../../_nucleo/interfaz/bell-panel';
 import { useAlertHistory, alertLook, alertTarget } from '../restaurante/service-alerts';
 import { useLoadOnOpen } from '../../../../lib/hooks';
+import { useVeltrixNotices } from '../../_nucleo/comunicacion/announcements';
 
 type Alert = { eligible: boolean; pending: number; assigned: number; waiting: number; total: number };
 
@@ -44,11 +45,12 @@ function useStoreOrdersAlert() {
 
 const storeHref = (path: string) => `${path.split('/').slice(0, 3).join('/')}/tienda`;
 
-/** Campana de la barra superior: pedidos de la tienda (si tiene acceso) y avisos del servicio del restaurante. */
+/** Campana de la barra superior: avisos de Veltrix al dueño, pedidos de la tienda (si tiene acceso) y avisos del servicio del restaurante. */
 export function StoreOrdersBell() {
   const { t, lang: uiLang } = useT();
   const a = useStoreOrdersAlert();
   const svc = useAlertHistory();
+  const vn = useVeltrixNotices();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [perm, askPerm] = useNotificationPermission();
@@ -56,10 +58,11 @@ export function StoreOrdersBell() {
   const push = usePush(lang);
   const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
   const store = !!a?.eligible;
-  if (!store && !svc.on && svc.items.length === 0) return null;
+  const notices = vn.eligible || vn.items.length > 0;
+  if (!store && !notices && !svc.on && svc.items.length === 0) return null;
   const href = storeHref(path);
-  const badge = (store ? a!.total : 0) + svc.unread;
-  const toggle = () => setOpen((o) => { if (!o && svc.unread > 0) svc.markRead(); return !o; });
+  const badge = (store ? a!.total : 0) + svc.unread + vn.unread;
+  const toggle = () => setOpen((o) => { if (!o && svc.unread > 0) svc.markRead(); if (!o && vn.unread > 0) void vn.markRead(); return !o; });
   return (
     <div className="relative">
       <button type="button" onClick={toggle} aria-label={t('al.bell')}
@@ -69,6 +72,28 @@ export function StoreOrdersBell() {
       </button>
       <BellPanel open={open} onClose={() => setOpen(false)} className="border-slate-200 bg-white text-blue-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white">
         <div className="space-y-2">
+          {/* Avisos de Veltrix al dueño (recordatorios de pago y otros) */}
+          {notices && (
+            <div className="space-y-1.5">
+              <p className="text-sm font-extrabold">📣 {t('vn.title')}</p>
+              {vn.items.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('vn.none')}</p> : (
+                <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
+                  {vn.items.map((x) => (
+                    <li key={x.id} className="py-1.5 text-sm">
+                      <span className="flex items-start gap-2">
+                        <span className="min-w-0 flex-1">
+                          <span className={`block break-words ${x.read ? 'font-semibold' : 'font-extrabold'}`}>{x.title}</span>
+                          <span className={`block whitespace-pre-line break-words text-xs ${ui.muted}`}>{x.body}</span>
+                        </span>
+                        <span className={`shrink-0 text-xs tabular-nums ${ui.muted}`}>{new Date(x.at).toLocaleDateString(uiLang, { day: '2-digit', month: 'short' })}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {vn.eligible && <Link href="/dashboard/owner/plan" onClick={() => setOpen(false)} className={`${ui.btnGhost} w-full text-xs`}>{t('nav.plan')}</Link>}
+            </div>
+          )}
           {/* Avisos del servicio (cocina, mesas, para llevar) */}
           {(svc.on || svc.items.length > 0) && (
             <div className="space-y-1.5">

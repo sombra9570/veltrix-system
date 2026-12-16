@@ -59,8 +59,8 @@ export function useLiveTopic(topic: string | null, onPing: () => void, enabled =
   }, [topic, enabled, fast]);
 }
 
-/** Avisos de la empresa: mesas/cocina ('tables'), 'delivery', 'dispatch', 'approvals', 'chat', taller ('workshop'). */
-export function useLive(kind: 'tables' | 'delivery' | 'dispatch' | 'approvals' | 'chat' | 'workshop', onPing: () => void, enabled = true, fast = false) {
+/** Avisos de la empresa: mesas/cocina ('tables'), 'delivery', 'dispatch', 'approvals', 'chat', taller ('workshop'), avisos de Veltrix al dueño ('notices'). */
+export function useLive(kind: 'tables' | 'delivery' | 'dispatch' | 'approvals' | 'chat' | 'workshop' | 'notices', onPing: () => void, enabled = true, fast = false) {
   const org = useOrgId();
   useLiveTopic(org ? `org:${org}:${kind}` : null, onPing, enabled, fast);
 }

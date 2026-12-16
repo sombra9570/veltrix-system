@@ -3,8 +3,8 @@ import { useCallback, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useLoadOnOpen, useDelNavegador } from '../lib/hooks';
 
-/** Avisa al servidor que pasó algo con un pedido; él decide a quién notificar (validado en la base). */
-export function pushNotify(request: string, event: 'new' | 'msg' | 'assigned' | 'table' | 'driver' | 'ready') {
+/** Avisa al servidor que pasó algo con un pedido o que hay un aviso de Veltrix nuevo; él decide a quién notificar (validado en la base). */
+export function pushNotify(request: string, event: 'new' | 'msg' | 'assigned' | 'table' | 'driver' | 'ready' | 'notice') {
   try {
     void fetch('/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ request, event }), keepalive: true }).catch(() => {});
   } catch { /* sin conexión */ }

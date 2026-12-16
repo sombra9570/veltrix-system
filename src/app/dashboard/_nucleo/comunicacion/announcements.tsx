@@ -1,8 +1,10 @@
 'use client';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { rpc } from '../../../../lib/supabase';
 import { IconClose } from '../../../icons';
 import { useLoadOnOpen } from '../datos/sync';
+import { useLive } from '../datos/live';
 
 type Notice = { id: string; title: string; body: string };
 
@@ -30,4 +32,41 @@ export function AnnouncementsBanner() {
       ))}
     </div>
   );
+}
+
+export type VeltrixNotice = { id: string; kind: string; title: string; body: string; at: string; read: boolean };
+type VeltrixNotices = { eligible: boolean; unread: number; items: VeltrixNotice[] };
+
+/**
+ * Avisos que Veltrix envía al dueño de la cuenta (por ejemplo, recordatorios de pago): bandeja de la campana.
+ * Se recarga con el aviso en vivo 'notices' y al cambiar de pantalla; suena y avisa al navegador si llega uno nuevo.
+ */
+export function useVeltrixNotices() {
+  const [n, setN] = useState<VeltrixNotices>({ eligible: false, unread: 0, items: [] });
+  const last = useRef<number | null>(null);
+  const path = usePathname();
+  const load = useCallback(async () => {
+    try {
+      const d = await rpc<VeltrixNotices>('my_platform_notices');
+      if (!d) return;
+      if (last.current !== null && d.unread > last.current && d.items[0]) {
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(`📣 ${d.items[0].title}`, { body: d.items[0].body, tag: `notice-${d.items[0].id}` });
+          const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          const o = ctx.createOscillator(); const g = ctx.createGain();
+          o.connect(g); g.connect(ctx.destination); o.frequency.value = 660; g.gain.value = 0.05; o.start(); o.stop(ctx.currentTime + 0.25);
+        } catch { /* sin audio o permiso */ }
+      }
+      last.current = d.unread;
+      setN(d);
+    } catch { /* sin conexión */ }
+  }, []);
+  useLoadOnOpen(load, true, path);
+  useLive('notices', load, true, true);
+  const markRead = useCallback(async () => {
+    setN((x) => ({ ...x, unread: 0, items: x.items.map((i) => ({ ...i, read: true })) }));
+    last.current = 0;
+    try { await rpc('my_platform_notices_read'); } catch { /* se marca la próxima vez */ }
+  }, []);
+  return { ...n, markRead };
 }

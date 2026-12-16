@@ -81,7 +81,7 @@ async function recargarSiCambio(event, url, vieja, nueva) {
   }
 }
 
-// Avisos push de pedidos de la tienda (llegan aunque la app esté cerrada)
+// Avisos push de pedidos de la tienda y avisos de Veltrix al dueño (llegan aunque la app esté cerrada)
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { /* sin datos */ }
