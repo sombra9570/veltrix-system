@@ -560,7 +560,7 @@ begin
         order by pp.created_at desc) from payment_proofs pp where pp.org_id = p_org), '[]'::jsonb),
     'price', (select jsonb_build_object('list', org_base_price(o.id), 'currency', org_billing_currency(o.id),
                      'addons', round(org_addons_usd(o.id) * usd_rate(org_billing_currency(o.id)), 2),
-                     'founder_pct', case when o.founder_until is not null and current_date < o.founder_until then o.founder_discount_pct else 0 end,
+                     'founder_pct', case when o.is_pilot and o.founder_until is not null and current_date < o.founder_until then o.founder_discount_pct else 0 end,
                      'referral_pct', o.referral_credit_pct, 'now', org_price_local(o.id), 'now_usd', org_price_usd(o.id),
                      'rate', usd_rate(org_billing_currency(o.id)),
                      'route_price', case when o.street_collectors is not null then
@@ -1747,7 +1747,6 @@ begin
            billing_customer_id = coalesce(nullif(p_data->>'customer_id', ''), billing_customer_id),
            billing_portal_url = coalesce(nullif(p_data->>'portal_url', ''), billing_portal_url),
            plan_id = coalesce(v_plan, plan_id),
-           is_pilot = false,
            billing_cancel_at = case when v_status = 'cancelled' then v_ends else null end
      where id = v_org;
 
@@ -1768,7 +1767,7 @@ begin
   elsif p_event in ('subscription_payment_success', 'subscription_payment_recovered') then
     -- vincula suscripción
     update organizations set billing_provider = p_provider,
-           billing_subscription_id = coalesce(billing_subscription_id, v_sub), is_pilot = false
+           billing_subscription_id = coalesce(billing_subscription_id, v_sub)
      where id = v_org;
     insert into subscription_events (org_id, gateway, gateway_ref, amount_usd, status, period_start, period_end)
     values (v_org, p_provider, p_data->>'invoice_id', coalesce((p_data->>'amount_usd')::numeric, 0), 'paid',
@@ -2058,7 +2057,7 @@ begin
     'is_pilot', o.is_pilot,
     'founder_discount_pct', o.founder_discount_pct,
     'founder_until', o.founder_until, 'referral_credit_pct', o.referral_credit_pct,
-    'founder_active', o.founder_until is not null and current_date < o.founder_until,
+    'founder_active', o.is_pilot and o.founder_until is not null and current_date < o.founder_until,
     'subscribed', o.billing_subscription_id is not null,
     'portal_url', o.billing_portal_url,
     'cancel_at', o.billing_cancel_at,
@@ -2435,8 +2434,8 @@ CREATE FUNCTION public.process_subscriptions() RETURNS void
     SET search_path TO 'public'
     AS $$
 begin
-  -- Piloto que llegó a su fecha: termina
-  update organizations set is_pilot = false
+  -- Piloto que llegó a su fecha: termina y deja de tener descuento
+  update organizations set is_pilot = false, founder_discount_pct = 0, founder_until = null
    where is_pilot and (founder_until is null or founder_until <= current_date) and deleted_at is null;
   -- Vence la prueba gratis o el periodo pagado sin pago: pasa directo a solo lectura.
   -- grace_ends_at guarda desde cuándo está en solo lectura (desde ahí corre el plazo de borrado definitivo).

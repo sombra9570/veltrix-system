@@ -2485,7 +2485,7 @@ CREATE FUNCTION public.street_prorate(p_org uuid, p_extra integer) RETURNS jsonb
                o.next_billing_date - current_date as days,
                o.next_billing_date as until,
                round(case when org_billing_currency(o.id) = 'BOB' then sp.collector_bs else sp.collector_usd end
-                     * case when o.founder_until is not null and current_date < o.founder_until
+                     * case when o.is_pilot and o.founder_until is not null and current_date < o.founder_until
                             then (100 - o.founder_discount_pct) / 100.0 else 1 end, 2) as route_price
           from organizations o cross join street_plan sp
          where o.id = p_org and sp.id and p_extra > 0
