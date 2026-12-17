@@ -7,7 +7,7 @@ import { BellPanel } from '../_nucleo/interfaz/bell-panel';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { useNotificationPermission } from '../../push-client';
 
-type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request' | 'app_error'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
+type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request' | 'app_error' | 'error_review'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
 type Inbox = { unread: number; items: Ev[] };
 
 const KIND = {
@@ -15,7 +15,8 @@ const KIND = {
   company: { icon: '🏢', label: 'Empresa nueva', href: '/dashboard/admin' },
   ai_request: { icon: '✨', label: 'Solicita Veltrix IA', href: '/dashboard/admin' },
   support_msg: { icon: '💬', label: 'Mensaje de un cliente', href: '/dashboard/admin/soporte' },
-  app_error: { icon: '⚠️', label: 'Error en la app', href: '/dashboard/admin' },
+  app_error: { icon: '⚠️', label: 'Error en la app', href: '/dashboard/admin/soporte?tab=errors' },
+  error_review: { icon: '📝', label: 'Error revisado', href: '/dashboard/admin/soporte?tab=errors' },
 } as const;
 
 const ago = (iso: string) => {
@@ -27,6 +28,7 @@ const ago = (iso: string) => {
 };
 
 /** Campanita del equipo de la plataforma: solicitudes de ayuda, empresas nuevas, mensajes de clientes y errores de la app.
+ *  Cada quien ve los avisos de lo que su permiso le deja hacer, y marca como leídos los suyos (platform_events_list).
  *  Se actualiza por aviso en vivo (sin consultar por reloj). */
 export function PlatformBell() {
   const [inbox, setInbox] = useState<Inbox>({ unread: 0, items: [] });

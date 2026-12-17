@@ -16,6 +16,7 @@ import { useDelNavegador, useAlCambiar } from '../../../../lib/hooks';
 import { IconCheck, EN_LINEA } from '../../../icons';
 import { CobrosEquipo } from '../cobros-equipo';
 import { useBillingAccess } from '../cobros-permisos';
+import { ErroresPanel, useErrorsAccess } from '../errores-panel';
 
 type Ticket = { id: string; subject: string; status: 'open' | 'answered' | 'closed'; priority: string; updated_at: string; assigned_to: string | null; assigned_name: string | null; org: string | null; plan: string | null; mine: boolean };
 type Thread = {
@@ -23,7 +24,8 @@ type Thread = {
   messages: { id: string; kind: 'customer' | 'staff'; body: string; internal: boolean; at: string; by: string | null }[];
 };
 type Billing = { can_billing_view?: boolean; can_billing_pay?: boolean; can_billing_proofs?: boolean; can_billing_void?: boolean; can_billing_remind?: boolean; can_billing_notes?: boolean };
-type Staff = Billing & { user_id: string; name: string; email: string; func: string; can_reply: boolean; can_assign: boolean; can_approve_street?: boolean; can_see_orgs: boolean; can_edit_knowledge?: boolean; can_verify_knowledge?: boolean; is_active: boolean };
+type Errors = { can_errors_view?: boolean; can_errors_review?: boolean };
+type Staff = Billing & Errors & { user_id: string; name: string; email: string; func: string; can_reply: boolean; can_assign: boolean; can_approve_street?: boolean; can_see_orgs: boolean; can_edit_knowledge?: boolean; can_verify_knowledge?: boolean; is_active: boolean };
 type Contact = { id: string; name: string; func: string; unread: number };
 type Chat = { id: string; mine: boolean; body: string; at: string };
 
@@ -46,6 +48,11 @@ const BILLING: [keyof Billing, string][] = [
   ['can_billing_remind', 'Envía recordatorios de pago al dueño'],
   ['can_billing_notes', 'Escribe notas y promesas de pago'],
 ];
+// Permisos de errores de la app, uno por acción. Ver los errores es la base para marcarlos como revisados.
+const ERRORS: [keyof Errors, string][] = [
+  ['can_errors_view', 'Ve los errores de la app'],
+  ['can_errors_review', 'Marca un error como revisado con una nota'],
+];
 const err = (e: unknown) => (e instanceof Error ? e.message : 'Error').replace(/^.*PERM_DENIED.*$/, 'No tienes permiso para esto.');
 
 export default function SupportPage() {
@@ -53,10 +60,14 @@ export default function SupportPage() {
   const { loaded, session, logout } = useVeltrixAuth();
   const isAdmin = session?.role === 'superadmin';
   // Pestaña: la elegida, o la del enlace (?tab=leads) al entrar
-  const [tabPicked, setTab] = useState<'tickets' | 'leads' | 'billing' | 'team' | 'chat' | null>(null);
-  const tabFromLink = useDelNavegador(() => (new URLSearchParams(window.location.search).get('tab') === 'leads' ? 'leads' : 'tickets'), 'tickets');
+  const [tabPicked, setTab] = useState<'tickets' | 'leads' | 'billing' | 'errors' | 'team' | 'chat' | null>(null);
+  const tabFromLink = useDelNavegador((): 'tickets' | 'leads' | 'errors' => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    return t === 'leads' || t === 'errors' ? t : 'tickets';
+  }, 'tickets');
   const tab = tabPicked ?? tabFromLink;
   const billing = useBillingAccess();
+  const errors = useErrorsAccess();
 
   useEffect(() => {
     if (loaded && (!session || (session.role !== 'superadmin' && session.role !== 'support'))) router.replace('/');
@@ -72,6 +83,7 @@ export default function SupportPage() {
 
   const tabs: [typeof tab, string][] = [['tickets', '🎫 Tickets'], ['leads', '🆘 Solicitudes']];
   if (!isAdmin && billing?.view) tabs.push(['billing', '💵 Cobros']);
+  if (errors?.view) tabs.push(['errors', '⚠️ Errores']);
   if (isAdmin) tabs.push(['team', '👥 Equipo']);
   tabs.push(['chat', '💬 Chat directo']);
 
@@ -102,6 +114,7 @@ export default function SupportPage() {
         {tab === 'tickets' && <Tickets myId={session.userId} />}
         {tab === 'leads' && <LeadsPanel />}
         {tab === 'billing' && !isAdmin && billing?.view && <CobrosEquipo access={billing} />}
+        {tab === 'errors' && errors?.view && <ErroresPanel access={errors} />}
         {tab === 'team' && isAdmin && <Team />}
         {tab === 'chat' && <ChatTab />}
       </div>
@@ -221,7 +234,7 @@ function Tickets({ myId }: { myId: string }) {
 }
 
 const NEW_STAFF = { name: '', email: '', password: '', func: 'support', canReply: true, canAssign: false, canSeeOrgs: true, canEditKnowledge: false, canVerifyKnowledge: false,
-  billing: {} as Billing };
+  billing: {} as Billing, errors: {} as Errors };
 
 function Team() {
   const [list, setList] = useState<Staff[]>([]);
@@ -256,7 +269,8 @@ function Team() {
     try {
       await rpc('staff_update', { p_user: n.user_id, p_func: n.func, p_reply: n.can_reply, p_assign: n.can_assign, p_orgs: n.can_see_orgs, p_active: n.is_active, p_street: !!n.can_approve_street, p_kb_edit: !!n.can_edit_knowledge, p_kb_verify: !!n.can_verify_knowledge,
         p_billing_view: !!n.can_billing_view, p_billing_pay: !!n.can_billing_pay, p_billing_proofs: !!n.can_billing_proofs,
-        p_billing_void: !!n.can_billing_void, p_billing_remind: !!n.can_billing_remind, p_billing_notes: !!n.can_billing_notes });
+        p_billing_void: !!n.can_billing_void, p_billing_remind: !!n.can_billing_remind, p_billing_notes: !!n.can_billing_notes,
+        p_errors_view: !!n.can_errors_view, p_errors_review: !!n.can_errors_review });
       await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
   };
@@ -288,6 +302,10 @@ function Team() {
               <Chk key={k} on={!!f.billing[k]} label={l} disabled={k !== 'can_billing_view' && !f.billing.can_billing_view}
                 onChange={(v) => setF({ ...f, billing: { ...f.billing, [k]: v } })} />
             ))}
+            {ERRORS.map(([k, l]) => (
+              <Chk key={k} on={!!f.errors[k]} label={l} disabled={k !== 'can_errors_view' && !f.errors.can_errors_view}
+                onChange={(v) => setF({ ...f, errors: { ...f.errors, [k]: v } })} />
+            ))}
           </div>
           <button type="button" disabled={busy || !f.name || !f.email || f.password.length < 8} className={btn} onClick={create}>Crear cuenta</button>
         </div>
@@ -312,6 +330,9 @@ function Team() {
                 <Chk on={!!s.can_approve_street} label="Aprueba cobradores adicionales (cobranza en calle)" onChange={(v) => update(s, { can_approve_street: v })} />
                 {BILLING.map(([k, l]) => (
                   <Chk key={k} on={!!s[k]} label={l} disabled={k !== 'can_billing_view' && !s.can_billing_view} onChange={(v) => update(s, { [k]: v })} />
+                ))}
+                {ERRORS.map(([k, l]) => (
+                  <Chk key={k} on={!!s[k]} label={l} disabled={k !== 'can_errors_view' && !s.can_errors_view} onChange={(v) => update(s, { [k]: v })} />
                 ))}
               </div>
             </li>
