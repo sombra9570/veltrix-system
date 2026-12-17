@@ -979,6 +979,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_company_invoicing(uuid, boolean)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
+- function `subscription_receipt_data(uuid)`
+- function `subscription_receipt_no()`
 - function `transport_branches()`
 - function `transport_form(uuid)`
 - function `transport_offered_keys(text)`

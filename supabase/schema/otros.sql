@@ -117,6 +117,14 @@ CREATE TABLE public.shipments (
     CONSTRAINT shipments_payer_check CHECK ((payer = ANY (ARRAY['sender'::text, 'recipient'::text, 'credit'::text])))
 );
 
+-- SEQUENCE: subscription_receipt_seq
+CREATE SEQUENCE public.subscription_receipt_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
 -- TABLE: subscription_voids
 CREATE TABLE public.subscription_voids (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -1236,6 +1244,43 @@ begin
   return new;
 end $$;
 
+-- FUNCTION: subscription_receipt_data(uuid)
+CREATE FUNCTION public.subscription_receipt_data(p_event uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare e subscription_events%rowtype; o organizations%rowtype;
+begin
+  select * into e from subscription_events where id = p_event;
+  if not found then raise exception 'RECEIPT_NOT_FOUND'; end if;
+  if not (is_org_owner(e.org_id) or staff_can('billing_view')) then raise exception 'PERM_DENIED'; end if;
+  if e.status <> 'paid' or e.receipt_no is null then raise exception 'RECEIPT_PENDING'; end if;
+  select * into o from organizations where id = e.org_id;
+  return jsonb_build_object(
+    'id', e.id, 'receipt_no', e.receipt_no, 'at', e.created_at,
+    'account', o.name,
+    'owner', (select pr.full_name from memberships m join profiles pr on pr.id = m.user_id
+               where m.org_id = o.id and m.role = 'owner' and m.deleted_at is null order by m.created_at limit 1),
+    'kind', e.kind,
+    'plan', case when e.routes is null and o.street_collectors is null then (select p.name from plans p where p.id = o.plan_id) end,
+    'routes', e.routes, 'months', e.months,
+    'period_start', e.period_start, 'period_end', e.period_end,
+    'currency', coalesce(case when e.amount_paid is not null then e.currency end, 'USD'),
+    'amount', coalesce(e.amount_paid, e.amount_usd),
+    'method', coalesce(e.method, e.gateway),
+    'voided', exists (select 1 from subscription_voids v where v.event_id = e.id));
+end $$;
+
+-- FUNCTION: subscription_receipt_no()
+CREATE FUNCTION public.subscription_receipt_no() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if new.status = 'paid' and new.receipt_no is null then new.receipt_no := nextval('subscription_receipt_seq'); end if;
+  return new;
+end $$;
+
 -- FUNCTION: transport_branches()
 CREATE FUNCTION public.transport_branches() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -2040,6 +2085,15 @@ GRANT ALL ON FUNCTION public.set_order_receipt_no() TO service_role;
 REVOKE ALL ON FUNCTION public.set_payment_receipt_no() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_payment_receipt_no() TO service_role;
 
+-- ACL: FUNCTION subscription_receipt_data(p_event uuid)
+REVOKE ALL ON FUNCTION public.subscription_receipt_data(p_event uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.subscription_receipt_data(p_event uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.subscription_receipt_data(p_event uuid) TO service_role;
+
+-- ACL: FUNCTION subscription_receipt_no()
+REVOKE ALL ON FUNCTION public.subscription_receipt_no() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.subscription_receipt_no() TO service_role;
+
 -- ACL: FUNCTION transport_branches()
 REVOKE ALL ON FUNCTION public.transport_branches() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.transport_branches() TO authenticated;
@@ -2141,6 +2195,10 @@ GRANT ALL ON TABLE public.sale_units TO service_role;
 -- ACL: TABLE shipments
 GRANT ALL ON TABLE public.shipments TO authenticated;
 GRANT ALL ON TABLE public.shipments TO service_role;
+
+-- ACL: SEQUENCE subscription_receipt_seq
+GRANT ALL ON SEQUENCE public.subscription_receipt_seq TO authenticated;
+GRANT ALL ON SEQUENCE public.subscription_receipt_seq TO service_role;
 
 -- ACL: TABLE subscription_voids
 GRANT ALL ON TABLE public.subscription_voids TO authenticated;

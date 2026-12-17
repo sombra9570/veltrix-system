@@ -283,6 +283,7 @@ CREATE TABLE public.subscription_events (
     prev_state jsonb,
     routes integer,
     kind text DEFAULT 'period'::text NOT NULL,
+    receipt_no integer,
     CONSTRAINT subscription_events_amount_paid_check CHECK (((amount_paid IS NULL) OR (amount_paid > (0)::numeric))),
     CONSTRAINT subscription_events_amount_usd_check CHECK ((amount_usd >= (0)::numeric)),
     CONSTRAINT subscription_events_gateway_check CHECK ((gateway = ANY (ARRAY['qr'::text, 'card'::text, 'manual'::text, 'lemonsqueezy'::text, 'paddle'::text]))),
@@ -445,6 +446,10 @@ ALTER TABLE ONLY public.subscription_events
 -- CONSTRAINT: subscription_events subscription_events_pkey
 ALTER TABLE ONLY public.subscription_events
     ADD CONSTRAINT subscription_events_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: subscription_events subscription_events_receipt_no_key
+ALTER TABLE ONLY public.subscription_events
+    ADD CONSTRAINT subscription_events_receipt_no_key UNIQUE (receipt_no);
 
 -- CONSTRAINT: support_access_grants support_access_grants_pkey
 ALTER TABLE ONLY public.support_access_grants
@@ -2311,6 +2316,7 @@ begin
                 'max_storage_mb', p.max_storage_mb, 'max_store_products', p.max_store_products)
                 order by p.price_usd), '[]'::jsonb) from plans p where p.is_active),
     'history', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'id', e.id, 'receipt_no', e.receipt_no,
                   'at', e.created_at, 'amount', e.amount_usd, 'status', e.status, 'gateway', e.gateway,
                   'period_end', e.period_end) order by e.created_at desc), '[]'::jsonb)
                   from (select * from subscription_events e where e.org_id = p_org and not exists (select 1 from subscription_voids v where v.event_id = e.id) order by e.created_at desc limit 24) e)
@@ -3177,6 +3183,9 @@ CREATE TRIGGER subs_events_immutable BEFORE DELETE OR UPDATE ON public.subscript
 
 -- TRIGGER: subscription_events subscription_events_audit
 CREATE TRIGGER subscription_events_audit AFTER INSERT OR DELETE OR UPDATE ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: subscription_events subscription_events_receipt_no
+CREATE TRIGGER subscription_events_receipt_no BEFORE INSERT ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.subscription_receipt_no();
 
 -- TRIGGER: subscription_events subscription_events_referral
 CREATE TRIGGER subscription_events_referral AFTER INSERT ON public.subscription_events FOR EACH ROW EXECUTE FUNCTION public.reward_referrer();
