@@ -7,7 +7,7 @@ import { useLoadOnOpen } from '../_nucleo/datos/sync';
 import { FUNCIONES_EQUIPO, PERMISOS_EQUIPO, type PermisoEquipo } from './permisos-equipo';
 
 type Perms = Partial<Record<PermisoEquipo, boolean>>;
-type Staff = Perms & { user_id: string; name: string; email: string; func: string; is_active: boolean };
+type Staff = Perms & { user_id: string; name: string; email: string; func: string; is_active: boolean; mfa: boolean };
 
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4';
 const input = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-blue-900 dark:text-white outline-none focus:border-sky-500';
@@ -40,7 +40,7 @@ export function EquipoPanel() {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? 'No se pudo crear');
       setShow(false); setF(NEW);
-      setMsg({ ok: true, text: 'Cuenta creada. Entra con su correo y contraseña.' }); await load();
+      setMsg({ ok: true, text: 'Cuenta creada. Entra con su correo y contraseña, y vincula su teléfono para la verificación en dos pasos.' }); await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
     setBusy(false);
   };
@@ -55,6 +55,13 @@ export function EquipoPanel() {
         p_errors_view: !!n.can_errors_view, p_errors_review: !!n.can_errors_review });
       await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
+  };
+
+  // Perdió su teléfono: al volver a ingresar vincula de nuevo su aplicación de autenticación
+  const resetMfa = async (s: Staff) => {
+    if (!window.confirm(`¿Restablecer la verificación en dos pasos de ${s.name}? Al volver a ingresar vinculará su teléfono de nuevo.`)) return;
+    try { await rpc('staff_reset_mfa', { p_user: s.user_id }); setMsg({ ok: true, text: `Verificación de ${s.name} restablecida.` }); await load(); }
+    catch (e) { setMsg({ ok: false, text: err(e) }); }
   };
 
   return (
@@ -83,12 +90,16 @@ export function EquipoPanel() {
           {list.map((s) => (
             <li key={s.user_id} className={`${card} space-y-3 ${s.is_active ? '' : 'opacity-60'}`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0"><p className="break-words font-bold">{s.name}</p><p className="break-all text-xs text-slate-500">{s.email}</p></div>
-                <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <p className="break-words font-bold">{s.name}</p><p className="break-all text-xs text-slate-500">{s.email}</p>
+                  <p className={`mt-1 text-xs font-semibold ${s.mfa ? 'text-emerald-400' : 'text-amber-400'}`}>{s.mfa ? '🔐 Verificación en dos pasos activa' : '🔓 Vincula su teléfono al ingresar'}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <select className={`${input} !w-auto`} value={s.func} onChange={(e) => update(s, { func: e.target.value })}>
                     {Object.entries(FUNCIONES_EQUIPO).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                   </select>
                   <button type="button" className={ghost} onClick={() => update(s, { is_active: !s.is_active })}>{s.is_active ? 'Desactivar' : 'Activar'}</button>
+                  {s.mfa && <button type="button" className={ghost} onClick={() => resetMfa(s)}>Restablecer verificación</button>}
                 </div>
               </div>
               <Permisos perms={s} onChange={(k, v) => update(s, { [k]: v })} />

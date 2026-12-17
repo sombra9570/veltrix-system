@@ -25,6 +25,7 @@ import { IconRefresh, EN_LINEA } from '../../icons';
 import { ThemeToggle } from '../../theme';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { RecordatorioModal } from './recordatorio';
+import { SeguridadPanel } from './verificacion';
 
 // Lo que devuelve la función platform_metrics() de la base de datos. Las demos van aparte y no cuentan en las cifras.
 type OrgRow = {
@@ -58,8 +59,8 @@ type Metrics = {
   growth: { month: string; new_orgs: number; revenue_usd: number }[];
 };
 type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'knowledge' | 'settings';
-type SettingsTab = 'team' | 'payments' | 'region' | 'maintenance';
-const SETTINGS: [SettingsTab, string][] = [['team', '👥 Equipo y permisos'], ['payments', '💳 Métodos de pago'], ['region', '🌎 Región e idioma'], ['maintenance', '🧹 Mantenimiento']];
+type SettingsTab = 'team' | 'security' | 'payments' | 'region' | 'maintenance';
+const SETTINGS: [SettingsTab, string][] = [['team', '👥 Equipo y permisos'], ['security', '🔐 Seguridad'], ['payments', '💳 Métodos de pago'], ['region', '🌎 Región e idioma'], ['maintenance', '🧹 Mantenimiento']];
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(2, 4);
@@ -258,7 +259,7 @@ export default function GlobalCoreAdminPage() {
     { id: 'usage', icon: '📦', label: 'Uso y actividad', d: 'Almacenamiento, consumo de Veltrix IA por cliente y registro de acciones' },
     { id: 'knowledge', icon: '🧠', label: 'Conocimiento IA', d: 'Biblioteca verificada que usa Veltrix IA' },
     { id: 'tests', icon: '🧪', label: 'Zona de pruebas', d: 'Negocios de demostración por rubro y rol' },
-    { id: 'settings', icon: '⚙️', label: 'Configuración', d: 'Equipo y permisos, métodos de pago, región e idioma y mantenimiento' },
+    { id: 'settings', icon: '⚙️', label: 'Configuración', d: 'Equipo y permisos, seguridad, métodos de pago, región e idioma y mantenimiento' },
   ];
 
   return (
@@ -685,6 +686,7 @@ export default function GlobalCoreAdminPage() {
               ))}
             </nav>
             {settingsTab === 'team' && <EquipoPanel />}
+            {settingsTab === 'security' && <SeguridadPanel />}
             {settingsTab === 'payments' && <MetodosDePago />}
             {settingsTab === 'region' && (
               <>

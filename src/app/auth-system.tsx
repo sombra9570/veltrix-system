@@ -79,6 +79,8 @@ export interface ActiveSession {
   companyId: string | null;
   alsoRoles?: UserRole[]; // roles propios: funciones de otros roles que también cubre
   demo?: { niche: string; name: string }; // el superadmin está dentro de un negocio de demostración (zona de pruebas)
+  /** Superadmin y equipo de la plataforma: falta vincular la aplicación de autenticación ('enroll') o escribir su código en esta sesión ('verify') */
+  mfa?: 'enroll' | 'verify';
 }
 
 /** Resultado de crear la cuenta: el registro muestra el motivo en su propia pantalla (no en una ventana emergente). */
@@ -317,19 +319,22 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
       return null;
     }
 
-    const [{ data: admin }, { data: profile }, { data: myMems }, staffRes] = await Promise.all([
+    const [{ data: admin }, { data: profile }, { data: myMems }, accessRes] = await Promise.all([
       supabase.from('platform_admins').select('user_id').eq('user_id', user.id).maybeSingle(),
       supabase.from('profiles').select('id, full_name, email, org_id').eq('id', user.id).maybeSingle(),
       supabase.from('memberships').select('role, company_id, org_id, extra_roles, custom_roles(also_roles)').eq('user_id', user.id)
         .eq('is_active', true).is('deleted_at', null),
-      supabase.rpc('is_platform_staff'),
+      supabase.rpc('platform_access'),
     ]);
+    // Cuentas de la plataforma: sus poderes exigen la verificación en dos pasos en esta sesión (la base la revisa en cada acción)
+    const access = accessRes.data as { admin: boolean; staff: boolean; factor: boolean; aal2: boolean } | null;
+    const mfa: ActiveSession['mfa'] = access && (access.admin || access.staff) && !access.aal2 ? (access.factor ? 'verify' : 'enroll') : undefined;
 
     // Zona de pruebas: el superadmin dentro de un negocio demo funciona como el rol elegido, no como superadmin
     const demo = admin ? await rpc<{ niche: string; name: string } | null>('admin_demo_state').catch(() => null) : null;
     const roles = (myMems ?? []).map((m) => m.role as string);
     const role: UserRole = admin && !demo ? 'superadmin'
-      : staffRes.data === true && !demo ? 'support'
+      : access?.staff && !demo ? 'support'
       : roles.includes('owner') ? 'owner'
       : ((roles[0] ?? 'none') as UserRole);
 
@@ -421,6 +426,7 @@ async function loadAuthImpl(): Promise<ActiveSession | null> {
       companyId: role === 'superadmin' ? null : companyId,
       alsoRoles,
       demo: demo ? { niche: demo.niche, name: demo.name } : undefined,
+      mfa: role === 'superadmin' || role === 'support' ? mfa : undefined,
     };
     setSession(s);
     setLoaded(true);
