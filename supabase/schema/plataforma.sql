@@ -115,7 +115,8 @@ CREATE TABLE public.platform_admins (
 CREATE TABLE public.platform_event_reads (
     event_id uuid NOT NULL,
     user_id uuid NOT NULL,
-    read_at timestamp with time zone DEFAULT now() NOT NULL
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    archived_at timestamp with time zone
 );
 
 -- TABLE: platform_events
@@ -2354,6 +2355,19 @@ begin
   insert into platform_messages(to_id, body) values (p_to, btrim(p_body));
 end $$;
 
+-- FUNCTION: platform_event_group(text)
+CREATE FUNCTION public.platform_event_group(p_kind text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case p_kind
+    when 'lead' then 'sales' when 'company' then 'sales'
+    when 'support_msg' then 'clients'
+    when 'ai_request' then 'ai'
+    when 'app_error' then 'errors' when 'error_review' then 'errors'
+    else 'other' end;
+$$;
+
 -- FUNCTION: platform_event_visible(text)
 CREATE FUNCTION public.platform_event_visible(p_kind text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -2368,25 +2382,59 @@ CREATE FUNCTION public.platform_event_visible(p_kind text) RETURNS boolean
     else is_platform_admin() end;
 $$;
 
--- FUNCTION: platform_events_list()
-CREATE FUNCTION public.platform_events_list() RETURNS jsonb
+-- FUNCTION: platform_events_archive(uuid, boolean)
+CREATE FUNCTION public.platform_events_archive(p_id uuid DEFAULT NULL::uuid, p_restore boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
+  if coalesce(p_restore, false) then
+    update platform_event_reads set archived_at = null where user_id = auth.uid() and event_id = p_id;
+    return;
+  end if;
+  if p_id is not null then
+    insert into platform_event_reads (event_id, user_id, archived_at)
+    select e.id, auth.uid(), now() from platform_events e where e.id = p_id and platform_event_visible(e.kind)
+    on conflict (event_id, user_id) do update set archived_at = now();
+    if is_platform_admin() then
+      update platform_events set read_at = now(), read_by = auth.uid() where id = p_id and read_at is null;
+    end if;
+    return;
+  end if;
+  -- Todos los leídos: los que ya leí y las solicitudes que ya atendió el superadmin
+  update platform_event_reads r set archived_at = now()
+    from platform_events e
+   where r.event_id = e.id and r.user_id = auth.uid() and r.archived_at is null and platform_event_visible(e.kind);
+  insert into platform_event_reads (event_id, user_id, archived_at)
+  select e.id, auth.uid(), now() from platform_events e
+   where e.kind = 'lead' and e.read_at is not null and platform_event_visible(e.kind)
+  on conflict (event_id, user_id) do nothing;
+end $$;
+
+-- FUNCTION: platform_events_list(text, boolean)
+CREATE FUNCTION public.platform_events_list(p_group text DEFAULT NULL::text, p_archived boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 begin
   if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
-  return jsonb_build_object(
-    'unread', (select count(*) from platform_events e
-                where platform_event_visible(e.kind)
-                  and not (e.kind = 'lead' and e.read_at is not null)
-                  and not exists (select 1 from platform_event_reads r where r.event_id = e.id and r.user_id = auth.uid())),
-    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+  return (
+    with mine as (
       select e.id, e.created_at, e.kind, e.ref_id, e.title, e.detail,
-             coalesce(r.read_at, case when e.kind = 'lead' then e.read_at end) as read_at
+             coalesce(r.read_at, case when e.kind = 'lead' then e.read_at end) as read_at,
+             r.archived_at, platform_event_group(e.kind) as grp
         from platform_events e
         left join platform_event_reads r on r.event_id = e.id and r.user_id = auth.uid()
-       where platform_event_visible(e.kind)
-       order by e.created_at desc limit 40) x), '[]'::jsonb));
+       where platform_event_visible(e.kind))
+    select jsonb_build_object(
+      'unread', (select count(*) from mine where read_at is null and archived_at is null),
+      'groups', (select coalesce(jsonb_object_agg(grp, n), '{}'::jsonb)
+                   from (select grp, count(*) n from mine where read_at is null and archived_at is null group by grp) g),
+      'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+        select id, created_at, kind, ref_id, title, detail, read_at, archived_at from mine
+         where (p_group is null or grp = p_group) and (archived_at is not null) = coalesce(p_archived, false)
+         order by created_at desc limit 100) x), '[]'::jsonb)));
 end $$;
 
 -- FUNCTION: platform_events_read(uuid)
@@ -3504,14 +3552,23 @@ REVOKE ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) FROM PU
 GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO authenticated;
 GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO service_role;
 
+-- ACL: FUNCTION platform_event_group(p_kind text)
+REVOKE ALL ON FUNCTION public.platform_event_group(p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_event_group(p_kind text) TO service_role;
+
 -- ACL: FUNCTION platform_event_visible(p_kind text)
 REVOKE ALL ON FUNCTION public.platform_event_visible(p_kind text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.platform_event_visible(p_kind text) TO service_role;
 
--- ACL: FUNCTION platform_events_list()
-REVOKE ALL ON FUNCTION public.platform_events_list() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.platform_events_list() TO authenticated;
-GRANT ALL ON FUNCTION public.platform_events_list() TO service_role;
+-- ACL: FUNCTION platform_events_archive(p_id uuid, p_restore boolean)
+REVOKE ALL ON FUNCTION public.platform_events_archive(p_id uuid, p_restore boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_events_archive(p_id uuid, p_restore boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_events_archive(p_id uuid, p_restore boolean) TO service_role;
+
+-- ACL: FUNCTION platform_events_list(p_group text, p_archived boolean)
+REVOKE ALL ON FUNCTION public.platform_events_list(p_group text, p_archived boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_events_list(p_group text, p_archived boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.platform_events_list(p_group text, p_archived boolean) TO service_role;
 
 -- ACL: FUNCTION platform_events_read(p_id uuid)
 REVOKE ALL ON FUNCTION public.platform_events_read(p_id uuid) FROM PUBLIC;

@@ -864,8 +864,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `platform_chat_contacts()`
 - function `platform_chat_list(uuid)`
 - function `platform_chat_send(uuid, text)`
+- function `platform_event_group(text)`
 - function `platform_event_visible(text)`
-- function `platform_events_list()`
+- function `platform_events_archive(uuid, boolean)`
+- function `platform_events_list(text, boolean)`
 - function `platform_events_read(uuid)`
 - function `platform_lead_set(uuid, text)`
 - function `platform_leads_list(text)`
