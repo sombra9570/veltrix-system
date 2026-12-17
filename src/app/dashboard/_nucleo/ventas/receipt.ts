@@ -16,8 +16,9 @@ export type Receipt = {
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
-/** Número del recibo: serie de ventas (V) o de cobros (C), seguido por empresa; sin número, el código interno */
-export const receiptNo = (prefix: 'V' | 'C', n: number | null, id: string) => (n ? `${prefix}-${String(n).padStart(6, '0')}` : shortId(id));
+/** Número del recibo: serie de ventas (V) o de cobros (C), seguido por empresa, o de la suscripción a Veltrix (S);
+ *  sin número, el código interno */
+export const receiptNo = (prefix: 'V' | 'C' | 'S', n: number | null, id: string) => (n ? `${prefix}-${String(n).padStart(6, '0')}` : shortId(id));
 
 /** Recibo de un cobro (cuota, abono o adelanto) */
 export type PaymentReceipt = {
@@ -140,6 +141,60 @@ ${r.voided ? `<div class="v">${esc(t('rc.payVoided'))}</div>` : ''}
 ${rows ? `<hr><table>${rows}</table>` : ''}
 ${r.balance != null ? `<table><tr><td>${esc(t('rc.balance'))}</td><td class="r">${esc(m(r.balance))}</td></tr></table>` : ''}
 ${r.collector ? `<p>${esc(t('rc.collector'))}: ${esc(r.collector)}</p>` : ''}
+<hr><p class="c">${esc(t('rc.payThanks'))}</p><p class="s">${esc(t('rc.notFiscal'))}</p>`);
+}
+
+/** Recibo de un pago de la suscripción a Veltrix (lo emite Veltrix a la cuenta) */
+export type SubscriptionReceipt = {
+  id: string; receipt_no: number; at: string; account: string; owner: string | null;
+  kind: 'period' | 'extra_routes'; plan: string | null; routes: number | null; months: number | null;
+  period_start: string | null; period_end: string | null;
+  currency: string; amount: number; method: string; voided: boolean;
+};
+
+const SUB_METHOD: Record<string, DictKey> = {
+  cash: 'cash.m.cash', qr: 'cash.m.qr_transfer', transfer: 'cash.m.qr_transfer',
+  card: 'cash.m.card', paddle: 'cash.m.card', lemonsqueezy: 'cash.m.card',
+};
+
+/** Qué se pagó: rutas extra, o el periodo con su plan o sus rutas de cobranza */
+function subscriptionLines(r: SubscriptionReceipt, t: T, lang: string): string[] {
+  const L = [r.kind === 'extra_routes' ? t('rc.subExtraRoutes', { n: r.routes ?? 0 })
+    : [r.plan ? t('rc.subPlan', { plan: r.plan }) : r.routes ? t('rc.subRoutes', { n: r.routes }) : t('rc.subItem'),
+       r.months ? t('rc.subMonths', { n: r.months }) : ''].filter(Boolean).join(' · ')];
+  if (r.period_start && r.period_end) L.push(t('rc.subPeriod', { from: dayLabel(r.period_start, lang), to: dayLabel(r.period_end, lang) }));
+  return L;
+}
+
+function subWhen(r: SubscriptionReceipt, lang: string) {
+  try { return new Date(r.at).toLocaleString(lang, { dateStyle: 'short', timeStyle: 'short' }); }
+  catch { return r.at.slice(0, 16).replace('T', ' '); }
+}
+
+/** Texto plano del recibo de suscripción (para WhatsApp o el portapapeles) */
+export function subscriptionReceiptText(r: SubscriptionReceipt, t: T, lang: string): string {
+  const L: string[] = ['*Veltrix*', `${t('rc.subTitle')} ${t('rc.no')} ${receiptNo('S', r.receipt_no, r.id)} · ${subWhen(r, lang)}`];
+  if (r.voided) L.push(`⚠️ ${t('rc.payVoided')}`);
+  L.push(`${t('rc.subAccount')}: ${r.account}`);
+  if (r.owner) L.push(r.owner);
+  L.push('', ...subscriptionLines(r, t, lang), '');
+  L.push(`*${t('rc.received')}: ${money(Number(r.amount), r.currency, lang)}*`);
+  L.push(`${t('rc.method')}: ${t(SUB_METHOD[r.method] ?? 'rc.subOther')}`);
+  L.push('', t('rc.payThanks'));
+  return L.join('\n');
+}
+
+/** Recibo de suscripción en ticket de 80 mm (también sale bien en A4) */
+export function subscriptionReceiptHtml(r: SubscriptionReceipt, t: T, lang: string): string {
+  const no = receiptNo('S', r.receipt_no, r.id);
+  return page(`${t('rc.subTitle')} ${no}`, `
+<h1>Veltrix</h1><p class="c">veltrixsystem.app</p>
+<hr><p class="c"><b>${esc(t('rc.subTitle'))}</b></p><p>${esc(t('rc.no'))} <b>${esc(no)}</b></p><p>${esc(subWhen(r, lang))}</p>
+<p>${esc(t('rc.subAccount'))}: ${esc(r.account)}</p>${r.owner ? `<p>${esc(r.owner)}</p>` : ''}
+${r.voided ? `<div class="v">${esc(t('rc.payVoided'))}</div>` : ''}
+<hr>${subscriptionLines(r, t, lang).map((l) => `<p>${esc(l)}</p>`).join('')}
+<hr><table class="tot"><tr><td>${esc(t('rc.received'))}</td><td class="r">${esc(money(Number(r.amount), r.currency, lang))}</td></tr></table>
+<p>${esc(t('rc.method'))}: ${esc(t(SUB_METHOD[r.method] ?? 'rc.subOther'))}</p>
 <hr><p class="c">${esc(t('rc.payThanks'))}</p><p class="s">${esc(t('rc.notFiscal'))}</p>`);
 }
 

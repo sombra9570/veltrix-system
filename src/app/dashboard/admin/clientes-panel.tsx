@@ -8,6 +8,7 @@ import { parseAmount } from '../_nucleo/datos/format';
 import { PurgeOrg } from './purge-org';
 import { accountMoney } from '../../plan-money';
 import { FULL_ACCESS, type BillingAccess } from './cobros-permisos';
+import { SubscriptionReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
 
 // Clientes del superadmin: estado de pago de cada cuenta (calculado en la base por org_account_state),
 // lista con filtros y la ficha de la cuenta con sus pagos, comprobantes, plan, equipo, notas, historial y acciones.
@@ -698,8 +699,9 @@ export function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail, acces
                       <td className={cell}>{METHOD_LABEL[p.method ?? p.gateway] ?? p.method ?? p.gateway}{p.ref && !/^[0-9a-f-]{36}$/.test(p.ref) && <span className="block text-slate-500">Ref. {p.ref.replace(/^transfer:.*/, 'comprobante')}</span>}</td>
                       <td className={cell}>{p.recorded_by ?? '—'}{p.note && <span className="block text-slate-500">{p.note}</span>}</td>
                       <td className={cell}>
-                        {p.void ? <span className="text-red-500">Anulado {fmtDate(p.void.at)}{p.void.by ? ` por ${p.void.by}` : ''}: {p.void.reason}</span>
-                           : access.void && p.can_void && <button type="button" disabled={busy} onClick={() => voidPay(p)} className="cursor-pointer text-xs font-semibold text-red-500 hover:underline">Anular</button>}
+                        {p.status === 'paid' && <SubscriptionReceiptButtons eventId={p.id} />}
+                        {p.void ? <span className="block text-red-500">Anulado {fmtDate(p.void.at)}{p.void.by ? ` por ${p.void.by}` : ''}: {p.void.reason}</span>
+                           : access.void && p.can_void && <button type="button" disabled={busy} onClick={() => voidPay(p)} className="block cursor-pointer text-xs font-semibold text-red-500 hover:underline">Anular</button>}
                       </td>
                     </tr>
                   ))}

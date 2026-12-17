@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { paymentReceiptHtml, paymentReceiptText, printReceipt, receiptHtml, receiptText, type PaymentReceipt, type Receipt, type T } from './receipt';
+import { paymentReceiptHtml, paymentReceiptText, printReceipt, receiptHtml, receiptText, subscriptionReceiptHtml, subscriptionReceiptText,
+  type PaymentReceipt, type Receipt, type SubscriptionReceipt, type T } from './receipt';
 
 type Make = (t: T, lang: string) => Promise<{ html: string; text: string }>;
 
@@ -47,5 +48,13 @@ export function PaymentReceiptButtons({ paymentId }: { paymentId: string }) {
   return <Buttons make={async (t, lang) => {
     const r = await rpc<PaymentReceipt>('payment_receipt_data', { p_payment: paymentId });
     return { html: paymentReceiptHtml(r, t, lang), text: paymentReceiptText(r, t, lang) };
+  }} />;
+}
+
+/** Recibo de un pago de la suscripción a Veltrix: lo descarga el dueño en Mi plan y el equipo de Veltrix en la ficha de la cuenta */
+export function SubscriptionReceiptButtons({ eventId }: { eventId: string }) {
+  return <Buttons make={async (t, lang) => {
+    const r = await rpc<SubscriptionReceipt>('subscription_receipt_data', { p_event: eventId });
+    return { html: subscriptionReceiptHtml(r, t, lang), text: subscriptionReceiptText(r, t, lang) };
   }} />;
 }

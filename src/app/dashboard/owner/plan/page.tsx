@@ -11,6 +11,7 @@ import { TransferPay } from './transfer-pay';
 import { StreetPlan } from './street-plan';
 import { usePlanMoney } from '../../../plan-money';
 import { ExportData } from './export-data';
+import { SubscriptionReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import { useNotice } from '../../_nucleo/datos/notice';
 import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
@@ -26,7 +27,7 @@ type Billing = {
   is_pilot: boolean; founder_discount_pct: number; founder_until: string | null; founder_active: boolean; referral_credit_pct?: number;
   subscribed: boolean; portal_url: string | null; cancel_at: string | null;
   plans: PlanOpt[];
-  history: { at: string; amount: number; status: string; gateway: string; period_end: string | null }[];
+  history: { id: string; receipt_no: number | null; at: string; amount: number; status: string; gateway: string; period_end: string | null }[];
 };
 
 
@@ -290,7 +291,10 @@ export default function PlanPage() {
                   <p className="font-semibold">{day(h.at)}</p>
                   <p className={`text-xs ${ui.muted}`}>{t(`bill.h.${h.status}` as 'bill.h.paid')}{h.period_end ? ` · ${t('bill.until', { date: day(h.period_end) })}` : ''}</p>
                 </div>
-                <p className={`shrink-0 font-bold ${h.status === 'paid' ? '' : 'text-slate-400 line-through'}`}>{usd(h.amount)}</p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <p className={`font-bold ${h.status === 'paid' ? '' : 'text-slate-400 line-through'}`}>{usd(h.amount)}</p>
+                  {h.status === 'paid' && h.receipt_no != null && <SubscriptionReceiptButtons eventId={h.id} />}
+                </div>
               </li>
             ))}
           </ul>
