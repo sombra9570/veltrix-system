@@ -3035,6 +3035,10 @@ CREATE FUNCTION public.supervisor_branch_default(p_branch uuid, p_key text) RETU
 declare cats text[]; mods text[]; lending boolean; fld boolean;
 begin
   if p_key = 'ai.use' then return false; end if;
+  if p_key = 'tables.setup' then
+    return exists (select 1 from memberships m where m.user_id = auth.uid() and m.branch_id = p_branch
+                    and m.role = 'manager' and m.is_active and m.deleted_at is null);
+  end if;
   cats := branch_cats(p_branch);
   if p_key in ('collector.delete_credits','collector.delete_customers','collector.delete_installments','collector.delete_expenses') then return false; end if;
   if cardinality(cats) = 0 then

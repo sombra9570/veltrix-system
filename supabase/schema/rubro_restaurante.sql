@@ -1598,7 +1598,9 @@ CREATE FUNCTION public.save_table(p_id uuid, p_branch uuid, p_name text, p_seats
 declare b branches%rowtype; v_area uuid; v_id uuid;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
-  if not found or not is_branch_manager(b.id) then raise exception 'Sin permiso'; end if;
+  if not found or not (is_org_owner(b.org_id) or (can_serve_tables(b.id) and has_perm('tables.setup', b.id))) then
+    raise exception 'Sin permiso';
+  end if;
   if coalesce(trim(p_name), '') = '' then raise exception 'Indique el nombre'; end if;
   if nullif(trim(coalesce(p_area, '')), '') is not null then
     select id into v_area from dining_areas where branch_id = b.id and lower(name) = lower(trim(p_area));
