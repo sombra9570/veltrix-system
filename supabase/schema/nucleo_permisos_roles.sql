@@ -678,7 +678,7 @@ CREATE FUNCTION public.staff_can(p text) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select is_platform_admin() or exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active
+  select is_platform_admin() or (platform_aal2() and exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active
     and case p when 'reply' then s.can_reply when 'assign' then s.can_assign when 'orgs' then s.can_see_orgs
                when 'street' then s.can_approve_street
                when 'kb_edit' then s.can_edit_knowledge when 'kb_verify' then s.can_verify_knowledge
@@ -690,7 +690,7 @@ CREATE FUNCTION public.staff_can(p text) RETURNS boolean
                when 'billing_notes' then s.can_billing_view and s.can_billing_notes
                when 'errors_view' then s.can_errors_view
                when 'errors_review' then s.can_errors_view and s.can_errors_review
-               else false end);
+               else false end));
 $$;
 
 -- FUNCTION: staff_list()
@@ -707,8 +707,22 @@ begin
       'can_billing_view', s.can_billing_view, 'can_billing_pay', s.can_billing_pay, 'can_billing_proofs', s.can_billing_proofs,
       'can_billing_void', s.can_billing_void, 'can_billing_remind', s.can_billing_remind, 'can_billing_notes', s.can_billing_notes,
       'can_errors_view', s.can_errors_view, 'can_errors_review', s.can_errors_review,
-      'is_active', s.is_active) order by p.full_name)
+      'is_active', s.is_active,
+      'mfa', exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified')) order by p.full_name)
     from platform_staff s left join profiles p on p.id = s.user_id), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: staff_reset_mfa(uuid)
+CREATE FUNCTION public.staff_reset_mfa(p_user uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_platform_admin() then raise exception 'PERM_DENIED'; end if;
+  if not exists (select 1 from platform_staff where user_id = p_user) then raise exception 'STAFF_NOT_FOUND'; end if;
+  delete from auth.mfa_factors where user_id = p_user;
+  insert into audit_log (table_name, row_id, action, actor_id, new_data)
+  values ('platform_staff', p_user, 'mfa_reset', auth.uid(), jsonb_build_object('subject', 'Verificación en dos pasos restablecida'));
 end $$;
 
 -- FUNCTION: staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
@@ -952,6 +966,11 @@ GRANT ALL ON FUNCTION public.staff_can(p text) TO service_role;
 REVOKE ALL ON FUNCTION public.staff_list() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.staff_list() TO authenticated;
 GRANT ALL ON FUNCTION public.staff_list() TO service_role;
+
+-- ACL: FUNCTION staff_reset_mfa(p_user uuid)
+REVOKE ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) TO service_role;
 
 -- ACL: FUNCTION staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean)
 REVOKE ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean) FROM PUBLIC;

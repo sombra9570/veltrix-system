@@ -2235,7 +2235,7 @@ CREATE FUNCTION public.is_platform_admin() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select exists (select 1 from platform_admins where user_id = auth.uid());
+  select exists (select 1 from platform_admins where user_id = auth.uid()) and platform_aal2();
 $$;
 
 -- FUNCTION: is_platform_staff()
@@ -2243,7 +2243,8 @@ CREATE FUNCTION public.is_platform_staff() RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select is_platform_admin() or exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active);
+  select is_platform_admin()
+      or (exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active) and platform_aal2());
 $$;
 
 -- FUNCTION: limits_admin(uuid)
@@ -2409,6 +2410,26 @@ CREATE FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) RETURNS numeric
     AS $$
   select case when org_is_latam(p_org) then p.price_usd else coalesce(p.price_global_usd, p.price_usd) end
     from plans p where p.id = p_plan;
+$$;
+
+-- FUNCTION: platform_aal2()
+CREATE FUNCTION public.platform_aal2() RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2';
+$$;
+
+-- FUNCTION: platform_access()
+CREATE FUNCTION public.platform_access() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object(
+    'admin', exists (select 1 from platform_admins where user_id = auth.uid()),
+    'staff', exists (select 1 from platform_staff s where s.user_id = auth.uid() and s.is_active),
+    'factor', exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified'),
+    'aal2', platform_aal2());
 $$;
 
 -- FUNCTION: platform_chat_contacts()
@@ -3646,6 +3667,15 @@ GRANT ALL ON FUNCTION public.plan_addon_price(p_plan text, p_code text, p_latam 
 -- ACL: FUNCTION plan_price_for(p_plan uuid, p_org uuid)
 REVOKE ALL ON FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.plan_price_for(p_plan uuid, p_org uuid) TO service_role;
+
+-- ACL: FUNCTION platform_aal2()
+GRANT ALL ON FUNCTION public.platform_aal2() TO authenticated;
+GRANT ALL ON FUNCTION public.platform_aal2() TO service_role;
+
+-- ACL: FUNCTION platform_access()
+REVOKE ALL ON FUNCTION public.platform_access() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_access() TO authenticated;
+GRANT ALL ON FUNCTION public.platform_access() TO service_role;
 
 -- ACL: FUNCTION platform_chat_contacts()
 REVOKE ALL ON FUNCTION public.platform_chat_contacts() FROM PUBLIC;

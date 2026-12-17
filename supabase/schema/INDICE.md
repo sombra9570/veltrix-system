@@ -627,6 +627,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_user_permission(uuid, text, boolean)`
 - function `staff_can(text)`
 - function `staff_list()`
+- function `staff_reset_mfa(uuid)`
 - function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
 - function `user_slots(uuid, uuid, public.app_role, uuid)`
 - function `validate_shift_staff()`
@@ -865,6 +866,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `plan_addon_cap(text, text)`
 - function `plan_addon_price(text, text, boolean)`
 - function `plan_price_for(uuid, uuid)`
+- function `platform_aal2()`
+- function `platform_access()`
 - function `platform_chat_contacts()`
 - function `platform_chat_list(uuid)`
 - function `platform_chat_send(uuid, text)`
