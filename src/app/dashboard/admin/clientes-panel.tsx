@@ -523,7 +523,7 @@ function activityText(a: Activity, money: (n: number) => string): string {
   if (a.table === 'payment_proofs') return a.action === 'INSERT' ? '🧾 El cliente envió un comprobante' : `🧾 Comprobante ${actVal('status', (d.status as unknown[] | undefined)?.[1])?.toLowerCase()}`;
   if (a.table === 'platform_account_notes') return a.action === 'INSERT' ? `📝 Nota: ${String(d.body ?? '')}` : '✅ Promesa de pago marcada como cumplida';
   if (a.action === 'INSERT') return '🆕 Cuenta creada';
-  if (a.action === 'reminder_sent') return `🔔 Recordatorio enviado: ${String(d.subject ?? '')}`;
+  if (a.action === 'reminder_sent') return `🔔 Recordatorio ${d.auto ? 'automático ' : ''}enviado: ${String(d.subject ?? '')}`;
   if (a.action === 'trial_plan_change') return `🏷️ El dueño cambió el plan a ${String(d.plan ?? '')}`;
   if (a.action === 'UPDATE') {
     return '⚙️ ' + Object.entries(d).map(([k, v]) => {
