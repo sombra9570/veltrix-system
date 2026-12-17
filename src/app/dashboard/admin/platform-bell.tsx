@@ -6,40 +6,21 @@ import { useLiveTopic } from '../_nucleo/datos/live';
 import { BellPanel } from '../_nucleo/interfaz/bell-panel';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { useNotificationPermission } from '../../push-client';
+import { AVISO_KIND as KIND, BANDEJA_VACIA, hace, type Bandeja } from './avisos-plataforma';
 
-type Ev = { id: string; created_at: string; kind: 'lead' | 'company' | 'support_msg' | 'ai_request' | 'app_error' | 'error_review'; ref_id: string | null; title: string; detail: string | null; read_at: string | null };
-type Inbox = { unread: number; items: Ev[] };
-
-const KIND = {
-  lead: { icon: '🆘', label: 'Pide ayuda', href: '/dashboard/admin/soporte?tab=leads' },
-  company: { icon: '🏢', label: 'Empresa nueva', href: '/dashboard/admin' },
-  ai_request: { icon: '✨', label: 'Solicita Veltrix IA', href: '/dashboard/admin' },
-  support_msg: { icon: '💬', label: 'Mensaje de un cliente', href: '/dashboard/admin/soporte' },
-  app_error: { icon: '⚠️', label: 'Error en la app', href: '/dashboard/admin/soporte?tab=errors' },
-  error_review: { icon: '📝', label: 'Error revisado', href: '/dashboard/admin/soporte?tab=errors' },
-} as const;
-
-const ago = (iso: string) => {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 1) return 'ahora';
-  if (m < 60) return `hace ${m} min`;
-  if (m < 1440) return `hace ${Math.round(m / 60)} h`;
-  return `hace ${Math.round(m / 1440)} d`;
-};
-
-/** Campanita del equipo de la plataforma: solicitudes de ayuda, empresas nuevas, mensajes de clientes y errores de la app.
- *  Cada quien ve los avisos de lo que su permiso le deja hacer, y marca como leídos los suyos (platform_events_list).
+/** Campanita del equipo de la plataforma: los últimos avisos sin archivar (solicitudes de ayuda, empresas nuevas,
+ *  mensajes de clientes, Veltrix IA y errores de la app). Cada quien ve los de su permiso y marca como leídos los suyos.
+ *  La lista completa, por tipo y con archivo, está en la Bandeja de avisos.
  *  Se actualiza por aviso en vivo (sin consultar por reloj). */
 export function PlatformBell() {
-  const [inbox, setInbox] = useState<Inbox>({ unread: 0, items: [] });
+  const [inbox, setInbox] = useState<Bandeja>(BANDEJA_VACIA);
   const [open, setOpen] = useState(false);
   const [perm, askPerm] = useNotificationPermission();
   const known = useRef<Set<string> | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const d = await rpc<Inbox>('platform_events_list');
-      const next = d ?? { unread: 0, items: [] };
+      const next = (await rpc<Bandeja>('platform_events_list')) ?? BANDEJA_VACIA;
       // Aviso del navegador para lo que llegó mientras la pantalla está abierta
       if (known.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         for (const e of next.items) {
@@ -77,17 +58,21 @@ export function PlatformBell() {
           )}
           <ul className="mt-2 space-y-1.5">
             {inbox.items.length === 0 && <li className="py-6 text-center text-sm text-slate-400">Sin avisos por ahora.</li>}
-            {inbox.items.map((e) => (
+            {inbox.items.slice(0, 8).map((e) => (
               <li key={e.id}>
                 <Link href={KIND[e.kind].href} onClick={() => { setOpen(false); if (!e.read_at) void readOne(e.id); }}
                   className={`block rounded-xl border px-3 py-2 ${e.read_at ? 'border-slate-200 dark:border-slate-800 opacity-70' : 'border-sky-500/40 bg-sky-500/10'}`}>
-                  <p className="text-xs font-bold">{KIND[e.kind].icon} {KIND[e.kind].label} <span className="font-normal text-slate-400">· {ago(e.created_at)}</span></p>
+                  <p className="text-xs font-bold">{KIND[e.kind].icon} {KIND[e.kind].label} <span className="font-normal text-slate-400">· {hace(e.created_at)}</span></p>
                   <p className="text-sm font-semibold">{e.title}</p>
                   {e.detail && <p className="break-words text-xs text-slate-400">{e.detail}</p>}
                 </Link>
               </li>
             ))}
           </ul>
+          <Link href="/dashboard/admin/bandeja" onClick={() => setOpen(false)}
+            className="mt-2 block rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-center text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">
+            📥 Abrir la bandeja de avisos{inbox.unread > 0 ? ` · ${inbox.unread} sin leer` : ''}
+          </Link>
         </div>
       </BellPanel>
     </div>

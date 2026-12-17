@@ -7,7 +7,9 @@ import { LanguageDropdown, RegionalStatusBar, translations } from './regional-to
 import { useVeltrixAuth } from '../../auth-system';
 import { rpc } from '../../../lib/supabase';
 import { Spinner } from '../../spinner';
-import { TransferAdmin } from './transfer-admin';
+import { ComprobantesPorRevisar } from './comprobantes-por-revisar';
+import { MetodosDePago } from './metodos-de-pago';
+import { EquipoPanel } from './equipo-panel';
 import { StreetRequests } from './street-requests';
 import { CobrosBandeja } from './cobros-bandeja';
 import { NetBanner } from '../_nucleo/datos/sync';
@@ -56,7 +58,9 @@ type Metrics = {
   organizations: OrgRow[];
   growth: { month: string; new_orgs: number; revenue_usd: number }[];
 };
-type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'tools';
+type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'settings';
+type SettingsTab = 'team' | 'payments' | 'region' | 'maintenance';
+const SETTINGS: [SettingsTab, string][] = [['team', '👥 Equipo y permisos'], ['payments', '💳 Métodos de pago'], ['region', '🌎 Región e idioma'], ['maintenance', '🧹 Mantenimiento']];
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(2, 4);
@@ -98,6 +102,7 @@ export default function GlobalCoreAdminPage() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<ClientFilter>('all');
   const [tab, setTab] = useState<AdminTab>('menu');
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('team');
   // Correo desde el dominio de Veltrix (no desde el correo personal del teléfono)
   const [mail, setMail] = useState<ReminderDraft | null>(null);
   // Recordatorios enviados: la bandeja de Cobros vuelve a leer su último recordatorio
@@ -264,12 +269,12 @@ export default function GlobalCoreAdminPage() {
     { id: 'clients', icon: '🏢', label: 'Clientes', d: 'Organizaciones, empresas, sucursales, módulos y estado', n: f.total + f.demo },
     { id: 'billing', icon: '💵', label: 'Cobros', d: 'Suscripciones, pagos y vencimientos' },
     { id: 'plans', icon: '🏷️', label: 'Planes', d: 'Precios, límites y funciones de cada plan' },
-    { id: 'notices', icon: '📣', label: 'Avisos', d: 'Mensajes visibles para los clientes en su aplicación' },
+    { id: 'notices', icon: '📣', label: 'Mensajes a clientes', d: 'Mensajes visibles para los clientes en su aplicación' },
     { id: 'usage', icon: '📦', label: 'Recursos', d: 'Almacenamiento y consumo por cliente' },
     { id: 'activity', icon: '🧾', label: 'Actividad', d: 'Registro de acciones realizadas en la plataforma' },
     { id: 'knowledge', icon: '🧠', label: 'Conocimiento IA', d: 'Biblioteca verificada que usa Veltrix IA' },
     { id: 'tests', icon: '🧪', label: 'Zona de pruebas', d: 'Negocios de demostración por rubro y rol' },
-    { id: 'tools', icon: '🛠️', label: 'Plataforma', d: 'Idioma, país, limpieza y mantenimiento' },
+    { id: 'settings', icon: '⚙️', label: 'Configuración', d: 'Equipo y permisos, métodos de pago, región e idioma y mantenimiento' },
   ];
 
   return (
@@ -321,6 +326,11 @@ export default function GlobalCoreAdminPage() {
                 <span className="text-xs leading-snug text-slate-400">{x.d}</span>
               </button>
             ))}
+            <a href="/dashboard/admin/bandeja" className="flex min-h-32 cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-4 text-start transition hover:border-blue-500 hover:bg-slate-900">
+              <span className="text-3xl" aria-hidden>📥</span>
+              <span className="text-base font-bold">Bandeja de avisos</span>
+              <span className="text-xs leading-snug text-slate-400">Avisos de ventas, clientes, Veltrix IA y errores, por tipo y con archivo</span>
+            </a>
             <a href="/dashboard/admin/soporte" className="flex min-h-32 cursor-pointer flex-col items-start gap-1.5 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-4 text-start transition hover:bg-sky-500/20">
               <span className="text-3xl" aria-hidden>🎧</span>
               <span className="text-base font-bold text-sky-200">Soporte</span>
@@ -653,8 +663,8 @@ export default function GlobalCoreAdminPage() {
 
         {tab === 'billing' && (
         <>
-        {/* PAGOS POR TRANSFERENCIA O QR */}
-        <TransferAdmin />
+        {/* COMPROBANTES QUE SUBEN LOS CLIENTES (los métodos de pago están en Configuración) */}
+        <ComprobantesPorRevisar boxed onDecided={() => { refresh(); loadPilots(); }} />
         <StreetRequests />
         <CobrosBandeja onMail={setMail} reloadWith={sentMails}
           onOpen={(id) => { setFilter('all'); setOpenOrg(id); setTab('clients'); }}
@@ -720,13 +730,28 @@ export default function GlobalCoreAdminPage() {
         {tab === 'knowledge' && <ConocimientoPanel />}
         {tab === 'tests' && <DemoPanel />}
 
-        {tab === 'tools' && (
-          <section className="space-y-3">
-            <h2 className="text-sm font-bold">🛠️ Plataforma</h2>
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4"><span className="text-xs font-semibold text-slate-400">País, moneda e idioma del panel</span><LanguageDropdown /></div>
-            <RegionalStatusBar />
-            <div className="flex flex-wrap items-start gap-2"><AutoPurgePanel onDone={setPurgeDone} /><SweepFiles onDone={setPurgeDone} /></div>
-            {purgeDone && <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs font-semibold text-emerald-300">{purgeDone}</p>}
+        {tab === 'settings' && (
+          <section className="space-y-4">
+            <nav className="flex flex-wrap gap-2" aria-label="Configuración">
+              {SETTINGS.map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setSettingsTab(k)}
+                  className={`cursor-pointer rounded-full border px-4 py-1.5 text-sm font-bold ${settingsTab === k ? 'border-sky-500 bg-sky-600 text-white' : 'border-slate-300 dark:border-slate-700'}`}>{l}</button>
+              ))}
+            </nav>
+            {settingsTab === 'team' && <EquipoPanel />}
+            {settingsTab === 'payments' && <MetodosDePago />}
+            {settingsTab === 'region' && (
+              <>
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4"><span className="text-xs font-semibold text-slate-400">País, moneda e idioma del panel</span><LanguageDropdown /></div>
+                <RegionalStatusBar />
+              </>
+            )}
+            {settingsTab === 'maintenance' && (
+              <>
+                <div className="flex flex-wrap items-start gap-2"><AutoPurgePanel onDone={setPurgeDone} /><SweepFiles onDone={setPurgeDone} /></div>
+                {purgeDone && <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-2 text-xs font-semibold text-emerald-300">{purgeDone}</p>}
+              </>
+            )}
           </section>
         )}
 

@@ -4,7 +4,6 @@ import { supabase, rpc } from '../../../lib/supabase';
 import { compressImage } from '../_nucleo/datos/image';
 import { useLoadOnOpen } from '../_nucleo/datos/sync';
 import { IconCheck, EN_LINEA } from '../../icons';
-import { ComprobantesPorRevisar } from './comprobantes-por-revisar';
 
 type Info = { holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
 type Other = { id: string; name: string; enabled: boolean; holder?: string; bank?: string; account?: string; currency?: string; note?: string; qr_path?: string };
@@ -14,8 +13,9 @@ const box = 'bg-white dark:bg-slate-900/70 border border-emerald-300 dark:border
 const inp = 'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm text-blue-900 dark:text-white';
 const btn = 'font-bold px-3 py-1.5 rounded-lg cursor-pointer text-sm';
 
-/** Consola: datos para recibir transferencias/QR y métodos de pago; los comprobantes se revisan en ComprobantesPorRevisar. */
-export function TransferAdmin() {
+/** Configuración › Métodos de pago: los métodos que ven los clientes y los datos para recibir transferencias o QR.
+ *  Los comprobantes que suben los clientes se revisan en Cobros (ComprobantesPorRevisar). */
+export function MetodosDePago() {
   const [info, setInfo] = useState<Info>({});
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -78,12 +78,10 @@ export function TransferAdmin() {
   return (
     <section className={box}>
       <div>
-        <h2 className="text-sm font-bold">🏦 Pagos por transferencia o QR</h2>
-        <p className="text-[11px] text-slate-500">Los clientes ven estos datos en &quot;Mi plan&quot;, pagan desde su banco y suben la foto del comprobante. Al aprobar, la suscripción se extiende sola por los meses pagados.</p>
+        <h2 className="text-sm font-bold">💳 Métodos de pago</h2>
+        <p className="text-[11px] text-slate-500">Los clientes ven estos métodos en &quot;Mi plan&quot;. Con transferencia, QR u otro método pagan desde su banco y suben la foto del comprobante, que se revisa en Cobros. Al aprobarlo, la suscripción se extiende sola por los meses pagados.</p>
       </div>
       {msg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{msg}</p>}
-
-      <ComprobantesPorRevisar />
 
       <details className="rounded-xl border border-slate-200 dark:border-slate-800 p-3" open>
         <summary className="cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-300">💳 Métodos de pago que ven los clientes</summary>

@@ -1,13 +1,12 @@
 // Crea una cuenta del equipo de la plataforma (servicio al cliente) con su login real.
 // Corre SOLO en el servidor: usa la clave secreta SUPABASE_SERVICE_ROLE_KEY. Solo el superadmin puede llamarla.
 import { comoUsuario, conServicio } from '../../../lib/supabase-servidor';
+import { FUNCIONES_EQUIPO, PERMISOS_EQUIPO_KEYS } from '../../dashboard/admin/permisos-equipo';
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-const FUNCS = ['support', 'technical', 'billing', 'sales', 'accounting'];
-const BILLING = ['can_billing_view', 'can_billing_pay', 'can_billing_proofs', 'can_billing_void', 'can_billing_remind', 'can_billing_notes'];
-const ERRORS = ['can_errors_view', 'can_errors_review'];
+const FUNCS = Object.keys(FUNCIONES_EQUIPO);
 
 function fail(status: number, error: string) { return Response.json({ error }, { status }); }
 
@@ -16,7 +15,7 @@ export async function POST(request: Request) {
   const token = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
   if (!token) return fail(401, 'Sesión no válida');
 
-  let body: { name?: string; email?: string; password?: string; func?: string; canReply?: boolean; canAssign?: boolean; canSeeOrgs?: boolean; canEditKnowledge?: boolean; canVerifyKnowledge?: boolean; billing?: Record<string, boolean>; errors?: Record<string, boolean> };
+  let body: { name?: string; email?: string; password?: string; func?: string; perms?: Record<string, boolean> };
   try { body = await request.json(); } catch { return fail(400, 'Datos inválidos'); }
   const { name, email, password } = body;
   const func = FUNCS.includes(body.func ?? '') ? (body.func as string) : 'support';
@@ -36,12 +35,9 @@ export async function POST(request: Request) {
 
   const { error: pErr } = await admin.from('profiles').insert({ id: uid, org_id: null, full_name: name.trim(), email: email.trim().toLowerCase() });
   const { error: sErr } = pErr ? { error: pErr } : await admin.from('platform_staff').insert({
-    user_id: uid, func, can_reply: body.canReply !== false, can_assign: !!body.canAssign, can_see_orgs: body.canSeeOrgs !== false,
-    can_edit_knowledge: !!body.canEditKnowledge, can_verify_knowledge: !!body.canVerifyKnowledge,
-    // Permisos de cobros, uno por acción (la base pide además ver la bandeja para usar cada acción)
-    ...Object.fromEntries(BILLING.map((k) => [k, body.billing?.[k] === true])),
-    // Permisos de errores de la app, uno por acción (revisar pide además verlos)
-    ...Object.fromEntries(ERRORS.map((k) => [k, body.errors?.[k] === true])),
+    user_id: uid, func,
+    // Permisos del equipo, uno por acción (la base exige además el permiso base de cada uno)
+    ...Object.fromEntries(PERMISOS_EQUIPO_KEYS.map((k) => [k, body.perms?.[k] === true])),
   });
   if (pErr || sErr) { await admin.auth.admin.deleteUser(uid); return fail(400, (pErr ?? sErr)!.message); }
   return Response.json({ id: uid });
