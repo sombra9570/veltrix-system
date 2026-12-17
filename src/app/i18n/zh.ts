@@ -3000,6 +3000,8 @@ const zh: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "接受餐桌通过二维码菜单发送的订单。",
   "perm.tables.qr_reject": "拒绝餐桌订单（二维码）",
   "perm.tables.qr_reject.d": "拒绝餐桌通过二维码菜单发送的订单。",
+  "perm.tables.setup": "设置餐桌",
+  "perm.tables.setup.d": "创建、重命名、隐藏或显示店内的餐桌。",
   "perm.tables.charge": "在自己的收银台收款",
   "perm.tables.charge.d": "在“我的收银”中开启自己的班次，并为自己的餐桌收款。",
   "sh.section": "分区",

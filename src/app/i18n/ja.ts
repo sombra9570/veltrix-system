@@ -3000,6 +3000,8 @@ const ja: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "テーブルがQRメニューから送った注文を受け付ける。",
   "perm.tables.qr_reject": "テーブル注文の拒否（QR）",
   "perm.tables.qr_reject.d": "テーブルがQRメニューから送った注文を拒否する。",
+  "perm.tables.setup": "テーブルを設定",
+  "perm.tables.setup.d": "店内のテーブルを作成、名前変更、非表示、表示する。",
   "perm.tables.charge": "自分のレジで会計する",
   "perm.tables.charge.d": "「マイレジ」で自分のシフトを開き、担当テーブルの会計をする。",
   "sh.section": "セクション",

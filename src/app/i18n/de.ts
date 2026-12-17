@@ -3000,6 +3000,8 @@ const de: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "Die Bestellung annehmen, die ein Tisch über das QR-Menü sendet.",
   "perm.tables.qr_reject": "Tischbestellungen ablehnen (QR)",
   "perm.tables.qr_reject.d": "Die Bestellung ablehnen, die ein Tisch über das QR-Menü sendet.",
+  "perm.tables.setup": "Tische einrichten",
+  "perm.tables.setup.d": "Tische des Lokals anlegen, umbenennen, ausblenden oder einblenden.",
   "perm.tables.charge": "Rechnungen an eigener Kasse kassieren",
   "perm.tables.charge.d": "Eigene Schicht in „Meine Kasse“ öffnen und die Rechnungen seiner Tische kassieren.",
   "sh.section": "Bereich",

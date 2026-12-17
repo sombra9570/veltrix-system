@@ -98,6 +98,8 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
   const openTb = order ? tables.find((x) => x.order_id === order.id) : undefined;
   // Mesa abierta por otro mozo sin permiso para atenderla: se ve, pero no se toca
   const readOnly = !!openTb && openTb.mine === false && !perms['tables.others'];
+  // Configurar mesas: el administrador en su panel; los demás roles, con el permiso "Configurar mesas"
+  const canSetup = manage || !!perms['tables.setup'];
 
   return (
     <div className="space-y-5">
@@ -113,7 +115,7 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
             </select>
           )}
           {svc?.reservations && <button type="button" onClick={() => setResOpen(!resOpen)} aria-expanded={resOpen} className={`${ui.btnGhost} max-sm:flex-1`}>📅 {t('res.title')}</button>}
-          {manage && <button type="button" onClick={() => setSetup(!setup)} className={`${ui.btnGhost} max-sm:flex-1`}>⚙️ {t('rest.setup')}</button>}
+          {canSetup && <button type="button" onClick={() => setSetup(!setup)} className={`${ui.btnGhost} max-sm:flex-1`}>⚙️ {t('rest.setup')}</button>}
         </div>
       </div>
 
@@ -121,13 +123,13 @@ export function TablesScreen({ manage = false }: { manage?: boolean }) {
 
       {resOpen && svc?.reservations && <ReservationsPanel branchId={branchId} tables={tables} onSeat={seatReservation} flash={flash} />}
 
-      {manage && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} />}
+      {canSetup && setup && <SetupPanel branchId={branchId} tables={tables} onChanged={loadBoard} flash={flash} full={manage} />}
 
       {svc?.qr_menu && <QrRequests branchId={branchId} currency={branch?.currency ?? 'USD'} onChanged={loadBoard} flash={flash} />}
       {/* El delivery tiene su propio panel (menú 🛵 Delivery) */}
 
       {tables.filter((x) => x.active).length === 0 && !setup && (
-        <Card><p className={`text-sm ${ui.muted}`}>{manage ? t('rest.noTablesOwner') : t('rest.noTables')}</p></Card>
+        <Card><p className={`text-sm ${ui.muted}`}>{canSetup ? t('rest.noTablesOwner') : t('rest.noTables')}</p></Card>
       )}
 
       <div className="grid gap-5 desk:grid-cols-5">

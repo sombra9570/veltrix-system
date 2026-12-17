@@ -3000,6 +3000,8 @@ const it: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "Accettare l'ordine che un tavolo invia dal menu QR.",
   "perm.tables.qr_reject": "Rifiutare ordini dal tavolo (QR)",
   "perm.tables.qr_reject.d": "Rifiutare l'ordine che un tavolo invia dal menu QR.",
+  "perm.tables.setup": "Configurare i tavoli",
+  "perm.tables.setup.d": "Creare, rinominare, nascondere o mostrare i tavoli del locale.",
   "perm.tables.charge": "Incassare i conti nella propria cassa",
   "perm.tables.charge.d": "Aprire il proprio turno in «La mia cassa» e incassare i conti dei suoi tavoli.",
   "sh.section": "Sezione",

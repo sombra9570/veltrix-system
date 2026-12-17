@@ -3000,6 +3000,8 @@ const ar: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "قبول الطلب الذي ترسله طاولة من قائمة QR.",
   "perm.tables.qr_reject": "رفض طلبات الطاولة (QR)",
   "perm.tables.qr_reject.d": "رفض الطلب الذي ترسله طاولة من قائمة QR.",
+  "perm.tables.setup": "إعداد الطاولات",
+  "perm.tables.setup.d": "إنشاء طاولات المكان أو إعادة تسميتها أو إخفاؤها أو إظهارها.",
   "perm.tables.charge": "تحصيل الحسابات في صندوقه",
   "perm.tables.charge.d": "فتح ورديته في «صندوقي» وتحصيل حسابات طاولاته.",
   "sh.section": "قسم",

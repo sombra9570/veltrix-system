@@ -3000,6 +3000,8 @@ const ko: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "테이블이 QR 메뉴로 보낸 주문을 수락하기.",
   "perm.tables.qr_reject": "테이블 주문 거절(QR)",
   "perm.tables.qr_reject.d": "테이블이 QR 메뉴로 보낸 주문을 거절하기.",
+  "perm.tables.setup": "테이블 설정",
+  "perm.tables.setup.d": "매장의 테이블을 만들고, 이름을 바꾸고, 숨기거나 표시하기.",
   "perm.tables.charge": "자기 계산대에서 계산하기",
   "perm.tables.charge.d": "「내 계산대」에서 자기 근무를 열고 담당 테이블을 계산하기.",
   "sh.section": "섹션",

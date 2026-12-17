@@ -3010,6 +3010,8 @@ const es = {
   "perm.tables.qr_accept.d": "Aceptar el pedido que una mesa envía desde el menú QR.",
   "perm.tables.qr_reject": "Rechazar pedidos de mesa (QR)",
   "perm.tables.qr_reject.d": "Rechazar el pedido que una mesa envía desde el menú QR.",
+  "perm.tables.setup": "Configurar mesas",
+  "perm.tables.setup.d": "Crear, renombrar, ocultar o mostrar las mesas del local.",
   "perm.tables.charge": "Cobrar las cuentas en su caja",
   "perm.tables.charge.d": "Abrir su propio turno en «Mi caja» y cobrar las cuentas de sus mesas.",
   "sh.section": "Sección",

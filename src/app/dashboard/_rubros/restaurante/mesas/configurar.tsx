@@ -11,9 +11,11 @@ import { modoEntrega } from '../../delivery/modo-entrega';
 import { Table } from './comun';
 import { useLoadOnOpen } from '../../../../../lib/hooks';
 
-/* ---------- Configuración (dueño): mesas y qué productos van a cocina ---------- */
-export function SetupPanel({ branchId, tables, onChanged, flash }: {
+/* ---------- Configuración: mesas; el administrador además ve qué productos van a cocina, delivery y QR ---------- */
+export function SetupPanel({ branchId, tables, onChanged, flash, full = true }: {
   branchId: string; tables: Table[]; onChanged: () => Promise<void>; flash: (ok: boolean, text: string) => void;
+  /** false: solo las mesas (permiso "Configurar mesas" de un rol) */
+  full?: boolean;
 }) {
   const { t } = useT();
   const svc = useOrgServices();
@@ -28,9 +30,9 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
       .then(({ data }) => setCompanyId(data?.company_id ?? ''));
   }, [branchId]);
   const loadProducts = useCallback(async () => {
-    if (!companyId) return;
+    if (!companyId || !full) return;
     try { setProducts(await rpc('kitchen_products', { p_company: companyId }) ?? []); } catch { /* */ }
-  }, [companyId]);
+  }, [companyId, full]);
   useLoadOnOpen(loadProducts);
 
   const addTable = async (e: React.FormEvent) => {
@@ -77,7 +79,7 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
           ))}
         </ul>
       </Card>
-      <Card className="space-y-3">
+      {full && <Card className="space-y-3">
         <h2 className="font-bold">🔥 {t('rest.kitchenProducts')}</h2>
         <p className={`text-xs ${ui.muted}`}>{t('rest.kitchenHint')}</p>
         <ul className="max-h-72 divide-y divide-slate-200 overflow-y-auto dark:divide-slate-800">
@@ -92,10 +94,10 @@ export function SetupPanel({ branchId, tables, onChanged, flash }: {
           ))}
           {products.length === 0 && <li className={`py-2 text-sm ${ui.muted}`}>{t('prod.empty')}</li>}
         </ul>
-      </Card>
+      </Card>}
       {/* Delivery: solo si el administrador lo encendió en Permisos → Servicios */}
-      {svc?.delivery && modoEntrega(svc).reparto && <DeliverySetup branchId={branchId} flash={flash} />}
-      {svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
+      {full && svc?.delivery && modoEntrega(svc).reparto && <DeliverySetup branchId={branchId} flash={flash} />}
+      {full && svc?.qr_menu && <TableQrCard branchId={branchId} flash={flash} />}
     </div>
   );
 }

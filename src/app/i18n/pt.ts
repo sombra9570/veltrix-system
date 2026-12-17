@@ -3000,6 +3000,8 @@ const pt: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "Aceitar o pedido que uma mesa envia pelo cardápio QR.",
   "perm.tables.qr_reject": "Recusar pedidos da mesa (QR)",
   "perm.tables.qr_reject.d": "Recusar o pedido que uma mesa envia pelo cardápio QR.",
+  "perm.tables.setup": "Configurar mesas",
+  "perm.tables.setup.d": "Criar, renomear, ocultar ou mostrar as mesas do local.",
   "perm.tables.charge": "Cobrar as contas no seu caixa",
   "perm.tables.charge.d": "Abrir o próprio turno em «Meu caixa» e cobrar as contas das suas mesas.",
   "sh.section": "Seção",

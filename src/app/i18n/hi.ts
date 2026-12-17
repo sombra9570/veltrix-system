@@ -3000,6 +3000,8 @@ const hi: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "QR मेनू से टेबल का भेजा गया ऑर्डर स्वीकार करें।",
   "perm.tables.qr_reject": "टेबल ऑर्डर अस्वीकार करें (QR)",
   "perm.tables.qr_reject.d": "QR मेनू से टेबल का भेजा गया ऑर्डर अस्वीकार करें।",
+  "perm.tables.setup": "टेबल सेट करना",
+  "perm.tables.setup.d": "जगह की टेबल बनाना, नाम बदलना, छिपाना या दिखाना।",
   "perm.tables.charge": "अपने कैश काउंटर पर बिल वसूलना",
   "perm.tables.charge.d": "«मेरा कैश» में अपनी शिफ्ट खोलें और अपनी टेबलों के बिल वसूलें।",
   "sh.section": "अनुभाग",

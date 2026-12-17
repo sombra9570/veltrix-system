@@ -3000,6 +3000,8 @@ const en: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "Accept the order a table sends from the QR menu.",
   "perm.tables.qr_reject": "Reject table orders (QR)",
   "perm.tables.qr_reject.d": "Reject the order a table sends from the QR menu.",
+  "perm.tables.setup": "Set up tables",
+  "perm.tables.setup.d": "Create, rename, hide or show the venue's tables.",
   "perm.tables.charge": "Charge bills at own register",
   "perm.tables.charge.d": "Open their own shift in “My cash” and charge their tables' bills.",
   "sh.section": "Section",

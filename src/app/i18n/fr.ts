@@ -3000,6 +3000,8 @@ const fr: Record<DictKey, string> = {
   "perm.tables.qr_accept.d": "Accepter la commande qu'une table envoie via le menu QR.",
   "perm.tables.qr_reject": "Refuser les commandes de table (QR)",
   "perm.tables.qr_reject.d": "Refuser la commande qu'une table envoie via le menu QR.",
+  "perm.tables.setup": "Configurer les tables",
+  "perm.tables.setup.d": "Créer, renommer, masquer ou afficher les tables de l'établissement.",
   "perm.tables.charge": "Encaisser les additions dans sa caisse",
   "perm.tables.charge.d": "Ouvrir sa propre session dans « Ma caisse » et encaisser les additions de ses tables.",
   "sh.section": "Section",

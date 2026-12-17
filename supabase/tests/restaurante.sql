@@ -62,6 +62,11 @@ begin
     (j->'roles'->'waiter'->>'tables.qr_accept')::boolean and (j->'roles'->'waiter'->>'tables.qr_reject')::boolean
     and (j->'roles'->'cashier'->>'tables.qr_accept')::boolean and (j->'roles'->'cashier'->>'tables.qr_reject')::boolean, null);
   insert into t_res values ('cocina por defecto: ver costos OFF', (j->'offered'->'kitchen') ? 'inv.see_cost' and not (j->'roles'->'kitchen'->>'inv.see_cost')::boolean, null);
+  insert into t_res values ('panel: Configurar mesas para mozo, cajero y supervisor, apagado; el gerente no lo ve',
+    (j->'offered'->'waiter') ? 'tables.setup' and (j->'offered'->'cashier') ? 'tables.setup' and (j->'offered'->'supervisor') ? 'tables.setup'
+    and not (j->'offered'->'manager') ? 'tables.setup'
+    and not (j->'roles'->'waiter'->>'tables.setup')::boolean and not (j->'roles'->'cashier'->>'tables.setup')::boolean
+    and not (j->'roles'->'supervisor'->>'tables.setup')::boolean, null);
 
   -- Mozo 1 abre la Mesa 1 y pide
   perform pg_temp.as_user(w1);
@@ -70,6 +75,14 @@ begin
   insert into t_res values ('mozo: abrir mesa y pedir', e = '' and (select count(*) from order_items where order_id = o1) = 2, e);
   insert into t_res values ('el plato de cocina entra a la cola', (select kitchen_status from order_items where order_id = o1 and product_id = plato) = 'pending', null);
   insert into t_res values ('tablero: la mesa es del mozo 1', (select bool_or((x->>'mine')::boolean) from jsonb_array_elements(tables_board(br)) x where x->>'id' = t1::text), null);
+
+  -- Configurar mesas: el mozo sin el permiso no crea mesas; con el permiso, sí
+  e := pg_temp.try(format('select save_table(null, %L, %L, 2, null, true)', br, 'Mesa del mozo'));
+  insert into t_res values ('mozo sin Configurar mesas: no crea mesas', e <> '', e);
+  update organizations set role_permissions = coalesce(role_permissions, '{}'::jsonb) || '{"waiter":{"tables.setup":true}}'::jsonb where id = o;
+  e := pg_temp.try(format('select save_table(null, %L, %L, 2, null, false)', br, 'Mesa del mozo'));
+  insert into t_res values ('mozo con Configurar mesas: crea la mesa', e = '' and exists (select 1 from dining_tables where branch_id = br and name = 'Mesa del mozo'), e);
+  update organizations set role_permissions = role_permissions - 'waiter' where id = o;
 
   -- Mozo 2 en la mesa del mozo 1: según el permiso "atender mesas de otros"
   perform pg_temp.as_user(w2);
