@@ -628,7 +628,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `staff_can(text)`
 - function `staff_list()`
 - function `staff_reset_mfa(uuid)`
-- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
+- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
 - function `user_slots(uuid, uuid, public.app_role, uuid)`
 - function `validate_shift_staff()`
 - table `custom_roles`
@@ -908,6 +908,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `plans`
 - table `platform_account_notes`
 - table `platform_admins`
+- table `platform_churn_reasons`
 - table `platform_event_reads`
 - table `platform_events`
 - table `platform_messages`
@@ -960,6 +961,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_handle_company_customers(uuid)`
 - function `can_read_company_customers(uuid)`
 - function `check_sale_type(uuid, public.order_type, uuid)`
+- function `churn_reason_get(uuid)`
+- function `churn_reason_set(uuid, text, text)`
+- function `churn_reasons_summary(integer)`
 - function `companies_inv_format()`
 - function `company_invoicing(uuid)`
 - function `days_late(date, date)`

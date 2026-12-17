@@ -688,6 +688,7 @@ CREATE FUNCTION public.staff_can(p text) RETURNS boolean
                when 'billing_void' then s.can_billing_view and s.can_billing_void
                when 'billing_remind' then s.can_billing_view and s.can_billing_remind
                when 'billing_notes' then s.can_billing_view and s.can_billing_notes
+               when 'billing_churn' then s.can_billing_view and s.can_billing_churn
                when 'errors_view' then s.can_errors_view
                when 'errors_review' then s.can_errors_view and s.can_errors_review
                else false end));
@@ -706,6 +707,7 @@ begin
       'can_verify_knowledge', s.can_verify_knowledge,
       'can_billing_view', s.can_billing_view, 'can_billing_pay', s.can_billing_pay, 'can_billing_proofs', s.can_billing_proofs,
       'can_billing_void', s.can_billing_void, 'can_billing_remind', s.can_billing_remind, 'can_billing_notes', s.can_billing_notes,
+      'can_billing_churn', s.can_billing_churn,
       'can_errors_view', s.can_errors_view, 'can_errors_review', s.can_errors_review,
       'is_active', s.is_active,
       'mfa', exists (select 1 from auth.mfa_factors f where f.user_id = s.user_id and f.status = 'verified')) order by p.full_name)
@@ -725,8 +727,8 @@ begin
   values ('platform_staff', p_user, 'mfa_reset', auth.uid(), jsonb_build_object('subject', 'Verificación en dos pasos restablecida'));
 end $$;
 
--- FUNCTION: staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
-CREATE FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean DEFAULT false, p_kb_edit boolean DEFAULT NULL::boolean, p_kb_verify boolean DEFAULT NULL::boolean, p_billing_view boolean DEFAULT NULL::boolean, p_billing_pay boolean DEFAULT NULL::boolean, p_billing_proofs boolean DEFAULT NULL::boolean, p_billing_void boolean DEFAULT NULL::boolean, p_billing_remind boolean DEFAULT NULL::boolean, p_billing_notes boolean DEFAULT NULL::boolean, p_errors_view boolean DEFAULT NULL::boolean, p_errors_review boolean DEFAULT NULL::boolean) RETURNS void
+-- FUNCTION: staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)
+CREATE FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean DEFAULT false, p_kb_edit boolean DEFAULT NULL::boolean, p_kb_verify boolean DEFAULT NULL::boolean, p_billing_view boolean DEFAULT NULL::boolean, p_billing_pay boolean DEFAULT NULL::boolean, p_billing_proofs boolean DEFAULT NULL::boolean, p_billing_void boolean DEFAULT NULL::boolean, p_billing_remind boolean DEFAULT NULL::boolean, p_billing_notes boolean DEFAULT NULL::boolean, p_errors_view boolean DEFAULT NULL::boolean, p_errors_review boolean DEFAULT NULL::boolean, p_billing_churn boolean DEFAULT NULL::boolean) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -738,6 +740,7 @@ begin
          can_billing_view = coalesce(p_billing_view, can_billing_view), can_billing_pay = coalesce(p_billing_pay, can_billing_pay),
          can_billing_proofs = coalesce(p_billing_proofs, can_billing_proofs), can_billing_void = coalesce(p_billing_void, can_billing_void),
          can_billing_remind = coalesce(p_billing_remind, can_billing_remind), can_billing_notes = coalesce(p_billing_notes, can_billing_notes),
+         can_billing_churn = coalesce(p_billing_churn, can_billing_churn),
          can_errors_view = coalesce(p_errors_view, can_errors_view), can_errors_review = coalesce(p_errors_review, can_errors_review)
    where user_id = p_user;
   update profiles set is_active = p_active where id = p_user;
@@ -972,10 +975,10 @@ REVOKE ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.staff_reset_mfa(p_user uuid) TO service_role;
 
--- ACL: FUNCTION staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean)
-REVOKE ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean) TO authenticated;
-GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean) TO service_role;
+-- ACL: FUNCTION staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean, p_billing_churn boolean)
+REVOKE ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean, p_billing_churn boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean, p_billing_churn boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.staff_update(p_user uuid, p_func text, p_reply boolean, p_assign boolean, p_orgs boolean, p_active boolean, p_street boolean, p_kb_edit boolean, p_kb_verify boolean, p_billing_view boolean, p_billing_pay boolean, p_billing_proofs boolean, p_billing_void boolean, p_billing_remind boolean, p_billing_notes boolean, p_errors_view boolean, p_errors_review boolean, p_billing_churn boolean) TO service_role;
 
 -- ACL: FUNCTION user_slots(p_org uuid, p_user uuid, p_new_role public.app_role, p_new_custom uuid)
 REVOKE ALL ON FUNCTION public.user_slots(p_org uuid, p_user uuid, p_new_role public.app_role, p_new_custom uuid) FROM PUBLIC;

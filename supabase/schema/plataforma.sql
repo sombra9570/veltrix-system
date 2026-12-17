@@ -111,6 +111,22 @@ CREATE TABLE public.platform_admins (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+-- TABLE: platform_churn_reasons
+CREATE TABLE public.platform_churn_reasons (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    due_date date NOT NULL,
+    kind text NOT NULL,
+    reason text NOT NULL,
+    note text,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT platform_churn_reasons_kind_check CHECK ((kind = ANY (ARRAY['paid'::text, 'trial'::text]))),
+    CONSTRAINT platform_churn_reasons_note_check CHECK ((length(note) <= 1000)),
+    CONSTRAINT platform_churn_reasons_reason_check CHECK ((reason = ANY (ARRAY['price'::text, 'low_use'::text, 'missing_features'::text, 'competitor'::text, 'closed'::text, 'technical'::text, 'no_answer'::text, 'other'::text])))
+);
+
 -- TABLE: platform_event_reads
 CREATE TABLE public.platform_event_reads (
     event_id uuid NOT NULL,
@@ -186,6 +202,7 @@ CREATE TABLE public.platform_staff (
     can_billing_notes boolean DEFAULT false NOT NULL,
     can_errors_view boolean DEFAULT false NOT NULL,
     can_errors_review boolean DEFAULT false NOT NULL,
+    can_billing_churn boolean DEFAULT false NOT NULL,
     CONSTRAINT platform_staff_func_check CHECK ((func = ANY (ARRAY['support'::text, 'technical'::text, 'billing'::text, 'sales'::text, 'accounting'::text])))
 );
 
@@ -387,6 +404,14 @@ ALTER TABLE ONLY public.platform_account_notes
 ALTER TABLE ONLY public.platform_admins
     ADD CONSTRAINT platform_admins_pkey PRIMARY KEY (user_id);
 
+-- CONSTRAINT: platform_churn_reasons platform_churn_reasons_org_id_due_date_key
+ALTER TABLE ONLY public.platform_churn_reasons
+    ADD CONSTRAINT platform_churn_reasons_org_id_due_date_key UNIQUE (org_id, due_date);
+
+-- CONSTRAINT: platform_churn_reasons platform_churn_reasons_pkey
+ALTER TABLE ONLY public.platform_churn_reasons
+    ADD CONSTRAINT platform_churn_reasons_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: platform_event_reads platform_event_reads_pkey
 ALTER TABLE ONLY public.platform_event_reads
     ADD CONSTRAINT platform_event_reads_pkey PRIMARY KEY (event_id, user_id);
@@ -517,6 +542,10 @@ ALTER TABLE ONLY public.platform_account_notes
 -- FK CONSTRAINT: platform_admins platform_admins_user_id_fkey
 ALTER TABLE ONLY public.platform_admins
     ADD CONSTRAINT platform_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_churn_reasons platform_churn_reasons_org_id_fkey
+ALTER TABLE ONLY public.platform_churn_reasons
+    ADD CONSTRAINT platform_churn_reasons_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: platform_event_reads platform_event_reads_event_id_fkey
 ALTER TABLE ONLY public.platform_event_reads
@@ -1901,7 +1930,7 @@ CREATE FUNCTION public.billing_my_access() RETURNS jsonb
     AS $$
   select jsonb_build_object('admin', is_platform_admin(), 'view', staff_can('billing_view'), 'pay', staff_can('billing_pay'),
     'proofs', staff_can('billing_proofs'), 'void', staff_can('billing_void'), 'remind', staff_can('billing_remind'),
-    'notes', staff_can('billing_notes'));
+    'notes', staff_can('billing_notes'), 'churn', staff_can('billing_churn'));
 $$;
 
 -- FUNCTION: billing_payment_methods()
@@ -3196,6 +3225,9 @@ CREATE TRIGGER plans_updated_at BEFORE UPDATE ON public.plans FOR EACH ROW EXECU
 -- TRIGGER: platform_account_notes platform_account_notes_audit
 CREATE TRIGGER platform_account_notes_audit AFTER INSERT OR DELETE OR UPDATE ON public.platform_account_notes FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
+-- TRIGGER: platform_churn_reasons platform_churn_reasons_audit
+CREATE TRIGGER platform_churn_reasons_audit AFTER INSERT OR DELETE OR UPDATE ON public.platform_churn_reasons FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
 -- TRIGGER: platform_notices platform_notices_live
 CREATE TRIGGER platform_notices_live AFTER INSERT ON public.platform_notices FOR EACH ROW EXECUTE FUNCTION public.live_ping('notices');
 
@@ -3265,6 +3297,9 @@ CREATE POLICY platform_account_notes_admin ON public.platform_account_notes FOR 
 
 -- ROW SECURITY: platform_admins
 ALTER TABLE public.platform_admins ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: platform_churn_reasons
+ALTER TABLE public.platform_churn_reasons ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: platform_event_reads
 ALTER TABLE public.platform_event_reads ENABLE ROW LEVEL SECURITY;
@@ -3858,6 +3893,10 @@ GRANT ALL ON TABLE public.platform_account_notes TO service_role;
 -- ACL: TABLE platform_admins
 GRANT ALL ON TABLE public.platform_admins TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.platform_admins TO authenticated;
+
+-- ACL: TABLE platform_churn_reasons
+GRANT ALL ON TABLE public.platform_churn_reasons TO authenticated;
+GRANT ALL ON TABLE public.platform_churn_reasons TO service_role;
 
 -- ACL: TABLE platform_event_reads
 GRANT ALL ON TABLE public.platform_event_reads TO service_role;

@@ -941,6 +941,67 @@ begin
   end if;
 end $$;
 
+-- FUNCTION: churn_reason_get(uuid)
+CREATE FUNCTION public.churn_reason_get(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_state text; v_due date; r platform_churn_reasons%rowtype;
+begin
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
+  v_state := org_account_state(p_org) ->> 'state';
+  select next_billing_date into v_due from organizations where id = p_org;
+  select * into r from platform_churn_reasons where org_id = p_org and due_date = v_due;
+  return jsonb_build_object(
+    'applies', v_state in ('overdue', 'expired_trial'),
+    'kind', case when v_state = 'expired_trial' then 'trial' when v_state = 'overdue' then 'paid' end,
+    'due_date', v_due,
+    'reason', r.reason, 'note', r.note, 'at', r.updated_at,
+    'by', (select pr.full_name from profiles pr where pr.id = r.created_by));
+end $$;
+
+-- FUNCTION: churn_reason_set(uuid, text, text)
+CREATE FUNCTION public.churn_reason_set(p_org uuid, p_reason text, p_note text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_state text; v_due date;
+begin
+  if not staff_can('billing_churn') then raise exception 'PERM_DENIED'; end if;
+  v_state := org_account_state(p_org) ->> 'state';
+  if v_state is null or v_state not in ('overdue', 'expired_trial') then raise exception 'CHURN_NOT_APPLICABLE'; end if;
+  select next_billing_date into v_due from organizations where id = p_org;
+  if v_due is null then raise exception 'CHURN_NOT_APPLICABLE'; end if;
+  insert into platform_churn_reasons (org_id, due_date, kind, reason, note)
+  values (p_org, v_due, case when v_state = 'overdue' then 'paid' else 'trial' end, p_reason, nullif(trim(coalesce(p_note, '')), ''))
+  on conflict (org_id, due_date) do update
+    set reason = excluded.reason, note = excluded.note, created_by = auth.uid(), updated_at = now();
+end $$;
+
+-- FUNCTION: churn_reasons_summary(integer)
+CREATE FUNCTION public.churn_reasons_summary(p_days integer DEFAULT 90) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_pending jsonb;
+begin
+  if not staff_can('billing_view') then raise exception 'PERM_DENIED'; end if;
+  select coalesce(jsonb_agg(jsonb_build_object('org_id', x.id, 'name', x.name, 'kind', x.kind, 'since', x.due) order by x.due), '[]'::jsonb)
+    into v_pending
+    from (select o.id, o.name, o.next_billing_date as due,
+                 case when org_account_state(o.id) ->> 'state' = 'overdue' then 'paid' else 'trial' end as kind
+            from organizations o
+           where o.deleted_at is null and not o.is_demo and o.next_billing_date < current_date
+             and org_account_state(o.id) ->> 'state' in ('overdue', 'expired_trial')
+             and not exists (select 1 from platform_churn_reasons r where r.org_id = o.id and r.due_date = o.next_billing_date)) x;
+  return jsonb_build_object(
+    'days', p_days,
+    'reasons', coalesce((select jsonb_agg(jsonb_build_object('reason', reason, 'paid', paid, 'trial', trial) order by paid + trial desc)
+                           from (select reason, count(*) filter (where kind = 'paid') paid, count(*) filter (where kind = 'trial') trial
+                                   from platform_churn_reasons where due_date >= current_date - p_days group by reason) g), '[]'::jsonb),
+    'pending', v_pending);
+end $$;
+
 -- FUNCTION: companies_inv_format()
 CREATE FUNCTION public.companies_inv_format() RETURNS trigger
     LANGUAGE plpgsql
@@ -1982,6 +2043,21 @@ GRANT ALL ON FUNCTION public.can_read_company_customers(p_company uuid) TO servi
 -- ACL: FUNCTION check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid)
 REVOKE ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) TO service_role;
+
+-- ACL: FUNCTION churn_reason_get(p_org uuid)
+REVOKE ALL ON FUNCTION public.churn_reason_get(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.churn_reason_get(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.churn_reason_get(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION churn_reason_set(p_org uuid, p_reason text, p_note text)
+REVOKE ALL ON FUNCTION public.churn_reason_set(p_org uuid, p_reason text, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.churn_reason_set(p_org uuid, p_reason text, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.churn_reason_set(p_org uuid, p_reason text, p_note text) TO service_role;
+
+-- ACL: FUNCTION churn_reasons_summary(p_days integer)
+REVOKE ALL ON FUNCTION public.churn_reasons_summary(p_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.churn_reasons_summary(p_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.churn_reasons_summary(p_days integer) TO service_role;
 
 -- ACL: FUNCTION companies_inv_format()
 GRANT ALL ON FUNCTION public.companies_inv_format() TO authenticated;
