@@ -544,6 +544,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `payment_allocations`
 - table `payment_attachments`
 - table `payment_geo`
+- table `payment_reminder_runs`
 - table `payment_reversals`
 - table `payments`
 - table `register_shifts`
@@ -686,6 +687,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `org_is_latam(uuid)`
 - function `org_limits(uuid)`
 - function `org_price_local(uuid)`
+- function `org_price_local_on(uuid, date)`
 - function `org_price_usd(uuid)`
 - function `org_reader(uuid)`
 - function `org_service(uuid, text)`
@@ -839,6 +841,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `billing_my_access()`
 - function `billing_payment_methods()`
 - function `billing_record_payment(uuid, numeric, integer, text, text, text, numeric, text)`
+- function `billing_reminders_push()`
+- function `billing_reminders_run()`
 - function `billing_transfer_info()`
 - function `can_access_billing_file(text, boolean)`
 - function `clear_referred_by()`

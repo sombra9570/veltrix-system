@@ -262,6 +262,17 @@ CREATE TABLE public.payment_geo (
     CONSTRAINT payment_geo_lng_check CHECK (((lng >= ('-180'::integer)::numeric) AND (lng <= (180)::numeric)))
 );
 
+-- TABLE: payment_reminder_runs
+CREATE TABLE public.payment_reminder_runs (
+    org_id uuid NOT NULL,
+    due_date date NOT NULL,
+    stage text NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL,
+    notice_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    pushed integer,
+    CONSTRAINT payment_reminder_runs_stage_check CHECK ((stage = ANY (ARRAY['before'::text, 'due'::text, 'late'::text])))
+);
+
 -- TABLE: payment_reversals
 CREATE TABLE public.payment_reversals (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -373,6 +384,10 @@ ALTER TABLE ONLY public.payment_attachments
 -- CONSTRAINT: payment_geo payment_geo_pkey
 ALTER TABLE ONLY public.payment_geo
     ADD CONSTRAINT payment_geo_pkey PRIMARY KEY (payment_id);
+
+-- CONSTRAINT: payment_reminder_runs payment_reminder_runs_pkey
+ALTER TABLE ONLY public.payment_reminder_runs
+    ADD CONSTRAINT payment_reminder_runs_pkey PRIMARY KEY (org_id, due_date, stage);
 
 -- CONSTRAINT: payment_reversals payment_reversals_payment_id_key
 ALTER TABLE ONLY public.payment_reversals
@@ -672,6 +687,10 @@ ALTER TABLE ONLY public.payment_attachments
 -- FK CONSTRAINT: payment_geo payment_geo_payment_id_fkey
 ALTER TABLE ONLY public.payment_geo
     ADD CONSTRAINT payment_geo_payment_id_fkey FOREIGN KEY (payment_id) REFERENCES public.payments(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: payment_reminder_runs payment_reminder_runs_org_id_fkey
+ALTER TABLE ONLY public.payment_reminder_runs
+    ADD CONSTRAINT payment_reminder_runs_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: payment_reversals payment_reversals_decided_by_fkey
 ALTER TABLE ONLY public.payment_reversals
@@ -2223,6 +2242,9 @@ ALTER TABLE public.payment_attachments ENABLE ROW LEVEL SECURITY;
 -- ROW SECURITY: payment_geo
 ALTER TABLE public.payment_geo ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: payment_reminder_runs
+ALTER TABLE public.payment_reminder_runs ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: payment_reversals
 ALTER TABLE public.payment_reversals ENABLE ROW LEVEL SECURITY;
 
@@ -2525,6 +2547,10 @@ GRANT ALL ON TABLE public.payment_attachments TO service_role;
 
 -- ACL: TABLE payment_geo
 GRANT ALL ON TABLE public.payment_geo TO service_role;
+
+-- ACL: TABLE payment_reminder_runs
+GRANT ALL ON TABLE public.payment_reminder_runs TO authenticated;
+GRANT ALL ON TABLE public.payment_reminder_runs TO service_role;
 
 -- ACL: TABLE payment_reversals
 GRANT ALL ON TABLE public.payment_reversals TO service_role;

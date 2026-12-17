@@ -1159,6 +1159,19 @@ CREATE FUNCTION public.org_price_local(p_org uuid) RETURNS numeric
                + org_addons_usd(p_org) * usd_rate(org_billing_currency(p_org)), 2);
 $$;
 
+-- FUNCTION: org_price_local_on(uuid, date)
+CREATE FUNCTION public.org_price_local_on(p_org uuid, p_day date) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select round(org_base_price(o.id)
+               * case when o.is_pilot and o.founder_until is not null and p_day < o.founder_until
+                      then (100 - o.founder_discount_pct) / 100.0 else 1 end
+               * (100 - o.referral_credit_pct) / 100.0
+               + org_addons_usd(o.id) * usd_rate(org_billing_currency(o.id)), 2)
+    from organizations o where o.id = p_org;
+$$;
+
 -- FUNCTION: org_price_usd(uuid)
 CREATE FUNCTION public.org_price_usd(p_org uuid) RETURNS numeric
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1880,6 +1893,10 @@ GRANT ALL ON FUNCTION public.org_limits(p_org uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.org_price_local(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.org_price_local(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.org_price_local(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION org_price_local_on(p_org uuid, p_day date)
+REVOKE ALL ON FUNCTION public.org_price_local_on(p_org uuid, p_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.org_price_local_on(p_org uuid, p_day date) TO service_role;
 
 -- ACL: FUNCTION org_price_usd(p_org uuid)
 REVOKE ALL ON FUNCTION public.org_price_usd(p_org uuid) FROM PUBLIC;
