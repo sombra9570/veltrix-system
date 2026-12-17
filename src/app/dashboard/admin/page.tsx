@@ -26,6 +26,7 @@ import { ThemeToggle } from '../../theme';
 import { useLoadOnOpen } from '../../../lib/hooks';
 import { RecordatorioModal } from './recordatorio';
 import { SeguridadPanel } from './verificacion';
+import { MotivosDeBaja } from './motivos-baja';
 
 // Lo que devuelve la función platform_metrics() de la base de datos. Las demos van aparte y no cuentan en las cifras.
 type OrgRow = {
@@ -464,6 +465,8 @@ export default function GlobalCoreAdminPage() {
             </table>
           </div>
         </section>
+
+        <MotivosDeBaja onOpen={(id) => { setFilter('all'); setOpenOrg(id); setTab('clients'); }} />
 
         {/* CRECIMIENTO */}
         <div className="grid grid-cols-1 desk:grid-cols-2 gap-4">

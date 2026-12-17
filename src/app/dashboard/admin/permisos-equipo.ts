@@ -25,6 +25,7 @@ export const PERMISOS_EQUIPO = [
     { key: 'can_billing_void', label: 'Anula el último pago de una cuenta', needs: 'can_billing_view' },
     { key: 'can_billing_remind', label: 'Envía recordatorios de pago al dueño', needs: 'can_billing_view' },
     { key: 'can_billing_notes', label: 'Escribe notas y promesas de pago', needs: 'can_billing_view' },
+    { key: 'can_billing_churn', label: 'Registra el motivo de baja', needs: 'can_billing_view' },
   ] },
   { group: '⚠️ Errores de la app', items: [
     { key: 'can_errors_view', label: 'Ve los errores de la app' },

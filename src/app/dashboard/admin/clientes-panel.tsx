@@ -9,6 +9,7 @@ import { PurgeOrg } from './purge-org';
 import { accountMoney } from '../../plan-money';
 import { FULL_ACCESS, type BillingAccess } from './cobros-permisos';
 import { SubscriptionReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
+import { MotivoBajaFicha } from './motivos-baja';
 
 // Clientes del superadmin: estado de pago de cada cuenta (calculado en la base por org_account_state),
 // lista con filtros y la ficha de la cuenta con sus pagos, comprobantes, plan, equipo, notas, historial y acciones.
@@ -780,6 +781,8 @@ export function Ficha({ orgId, money, onBack, onChanged, onPurged, onMail, acces
             ))}
           </ul>
         </div>}
+
+        <MotivoBajaFicha orgId={a.org_id} canEdit={access.churn} />
 
         <div className={box}>
           <h3 className={h3}>📝 Notas y promesas de pago</h3>

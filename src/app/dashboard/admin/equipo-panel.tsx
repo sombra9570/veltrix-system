@@ -52,7 +52,7 @@ export function EquipoPanel() {
         p_street: !!n.can_approve_street, p_kb_edit: !!n.can_edit_knowledge, p_kb_verify: !!n.can_verify_knowledge,
         p_billing_view: !!n.can_billing_view, p_billing_pay: !!n.can_billing_pay, p_billing_proofs: !!n.can_billing_proofs,
         p_billing_void: !!n.can_billing_void, p_billing_remind: !!n.can_billing_remind, p_billing_notes: !!n.can_billing_notes,
-        p_errors_view: !!n.can_errors_view, p_errors_review: !!n.can_errors_review });
+        p_errors_view: !!n.can_errors_view, p_errors_review: !!n.can_errors_review, p_billing_churn: !!n.can_billing_churn });
       await load();
     } catch (e) { setMsg({ ok: false, text: err(e) }); }
   };
