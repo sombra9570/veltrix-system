@@ -626,7 +626,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `set_user_permission(uuid, text, boolean)`
 - function `staff_can(text)`
 - function `staff_list()`
-- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
+- function `staff_update(uuid, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)`
 - function `user_slots(uuid, uuid, public.app_role, uuid)`
 - function `validate_shift_staff()`
 - table `custom_roles`
@@ -864,6 +864,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `platform_chat_contacts()`
 - function `platform_chat_list(uuid)`
 - function `platform_chat_send(uuid, text)`
+- function `platform_event_visible(text)`
 - function `platform_events_list()`
 - function `platform_events_read(uuid)`
 - function `platform_lead_set(uuid, text)`
@@ -898,6 +899,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `plans`
 - table `platform_account_notes`
 - table `platform_admins`
+- table `platform_event_reads`
 - table `platform_events`
 - table `platform_messages`
 - table `platform_notices`
@@ -941,7 +943,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_package_json(public.workshop_packages)`
 - function `_workshop_kinds(uuid)`
 - function `_workshop_profile(uuid)`
+- function `app_error_review(uuid, text)`
 - function `app_errors_cleanup()`
+- function `app_errors_list(text)`
 - function `business_events_cleanup()`
 - function `can_dispatch(uuid)`
 - function `can_handle_company_customers(uuid)`
@@ -954,6 +958,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `distribution_perm_keys()`
 - function `emit_order_event()`
 - function `emit_payment_event()`
+- function `errors_my_access()`
 - function `fits_whole_installments(uuid, uuid, numeric)`
 - function `handle_business_event(public.business_events)`
 - function `my_open_shift()`

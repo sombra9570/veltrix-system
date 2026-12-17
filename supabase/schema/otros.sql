@@ -59,6 +59,9 @@ CREATE TABLE public.app_errors (
     first_seen timestamp with time zone DEFAULT now() NOT NULL,
     last_seen timestamp with time zone DEFAULT now() NOT NULL,
     notified_at timestamp with time zone,
+    reviewed_at timestamp with time zone,
+    reviewed_by uuid,
+    review_note text,
     CONSTRAINT app_errors_source_check CHECK ((source = ANY (ARRAY['pantalla'::text, 'servidor'::text, 'base'::text])))
 );
 
@@ -298,6 +301,10 @@ CREATE INDEX workshop_commission_payouts_idx ON public.workshop_commission_payou
 
 -- INDEX: workshop_packages_company_idx
 CREATE INDEX workshop_packages_company_idx ON public.workshop_packages USING btree (company_id) WHERE is_active;
+
+-- FK CONSTRAINT: app_errors app_errors_reviewed_by_fkey
+ALTER TABLE ONLY public.app_errors
+    ADD CONSTRAINT app_errors_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 -- FK CONSTRAINT: receipt_counters receipt_counters_company_id_fkey
 ALTER TABLE ONLY public.receipt_counters
@@ -824,6 +831,28 @@ CREATE FUNCTION public._workshop_profile(p_company uuid) RETURNS text
     from companies c where c.id = p_company;
 $$;
 
+-- FUNCTION: app_error_review(uuid, text)
+CREATE FUNCTION public.app_error_review(p_id uuid, p_note text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_note text := left(btrim(coalesce(p_note, '')), 1000); r app_errors%rowtype; v_name text;
+begin
+  if not staff_can('errors_review') then raise exception 'PERM_DENIED'; end if;
+  if v_note = '' then raise exception 'ERROR_NOTE_REQUIRED'; end if;
+  update app_errors set reviewed_at = now(), reviewed_by = auth.uid(), review_note = v_note
+   where id = p_id and reviewed_at is null
+  returning * into r;
+  if not found then raise exception 'ERROR_NOT_OPEN'; end if;
+  -- Lo revisó alguien del equipo: le avisa al superadmin
+  if not is_platform_admin() then
+    select coalesce(nullif(full_name, ''), email) into v_name from profiles where id = auth.uid();
+    insert into platform_events (kind, ref_id, title, detail)
+    values ('error_review', r.id, left(coalesce(v_name, 'Equipo') || ': ' || r.message, 140), left(v_note, 300));
+    perform realtime.send('{}'::jsonb, 'ping', 'plat:inbox', false);
+  end if;
+end $$;
+
 -- FUNCTION: app_errors_cleanup()
 CREATE FUNCTION public.app_errors_cleanup() RETURNS void
     LANGUAGE sql SECURITY DEFINER
@@ -831,6 +860,21 @@ CREATE FUNCTION public.app_errors_cleanup() RETURNS void
     AS $$
   delete from app_errors where last_seen < now() - interval '90 days';
 $$;
+
+-- FUNCTION: app_errors_list(text)
+CREATE FUNCTION public.app_errors_list(p_status text DEFAULT 'open'::text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not staff_can('errors_view') then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.last_seen desc) from (
+    select a.id, a.source, a.message, a.detail, a.path, a.release, a.hits, a.first_seen, a.last_seen,
+           a.reviewed_at, a.review_note, p.full_name as reviewed_by_name
+      from app_errors a left join profiles p on p.id = a.reviewed_by
+     where case when p_status = 'reviewed' then a.reviewed_at is not null else a.reviewed_at is null end
+     order by a.last_seen desc limit 100) x), '[]'::jsonb);
+end $$;
 
 -- FUNCTION: business_events_cleanup()
 CREATE FUNCTION public.business_events_cleanup() RETURNS void
@@ -980,6 +1024,14 @@ begin
                              'cascade', coalesce(current_setting('veltrix.cascade_delete', true), '') = '1'));
   return null;
 end $$;
+
+-- FUNCTION: errors_my_access()
+CREATE FUNCTION public.errors_my_access() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('view', staff_can('errors_view'), 'review', staff_can('errors_review'));
+$$;
 
 -- FUNCTION: fits_whole_installments(uuid, uuid, numeric)
 CREATE FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) RETURNS boolean
@@ -1850,9 +1902,19 @@ GRANT ALL ON FUNCTION public._workshop_kinds(p_company uuid) TO service_role;
 REVOKE ALL ON FUNCTION public._workshop_profile(p_company uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._workshop_profile(p_company uuid) TO service_role;
 
+-- ACL: FUNCTION app_error_review(p_id uuid, p_note text)
+REVOKE ALL ON FUNCTION public.app_error_review(p_id uuid, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_error_review(p_id uuid, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.app_error_review(p_id uuid, p_note text) TO service_role;
+
 -- ACL: FUNCTION app_errors_cleanup()
 REVOKE ALL ON FUNCTION public.app_errors_cleanup() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
+
+-- ACL: FUNCTION app_errors_list(p_status text)
+REVOKE ALL ON FUNCTION public.app_errors_list(p_status text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.app_errors_list(p_status text) TO authenticated;
+GRANT ALL ON FUNCTION public.app_errors_list(p_status text) TO service_role;
 
 -- ACL: FUNCTION business_events_cleanup()
 REVOKE ALL ON FUNCTION public.business_events_cleanup() FROM PUBLIC;
@@ -1905,6 +1967,11 @@ GRANT ALL ON FUNCTION public.emit_order_event() TO service_role;
 -- ACL: FUNCTION emit_payment_event()
 REVOKE ALL ON FUNCTION public.emit_payment_event() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.emit_payment_event() TO service_role;
+
+-- ACL: FUNCTION errors_my_access()
+REVOKE ALL ON FUNCTION public.errors_my_access() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.errors_my_access() TO authenticated;
+GRANT ALL ON FUNCTION public.errors_my_access() TO service_role;
 
 -- ACL: FUNCTION fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric)
 REVOKE ALL ON FUNCTION public.fits_whole_installments(p_customer uuid, p_order uuid, p_amount numeric) FROM PUBLIC;

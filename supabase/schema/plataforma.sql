@@ -111,6 +111,13 @@ CREATE TABLE public.platform_admins (
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
+-- TABLE: platform_event_reads
+CREATE TABLE public.platform_event_reads (
+    event_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
 -- TABLE: platform_events
 CREATE TABLE public.platform_events (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -121,7 +128,7 @@ CREATE TABLE public.platform_events (
     detail text,
     read_at timestamp with time zone,
     read_by uuid,
-    CONSTRAINT platform_events_kind_check CHECK ((kind = ANY (ARRAY['lead'::text, 'company'::text, 'support_msg'::text, 'ai_request'::text, 'app_error'::text])))
+    CONSTRAINT platform_events_kind_check CHECK ((kind = ANY (ARRAY['lead'::text, 'company'::text, 'support_msg'::text, 'ai_request'::text, 'app_error'::text, 'error_review'::text])))
 );
 
 -- TABLE: platform_messages
@@ -176,6 +183,8 @@ CREATE TABLE public.platform_staff (
     can_billing_void boolean DEFAULT false NOT NULL,
     can_billing_remind boolean DEFAULT false NOT NULL,
     can_billing_notes boolean DEFAULT false NOT NULL,
+    can_errors_view boolean DEFAULT false NOT NULL,
+    can_errors_review boolean DEFAULT false NOT NULL,
     CONSTRAINT platform_staff_func_check CHECK ((func = ANY (ARRAY['support'::text, 'technical'::text, 'billing'::text, 'sales'::text, 'accounting'::text])))
 );
 
@@ -376,6 +385,10 @@ ALTER TABLE ONLY public.platform_account_notes
 ALTER TABLE ONLY public.platform_admins
     ADD CONSTRAINT platform_admins_pkey PRIMARY KEY (user_id);
 
+-- CONSTRAINT: platform_event_reads platform_event_reads_pkey
+ALTER TABLE ONLY public.platform_event_reads
+    ADD CONSTRAINT platform_event_reads_pkey PRIMARY KEY (event_id, user_id);
+
 -- CONSTRAINT: platform_events platform_events_pkey
 ALTER TABLE ONLY public.platform_events
     ADD CONSTRAINT platform_events_pkey PRIMARY KEY (id);
@@ -498,6 +511,14 @@ ALTER TABLE ONLY public.platform_account_notes
 -- FK CONSTRAINT: platform_admins platform_admins_user_id_fkey
 ALTER TABLE ONLY public.platform_admins
     ADD CONSTRAINT platform_admins_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_event_reads platform_event_reads_event_id_fkey
+ALTER TABLE ONLY public.platform_event_reads
+    ADD CONSTRAINT platform_event_reads_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.platform_events(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: platform_event_reads platform_event_reads_user_id_fkey
+ALTER TABLE ONLY public.platform_event_reads
+    ADD CONSTRAINT platform_event_reads_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: platform_notices platform_notices_created_by_fkey
 ALTER TABLE ONLY public.platform_notices
@@ -2333,6 +2354,20 @@ begin
   insert into platform_messages(to_id, body) values (p_to, btrim(p_body));
 end $$;
 
+-- FUNCTION: platform_event_visible(text)
+CREATE FUNCTION public.platform_event_visible(p_kind text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case p_kind
+    when 'lead' then is_platform_staff()
+    when 'support_msg' then is_platform_staff()
+    when 'company' then staff_can('orgs')
+    when 'ai_request' then staff_can('orgs')
+    when 'app_error' then staff_can('errors_view')
+    else is_platform_admin() end;
+$$;
+
 -- FUNCTION: platform_events_list()
 CREATE FUNCTION public.platform_events_list() RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -2341,9 +2376,17 @@ CREATE FUNCTION public.platform_events_list() RETURNS jsonb
 begin
   if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
   return jsonb_build_object(
-    'unread', (select count(*) from platform_events where read_at is null),
-    'items', coalesce((select jsonb_agg(to_jsonb(e) order by e.created_at desc) from (
-      select id, created_at, kind, ref_id, title, detail, read_at from platform_events order by created_at desc limit 40) e), '[]'::jsonb));
+    'unread', (select count(*) from platform_events e
+                where platform_event_visible(e.kind)
+                  and not (e.kind = 'lead' and e.read_at is not null)
+                  and not exists (select 1 from platform_event_reads r where r.event_id = e.id and r.user_id = auth.uid())),
+    'items', coalesce((select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+      select e.id, e.created_at, e.kind, e.ref_id, e.title, e.detail,
+             coalesce(r.read_at, case when e.kind = 'lead' then e.read_at end) as read_at
+        from platform_events e
+        left join platform_event_reads r on r.event_id = e.id and r.user_id = auth.uid()
+       where platform_event_visible(e.kind)
+       order by e.created_at desc limit 40) x), '[]'::jsonb));
 end $$;
 
 -- FUNCTION: platform_events_read(uuid)
@@ -2353,7 +2396,14 @@ CREATE FUNCTION public.platform_events_read(p_id uuid DEFAULT NULL::uuid) RETURN
     AS $$
 begin
   if not is_platform_staff() then raise exception 'PERM_DENIED'; end if;
-  update platform_events set read_at = now(), read_by = auth.uid() where read_at is null and (p_id is null or id = p_id);
+  insert into platform_event_reads (event_id, user_id)
+  select e.id, auth.uid() from platform_events e
+   where (p_id is null or e.id = p_id) and platform_event_visible(e.kind)
+  on conflict do nothing;
+  -- Atendido por el superadmin
+  if is_platform_admin() then
+    update platform_events set read_at = now(), read_by = auth.uid() where read_at is null and (p_id is null or id = p_id);
+  end if;
 end $$;
 
 -- FUNCTION: platform_lead_set(uuid, text)
@@ -3045,6 +3095,9 @@ CREATE POLICY platform_account_notes_admin ON public.platform_account_notes FOR 
 -- ROW SECURITY: platform_admins
 ALTER TABLE public.platform_admins ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: platform_event_reads
+ALTER TABLE public.platform_event_reads ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: platform_events
 ALTER TABLE public.platform_events ENABLE ROW LEVEL SECURITY;
 
@@ -3451,6 +3504,10 @@ REVOKE ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) FROM PU
 GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO authenticated;
 GRANT ALL ON FUNCTION public.platform_chat_send(p_to uuid, p_body text) TO service_role;
 
+-- ACL: FUNCTION platform_event_visible(p_kind text)
+REVOKE ALL ON FUNCTION public.platform_event_visible(p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.platform_event_visible(p_kind text) TO service_role;
+
 -- ACL: FUNCTION platform_events_list()
 REVOKE ALL ON FUNCTION public.platform_events_list() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.platform_events_list() TO authenticated;
@@ -3604,6 +3661,9 @@ GRANT ALL ON TABLE public.platform_account_notes TO service_role;
 -- ACL: TABLE platform_admins
 GRANT ALL ON TABLE public.platform_admins TO service_role;
 GRANT SELECT,INSERT,UPDATE ON TABLE public.platform_admins TO authenticated;
+
+-- ACL: TABLE platform_event_reads
+GRANT ALL ON TABLE public.platform_event_reads TO service_role;
 
 -- ACL: TABLE platform_events
 GRANT ALL ON TABLE public.platform_events TO authenticated;

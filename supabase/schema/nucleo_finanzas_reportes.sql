@@ -692,7 +692,8 @@ begin
     set hits = app_errors.hits + 1, last_seen = now(),
         message = excluded.message, detail = coalesce(excluded.detail, app_errors.detail),
         path = coalesce(excluded.path, app_errors.path), user_id = coalesce(excluded.user_id, app_errors.user_id),
-        release = coalesce(excluded.release, app_errors.release)
+        release = coalesce(excluded.release, app_errors.release),
+        reviewed_at = null
   returning * into r;
 
   -- Aviso en la campana: la primera vez, y de nuevo si sigue pasando un día después del último aviso
