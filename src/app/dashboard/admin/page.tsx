@@ -15,10 +15,9 @@ import { CobrosBandeja } from './cobros-bandeja';
 import { NetBanner } from '../_nucleo/datos/sync';
 import { PlatformBell } from './platform-bell';
 import { SweepFiles, AutoPurgePanel } from './purge-org';
-import { ActivarPiloto, ClientesPanel, RegistrarPago, pilotLabel, terminarPiloto, type ClientFilter, type ReminderDraft } from './clientes-panel';
-import { accountMoney } from '../../plan-money';
+import { ClientesPanel, type ClientFilter, type ReminderDraft } from './clientes-panel';
 import { AvisosPanel } from './avisos-panel';
-import { RecursosPanel } from './recursos-panel';
+import { AiOfferCard, RecursosPanel } from './recursos-panel';
 import { ActividadPanel } from './actividad-panel';
 import { ConocimientoPanel } from './conocimiento-panel';
 import { DemoPanel } from './demo-panel';
@@ -58,13 +57,12 @@ type Metrics = {
   organizations: OrgRow[];
   growth: { month: string; new_orgs: number; revenue_usd: number }[];
 };
-type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'activity' | 'knowledge' | 'settings';
+type AdminTab = 'menu' | 'tests' | 'home' | 'clients' | 'billing' | 'plans' | 'notices' | 'usage' | 'knowledge' | 'settings';
 type SettingsTab = 'team' | 'payments' | 'region' | 'maintenance';
 const SETTINGS: [SettingsTab, string][] = [['team', '👥 Equipo y permisos'], ['payments', '💳 Métodos de pago'], ['region', '🌎 Región e idioma'], ['maintenance', '🧹 Mantenimiento']];
 
 const MONTHS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const monthLabel = (ym: string) => MONTHS[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(2, 4);
-const fmtDate = (d: string | null) => (d ? new Date(d.length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('es-BO') : '—');
 
 function BarChart({
   data, color, format,
@@ -118,19 +116,6 @@ export default function GlobalCoreAdminPage() {
     const n = parseInt(aiEdit[org] ?? '', 10);
     if (Number.isNaN(n) || n < 0) return;
     try { await rpc('ai_set_quota', { p_org: org, p_quota: n }); setAiEdit((e) => { const c = { ...e }; delete c[org]; return c; }); await loadAi(); } catch { /* */ }
-  };
-  // Pilotos: hasta una fecha, con descuento de 0 a 100 % sobre el precio original
-  type Pilot = { org_id: string; name: string; plan: string; price_usd: number; price_now: number; is_pilot: boolean;
-    pilot_ends: string | null; founder_discount_pct: number; founder_until: string | null; referral_credit_pct?: number; next_billing_date: string | null;
-    currency: string; price_local: number; list_local: number; status: string; last_payment: string | null };
-  const [pilots, setPilots] = useState<Pilot[]>([]);
-  const [pilotOrg, setPilotOrg] = useState<string | null>(null);
-  const [payOrg, setPayOrg] = useState<string | null>(null);
-  const [pMsg, setPMsg] = useState('');
-  const loadPilots = useCallback(async () => { try { setPilots(await rpc<Pilot[]>('admin_pilots') ?? []); } catch { /* */ } }, []);
-  useLoadOnOpen(loadPilots, isSuper);
-  const clearPilot = async (org: string) => {
-    try { if (await terminarPiloto(org)) { setPMsg('✅ Piloto terminado.'); await Promise.all([loadPilots(), refresh()]); } } catch { setPMsg('⚠️ No se pudo guardar.'); }
   };
   // Planes y precios (editables por el superadmin)
   type AdminPlan = { code: string; name: string; price_usd: number; price_global_usd: number; max_companies: number; max_branches: number;
@@ -270,8 +255,7 @@ export default function GlobalCoreAdminPage() {
     { id: 'billing', icon: '💵', label: 'Cobros', d: 'Suscripciones, pagos y vencimientos' },
     { id: 'plans', icon: '🏷️', label: 'Planes', d: 'Precios, límites y funciones de cada plan' },
     { id: 'notices', icon: '📣', label: 'Mensajes a clientes', d: 'Mensajes visibles para los clientes en su aplicación' },
-    { id: 'usage', icon: '📦', label: 'Recursos', d: 'Almacenamiento y consumo por cliente' },
-    { id: 'activity', icon: '🧾', label: 'Actividad', d: 'Registro de acciones realizadas en la plataforma' },
+    { id: 'usage', icon: '📦', label: 'Uso y actividad', d: 'Almacenamiento, consumo de Veltrix IA por cliente y registro de acciones' },
     { id: 'knowledge', icon: '🧠', label: 'Conocimiento IA', d: 'Biblioteca verificada que usa Veltrix IA' },
     { id: 'tests', icon: '🧪', label: 'Zona de pruebas', d: 'Negocios de demostración por rubro y rol' },
     { id: 'settings', icon: '⚙️', label: 'Configuración', d: 'Equipo y permisos, métodos de pago, región e idioma y mantenimiento' },
@@ -546,26 +530,9 @@ export default function GlobalCoreAdminPage() {
         )}
         {tab === 'plans' && (
         <>
-        {/* VELTRIX IA */}
-        <section className="bg-white dark:bg-slate-900/60 border border-violet-900/50 rounded-2xl p-5 space-y-3">
-          <div>
-            <h2 className="text-sm font-bold">✨ Veltrix IA (complemento pagado)</h2>
-            <p className="text-[11px] text-slate-500">Cupo mensual de preguntas por empresa. 0 = apagada. El consumo se reinicia cada mes.</p>
-          </div>
-          <div className="space-y-2">
-            {ai.map((o) => (
-              <div key={o.org_id} className="flex flex-wrap items-center gap-3 bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs">
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-sm truncate">{o.name}</p>
-                  <p className="text-slate-400">Usadas {o.used} de {o.quota} · tokens {o.tokens_in.toLocaleString()} entrada / {o.tokens_out.toLocaleString()} salida</p>
-                </div>
-                <input inputMode="numeric" value={aiEdit[o.org_id] ?? String(o.quota)} onChange={(e) => setAiEdit({ ...aiEdit, [o.org_id]: e.target.value.replace(/\D/g, '') })}
-                  className="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-sm" />
-                <button type="button" onClick={() => saveQuota(o.org_id)} className="bg-violet-600/20 hover:bg-violet-600/30 text-violet-200 border border-violet-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Guardar cuota</button>
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* VELTRIX IA: precio y consultas que ve el cliente (el consumo por empresa está en Uso y actividad) */}
+        <AiOfferCard />
+
 
         {/* PLANES Y PRECIOS */}
         <section className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
@@ -664,69 +631,48 @@ export default function GlobalCoreAdminPage() {
         {tab === 'billing' && (
         <>
         {/* COMPROBANTES QUE SUBEN LOS CLIENTES (los métodos de pago están en Configuración) */}
-        <ComprobantesPorRevisar boxed onDecided={() => { refresh(); loadPilots(); }} />
+        <ComprobantesPorRevisar boxed onDecided={refresh} />
         <StreetRequests />
         <CobrosBandeja onMail={setMail} reloadWith={sentMails}
           onOpen={(id) => { setFilter('all'); setOpenOrg(id); setTab('clients'); }}
-          onChanged={() => { refresh(); loadPilots(); }} />
+          onChanged={refresh} />
 
-        {/* PILOTOS */}
-        <section className="bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-          <div>
-            <h2 className="text-sm font-bold">🤝 Pilotos</h2>
-            <p className="text-[11px] text-slate-500">Cada piloto dura hasta la fecha que fijes, con un descuento de 0 a 100 % sobre el precio original. Al 100 % no paga; con menos paga cada mes el precio con descuento. Al terminar paga el precio original. Registra aquí los pagos por QR o transferencia.</p>
-          </div>
-          {pMsg && <p className="text-xs font-semibold text-blue-900 dark:text-slate-200">{pMsg}</p>}
-          <div className="space-y-2">
-            {pilots.map((o) => (
-              <div key={o.org_id} className="bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs space-y-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-sm truncate">
-                      {o.name} <span className="text-slate-500 font-normal">· {o.plan}</span>
-                      {o.is_pilot && <span className="ms-2 text-[11px] px-2 py-0.5 rounded-full font-bold border bg-sky-500/10 text-sky-300 border-sky-500/30">Piloto</span>}
-                    </p>
-                    <p className="text-slate-400">
-                      {o.is_pilot && o.pilot_ends ? `${pilotLabel(o.founder_discount_pct)} hasta ${fmtDate(o.pilot_ends)} · ` : ''}
-                      {Number(o.referral_credit_pct ?? 0) > 0 ? `🎁 Descuento por invitar −${o.referral_credit_pct}% en su próximo pago (con tarjeta se aplica solo en Paddle) · ` : ''}
-                      Próximo cobro {fmtDate(o.next_billing_date)}
-                      {o.last_payment ? ` · Último pago ${fmtDate(o.last_payment)}` : ''}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-emerald-400 text-sm">{accountMoney(Number(o.price_local), o.currency)}/mes</p>
-                    {Number(o.price_local) !== Number(o.list_local) && <p className="text-slate-500 line-through">{accountMoney(Number(o.list_local), o.currency)}</p>}
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => { setPayOrg(null); setPilotOrg(o.org_id); }} className="bg-sky-600/20 hover:bg-sky-600/30 text-sky-200 border border-sky-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">🧪 Activar piloto</button>
-                  <button type="button" onClick={() => { setPilotOrg(null); setPayOrg(o.org_id); }} className="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-200 border border-emerald-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">💵 Registrar pago</button>
-                  {o.is_pilot && <button type="button" onClick={() => clearPilot(o.org_id)} className="border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Terminar piloto</button>}
-                </div>
-                {pilotOrg === o.org_id && (
-                  <ActivarPiloto orgId={o.org_id} onCancel={() => setPilotOrg(null)}
-                    onDone={(m) => { setPilotOrg(null); setPMsg(m); loadPilots(); refresh(); }} />
-                )}
-                {payOrg === o.org_id && (
-                  <RegistrarPago orgId={o.org_id} onCancel={() => setPayOrg(null)}
-                    onDone={(until) => { setPayOrg(null); setPMsg(`✅ Pago registrado. Pagado hasta ${fmtDate(until)}.`); loadPilots(); refresh(); }} />
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
         </>
         )}
 
         {tab === 'clients' && (
           <ClientesPanel key={`${filter}:${openOrg ?? ''}`} initialFilter={filter} initialOpen={openOrg} onMail={setMail}
-            onChanged={() => { refresh(); loadPlans(); loadAi(); loadPilots(); }} />
+            onChanged={() => { refresh(); loadPlans(); loadAi(); }} />
         )}
 
 
         {tab === 'notices' && <AvisosPanel orgs={(m?.organizations ?? []).map((o) => ({ org_id: o.org_id, name: o.name }))} />}
-        {tab === 'usage' && <RecursosPanel />}
-        {tab === 'activity' && <ActividadPanel />}
+        {tab === 'usage' && (
+          <>
+            <RecursosPanel />
+            {/* VELTRIX IA: cupo y consumo por empresa */}
+            <section className="bg-white dark:bg-slate-900/60 border border-violet-900/50 rounded-2xl p-5 space-y-3">
+              <div>
+                <h2 className="text-sm font-bold">✨ Veltrix IA: cupo y consumo por empresa</h2>
+                <p className="text-[11px] text-slate-500">Cupo mensual de preguntas por empresa. 0 = apagada. El consumo se reinicia cada mes.</p>
+              </div>
+              <div className="space-y-2">
+                {ai.map((o) => (
+                  <div key={o.org_id} className="flex flex-wrap items-center gap-3 bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold text-sm truncate">{o.name}</p>
+                      <p className="text-slate-400">Usadas {o.used} de {o.quota} · tokens {o.tokens_in.toLocaleString()} entrada / {o.tokens_out.toLocaleString()} salida</p>
+                    </div>
+                    <input inputMode="numeric" value={aiEdit[o.org_id] ?? String(o.quota)} onChange={(e) => setAiEdit({ ...aiEdit, [o.org_id]: e.target.value.replace(/\D/g, '') })}
+                      className="w-20 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 py-1.5 text-sm" />
+                    <button type="button" onClick={() => saveQuota(o.org_id)} className="bg-violet-600/20 hover:bg-violet-600/30 text-violet-200 border border-violet-500/30 font-bold px-3 py-1.5 rounded-lg cursor-pointer">Guardar cuota</button>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <ActividadPanel />
+          </>
+        )}
         {tab === 'knowledge' && <ConocimientoPanel />}
         {tab === 'tests' && <DemoPanel />}
 

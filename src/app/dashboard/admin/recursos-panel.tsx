@@ -17,7 +17,7 @@ function Meter({ label, used, max, unit = '' }: { label: string; used: number; m
 }
 
 // Uso de recursos de cada organización frente a lo que incluye su plan.
-function AiOfferCard() {
+export function AiOfferCard() {
   const [price, setPrice] = useState('');
   const [quota, setQuota] = useState('');
   const [msg, setMsg] = useState('');
@@ -54,7 +54,6 @@ export function RecursosPanel() {
   useLoadOnOpen(load);
   return (
     <section className="space-y-3">
-      <AiOfferCard />
       <h2 className="text-sm font-bold">📦 Uso de recursos por organización</h2>
       {err && <p className="text-xs font-semibold text-red-400">{err}</p>}
       <div className="grid gap-3 md:grid-cols-2">

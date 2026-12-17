@@ -162,7 +162,7 @@ const usageLine = (u: Usage) => [
 ] as const;
 
 /** Piloto al 100 % es gratis; con menos, paga el precio original con su descuento */
-export const pilotLabel = (pct: number | null | undefined) => Number(pct ?? 100) >= 100 ? 'Piloto gratis' : `Piloto −${Number(pct)} %`;
+const pilotLabel = (pct: number | null | undefined) => Number(pct ?? 100) >= 100 ? 'Piloto gratis' : `Piloto −${Number(pct)} %`;
 
 function csvCell(v: unknown) {
   const s = v === null || v === undefined ? '' : String(v);
@@ -297,7 +297,7 @@ export function RegistrarPago({ orgId, target, onDone, onCancel }: {
 
 /** Activar o cambiar el piloto de una cuenta: hasta qué fecha dura y su descuento de 0 a 100 % sobre el precio original.
  *  Al 100 % no paga hasta esa fecha; con menos paga cada mes el precio con descuento. Al terminar paga el precio original. */
-export function ActivarPiloto({ orgId, target, onDone, onCancel }: {
+function ActivarPiloto({ orgId, target, onDone, onCancel }: {
   orgId: string; target?: PayTarget; onDone: (m: string) => void; onCancel: () => void;
 }) {
   const [t, setT] = useState<PayTarget | null>(target ?? null);
@@ -345,7 +345,7 @@ export function ActivarPiloto({ orgId, target, onDone, onCancel }: {
 }
 
 /** Terminar el piloto antes de su fecha: desde hoy paga el precio original, salvo lo ya pagado */
-export async function terminarPiloto(orgId: string): Promise<boolean> {
+async function terminarPiloto(orgId: string): Promise<boolean> {
   if (!window.confirm('¿Terminar el piloto de esta cuenta? Desde hoy paga el precio original, salvo lo que ya tenga pagado.')) return false;
   await rpc('admin_clear_pilot', { p_org: orgId });
   return true;

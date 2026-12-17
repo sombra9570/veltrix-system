@@ -83,7 +83,8 @@ export default function SupportPage() {
           </div>
         </header>
 
-        <StreetRequests />
+        {/* El superadmin las aprueba en Cobros de la consola */}
+        {!isAdmin && <StreetRequests />}
 
         <nav className="flex gap-2">
           {tabs.map(([k, l]) => (
