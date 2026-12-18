@@ -8,8 +8,13 @@ export function roleAvailable(role: string, modules: string[]): boolean {
   return !m || modules.length === 0 || modules.includes(m);
 }
 
-/** `taller`: lo que incluye el perfil del taller de la empresa (lo decide perfil.ts) */
-export function keyAvailable(key: string, modules: string[], taller?: Pick<PerfilTaller, 'pruebas' | 'imei' | 'equipos'>): boolean {
+/** Permisos propios de la farmacia: vender controlados y ver el libro de controlados */
+const PHARMACY_KEYS = ['sales.controlled', 'inv.controlled_book'];
+
+/** `taller`: lo que incluye el perfil del taller de la empresa (lo decide perfil.ts) · `categories`: los rubros del negocio */
+export function keyAvailable(key: string, modules: string[], taller?: Pick<PerfilTaller, 'pruebas' | 'imei' | 'equipos'>, categories: string[] = []): boolean {
+  // Farmacia: solo donde el negocio es farmacia
+  if (PHARMACY_KEYS.includes(key)) return categories.includes('pharmacy');
   if (modules.length === 0) return true;
   if (key === 'workshop.tests') return modules.includes('workshop') && (taller?.pruebas ?? true);
   if (key === 'workshop.owner_change') return modules.includes('workshop') && (taller?.imei ?? true);

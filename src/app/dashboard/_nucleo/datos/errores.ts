@@ -27,6 +27,9 @@ export const esCuentaSuspendida = (msg: string) => CUENTA_SUSPENDIDA.test(msg);
 /** Reglas comunes a todos los rubros (el orden importa: la primera que coincide gana) */
 export const COMMON_ERRORS: ErrorRule[] = [
   { match: /Stock insuficiente/i, key: 'pos.noStock' },
+  // Lo que queda solo está en lotes vencidos o retirados: no se vende (venta, tienda, despacho)
+  { match: /LOT_EXPIRED:(.+)/, key: 'err.lotExpired', vars: (m) => ({ name: m[1].trim() }) },
+  { match: /LOT_BLOCKED:(.+)/, key: 'err.lotBlocked', vars: (m) => ({ name: m[1].trim() }) },
   { match: 'CREDIT_OFF', key: 'err.creditOff' },
   { match: 'SERVICE_OFF', key: 'err.serviceOff' },
   { match: 'DELIVERY_OFF', key: 'err.serviceOff' },

@@ -8,8 +8,12 @@
 export type PendingSale = {
   id: string; branchId: string;
   /** price: precio del producto que vio el cajero · delta: lo que sumaron sus opciones (la venta usa ese precio si fue real)
-   *  tier: vendido a precio por mayor · quote_line: renglón de una cotización, al precio cotizado */
-  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number; units?: string[]; tier?: 'wholesale'; quote_line?: string }[];
+   *  tier: vendido a precio por mayor o por caja (qty cuenta cajas) · quote_line: renglón de una cotización, al precio cotizado
+   *  rx: la receta (número, médico y, en un controlado, el paciente) */
+  items: {
+    product_id: string; qty: number; options?: string[]; price?: number; delta?: number; units?: string[];
+    tier?: 'wholesale' | 'pack'; quote_line?: string; rx?: { no: string; doctor: string; patient?: string };
+  }[];
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];
@@ -32,12 +36,12 @@ export const saleArgs = (s: PendingSale) => ({
   p_customer: s.customer ?? null,
 });
 
-/** Producto del catálogo sin lo vendido que todavía no llegó al servidor: baja su stock (todos sus renglones)
+/** Producto del catálogo sin lo vendido que todavía no llegó al servidor: baja su stock (todos sus renglones, la caja en unidades)
  *  y quita los equipos (IMEI) que ya salieron en esas ventas */
-export function minusPending<P extends { id: string; stock: number | null; units?: { id: string }[] | null }>(p: P, items: PendingSale['items']): P {
+export function minusPending<P extends { id: string; stock: number | null; units?: { id: string }[] | null; pack?: { units: number } | null }>(p: P, items: PendingSale['items']): P {
   const mine = items.filter((i) => i.product_id === p.id);
   if (!mine.length) return p;
-  const qty = mine.reduce((n, i) => n + i.qty, 0);
+  const qty = mine.reduce((n, i) => n + i.qty * (i.tier === 'pack' ? Number(p.pack?.units ?? 1) : 1), 0);
   const sold = mine.flatMap((i) => i.units ?? []);
   return {
     ...p,

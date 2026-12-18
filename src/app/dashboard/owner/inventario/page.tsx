@@ -23,6 +23,7 @@ import { NoticeBox, TONE } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { FormatoInventario, useInvSettings } from './formato';
 import { LotesTab } from './lotes';
+import { LibroControlados } from '../../_rubros/farmacia/libro-controlados';
 import { ConteoTab } from './conteo';
 import { useAlCambiar, useLoadOnOpen } from '../../../../lib/hooks';
 
@@ -36,11 +37,12 @@ type Overview = {
 };
 type Movement = { at: string; product: string; unit: string; type: string; qty: number; cost: number; by: string | null; note: string | null };
 type Purchase = { id: string; at: string; supplier: string; total: number; doc: string | null; due: string | null; status: string; items: number; paid: number };
-type Tab = 'stock' | 'entry' | 'out' | 'transfer' | 'log' | 'moves' | 'suppliers' | 'lots' | 'count' | 'format';
-type Line = { product_id: string; qty: string; cost: string; expires: string };
+type Tab = 'stock' | 'entry' | 'out' | 'transfer' | 'log' | 'moves' | 'suppliers' | 'lots' | 'book' | 'count' | 'format';
+/** Renglón del ingreso; con lotes: el número de lote del proveedor y el vencimiento */
+type Line = { product_id: string; qty: string; cost: string; expires: string; lot: string };
 
 /** Número escrito por el usuario, o null si está vacío o no es válido */
-const emptyLine = (): Line => ({ product_id: '', qty: '', cost: '', expires: '' });
+const emptyLine = (): Line => ({ product_id: '', qty: '', cost: '', expires: '', lot: '' });
 
 export default function InventoryPage() {
   const { t, lang } = useT();
@@ -96,9 +98,14 @@ export default function InventoryPage() {
   }, [branchId]);
   // Agregar insumo: solo quien tiene ese permiso en la sucursal elegida
   const [canAddSupply, setCanAddSupply] = useState(false);
+  // Lotes: retirar o habilitar un lote · Farmacia: ver el libro de controlados
+  const [canLotBlock, setCanLotBlock] = useState(false);
+  const [canBook, setCanBook] = useState(false);
   useEffect(() => {
     if (!branchId) return;
-    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId }).then((p) => setCanAddSupply(!!p?.['supplies.create'])).catch(() => setCanAddSupply(false));
+    rpc<Record<string, boolean>>('my_permissions', { p_branch: branchId })
+      .then((p) => { setCanAddSupply(!!p?.['supplies.create']); setCanLotBlock(p?.['inv.lot_block'] === true); setCanBook(p?.['inv.controlled_book'] === true); })
+      .catch(() => { setCanAddSupply(false); setCanLotBlock(false); setCanBook(false); });
   }, [branchId]);
   const { accounts, reload: reloadAccounts } = useAccounts(tab === 'suppliers' ? branch?.company_id : undefined);
   const fmt = (n: number) => money(Number(n), data?.currency ?? branch?.currency ?? 'USD', lang);
@@ -161,7 +168,7 @@ export default function InventoryPage() {
     product_id: i.id,
     qty: String(Math.max(Math.round((2 * Number(i.min) - Number(i.qty)) * 1000) / 1000, 1)),
     cost: Number(i.cost) > 0 ? String(Number(i.cost)) : '',
-    expires: '',
+    expires: '', lot: '',
   })));
 
   const entryTotal = lines.reduce((s, l) => s + (parseOptionalAmount(l.qty) ?? 0) * (parseOptionalAmount(l.cost) ?? 0), 0);
@@ -175,7 +182,7 @@ export default function InventoryPage() {
       await rpc('inv_receive', {
         p_branch: branchId,
         p_supplier: entry.supplier || null,
-        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: parseOptionalAmount(l.qty), cost: parseOptionalAmount(l.cost) ?? 0, expires: fmtSettings?.lots ? l.expires : '' })),
+        p_items: validLines.map((l) => ({ product_id: l.product_id, qty: parseOptionalAmount(l.qty), cost: parseOptionalAmount(l.cost) ?? 0, expires: fmtSettings?.lots ? l.expires : '', lot: fmtSettings?.lots ? l.lot.trim() : '' })),
         p_doc_ref: entry.doc.trim() || null,
         p_due_days: entry.supplier && entry.due ? parseInt(entry.due, 10) : null,
       });
@@ -210,11 +217,11 @@ export default function InventoryPage() {
   };
 
   const s = data?.summary;
-  const allTabs: [Tab, string][] = [['stock', t('inv.tabStock')], ['entry', t('inv.tabEntry')], ['out', t('ev.tabOut')], ['transfer', t('tr.tab')], ['log', t('ev.tabLog')], ['moves', t('inv.tabMoves')], ['suppliers', t('inv.tabSuppliers')], ['lots', t('inv.lots.tab')], ['count', t('inv.count.tab')], ['format', t('inv.fmt.tab')]];
+  const allTabs: [Tab, string][] = [['stock', t('inv.tabStock')], ['entry', t('inv.tabEntry')], ['out', t('ev.tabOut')], ['transfer', t('tr.tab')], ['log', t('ev.tabLog')], ['moves', t('inv.tabMoves')], ['suppliers', t('inv.tabSuppliers')], ['lots', t('inv.lots.tab')], ['book', t('book.tab')], ['count', t('inv.count.tab')], ['format', t('inv.fmt.tab')]];
   // Solo las pestañas que este negocio usa
-  const tabs = allTabs.filter(([k]) => (k !== 'transfer' || canTransfer) && (k !== 'suppliers' || !!data?.purchasing) && (k !== 'lots' || !!fmtSettings?.lots) && (k !== 'format' || !!fmtSettings?.can_edit));
-  const shownTabs = readOnly ? tabs.filter(([k]) => k === 'stock' || k === 'moves' || k === 'lots') : tabs;
-  const entryCols = fmtSettings?.lots ? 'sm:grid-cols-[1fr_7rem_8rem_9rem_2.5rem]' : 'sm:grid-cols-[1fr_7rem_8rem_2.5rem]';
+  const tabs = allTabs.filter(([k]) => (k !== 'transfer' || canTransfer) && (k !== 'suppliers' || !!data?.purchasing) && (k !== 'lots' || !!fmtSettings?.lots) && (k !== 'book' || (categories.includes('pharmacy') && canBook)) && (k !== 'format' || !!fmtSettings?.can_edit));
+  const shownTabs = readOnly ? tabs.filter(([k]) => k === 'stock' || k === 'moves' || k === 'lots' || k === 'book') : tabs;
+  const entryCols = fmtSettings?.lots ? 'sm:grid-cols-[1fr_6rem_7rem_7rem_9rem_2.5rem]' : 'sm:grid-cols-[1fr_7rem_8rem_2.5rem]';
   const typeLabel = (k: string) => t(`inv.mt.${k}` as 'inv.mt.sale');
 
   return (
@@ -354,7 +361,7 @@ export default function InventoryPage() {
                 </div>
               )}
               <div className={`hidden gap-2 text-xs font-semibold sm:grid ${entryCols} ${ui.muted}`}>
-                <span>{t('inv.product')}</span><span>{t('inv.qty')}</span><span>{t('inv.unitCost')}</span>{fmtSettings?.lots && <span>{t('inv.entry.expires')}</span>}<span />
+                <span>{t('inv.product')}</span><span>{t('inv.qty')}</span><span>{t('inv.unitCost')}</span>{fmtSettings?.lots && <><span>{t('inv.entry.lot')}</span><span>{t('inv.entry.expires')}</span></>}<span />
               </div>
               {lines.map((l, k) => (
                 <div key={k} className={`grid grid-cols-[1fr_1fr_2.5rem] gap-2 rounded-xl border border-slate-200 p-2 sm:border-0 sm:p-0 dark:border-slate-800 ${entryCols}`}>
@@ -371,6 +378,10 @@ export default function InventoryPage() {
                     onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, qty: e.target.value } : x))} className={ui.input} />
                   <input inputMode="decimal" value={l.cost} placeholder={t('inv.unitCost')} aria-label={t('inv.unitCost')}
                     onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, cost: e.target.value } : x))} className={ui.input} />
+                  {fmtSettings?.lots && (
+                    <input value={l.lot} maxLength={40} placeholder={t('inv.entry.lot')} aria-label={t('inv.entry.lot')}
+                      onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, lot: e.target.value } : x))} className={ui.input} />
+                  )}
                   {fmtSettings?.lots && (
                     <input type="date" value={l.expires} aria-label={t('inv.entry.expires')}
                       onChange={(e) => setLines(lines.map((x, j) => j === k ? { ...x, expires: e.target.value } : x))} className={`${ui.input} col-span-2 sm:col-span-1`} />
@@ -427,7 +438,8 @@ export default function InventoryPage() {
       )}
 
       {/* PROVEEDORES */}
-      {tab === 'lots' && branchId && <LotesTab branchId={branchId} currency={data?.currency ?? branch?.currency ?? 'USD'} />}
+      {tab === 'lots' && branchId && <LotesTab branchId={branchId} currency={data?.currency ?? branch?.currency ?? 'USD'} canBlock={canLotBlock && !readOnly} notify={flash} />}
+      {tab === 'book' && branchId && <LibroControlados branchId={branchId} />}
       {tab === 'count' && branchId && (
         <ConteoTab branchId={branchId} notify={flash} items={(data?.items ?? []).map((i) => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty }))}
           onDone={() => { setMoves(null); load(); }} />

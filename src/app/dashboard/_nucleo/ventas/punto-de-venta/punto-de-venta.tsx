@@ -21,7 +21,7 @@ import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
 import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
-import { addDays, fitQty, lkey, lname, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
+import { addDays, fitLine, lkey, lname, lpack, lprice, posError, rxMissing, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
 import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, SaleKind, ServeKind } from './pedido';
 import { useMyModules } from '../../organizacion/my-modules';
@@ -34,6 +34,7 @@ import { conPuntoDeVenta } from '../../organizacion/rubro-modulos';
 import { EnviosScreen } from '../../../_rubros/transporte/envios';
 import { QuoteSave, QuotesList, type Quote } from '../cotizaciones';
 import { BarcodeScanner, canScan } from '../escaner';
+import { RxSheet } from '../../../_rubros/farmacia/receta';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -88,6 +89,9 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const [quoteSave, setQuoteSave] = useState(false);
   const [quotesOpen, setQuotesOpen] = useState(false);
   const quoteOk = retailLike && canQuote;
+  // Farmacia: vender controlados (permiso) y la receta del renglón que se está llenando
+  const [canControlled, setCanControlled] = useState(false);
+  const [rxFor, setRxFor] = useState<string | null>(null);
   // Lector de códigos con la cámara: solo si el navegador lo trae
   const [scanning, setScanning] = useState(false);
   const [scanOk, setScanOk] = useState(false);
@@ -175,6 +179,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
         setCanSaleKind({ counter: p?.['sales.van_sale'] !== false, field_presale: p?.['sales.presale'] === true });
         setCanQuote(p?.['sales.quote'] === true);
         const w = p?.['sales.wholesale_price'] === true; setCanWholesale(w); if (!w) setWholesale(false);
+        setCanControlled(p?.['sales.controlled'] === true);
       })
       .catch(() => {});
   }, [branchId]);
@@ -245,7 +250,9 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return catalog;
-    return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').toLowerCase() === q);
+    // Farmacia: también por principio activo (muestra los sustitutos)
+    return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').toLowerCase() === q
+      || (p.ingredient ?? '').toLowerCase().includes(q));
   }, [catalog, query]);
 
   // Grupos de cuadros: por categoría y en su orden; al buscar o elegir una categoría, un solo grupo
@@ -258,7 +265,15 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   }, [filtered, posCats, catSel, query, t]);
   const catCount = (id: string) => catalog.filter((p) => (id === 'none' ? !p.category || !posCats.some((c) => c.id === p.category) : p.category === id)).length;
 
-  const inCart = (id: string) => cart.filter((l) => l.product.id === id).reduce((n, l) => n + l.qty, 0);
+  // En unidades: un renglón por caja suma las unidades de sus cajas
+  const inCart = (id: string) => cart.filter((l) => l.product.id === id).reduce((n, l) => n + l.qty * lpack(l), 0);
+  /** Lo más que puede llevar el renglón sin pasar el stock (en su propia medida: unidades o cajas) */
+  const lineMax = (l: Line) => {
+    if (l.unit) return 1;
+    if (l.product.stock === null) return Infinity;
+    const free = Number(l.product.stock) - (inCart(l.product.id) - l.qty * lpack(l));
+    return l.tier === 'pack' ? Math.floor(free / lpack(l)) : free;
+  };
   // Producto con opciones (término, tamaño, extras…): primero se eligen
   const [picking, setPicking] = useState<Product | null>(null);
   const addLine = (p: Product, opts: Picked | null) => {
@@ -266,21 +281,36 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
     // Precio por mayor encendido: el producto que lo tiene entra a ese precio
     const line: Line = { product: p, qty: 1, opts, ...(wholesale && p.wholesale != null ? { tier: 'wholesale' as const } : {}) };
     const k = lkey(line);
+    const isNew = !cart.some((l) => lkey(l) === k);
     setCart((c) => (c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: l.qty + 1 } : l)) : [...c, line]));
+    // Pide receta: se llena al agregarlo
+    if (isNew && (p.rx || p.controlled)) setRxFor(k);
   };
   // Precio por mayor: cambia el precio de los renglones que lo tienen (los cotizados conservan su precio)
   const hasWholesale = catalog.some((p) => p.wholesale != null);
   const toggleWholesale = () => {
     const on = !wholesale;
     setWholesale(on);
-    setCart((c) => c.map((l) => (l.quoteLine || l.product.wholesale == null ? l : { ...l, tier: on ? ('wholesale' as const) : undefined })));
+    setCart((c) => c.map((l) => (l.quoteLine || l.tier === 'pack' || l.product.wholesale == null ? l : { ...l, tier: on ? ('wholesale' as const) : undefined })));
+  };
+  // Farmacia: el renglón pasa a venderse por caja (desde 1 caja) o vuelve a unidades; con su receta
+  const setPack = (key: string, on: boolean) => {
+    const l = cart.find((x) => lkey(x) === key);
+    if (!l?.product.pack) return;
+    const nl: Line = { ...l, qty: 1, tier: on ? 'pack' : wholesale && l.product.wholesale != null ? 'wholesale' : undefined };
+    const nk = lkey(nl);
+    const others = cart.filter((x) => lkey(x) !== key);
+    const used = others.filter((x) => x.product.id === l.product.id).reduce((n, x) => n + x.qty * lpack(x), 0);
+    if (l.product.stock !== null && used + lpack(nl) > Number(l.product.stock)) return flash(false, t('pos.noStock'));
+    setCart(others.some((x) => lkey(x) === nk)
+      ? others.map((x) => (lkey(x) === nk ? { ...x, qty: x.qty + 1 } : x))
+      : cart.map((x) => (lkey(x) === key ? nl : x)));
   };
   // Venta fraccionada: cantidad escrita (2,5 m), sin pasar el stock
   const setQty = (key: string, q: number) => {
     setCart((c) => c.map((l) => {
       if (lkey(l) !== key) return l;
-      const max = l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
-      return { ...l, qty: fitQty(l.product, Math.min(max, q)) };
+      return { ...l, qty: fitLine(l, Math.min(lineMax(l), q)) };
     }).filter((l) => l.qty > 0));
   };
   // Código de barras o SKU exacto (lector de mano o cámara): se agrega directo
@@ -299,7 +329,11 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
     if (cart.some((l) => l.unit?.id === u.id)) return;
     setCart((c) => [...c, { product: p, qty: 1, opts: null, unit: u }]);
   };
-  const add = (p: Product) => (p.units ? setPickingUnit(p) : p.mods?.length ? setPicking(p) : addLine(p, null));
+  const add = (p: Product) => {
+    // Controlado: solo quien tiene el permiso de dispensarlo
+    if (p.controlled && !canControlled) return flash(false, t('pos.e.controlledOff'));
+    return p.units ? setPickingUnit(p) : p.mods?.length ? setPicking(p) : addLine(p, null);
+  };
   /** id = renglón (producto|opciones) o producto (en el producto: se cambia su último renglón, o se quitan todos) */
   const change = (id: string, delta: number) => {
     setCart((c) => {
@@ -313,8 +347,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       return c
         .map((l) => {
           if (lkey(l) !== target) return l;
-          const max = l.unit ? 1 : l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
-          return { ...l, qty: fitQty(l.product, Math.min(max, l.qty + delta)) };
+          return { ...l, qty: fitLine(l, Math.min(lineMax(l), l.qty + delta)) };
         })
         .filter((l) => l.qty > 0);
     });
@@ -354,6 +387,9 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
     if (mode === 'credit' && !customer) return flash(false, t('pos.pickCustomer'));
     if (mode === 'credit' && !online) return flash(false, t('pos.creditOffline'));
     if (presale && !customer) return flash(false, t('pos.presaleCustomer'));
+    // Farmacia: cada renglón que pide receta la lleva antes de vender
+    const noRx = cart.find(rxMissing);
+    if (noRx) { setRxFor(lkey(noRx)); return flash(false, t('pos.e.rxNeeded', { name: noRx.product.name })); }
     setBusy(true);
     try {
       // Cada ítem lleva el precio que vio el cajero: la venta se registra con ese precio (también si se envía más tarde)
@@ -364,6 +400,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
         ...(l.unit ? { units: [l.unit.id] } : {}),
         ...(l.tier ? { tier: l.tier } : {}),
         ...(l.quoteLine ? { quote_line: l.quoteLine } : {}),
+        ...(l.rx && (l.product.rx || l.product.controlled) ? { rx: l.rx } : {}),
       }));
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
@@ -464,7 +501,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       {cart.length === 0 ? (
         <p className={`text-sm ${ui.muted}`}>{t('pos.cartEmpty')}</p>
       ) : (
-        <CartLines cart={cart} fmt={fmt} onChange={change} onSet={setQty} />
+        <CartLines cart={cart} fmt={fmt} onChange={change} onSet={setQty} onPack={setPack} onRx={setRxFor} />
       )}
       {/* Contado o crédito */}
       <div className={`grid gap-2 ${creditOk ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -519,7 +556,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
         {busy ? t('common.wait') : mode === 'credit' ? `${t('pos.sendCredit')} →` : presale ? `${t('pos.sendPresale')} →` : `${t('pos.send')} →`}
       </button>
       {/* Cotizar: guarda el pedido con sus precios para que el cliente lo compre después (sin opciones ni equipos con IMEI) */}
-      {quoteOk && online && mode === 'cash' && !presale && cart.length > 0 && cart.every((l) => !l.opts?.ids.length && !l.unit && !l.quoteLine) && (
+      {quoteOk && online && mode === 'cash' && !presale && cart.length > 0 && cart.every((l) => !l.opts?.ids.length && !l.unit && !l.quoteLine && l.tier !== 'pack') && (
         <button type="button" disabled={busy || soloLectura} onClick={() => setQuoteSave(true)} className={`${ui.btnGhost} w-full`}>
           📝 {t('quote.save')}
         </button>
@@ -539,11 +576,19 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       {scanning && <BarcodeScanner onCode={onScanned} onClose={() => setScanning(false)} />}
       {quoteSave && (
         <QuoteSave branchId={branchId} customer={customer} notes={notes} total={gross} fmt={fmt}
-          items={cart.map((l) => ({ product_id: l.product.id, qty: l.qty, price: lprice(l), ...(l.tier ? { tier: l.tier } : {}) }))}
+          items={cart.map((l) => ({ product_id: l.product.id, qty: l.qty, price: lprice(l), ...(l.tier === 'wholesale' ? { tier: l.tier } : {}) }))}
           onClose={() => setQuoteSave(false)}
           onDone={() => { setCart([]); setCustomer(null); setCustQuery(''); setNotes(''); setDisc(''); setSheet(false); }} />
       )}
       {quotesOpen && <QuotesList branchId={branchId} fmt={fmt} onSell={sellQuote} onClose={() => setQuotesOpen(false)} />}
+      {rxFor && (() => {
+        const l = cart.find((x) => lkey(x) === rxFor);
+        return l ? (
+          <RxSheet name={lname(l)} controlled={!!l.product.controlled} value={l.rx}
+            onClose={() => setRxFor(null)}
+            onSave={(rx) => { setCart((c) => c.map((x) => (lkey(x) === rxFor ? { ...x, rx } : x))); setRxFor(null); }} />
+        ) : null;
+      })()}
       {picking && (
         <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
           onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />
@@ -607,7 +652,8 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
           ) : filtered.length === 0 ? (
             <p className={`text-sm ${ui.muted}`}>{t('pos.noResults')}</p>
           ) : (
-            <ProductGrid groups={groups} compact={compact} inCart={inCart} onAdd={add} onChange={change} fmt={fmt} />
+            <ProductGrid groups={groups} compact={compact} inCart={inCart} onAdd={add} onChange={change} fmt={fmt}
+              onSubstitutes={(ing) => { setQuery(ing); setCatSel(''); }} />
           )}
         </div>
 

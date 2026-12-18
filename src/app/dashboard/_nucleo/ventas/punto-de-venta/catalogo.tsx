@@ -28,13 +28,16 @@ export function CategoryChips({ cats, total, count, selected, onSelect }: {
 }
 
 /** Cuadros de productos agrupados por categoría. Tocar agrega; − y el botón de quitar lo sacan. */
-export function ProductGrid({ groups, compact, inCart, onAdd, onChange, fmt }: {
+export function ProductGrid({ groups, compact, inCart, onAdd, onChange, onSubstitutes, fmt }: {
   groups: { id: string; name: string; items: Product[] }[];
   /** Cuadros más pequeños (venta rápida de comida) */
   compact: boolean;
+  /** Unidades del producto en el pedido (la caja cuenta sus unidades) */
   inCart: (productId: string) => number;
   onAdd: (p: Product) => void;
   onChange: (productId: string, delta: number) => void;
+  /** Farmacia: sin stock, buscar los que tienen el mismo principio activo */
+  onSubstitutes: (ingredient: string) => void;
   fmt: (n: number) => string;
 }) {
   const { t } = useT();
@@ -56,14 +59,18 @@ export function ProductGrid({ groups, compact, inCart, onAdd, onChange, fmt }: {
                     onContextMenu={(e) => { if (qty > 0) { e.preventDefault(); onChange(p.id, -1); } }}
                     className={`relative flex w-full flex-col justify-between overflow-hidden text-left transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${ui.card} min-h-20 rounded-xl !p-2 ${
                       qty > 0 ? 'ring-2 ring-blue-500 pb-10' : 'hover:border-blue-400'
-                    }`}
+                    }${out && qty === 0 && p.ingredient ? ' pb-10' : ''}`}
                   >
                     {qty > 0 && (
                       <span className="absolute end-2 top-2 grid h-6 min-w-6 place-items-center rounded-full bg-blue-600 px-1.5 text-xs font-bold text-white">{qty}</span>
                     )}
                     {/* eslint-disable-next-line @next/next/no-img-element -- foto ya comprimida al subirla (AGENTS.md) */}
                     {p.photo && <img src={storeThumbUrl(p.photo) ?? ''} alt="" loading="lazy" className="-mx-2 -mt-2 mb-1.5 aspect-[4/3] w-[calc(100%+1rem)] max-w-none object-cover" />}
-                    <span className="line-clamp-2 pe-5 text-xs font-semibold leading-tight">{p.name}</span>
+                    <span className="line-clamp-2 pe-5 text-xs font-semibold leading-tight">
+                      {(p.rx || p.controlled) && <b className={p.controlled ? 'text-red-600 dark:text-red-400' : 'text-blue-700 dark:text-blue-300'} title={p.controlled ? t('prod.controlled') : t('prod.rx')}>℞ </b>}
+                      {p.name}
+                    </span>
+                    {p.ingredient && <span className={`line-clamp-1 text-[11px] ${ui.muted}`}>{p.ingredient}{p.lab ? ` · ${p.lab}` : ''}</span>}
                     <span>
                       <span className="block text-sm font-extrabold">{fmt(p.price)}</span>
                       {(!compact || out) && <span className={`block text-[11px] ${ui.muted}`}>
@@ -77,6 +84,12 @@ export function ProductGrid({ groups, compact, inCart, onAdd, onChange, fmt }: {
                       </span>}
                     </span>
                   </button>
+                  {out && qty === 0 && p.ingredient && (
+                    <button type="button" onClick={() => onSubstitutes(p.ingredient ?? '')}
+                      className="absolute inset-x-2 bottom-2 z-10 rounded-lg border border-blue-400 bg-white px-1 py-1 text-[11px] font-bold text-blue-700 cursor-pointer dark:bg-slate-800 dark:text-blue-300">
+                      ⇄ {t('pos.substitutes')}
+                    </button>
+                  )}
                   {qty > 0 && (
                     <>
                       {/* Quitar del todo */}

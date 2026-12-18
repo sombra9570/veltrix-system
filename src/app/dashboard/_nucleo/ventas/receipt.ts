@@ -9,8 +9,8 @@ export type Receipt = {
   company: { name: string; tax_id: string | null } | null;
   branch: { name: string; address: string | null; timezone: string } | null;
   customer: string | null; vendor: string | null;
-  /** warranty: garantía de venta del ítem (equipo con IMEI), AAAA-MM-DD */
-  items: { description: string; qty: number; price: number; total: number; warranty?: string | null }[];
+  /** warranty: garantía de venta del ítem (equipo con IMEI), AAAA-MM-DD · rx: receta con la que se dispensó (farmacia) */
+  items: { description: string; qty: number; price: number; total: number; warranty?: string | null; rx?: { no: string; doctor: string } | null }[];
   installments: { number: number; due: string; amount: number }[];
 };
 
@@ -52,6 +52,7 @@ export function receiptText(r: Receipt, t: T, lang: string): string {
   for (const i of r.items) {
     L.push(`${qty(i.qty)} × ${i.description} — ${m(i.total)}`);
     if (i.warranty) L.push(`  🛡️ ${t('units.warrantyUntil', { date: dayLabel(i.warranty, lang) })}`);
+    if (i.rx) L.push(`  ℞ ${t('rx.line', { no: i.rx.no, doctor: i.rx.doctor })}`);
   }
   if (r.tip && Number(r.tip) > 0) L.push(`${t('rc.tip')}: ${m(r.tip)}`);
   L.push('');
@@ -70,7 +71,7 @@ export function receiptText(r: Receipt, t: T, lang: string): string {
 export function receiptHtml(r: Receipt, t: T, lang: string): string {
   const m = (n: number) => money(Number(n), r.currency, lang);
   const rows = r.items.map((i) =>
-    `<tr><td>${esc(qty(i.qty))} × ${esc(i.description)}${i.warranty ? `<br><span class="s">${esc(t('units.warrantyUntil', { date: dayLabel(i.warranty, lang) }))}</span>` : ''}</td><td class="r">${esc(m(i.total))}</td></tr>`).join('');
+    `<tr><td>${esc(qty(i.qty))} × ${esc(i.description)}${i.warranty ? `<br><span class="s">${esc(t('units.warrantyUntil', { date: dayLabel(i.warranty, lang) }))}</span>` : ''}${i.rx ? `<br><span class="s">℞ ${esc(t('rx.line', { no: i.rx.no, doctor: i.rx.doctor }))}</span>` : ''}</td><td class="r">${esc(m(i.total))}</td></tr>`).join('');
   const inst = r.condition === 'credit' && r.installments.length
     ? `<p class="c">📅 ${esc(t('rc.credit'))}</p><table>${r.installments.map((c) =>
       `<tr><td>${c.number}. ${esc(c.due)}</td><td class="r">${esc(m(c.amount))}</td></tr>`).join('')}</table>` : '';

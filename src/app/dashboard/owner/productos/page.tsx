@@ -31,6 +31,8 @@ type Product = {
   stock: Record<string, number>; model?: string | null; size?: string | null; color?: string | null;
   cost?: number | null; recipe_n?: number; recipe_cost?: number | null; category?: string | null; photo?: string | null;
   barcode?: string | null; fractional?: boolean; wholesale?: number | null;
+  /** Farmacia: principio activo, laboratorio, pide receta, controlado y la caja (unidades y precio) */
+  ingredient?: string | null; lab?: string | null; rx?: boolean; controlled?: boolean; pack_units?: number | null; pack_price?: number | null;
 };
 type Admin = { branches: { id: string; name: string }[]; products: Product[] };
 type Row = { kind: 'p'; p: Product } | { kind: 'm'; model: string; items: Product[] };
@@ -38,11 +40,24 @@ type Form = {
   id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string;
   /** Tienda y distribuidora: código de barras, venta fraccionada (2,5 m) y precio por mayor */
   barcode: string; fractional: boolean; wholesale: string;
+  /** Farmacia: principio activo, laboratorio, receta, controlado y la caja */
+  ingredient: string; lab: string; rx: boolean; controlled: boolean; packUnits: string; packPrice: string;
 };
+const pharmaEmpty = { ingredient: '', lab: '', rx: false, controlled: false, packUnits: '', packPrice: '' };
 
-const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '', barcode: '', fractional: false, wholesale: '' };
+const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '', barcode: '', fractional: false, wholesale: '', ...pharmaEmpty };
+/** Formulario de un producto que ya existe */
+const formOf = (p: Product): Form => ({
+  id: p.id, name: p.name, price: String(p.type === 'ingredient' ? p.cost ?? 0 : p.price), type: p.type, track: p.track, unit: p.unit, sku: p.sku, stock: '',
+  category: p.category ?? '', barcode: p.barcode ?? '', fractional: !!p.fractional, wholesale: p.wholesale != null ? String(p.wholesale) : '',
+  ingredient: p.ingredient ?? '', lab: p.lab ?? '', rx: !!p.rx, controlled: !!p.controlled,
+  packUnits: p.pack_units != null ? String(p.pack_units) : '', packPrice: p.pack_price != null ? String(p.pack_price) : '',
+});
 /** Errores del código de barras del producto */
-const PRODUCT_ERRORS = [{ match: 'BARCODE_TAKEN', key: 'prod.e.barcodeTaken' as const }, { match: 'BARCODE_INVALID', key: 'prod.e.barcodeInvalid' as const }];
+const PRODUCT_ERRORS = [
+  { match: 'BARCODE_TAKEN', key: 'prod.e.barcodeTaken' as const }, { match: 'BARCODE_INVALID', key: 'prod.e.barcodeInvalid' as const },
+  { match: 'PACK_INCOMPLETE', key: 'prod.e.packIncomplete' as const }, { match: 'PACK_UNITS', key: 'prod.e.packUnits' as const },
+];
 
 export default function ProductsPage() {
   const { t, lang } = useT();
@@ -63,6 +78,8 @@ export default function ProductsPage() {
   const apparel = categories.includes('clothing');
   // Tienda (ferretería, farmacia, almacén…) y distribuidora: código de barras, venta fraccionada y precio por mayor
   const saleInfo = modules.some((m) => m === 'retail' || m === 'distribution');
+  // Farmacia: principio activo, laboratorio, receta, controlado y venta por caja
+  const pharmacy = categories.includes('pharmacy');
   // "Servicio" solo en rubros de servicios (que además venden productos); un rubro de productos vende productos
   const offersServices = categories.length === 0 || categories.some((c) => BUSINESS_CATEGORIES.find((b) => b.id === c)?.kind === 'services');
   const [modelOpen, setModelOpen] = useState(false);
@@ -156,6 +173,11 @@ export default function ProductsPage() {
     if (!form.name.trim() || Number.isNaN(price) || price < 0) return flash(false, t('cash.invalidAmount'));
     const wholesale = parseOptionalAmount(form.wholesale);
     if (wholesale !== null && wholesale < 0) return flash(false, t('cash.invalidAmount'));
+    const packUnits = form.packUnits.trim() ? parseInt(form.packUnits, 10) : null;
+    const packPrice = parseOptionalAmount(form.packPrice);
+    if (pharmacy && form.type === 'good' && ((packUnits === null) !== (packPrice === null))) return flash(false, t('prod.e.packIncomplete'));
+    if (packUnits !== null && (packUnits < 2 || packUnits > 10000)) return flash(false, t('prod.e.packUnits'));
+    if (packPrice !== null && packPrice < 0) return flash(false, t('cash.invalidAmount'));
     setBusy(true);
     try {
       const id = await rpc<string>('save_product', {
@@ -172,6 +194,15 @@ export default function ProductsPage() {
       if (id && saleInfo && form.type !== 'ingredient'
         && ((was?.barcode ?? '') !== form.barcode.trim() || !!was?.fractional !== form.fractional || (was?.wholesale ?? null) !== wholesale)) {
         await rpc('set_product_sale_info', { p_product: id, p_barcode: form.barcode.trim() || null, p_fractional: form.fractional, p_wholesale: wholesale });
+      }
+      // Farmacia: principio activo, laboratorio, receta, controlado y caja (solo si cambió)
+      if (id && pharmacy && form.type === 'good'
+        && ((was?.ingredient ?? '') !== form.ingredient.trim() || (was?.lab ?? '') !== form.lab.trim() || !!was?.rx !== form.rx
+          || !!was?.controlled !== form.controlled || (was?.pack_units ?? null) !== packUnits || (was?.pack_price != null ? Number(was.pack_price) : null) !== packPrice)) {
+        await rpc('set_product_pharma_info', {
+          p_product: id, p_ingredient: form.ingredient.trim() || null, p_lab: form.lab.trim() || null, p_rx: form.rx || form.controlled,
+          p_controlled: form.controlled, p_pack_units: packUnits, p_pack_price: packPrice,
+        });
       }
       // Insumo: lo que se escribe es su costo por unidad
       if (id && form.type === 'ingredient') await rpc('set_product_cost', { p_product: id, p_cost: price });
@@ -379,6 +410,32 @@ export default function ProductsPage() {
               </div>
             )}
 
+            {/* Farmacia: principio activo, laboratorio, receta y venta por caja */}
+            {pharmacy && form.type === 'good' && (
+              <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                <div className="grid grid-cols-2 gap-2">
+                  <input value={form.ingredient} maxLength={120} onChange={(e) => setForm({ ...form, ingredient: e.target.value })}
+                    placeholder={t('prod.ingredient')} aria-label={t('prod.ingredient')} className={ui.input} />
+                  <input value={form.lab} maxLength={80} onChange={(e) => setForm({ ...form, lab: e.target.value })}
+                    placeholder={t('prod.lab')} aria-label={t('prod.lab')} className={ui.input} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input inputMode="numeric" value={form.packUnits} onChange={(e) => setForm({ ...form, packUnits: e.target.value.replace(/\D/g, '') })}
+                    placeholder={t('prod.packUnits')} aria-label={t('prod.packUnits')} className={ui.input} />
+                  <input inputMode="decimal" value={form.packPrice} onChange={(e) => setForm({ ...form, packPrice: e.target.value.replace(/[^\d.,]/g, '') })}
+                    placeholder={t('prod.packPrice')} aria-label={t('prod.packPrice')} className={ui.input} />
+                </div>
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input type="checkbox" checked={form.rx || form.controlled} disabled={form.controlled} onChange={(e) => setForm({ ...form, rx: e.target.checked })} className="mt-0.5 h-4 w-4" />
+                  <span className="text-sm"><span className="font-semibold">{t('prod.rx')}</span> <span className={`text-xs ${ui.muted}`}>· {t('prod.rxHint')}</span></span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-2.5">
+                  <input type="checkbox" checked={form.controlled} onChange={(e) => setForm({ ...form, controlled: e.target.checked })} className="mt-0.5 h-4 w-4" />
+                  <span className="text-sm"><span className="font-semibold">{t('prod.controlled')}</span> <span className={`text-xs ${ui.muted}`}>· {t('prod.controlledHint')}</span></span>
+                </label>
+              </div>
+            )}
+
             {/* Lo ocasional */}
             <details className="group rounded-xl border border-slate-200 dark:border-slate-800">
               <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-semibold">
@@ -487,7 +544,7 @@ export default function ProductsPage() {
                       {p.active ? '' : ` · ${t('prod.inactive')}`}
                     </p>
                   </div>
-                  <button type="button" onClick={() => { setForm({ id: p.id, name: p.name, price: String(p.type === 'ingredient' ? p.cost ?? 0 : p.price), type: p.type, track: p.track, unit: p.unit, sku: p.sku, stock: '', category: p.category ?? '', barcode: p.barcode ?? '', fractional: !!p.fractional, wholesale: p.wholesale != null ? String(p.wholesale) : '' }); setPhoto(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  <button type="button" onClick={() => { setForm(formOf(p)); setPhoto(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold cursor-pointer dark:border-slate-700">✏️ {t('prod.edit')}</button>
                   {food && (p.type === 'good' || p.type === 'combo') && (
                     <button type="button" onClick={() => setRecipeOf(p)}

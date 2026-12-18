@@ -4,7 +4,7 @@ import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import type { DictKey } from '../../../../i18n/es';
 import { QrPayBox, type useShiftQr } from '../sale-files';
-import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod, type SaleType } from './tipos';
+import { addDays, FREQS, lkey, lpack, lprice, rxMissing, type Cust, type Line, type PayMethod, type SaleType } from './tipos';
 import { parseAmount, parseOptionalAmount } from '../../datos/format';
 
 /** Piezas del pedido del punto de venta. Solo muestran y avisan: las decisiones las toma PosScreen. */
@@ -52,10 +52,14 @@ export function SaleKind({ kinds, kind, onKind }: {
 }
 
 /** Renglones del pedido con − y + */
-export function CartLines({ cart, fmt, onChange, onSet }: {
+export function CartLines({ cart, fmt, onChange, onSet, onPack, onRx }: {
   cart: Line[]; fmt: (n: number) => string; onChange: (key: string, delta: number) => void;
   /** Venta fraccionada: cantidad escrita con decimales (2,5 m) */
   onSet: (key: string, qty: number) => void;
+  /** Farmacia: vender el renglón por caja o por unidad */
+  onPack: (key: string, pack: boolean) => void;
+  /** Farmacia: abrir la receta del renglón */
+  onRx: (key: string) => void;
 }) {
   const { t } = useT();
   return (
@@ -67,14 +71,30 @@ export function CartLines({ cart, fmt, onChange, onSet }: {
             {l.opts?.label && <p className={`truncate text-xs ${ui.muted}`}>{l.opts.label}</p>}
             {l.unit && <p className="truncate font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">{l.unit.identifier}</p>}
             <p className={`text-xs ${ui.muted}`}>
-              {fmt(lprice(l))}{l.product.fractional && l.product.unit ? ` / ${l.product.unit}` : ''}
+              {fmt(lprice(l))}{l.tier === 'pack' ? ` / ${t('pos.packOf', { n: lpack(l) })}` : l.product.fractional && l.product.unit ? ` / ${l.product.unit}` : ''}
               {l.tier === 'wholesale' && <b> · {t('pos.wholesale')}</b>}
               {l.quoteLine && <b> · {t('quote.tag')}</b>}
             </p>
+            {((l.product.pack && !l.quoteLine && !l.unit) || l.product.rx || l.product.controlled) && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {l.product.pack && !l.quoteLine && !l.unit && (
+                  <button type="button" aria-pressed={l.tier === 'pack'} onClick={() => onPack(lkey(l), l.tier !== 'pack')}
+                    className={`rounded-lg px-2 py-0.5 text-xs font-bold cursor-pointer ${l.tier === 'pack' ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+                    📦 {t('pos.packOf', { n: l.product.pack.units })}
+                  </button>
+                )}
+                {(l.product.rx || l.product.controlled) && (
+                  <button type="button" onClick={() => onRx(lkey(l))}
+                    className={`max-w-full truncate rounded-lg px-2 py-0.5 text-xs font-bold cursor-pointer ${rxMissing(l) ? 'border border-red-400 text-red-700 dark:text-red-300' : 'border border-emerald-400 text-emerald-700 dark:text-emerald-300'}`}>
+                    ℞ {rxMissing(l) ? t('rx.add') : `${l.rx?.no} · ${l.rx?.doctor}`}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => onChange(lkey(l), -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
-            {l.product.fractional
+            {l.product.fractional && l.tier !== 'pack'
               ? <QtyInput qty={l.qty} label={l.product.name} onSet={(q) => onSet(lkey(l), q)} />
               : <span className="w-8 text-center font-bold">{l.qty}</span>}
             {/* Un equipo con IMEI es un renglón por equipo: no se suma, se elige otro desde el producto */}
