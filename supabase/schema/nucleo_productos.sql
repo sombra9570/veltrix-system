@@ -18,20 +18,6 @@ CREATE TYPE public.product_type AS ENUM (
 -- Tablas
 -- ======================================================================
 
--- TABLE: product_categories
-CREATE TABLE public.product_categories (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    name text NOT NULL,
-    parent_id uuid,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone,
-    "position" integer DEFAULT 0 NOT NULL,
-    bg text,
-    CONSTRAINT product_categories_bg_check CHECK (((bg IS NULL) OR (bg ~ '^#[0-9a-fA-F]{6}(,#[0-9a-fA-F]{6})?$'::text) OR (bg ~ '^img:[0-9a-f-]{36}/[0-9a-f-]{36}/[A-Za-z0-9._-]{1,120}$'::text)))
-);
-
 -- TABLE: products
 CREATE TABLE public.products (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -67,11 +53,38 @@ CREATE TABLE public.products (
     store_heading_id uuid,
     serialized boolean DEFAULT false NOT NULL,
     warranty_days integer DEFAULT 0 NOT NULL,
+    fractional boolean DEFAULT false NOT NULL,
+    wholesale_price numeric(14,2),
+    active_ingredient text,
+    laboratory text,
+    rx_required boolean DEFAULT false NOT NULL,
+    controlled boolean DEFAULT false NOT NULL,
+    pack_units integer,
+    pack_price numeric(14,2),
+    CONSTRAINT products_active_ingredient_check CHECK (((active_ingredient IS NULL) OR (length(active_ingredient) <= 120))),
     CONSTRAINT products_cost_check CHECK ((cost >= (0)::numeric)),
+    CONSTRAINT products_laboratory_check CHECK (((laboratory IS NULL) OR (length(laboratory) <= 80))),
     CONSTRAINT products_min_stock_check CHECK ((min_stock >= (0)::numeric)),
+    CONSTRAINT products_pack_price_check CHECK (((pack_price IS NULL) OR (pack_price >= (0)::numeric))),
+    CONSTRAINT products_pack_units_check CHECK (((pack_units IS NULL) OR ((pack_units >= 2) AND (pack_units <= 10000)))),
     CONSTRAINT products_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric))),
     CONSTRAINT products_unit_price_check CHECK ((unit_price >= (0)::numeric)),
-    CONSTRAINT products_warranty_days_check CHECK (((warranty_days >= 0) AND (warranty_days <= 3650)))
+    CONSTRAINT products_warranty_days_check CHECK (((warranty_days >= 0) AND (warranty_days <= 3650))),
+    CONSTRAINT products_wholesale_price_check CHECK (((wholesale_price IS NULL) OR (wholesale_price >= (0)::numeric)))
+);
+
+-- TABLE: product_categories
+CREATE TABLE public.product_categories (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    name text NOT NULL,
+    parent_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    "position" integer DEFAULT 0 NOT NULL,
+    bg text,
+    CONSTRAINT product_categories_bg_check CHECK (((bg IS NULL) OR (bg ~ '^#[0-9a-fA-F]{6}(,#[0-9a-fA-F]{6})?$'::text) OR (bg ~ '^img:[0-9a-f-]{36}/[0-9a-f-]{36}/[A-Za-z0-9._-]{1,120}$'::text)))
 );
 
 -- ======================================================================
@@ -114,6 +127,9 @@ CREATE INDEX products_company_idx ON public.products USING btree (company_id);
 
 -- INDEX: products_company_model_idx
 CREATE INDEX products_company_model_idx ON public.products USING btree (company_id, model) WHERE (model IS NOT NULL);
+
+-- INDEX: products_ingredient_idx
+CREATE INDEX products_ingredient_idx ON public.products USING btree (company_id, lower(active_ingredient)) WHERE (active_ingredient IS NOT NULL);
 
 -- INDEX: products_store_heading_idx
 CREATE INDEX products_store_heading_idx ON public.products USING btree (store_heading_id) WHERE (store_heading_id IS NOT NULL);
@@ -259,6 +275,9 @@ begin
                'id', p.id, 'sku', p.sku, 'name', p.name, 'price', p.unit_price, 'currency', p.currency,
                'model', p.model, 'size', p.size, 'color', p.color, 'type', p.product_type, 'track', p.track_stock, 'unit', p.unit, 'active', p.is_active,
                'cost', p.cost, 'category', p.category_id, 'photo', p.photo_path,
+               'barcode', p.barcode, 'fractional', p.fractional, 'wholesale', p.wholesale_price,
+               'ingredient', p.active_ingredient, 'lab', p.laboratory, 'rx', p.rx_required, 'controlled', p.controlled,
+               'pack_units', p.pack_units, 'pack_price', p.pack_price,
                'recipe_n', (select count(*) from recipes r where r.product_id = p.id),
                'recipe_cost', (select round(sum(r.qty * coalesce(i.cost, 0)), 2) from recipes r join products i on i.id = r.ingredient_id where r.product_id = p.id),
                'stock', (select coalesce(jsonb_object_agg(w.branch_id, s.qty), '{}'::jsonb)
@@ -364,6 +383,33 @@ begin
   update products set cost = round(p_cost, 4) where id = p.id;
 end $$;
 
+-- FUNCTION: set_product_pharma_info(uuid, text, text, boolean, boolean, integer, numeric)
+CREATE FUNCTION public.set_product_pharma_info(p_product uuid, p_ingredient text, p_lab text, p_rx boolean, p_controlled boolean, p_pack_units integer, p_pack_price numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pr products%rowtype; v_ing text := nullif(trim(coalesce(p_ingredient, '')), ''); v_lab text := nullif(trim(coalesce(p_lab, '')), '');
+        v_units integer := p_pack_units; v_price numeric := round(p_pack_price, 2); v_ctrl boolean := coalesce(p_controlled, false);
+begin
+  select * into pr from products where id = p_product and deleted_at is null;
+  if not found then raise exception 'Producto inexistente'; end if;
+  if not can_manage_catalog(pr.company_id) or not has_perm_company('products.edit', pr.company_id) then raise exception 'PERM_DENIED'; end if;
+  if v_ing is not null and length(v_ing) > 120 or v_lab is not null and length(v_lab) > 80 then raise exception 'Texto demasiado largo'; end if;
+  -- Caja: solo productos (no servicios, combos, insumos ni equipos con IMEI), con unidades y precio
+  if pr.product_type <> 'good' or pr.serialized then v_units := null; v_price := null; end if;
+  if (v_units is null) <> (v_price is null) then raise exception 'PACK_INCOMPLETE'; end if;
+  if v_units is not null and (v_units < 2 or v_units > 10000) then raise exception 'PACK_UNITS'; end if;
+  if v_price is not null and v_price < 0 then raise exception 'Precio inválido'; end if;
+  if pr.pack_price is distinct from v_price and not (pr.created_at > now() - interval '10 minutes' and pr.created_by = auth.uid())
+     and not has_perm_company('products.price', pr.company_id) then raise exception 'PERM_DENIED'; end if;
+  update products
+     set active_ingredient = v_ing, laboratory = v_lab,
+         -- El controlado siempre pide receta
+         rx_required = coalesce(p_rx, false) or v_ctrl, controlled = v_ctrl,
+         pack_units = v_units, pack_price = v_price
+   where id = pr.id;
+end $$;
+
 -- FUNCTION: set_product_photo(uuid, text)
 CREATE FUNCTION public.set_product_photo(p_product uuid, p_path text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -377,6 +423,31 @@ begin
   if pr.model is not null then update products set photo_path = p_path where company_id = pr.company_id and model = pr.model and deleted_at is null;
   else update products set photo_path = p_path where id = pr.id; end if;
 end $$;
+
+-- FUNCTION: set_product_sale_info(uuid, text, boolean, numeric)
+CREATE FUNCTION public.set_product_sale_info(p_product uuid, p_barcode text, p_fractional boolean, p_wholesale numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare pr products%rowtype; v_barcode text := nullif(trim(coalesce(p_barcode, '')), ''); v_whole numeric := round(p_wholesale, 2);
+begin
+  select * into pr from products where id = p_product and deleted_at is null;
+  if not found then raise exception 'Producto inexistente'; end if;
+  if not can_manage_catalog(pr.company_id) or not has_perm_company('products.edit', pr.company_id) then raise exception 'PERM_DENIED'; end if;
+  if pr.wholesale_price is distinct from v_whole and not (pr.created_at > now() - interval '10 minutes' and pr.created_by = auth.uid())
+     and not has_perm_company('products.price', pr.company_id) then raise exception 'PERM_DENIED'; end if;
+  if v_whole is not null and v_whole < 0 then raise exception 'Precio inválido'; end if;
+  if v_barcode is not null and (length(v_barcode) > 64 or v_barcode !~ '^[0-9A-Za-z.\-_/ ]+$') then raise exception 'BARCODE_INVALID'; end if;
+  if v_barcode is not null and exists (select 1 from products x where x.company_id = pr.company_id and x.barcode = v_barcode and x.id <> pr.id) then
+    raise exception 'BARCODE_TAKEN';
+  end if;
+  update products
+     set barcode = v_barcode,
+         -- Venta fraccionada: solo productos (no servicios, combos, insumos ni equipos con IMEI)
+         fractional = coalesce(p_fractional, false) and product_type = 'good' and not serialized,
+         wholesale_price = case when product_type in ('good', 'combo') then v_whole end
+   where id = pr.id;
+end $_$;
 
 -- ======================================================================
 -- Triggers
@@ -428,6 +499,10 @@ CREATE POLICY products_update ON public.products FOR UPDATE TO authenticated USI
 -- ======================================================================
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
+
+-- ACL: TABLE products
+GRANT ALL ON TABLE public.products TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.products TO authenticated;
 
 -- ACL: FUNCTION branch_cats(p_branch uuid)
 REVOKE ALL ON FUNCTION public.branch_cats(p_branch uuid) FROM PUBLIC;
@@ -492,15 +567,21 @@ REVOKE ALL ON FUNCTION public.set_product_cost(p_product uuid, p_cost numeric) F
 GRANT ALL ON FUNCTION public.set_product_cost(p_product uuid, p_cost numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.set_product_cost(p_product uuid, p_cost numeric) TO service_role;
 
+-- ACL: FUNCTION set_product_pharma_info(p_product uuid, p_ingredient text, p_lab text, p_rx boolean, p_controlled boolean, p_pack_units integer, p_pack_price numeric)
+REVOKE ALL ON FUNCTION public.set_product_pharma_info(p_product uuid, p_ingredient text, p_lab text, p_rx boolean, p_controlled boolean, p_pack_units integer, p_pack_price numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_product_pharma_info(p_product uuid, p_ingredient text, p_lab text, p_rx boolean, p_controlled boolean, p_pack_units integer, p_pack_price numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.set_product_pharma_info(p_product uuid, p_ingredient text, p_lab text, p_rx boolean, p_controlled boolean, p_pack_units integer, p_pack_price numeric) TO service_role;
+
 -- ACL: FUNCTION set_product_photo(p_product uuid, p_path text)
 REVOKE ALL ON FUNCTION public.set_product_photo(p_product uuid, p_path text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_product_photo(p_product uuid, p_path text) TO authenticated;
 GRANT ALL ON FUNCTION public.set_product_photo(p_product uuid, p_path text) TO service_role;
 
+-- ACL: FUNCTION set_product_sale_info(p_product uuid, p_barcode text, p_fractional boolean, p_wholesale numeric)
+REVOKE ALL ON FUNCTION public.set_product_sale_info(p_product uuid, p_barcode text, p_fractional boolean, p_wholesale numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_product_sale_info(p_product uuid, p_barcode text, p_fractional boolean, p_wholesale numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.set_product_sale_info(p_product uuid, p_barcode text, p_fractional boolean, p_wholesale numeric) TO service_role;
+
 -- ACL: TABLE product_categories
 GRANT ALL ON TABLE public.product_categories TO authenticated;
 GRANT ALL ON TABLE public.product_categories TO service_role;
-
--- ACL: TABLE products
-GRANT ALL ON TABLE public.products TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.products TO authenticated;

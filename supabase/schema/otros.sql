@@ -75,6 +75,64 @@ ALTER TABLE public.business_events ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
     CACHE 1
 );
 
+-- TABLE: dispensations
+CREATE TABLE public.dispensations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    order_id uuid NOT NULL,
+    order_item_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    qty numeric(12,3) NOT NULL,
+    controlled boolean DEFAULT false NOT NULL,
+    rx_number text NOT NULL,
+    doctor text NOT NULL,
+    patient text,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT dispensations_doctor_check CHECK (((length(doctor) >= 1) AND (length(doctor) <= 120))),
+    CONSTRAINT dispensations_patient_check CHECK (((patient IS NULL) OR (length(patient) <= 120))),
+    CONSTRAINT dispensations_qty_check CHECK ((qty > (0)::numeric)),
+    CONSTRAINT dispensations_rx_number_check CHECK (((length(rx_number) >= 1) AND (length(rx_number) <= 60)))
+);
+
+-- TABLE: quote_items
+CREATE TABLE public.quote_items (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    quote_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    description text NOT NULL,
+    qty numeric(12,3) NOT NULL,
+    unit_price numeric(14,2) NOT NULL,
+    tier text,
+    "position" integer DEFAULT 0 NOT NULL,
+    CONSTRAINT quote_items_qty_check CHECK ((qty > (0)::numeric)),
+    CONSTRAINT quote_items_tier_check CHECK ((tier = 'wholesale'::text)),
+    CONSTRAINT quote_items_unit_price_check CHECK ((unit_price >= (0)::numeric))
+);
+
+-- TABLE: quotes
+CREATE TABLE public.quotes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    number integer NOT NULL,
+    customer_id uuid,
+    currency character(3) NOT NULL,
+    total numeric(14,2) DEFAULT 0 NOT NULL,
+    valid_until date NOT NULL,
+    notes text,
+    status text DEFAULT 'open'::text NOT NULL,
+    order_id uuid,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT quotes_status_check CHECK ((status = ANY (ARRAY['open'::text, 'converted'::text, 'cancelled'::text]))),
+    CONSTRAINT quotes_total_check CHECK ((total >= (0)::numeric))
+);
+
 -- TABLE: receipt_counters
 CREATE TABLE public.receipt_counters (
     company_id uuid NOT NULL,
@@ -225,6 +283,22 @@ ALTER TABLE ONLY public.app_errors
 ALTER TABLE ONLY public.business_events
     ADD CONSTRAINT business_events_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: dispensations dispensations_pkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: quote_items quote_items_pkey
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: quotes quotes_company_id_number_key
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_company_id_number_key UNIQUE (company_id, number);
+
+-- CONSTRAINT: quotes quotes_pkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: receipt_counters receipt_counters_pkey
 ALTER TABLE ONLY public.receipt_counters
     ADD CONSTRAINT receipt_counters_pkey PRIMARY KEY (company_id, kind);
@@ -277,6 +351,18 @@ CREATE INDEX business_events_org ON public.business_events USING btree (org_id, 
 -- INDEX: business_events_pending
 CREATE INDEX business_events_pending ON public.business_events USING btree (next_at, id) WHERE ((done_at IS NULL) AND (failed_at IS NULL));
 
+-- INDEX: dispensations_book_idx
+CREATE INDEX dispensations_book_idx ON public.dispensations USING btree (branch_id, created_at DESC) WHERE controlled;
+
+-- INDEX: dispensations_item_idx
+CREATE INDEX dispensations_item_idx ON public.dispensations USING btree (order_item_id);
+
+-- INDEX: quote_items_quote_idx
+CREATE INDEX quote_items_quote_idx ON public.quote_items USING btree (quote_id);
+
+-- INDEX: quotes_branch_idx
+CREATE INDEX quotes_branch_idx ON public.quotes USING btree (branch_id, created_at DESC);
+
 -- INDEX: sale_units_item
 CREATE INDEX sale_units_item ON public.sale_units USING btree (order_item_id);
 
@@ -313,6 +399,62 @@ CREATE INDEX workshop_packages_company_idx ON public.workshop_packages USING btr
 -- FK CONSTRAINT: app_errors app_errors_reviewed_by_fkey
 ALTER TABLE ONLY public.app_errors
     ADD CONSTRAINT app_errors_reviewed_by_fkey FOREIGN KEY (reviewed_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: dispensations dispensations_branch_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: dispensations dispensations_company_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: dispensations dispensations_order_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: dispensations dispensations_order_item_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES public.order_items(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: dispensations dispensations_org_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: dispensations dispensations_product_id_fkey
+ALTER TABLE ONLY public.dispensations
+    ADD CONSTRAINT dispensations_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: quote_items quote_items_org_id_fkey
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: quote_items quote_items_product_id_fkey
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+-- FK CONSTRAINT: quote_items quote_items_quote_id_fkey
+ALTER TABLE ONLY public.quote_items
+    ADD CONSTRAINT quote_items_quote_id_fkey FOREIGN KEY (quote_id) REFERENCES public.quotes(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: quotes quotes_branch_id_fkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: quotes quotes_company_id_fkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: quotes quotes_customer_id_fkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: quotes quotes_order_id_fkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: quotes quotes_org_id_fkey
+ALTER TABLE ONLY public.quotes
+    ADD CONSTRAINT quotes_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: receipt_counters receipt_counters_company_id_fkey
 ALTER TABLE ONLY public.receipt_counters
@@ -464,12 +606,33 @@ CREATE FUNCTION public._item_warranty(p_item uuid) RETURNS date
   select max(warranty_until) from sale_units where order_item_id = p_item and returned_at is null;
 $$;
 
+-- FUNCTION: _lots_unsellable(uuid, uuid, date)
+CREATE FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(sum(qty_left), 0) from stock_lots
+   where warehouse_id = p_wh and product_id = p_product and qty_left > 0
+     and (blocked_at is not null or (p_today is not null and expires_on < p_today));
+$$;
+
 -- FUNCTION: _norm_label(text)
 CREATE FUNCTION public._norm_label(p text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
     AS $$
   select nullif(lower(regexp_replace(trim(coalesce(p, '')), '\s+', ' ', 'g')), '')
+$$;
+
+-- FUNCTION: _quotes_convert(uuid, jsonb)
+CREATE FUNCTION public._quotes_convert(p_order uuid, p_items jsonb) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update quotes set status = 'converted', order_id = p_order
+   where status = 'open' and id in (
+     select qi.quote_id from quote_items qi
+      where qi.id in (select (e->>'quote_line')::uuid from jsonb_array_elements(p_items) e where nullif(e->>'quote_line', '') is not null));
 $$;
 
 -- FUNCTION: _receive_purchase(uuid)
@@ -504,6 +667,89 @@ SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
+-- FUNCTION: _rx_record(public.branches, public.products, jsonb, uuid, uuid, numeric)
+CREATE FUNCTION public._rx_record(b public.branches, pr public.products, p_item jsonb, p_order uuid, p_order_item uuid, p_units numeric) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_no text := left(trim(coalesce(p_item->'rx'->>'no', '')), 60); v_doc text := left(trim(coalesce(p_item->'rx'->>'doctor', '')), 120);
+        v_pat text := left(trim(coalesce(p_item->'rx'->>'patient', '')), 120);
+begin
+  if not (pr.rx_required or pr.controlled) then return; end if;
+  if pr.controlled and not has_perm('sales.controlled', b.id) then raise exception 'CONTROLLED_OFF'; end if;
+  if v_no = '' or v_doc = '' then raise exception 'RX_NEEDED:%', pr.name; end if;
+  if pr.controlled and v_pat = '' then raise exception 'RX_PATIENT:%', pr.name; end if;
+  insert into dispensations (org_id, company_id, branch_id, order_id, order_item_id, product_id, qty, controlled, rx_number, doctor, patient)
+  values (b.org_id, b.company_id, b.id, p_order, p_order_item, pr.id, p_units, pr.controlled, v_no, v_doc, nullif(v_pat, ''));
+end $$;
+
+-- FUNCTION: _sale_item_price(uuid, public.products, jsonb, timestamp with time zone, boolean)
+CREATE FUNCTION public._sale_item_price(p_branch uuid, pr public.products, p_item jsonb, p_since timestamp with time zone, p_seen boolean) RETURNS numeric
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_seen numeric; q record;
+begin
+  if nullif(p_item->>'quote_line', '') is not null then
+    select qi.unit_price, qi.product_id, qu.status, qu.valid_until, qu.branch_id, qu.company_id into q
+      from quote_items qi join quotes qu on qu.id = qi.quote_id
+     where qi.id = (p_item->>'quote_line')::uuid
+       for update of qu;
+    if not found or q.company_id <> pr.company_id or q.product_id <> pr.id then raise exception 'QUOTE_GONE'; end if;
+    if q.status <> 'open' then raise exception 'QUOTE_CLOSED'; end if;
+    if q.valid_until < branch_today(q.branch_id) then raise exception 'QUOTE_EXPIRED'; end if;
+    return q.unit_price;
+  end if;
+  if p_item ? 'tier' and p_item->>'tier' not in ('wholesale', 'pack') then raise exception 'Precio inválido'; end if;
+  -- Por caja: el precio de la caja que vio el cajero (si fue real), o el actual
+  if p_item->>'tier' = 'pack' then
+    if pr.pack_units is null or pr.pack_price is null then raise exception 'PACK_NONE:%', pr.name; end if;
+    if p_seen and jsonb_typeof(p_item->'price') = 'number' then
+      v_seen := (p_item->>'price')::numeric;
+      if v_seen = any(price_seen_values(pr.org_id, 'products', pr.id, 'pack_price', pr.pack_price, p_since)) then return v_seen; end if;
+    end if;
+    return pr.pack_price;
+  end if;
+  if p_item->>'tier' = 'wholesale' then
+    if not has_perm('sales.wholesale_price', p_branch) then raise exception 'WHOLESALE_OFF'; end if;
+    if pr.wholesale_price is null then raise exception 'WHOLESALE_NONE:%', pr.name; end if;
+    if jsonb_typeof(p_item->'price') = 'number' then
+      v_seen := (p_item->>'price')::numeric;
+      if v_seen = any(price_seen_values(pr.org_id, 'products', pr.id, 'wholesale_price', pr.wholesale_price, p_since)) then return v_seen; end if;
+    end if;
+    return pr.wholesale_price;
+  end if;
+  if p_seen and jsonb_typeof(p_item->'price') = 'number' then
+    v_seen := (p_item->>'price')::numeric;
+    if v_seen = any(price_seen_values(pr.org_id, 'products', pr.id, 'unit_price', pr.unit_price, p_since)) then return v_seen; end if;
+  end if;
+  return pr.unit_price;
+end $$;
+
+-- FUNCTION: _sale_pack(public.products, jsonb, numeric)
+CREATE FUNCTION public._sale_pack(pr public.products, p_item jsonb, p_qty numeric) RETURNS integer
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_item->>'tier' is distinct from 'pack' then
+    perform _sale_qty_check(pr, p_qty);
+    return null;
+  end if;
+  if pr.pack_units is null or pr.pack_price is null then raise exception 'PACK_NONE:%', pr.name; end if;
+  if p_qty <> trunc(p_qty) then raise exception 'QTY_WHOLE:%', pr.name; end if;
+  return pr.pack_units;
+end $$;
+
+-- FUNCTION: _sale_qty_check(public.products, numeric)
+CREATE FUNCTION public._sale_qty_check(pr public.products, p_qty numeric) RETURNS void
+    LANGUAGE plpgsql
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_qty <> trunc(p_qty) and not pr.fractional then raise exception 'QTY_WHOLE:%', pr.name; end if;
+end $$;
+
 -- FUNCTION: _stock_receive(uuid, uuid, jsonb, text, integer)
 CREATE FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) RETURNS numeric
     LANGUAGE plpgsql SECURITY DEFINER
@@ -528,6 +774,7 @@ begin
                      and product_type in ('good', 'ingredient')) then
       raise exception 'Producto inválido';
     end if;
+    if length(trim(coalesce(it->>'lot', ''))) > 40 then raise exception 'LOT_CODE_LONG'; end if;
   end loop;
 
   if p_supplier is not null then
@@ -542,13 +789,18 @@ begin
     insert into purchase_items (org_id, purchase_id, product_id, qty, unit_cost)
     select b.org_id, v_purchase, (x->>'product_id')::uuid, (x->>'qty')::numeric, coalesce((x->>'cost')::numeric, 0)
       from jsonb_array_elements(p_items) x;
-    -- El vencimiento de cada producto viaja a los lotes que crea la recepción
+    -- El vencimiento y el número de lote de cada producto viajan a los lotes que crea la recepción
     perform set_config('veltrix.lot_expiries',
       coalesce((select jsonb_object_agg(x->>'product_id', x->>'expires')::text
                   from jsonb_array_elements(p_items) x
                  where nullif(trim(coalesce(x->>'expires', '')), '') is not null), ''), true);
+    perform set_config('veltrix.lot_codes',
+      coalesce((select jsonb_object_agg(x->>'product_id', trim(x->>'lot'))::text
+                  from jsonb_array_elements(p_items) x
+                 where nullif(trim(coalesce(x->>'lot', '')), '') is not null), ''), true);
     perform _receive_purchase(v_purchase);
     perform set_config('veltrix.lot_expiries', '', true);
+    perform set_config('veltrix.lot_codes', '', true);
     select total_amount into v_total from purchases where id = v_purchase;
     return v_total;
   end if;
@@ -564,9 +816,11 @@ begin
            track_stock = true, updated_at = now()
      where id = v_pid;
     perform set_config('veltrix.lot_expiry', coalesce(nullif(trim(it->>'expires'), ''), ''), true);
+    perform set_config('veltrix.lot_code', coalesce(nullif(trim(it->>'lot'), ''), ''), true);
     perform post_stock(b.id, v_wh, v_pid, v_qty, 'purchase', v_cost, 'manual_entry', v_ref,
                        nullif(left(trim(coalesce(p_doc_ref, '')), 120), ''));
     perform set_config('veltrix.lot_expiry', '', true);
+    perform set_config('veltrix.lot_code', '', true);
     v_total := v_total + round(v_qty * v_cost, 2);
   end loop;
   return v_total;
@@ -917,6 +1171,19 @@ CREATE FUNCTION public.can_read_company_customers(p_company uuid) RETURNS boolea
   select exists (select 1 from branches b where b.company_id = p_company and b.deleted_at is null and can_read_customers(b.id));
 $$;
 
+-- FUNCTION: cancel_quote(uuid)
+CREATE FUNCTION public.cancel_quote(p_quote uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare q quotes%rowtype;
+begin
+  select * into q from quotes where id = p_quote for update;
+  if not found or not can_sell(q.branch_id) or not has_perm('sales.quote', q.branch_id) then raise exception 'QUOTE_OFF'; end if;
+  if q.status <> 'open' then raise exception 'QUOTE_CLOSED'; end if;
+  update quotes set status = 'cancelled' where id = q.id;
+end $$;
+
 -- FUNCTION: check_sale_type(uuid, public.order_type, uuid)
 CREATE FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) RETURNS void
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -1029,6 +1296,31 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'on', c.invoicing_enabled)
                                     order by c.created_at), '[]'::jsonb)
             from companies c where c.org_id = p_org and c.deleted_at is null);
+end $$;
+
+-- FUNCTION: controlled_book(uuid, date, date)
+CREATE FUNCTION public.controlled_book(p_branch uuid, p_from date, p_to date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_tz text;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not has_perm('inv.controlled_book', b.id) then raise exception 'PERM_DENIED'; end if;
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 366 then raise exception 'Rango de fechas inválido'; end if;
+  v_tz := coalesce(b.timezone, 'UTC');
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('at', d.created_at, 'product', p.name, 'ingredient', p.active_ingredient, 'unit', p.unit,
+             'qty', d.qty, 'rx', d.rx_number, 'doctor', d.doctor, 'patient', d.patient,
+             'by', pf.full_name, 'receipt_no', o.receipt_no, 'order_id', o.id, 'status', o.status)
+             order by d.created_at desc)
+      from dispensations d
+      join products p on p.id = d.product_id
+      join orders o on o.id = d.order_id
+      left join profiles pf on pf.id = d.created_by
+     where d.branch_id = b.id and d.controlled
+       and (d.created_at at time zone v_tz)::date between p_from and p_to
+  ), '[]'::jsonb);
 end $$;
 
 -- FUNCTION: days_late(date, date)
@@ -1193,6 +1485,24 @@ CREATE FUNCTION public.next_receipt_no(p_company uuid, p_kind text) RETURNS bigi
   returning last_no;
 $$;
 
+-- FUNCTION: pharmacy_offered_keys(text)
+CREATE FUNCTION public.pharmacy_offered_keys(p_role text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select (case when p_role in ('vendor', 'cashier', 'supervisor', 'manager') then array['sales.controlled'] else '{}'::text[] end)
+      || (case when p_role in ('supervisor', 'manager', 'accountant', 'director', 'storekeeper') then array['inv.controlled_book'] else '{}'::text[] end)
+      || (case when p_role in ('storekeeper', 'supervisor', 'manager') then array['inv.lot_block'] else '{}'::text[] end);
+$$;
+
+-- FUNCTION: pharmacy_perm_keys()
+CREATE FUNCTION public.pharmacy_perm_keys() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select array['sales.controlled', 'inv.controlled_book', 'inv.lot_block'];
+$$;
+
 -- FUNCTION: phone_key(text)
 CREATE FUNCTION public.phone_key(p_phone text) RETURNS text
     LANGUAGE sql IMMUTABLE
@@ -1266,6 +1576,112 @@ CREATE FUNCTION public.public_workshop_screen(p_token text) RETURNS jsonb
                 where w.branch_id = b.id and w.status not in ('delivered', 'cancelled')))
     from branches b where b.screen_token = p_token and b.deleted_at is null and length(p_token) >= 20);
 $$;
+
+-- FUNCTION: quote_receipt_data(uuid)
+CREATE FUNCTION public.quote_receipt_data(p_quote uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare q quotes%rowtype;
+begin
+  select * into q from quotes where id = p_quote;
+  if not found or not can_sell(q.branch_id) or not has_perm('sales.quote', q.branch_id) then raise exception 'QUOTE_OFF'; end if;
+  return jsonb_build_object(
+    'id', q.id, 'number', q.number, 'at', q.created_at, 'valid_until', q.valid_until, 'currency', q.currency, 'total', q.total,
+    'notes', q.notes, 'status', case when q.status = 'open' and q.valid_until < branch_today(q.branch_id) then 'expired' else q.status end,
+    'company', (select jsonb_build_object('name', c.legal_name, 'tax_id', c.tax_id) from companies c where c.id = q.company_id),
+    'branch', (select jsonb_build_object('name', b.name, 'address', b.address, 'timezone', b.timezone) from branches b where b.id = q.branch_id),
+    'customer', (select c.name from customers c where c.id = q.customer_id),
+    'vendor', (select full_name from profiles where id = q.created_by),
+    'items', (select coalesce(jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'price', i.unit_price,
+                                                           'total', round(i.qty * i.unit_price, 2)) order by i.position), '[]'::jsonb)
+                from quote_items i where i.quote_id = q.id));
+end $$;
+
+-- FUNCTION: quotes_list(uuid)
+CREATE FUNCTION public.quotes_list(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_today date;
+begin
+  if not can_sell(p_branch) or not has_perm('sales.quote', p_branch) then raise exception 'QUOTE_OFF'; end if;
+  v_today := branch_today(p_branch);
+  return (
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'id', q.id, 'number', q.number, 'at', q.created_at, 'valid_until', q.valid_until, 'total', q.total,
+             'status', case when q.status = 'open' and q.valid_until < v_today then 'expired' else q.status end,
+             'customer', (select jsonb_build_object('id', c.id, 'name', c.name, 'tax_id', c.tax_id, 'credit_status', c.credit_status,
+                                                    'balance', 0, 'credit_limit', coalesce(c.credit_limit, 0))
+                            from customers c where c.id = q.customer_id),
+             'by', (select full_name from profiles where id = q.created_by),
+             'items', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'product_id', i.product_id, 'name', i.description,
+                                                                    'qty', i.qty, 'price', i.unit_price, 'tier', i.tier) order by i.position), '[]'::jsonb)
+                         from quote_items i where i.quote_id = q.id))
+           order by (q.status = 'open' and q.valid_until >= v_today) desc, q.created_at desc), '[]'::jsonb)
+      from (select * from quotes where branch_id = p_branch and created_at > now() - interval '120 days'
+             order by created_at desc limit 100) q);
+end $$;
+
+-- FUNCTION: retail_offered_keys(text)
+CREATE FUNCTION public.retail_offered_keys(p_role text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when p_role in ('vendor', 'cashier', 'supervisor', 'manager') then retail_perm_keys() else '{}'::text[] end;
+$$;
+
+-- FUNCTION: retail_perm_keys()
+CREATE FUNCTION public.retail_perm_keys() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select array['sales.quote', 'sales.wholesale_price'];
+$$;
+
+-- FUNCTION: save_quote(uuid, jsonb, uuid, integer, text)
+CREATE FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid DEFAULT NULL::uuid, p_valid_days integer DEFAULT 15, p_notes text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_cur char(3); v_id uuid; v_no integer; it jsonb; pr products%rowtype; v_qty numeric; v_price numeric;
+        v_total numeric := 0; v_pos integer := 0;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found then raise exception 'Sucursal inexistente'; end if;
+  if not can_sell(b.id) then raise exception 'Sin permiso para vender en esta sucursal'; end if;
+  if not has_perm('sales.quote', b.id) then raise exception 'QUOTE_OFF'; end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'El pedido no tiene ítems'; end if;
+  if jsonb_array_length(p_items) > 200 then raise exception 'Demasiados ítems en un solo pedido'; end if;
+  if p_valid_days is null or p_valid_days < 1 or p_valid_days > 90 then raise exception 'QUOTE_DAYS'; end if;
+  if p_customer is not null and not exists (select 1 from customers where id = p_customer and company_id = b.company_id and not is_walk_in and deleted_at is null) then
+    raise exception 'Cliente inexistente';
+  end if;
+  select base_currency into v_cur from companies where id = b.company_id;
+  -- Número correlativo por empresa
+  perform pg_advisory_xact_lock(hashtext('quote:' || b.company_id::text));
+  select coalesce(max(number), 0) + 1 into v_no from quotes where company_id = b.company_id;
+  insert into quotes (org_id, company_id, branch_id, number, customer_id, currency, valid_until, notes)
+  values (b.org_id, b.company_id, b.id, v_no, p_customer, v_cur, branch_today(b.id) + p_valid_days, nullif(trim(coalesce(p_notes, '')), ''))
+  returning id into v_id;
+  for it in select * from jsonb_array_elements(p_items) loop
+    if it ? 'quote_line' or it->>'tier' = 'pack' or jsonb_array_length(coalesce(it->'options', '[]'::jsonb)) > 0 or jsonb_array_length(coalesce(it->'units', '[]'::jsonb)) > 0 then
+      raise exception 'QUOTE_ITEM';
+    end if;
+    v_qty := (it->>'qty')::numeric;
+    if v_qty is null or v_qty <= 0 or v_qty > 100000 then raise exception 'Cantidad inválida'; end if;
+    select * into pr from products where id = (it->>'product_id')::uuid and company_id = b.company_id and is_active and is_sellable and deleted_at is null;
+    if not found then raise exception 'Producto no disponible'; end if;
+    perform _sale_qty_check(pr, v_qty);
+    v_price := _sale_item_price(b.id, pr, it, now() - interval '7 days', true);
+    v_pos := v_pos + 1;
+    insert into quote_items (org_id, quote_id, product_id, description, qty, unit_price, tier, position)
+    values (b.org_id, v_id, pr.id, pr.name, v_qty, v_price, case when it->>'tier' = 'wholesale' then 'wholesale' end, v_pos);
+    v_total := v_total + round(v_qty * v_price, 2);
+  end loop;
+  update quotes set total = v_total where id = v_id;
+  return jsonb_build_object('id', v_id, 'number', v_no, 'total', v_total);
+end $$;
 
 -- FUNCTION: set_company_invoicing(uuid, boolean)
 CREATE FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) RETURNS jsonb
@@ -1852,6 +2268,15 @@ end $$;
 -- Triggers
 -- ======================================================================
 
+-- TRIGGER: dispensations cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.dispensations FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: quote_items cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.quote_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: quotes cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.quotes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: sale_units cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.sale_units FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
@@ -1879,6 +2304,15 @@ ALTER TABLE public.app_errors ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: business_events
 ALTER TABLE public.business_events ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: dispensations
+ALTER TABLE public.dispensations ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: quote_items
+ALTER TABLE public.quote_items ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: quotes
+ALTER TABLE public.quotes ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: receipt_counters
 ALTER TABLE public.receipt_counters ENABLE ROW LEVEL SECURITY;
@@ -1922,13 +2356,37 @@ GRANT ALL ON FUNCTION public._imei_valid(p text) TO service_role;
 REVOKE ALL ON FUNCTION public._item_warranty(p_item uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._item_warranty(p_item uuid) TO service_role;
 
+-- ACL: FUNCTION _lots_unsellable(p_wh uuid, p_product uuid, p_today date)
+REVOKE ALL ON FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date) TO service_role;
+
 -- ACL: FUNCTION _norm_label(p text)
 REVOKE ALL ON FUNCTION public._norm_label(p text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._norm_label(p text) TO service_role;
 
+-- ACL: FUNCTION _quotes_convert(p_order uuid, p_items jsonb)
+REVOKE ALL ON FUNCTION public._quotes_convert(p_order uuid, p_items jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._quotes_convert(p_order uuid, p_items jsonb) TO service_role;
+
 -- ACL: FUNCTION _receive_purchase(p_purchase uuid)
 REVOKE ALL ON FUNCTION public._receive_purchase(p_purchase uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._receive_purchase(p_purchase uuid) TO service_role;
+
+-- ACL: FUNCTION _rx_record(b public.branches, pr public.products, p_item jsonb, p_order uuid, p_order_item uuid, p_units numeric)
+REVOKE ALL ON FUNCTION public._rx_record(b public.branches, pr public.products, p_item jsonb, p_order uuid, p_order_item uuid, p_units numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._rx_record(b public.branches, pr public.products, p_item jsonb, p_order uuid, p_order_item uuid, p_units numeric) TO service_role;
+
+-- ACL: FUNCTION _sale_item_price(p_branch uuid, pr public.products, p_item jsonb, p_since timestamp with time zone, p_seen boolean)
+REVOKE ALL ON FUNCTION public._sale_item_price(p_branch uuid, pr public.products, p_item jsonb, p_since timestamp with time zone, p_seen boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._sale_item_price(p_branch uuid, pr public.products, p_item jsonb, p_since timestamp with time zone, p_seen boolean) TO service_role;
+
+-- ACL: FUNCTION _sale_pack(pr public.products, p_item jsonb, p_qty numeric)
+REVOKE ALL ON FUNCTION public._sale_pack(pr public.products, p_item jsonb, p_qty numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._sale_pack(pr public.products, p_item jsonb, p_qty numeric) TO service_role;
+
+-- ACL: FUNCTION _sale_qty_check(pr public.products, p_qty numeric)
+REVOKE ALL ON FUNCTION public._sale_qty_check(pr public.products, p_qty numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._sale_qty_check(pr public.products, p_qty numeric) TO service_role;
 
 -- ACL: FUNCTION _stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer)
 REVOKE ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_items jsonb, p_doc_ref text, p_due_days integer) FROM PUBLIC;
@@ -2042,6 +2500,11 @@ REVOKE ALL ON FUNCTION public.can_read_company_customers(p_company uuid) FROM PU
 GRANT ALL ON FUNCTION public.can_read_company_customers(p_company uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.can_read_company_customers(p_company uuid) TO service_role;
 
+-- ACL: FUNCTION cancel_quote(p_quote uuid)
+REVOKE ALL ON FUNCTION public.cancel_quote(p_quote uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.cancel_quote(p_quote uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.cancel_quote(p_quote uuid) TO service_role;
+
 -- ACL: FUNCTION check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid)
 REVOKE ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.check_sale_type(p_branch uuid, p_type public.order_type, p_customer uuid) TO service_role;
@@ -2069,6 +2532,11 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.company_invoicing(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION controlled_book(p_branch uuid, p_from date, p_to date)
+REVOKE ALL ON FUNCTION public.controlled_book(p_branch uuid, p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.controlled_book(p_branch uuid, p_from date, p_to date) TO authenticated;
+GRANT ALL ON FUNCTION public.controlled_book(p_branch uuid, p_from date, p_to date) TO service_role;
 
 -- ACL: FUNCTION days_late(p_due date, p_today date)
 REVOKE ALL ON FUNCTION public.days_late(p_due date, p_today date) FROM PUBLIC;
@@ -2131,6 +2599,14 @@ GRANT ALL ON FUNCTION public.my_workshop_profile() TO service_role;
 REVOKE ALL ON FUNCTION public.next_receipt_no(p_company uuid, p_kind text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.next_receipt_no(p_company uuid, p_kind text) TO service_role;
 
+-- ACL: FUNCTION pharmacy_offered_keys(p_role text)
+REVOKE ALL ON FUNCTION public.pharmacy_offered_keys(p_role text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.pharmacy_offered_keys(p_role text) TO service_role;
+
+-- ACL: FUNCTION pharmacy_perm_keys()
+REVOKE ALL ON FUNCTION public.pharmacy_perm_keys() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.pharmacy_perm_keys() TO service_role;
+
 -- ACL: FUNCTION phone_key(p_phone text)
 REVOKE ALL ON FUNCTION public.phone_key(p_phone text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phone_key(p_phone text) TO authenticated;
@@ -2149,6 +2625,29 @@ REVOKE ALL ON FUNCTION public.public_workshop_screen(p_token text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO authenticated;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO service_role;
 GRANT ALL ON FUNCTION public.public_workshop_screen(p_token text) TO anon;
+
+-- ACL: FUNCTION quote_receipt_data(p_quote uuid)
+REVOKE ALL ON FUNCTION public.quote_receipt_data(p_quote uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.quote_receipt_data(p_quote uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.quote_receipt_data(p_quote uuid) TO service_role;
+
+-- ACL: FUNCTION quotes_list(p_branch uuid)
+REVOKE ALL ON FUNCTION public.quotes_list(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.quotes_list(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.quotes_list(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION retail_offered_keys(p_role text)
+REVOKE ALL ON FUNCTION public.retail_offered_keys(p_role text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.retail_offered_keys(p_role text) TO service_role;
+
+-- ACL: FUNCTION retail_perm_keys()
+REVOKE ALL ON FUNCTION public.retail_perm_keys() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.retail_perm_keys() TO service_role;
+
+-- ACL: FUNCTION save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text)
+REVOKE ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text) TO authenticated;
+GRANT ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text) TO service_role;
 
 -- ACL: FUNCTION set_company_invoicing(p_company uuid, p_on boolean)
 REVOKE ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) FROM PUBLIC;
@@ -2263,6 +2762,18 @@ GRANT ALL ON TABLE public.app_errors TO service_role;
 -- ACL: SEQUENCE business_events_id_seq
 GRANT ALL ON SEQUENCE public.business_events_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.business_events_id_seq TO service_role;
+
+-- ACL: TABLE dispensations
+GRANT ALL ON TABLE public.dispensations TO authenticated;
+GRANT ALL ON TABLE public.dispensations TO service_role;
+
+-- ACL: TABLE quote_items
+GRANT ALL ON TABLE public.quote_items TO authenticated;
+GRANT ALL ON TABLE public.quote_items TO service_role;
+
+-- ACL: TABLE quotes
+GRANT ALL ON TABLE public.quotes TO authenticated;
+GRANT ALL ON TABLE public.quotes TO service_role;
 
 -- ACL: TABLE receipt_counters
 GRANT ALL ON TABLE public.receipt_counters TO service_role;

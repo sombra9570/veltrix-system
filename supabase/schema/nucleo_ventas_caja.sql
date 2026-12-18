@@ -223,8 +223,10 @@ CREATE TABLE public.order_items (
     station text,
     cancelled_at timestamp with time zone,
     std_hours numeric(6,2),
+    pack_units integer,
     CONSTRAINT order_items_course_check CHECK (((course >= 1) AND (course <= 3))),
     CONSTRAINT order_items_item_kind_check CHECK ((item_kind = ANY (ARRAY['product'::text, 'service'::text, 'labor'::text]))),
+    CONSTRAINT order_items_pack_units_check CHECK (((pack_units IS NULL) OR (pack_units >= 2))),
     CONSTRAINT order_items_qty_check CHECK ((qty > (0)::numeric)),
     CONSTRAINT order_items_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric))),
     CONSTRAINT order_items_unit_price_check CHECK ((unit_price >= (0)::numeric))
@@ -1059,7 +1061,7 @@ CREATE FUNCTION public.create_sale(p_branch uuid, p_items jsonb, p_notes text, p
     AS $$
 declare b branches%rowtype; v_cur char(3); v_order uuid; v_customer uuid; it jsonb; pr products%rowtype; v_qty numeric;
   v_pct numeric := coalesce(p_discount, 0); v_cap numeric; v_full numeric := 0; v_net numeric := 0; v_price numeric;
-  v_opt jsonb; v_base numeric; v_item uuid;
+  v_opt jsonb; v_base numeric; v_item uuid; v_pack integer;
   -- Desde cuándo un precio cuenta como visto: una semana antes de la venta
   v_since timestamptz := least(coalesce(p_at, now()), now()) - interval '7 days';
   v_unit numeric; v_delta numeric; v_seen numeric; v_lo numeric; v_hi numeric;
@@ -1094,13 +1096,10 @@ begin
     if v_qty is null or v_qty <= 0 or v_qty > 100000 then raise exception 'Cantidad inválida'; end if;
     select * into pr from products where id = (it->>'product_id')::uuid and company_id = b.company_id and is_active and is_sellable and deleted_at is null;
     if not found then raise exception 'Producto no disponible'; end if;
+    v_pack := _sale_pack(pr, it, v_qty);
     v_opt := item_options_check(pr.id, it->'options');
-    -- Precio del producto: el que vio el cajero, si fue real; si no, el actual
-    v_unit := pr.unit_price;
-    if jsonb_typeof(it->'price') = 'number' then
-      v_seen := (it->>'price')::numeric;
-      if v_seen = any(price_seen_values(pr.org_id, 'products', pr.id, 'unit_price', pr.unit_price, v_since)) then v_unit := v_seen; end if;
-    end if;
+    -- Precio del producto: cotizado, por mayor o el que vio el cajero (si fue real); si no, el actual
+    v_unit := _sale_item_price(b.id, pr, it, v_since, true);
     -- Opciones: lo que sumaron al verlas, si está entre lo mínimo y lo máximo que pudieron sumar; si no, lo actual
     v_delta := (v_opt->>'delta')::numeric;
     if jsonb_typeof(it->'delta') = 'number' and jsonb_array_length(v_opt->'ids') > 0 then
@@ -1114,15 +1113,18 @@ begin
     v_base := v_unit + v_delta;
     v_price := round(v_base * (1 - v_pct / 100), 2);
     v_full := v_full + v_qty * v_base; v_net := v_net + v_qty * v_price;
-    insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
-    values (b.org_id, v_order, pr.id, pr.name || coalesce(' · ' || (v_opt->>'label'), ''), v_qty, v_price, pr.tax_rate)
+    insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate, pack_units)
+    values (b.org_id, v_order, pr.id, pr.name || coalesce(' (x' || v_pack || ')', '') || coalesce(' · ' || (v_opt->>'label'), ''), v_qty, v_price, pr.tax_rate, v_pack)
     returning id into v_item;
+    -- Receta: número, médico y (controlado) paciente; las unidades que salen
+    perform _rx_record(b, pr, it, v_order, v_item, v_qty * coalesce(v_pack, 1));
     insert into order_item_modifiers (org_id, order_item_id, option_id, name, price_delta)
     select b.org_id, v_item, mo.id, mo.name, mo.price_delta from modifier_options mo
      where mo.id in (select x::uuid from jsonb_array_elements_text(v_opt->'ids') x);
     -- Producto controlado por IMEI: los equipos elegidos salen vendidos, con su garantía
     perform _units_sell(v_item, it->'units');
   end loop;
+  perform _quotes_convert(v_order, p_items);
   update orders set status = 'confirmed' where id = v_order;
   if v_pct > 0 then
     insert into audit_log (org_id, branch_id, table_name, row_id, action, actor_id, new_data)
@@ -1486,23 +1488,31 @@ CREATE FUNCTION public.pos_catalog(p_branch uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_company uuid; v_wh uuid;
+declare v_company uuid; v_wh uuid; v_whole boolean; v_today date;
 begin
   if not can_sell(p_branch) then raise exception 'Sin permiso para vender en esta sucursal'; end if;
   select company_id into v_company from branches where id = p_branch;
   v_wh := default_warehouse(p_branch);
+  -- El precio por mayor solo lo recibe quien puede venderlo
+  v_whole := has_perm('sales.wholesale_price', p_branch);
+  -- Con vencimientos: el stock que se ofrece no cuenta los lotes vencidos ni retirados
+  if (select c.inv_lots from companies c where c.id = v_company) then v_today := branch_today(p_branch); end if;
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', p.id, 'sku', p.sku, 'name', p.name, 'price', p.unit_price, 'type', p.product_type,
              'unit', p.unit, 'sold_out', p.sold_out or coalesce(portions_left(p.id, p_branch), 1) <= 0, 'left', portions_left(p.id, p_branch), 'mods', product_mods_json(p.id), 'station', p.kitchen_station, 'category', p.category_id, 'photo', p.photo_path,
              'stock', case when p.track_stock
-                           then coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p.id), 0)
+                           then coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p.id), 0) - _lots_unsellable(v_wh, p.id, v_today)
                       end,
              'units', case when p.serialized then
                         (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'identifier', u.identifier) order by u.received_at), '[]'::jsonb)
                            from stock_units u where u.warehouse_id = v_wh and u.product_id = p.id and u.status = 'in_stock')
                       end,
-             'warranty_days', case when p.serialized then p.warranty_days end)
+             'warranty_days', case when p.serialized then p.warranty_days end,
+             'barcode', p.barcode, 'fractional', p.fractional,
+             'wholesale', case when v_whole then p.wholesale_price end,
+             'ingredient', p.active_ingredient, 'lab', p.laboratory, 'rx', p.rx_required, 'controlled', p.controlled,
+             'pack', case when p.pack_units is not null and p.pack_price is not null then jsonb_build_object('units', p.pack_units, 'price', p.pack_price) end)
            order by p.name), '[]'::jsonb)
       from products p
      where p.company_id = v_company and p.is_active and p.is_sellable and p.deleted_at is null
@@ -1542,7 +1552,9 @@ begin
     'customer', (select case when c.is_walk_in then null else c.name end from customers c where c.id = o.customer_id),
     'vendor', (select full_name from profiles where id = o.vendor_id),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('description', i.description, 'qty', i.qty, 'price', i.unit_price, 'total', i.line_total,
-                'warranty', _item_warranty(i.id)) order by i.created_at), '[]'::jsonb) from order_items i where i.order_id = o.id),
+                'warranty', _item_warranty(i.id),
+                'rx', (select jsonb_build_object('no', d.rx_number, 'doctor', d.doctor) from dispensations d where d.order_item_id = i.id limit 1))
+                order by i.created_at), '[]'::jsonb) from order_items i where i.order_id = o.id),
     'installments', (select coalesce(jsonb_agg(jsonb_build_object('number', i.number, 'due', i.due_date, 'amount', i.amount) order by i.number), '[]'::jsonb) from installments i where i.order_id = o.id));
 end $$;
 

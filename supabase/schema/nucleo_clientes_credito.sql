@@ -208,7 +208,7 @@ CREATE FUNCTION public.create_credit_sale(p_branch uuid, p_customer uuid, p_item
     SET search_path TO 'public'
     AS $$
 declare b branches%rowtype; c customers%rowtype; v_cur char(3); v_order uuid; it jsonb; pr products%rowtype;
-        v_qty numeric; v_status approval_status;
+        v_qty numeric; v_status approval_status; v_item uuid; v_pack integer;
 begin
   select * into b from branches where id = p_branch and deleted_at is null;
   if not found then raise exception 'Sucursal inexistente'; end if;
@@ -239,10 +239,14 @@ begin
     select * into pr from products
      where id = (it->>'product_id')::uuid and company_id = b.company_id and is_active and is_sellable and deleted_at is null;
     if not found then raise exception 'Producto no disponible'; end if;
-    insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate)
-    values (b.org_id, v_order, pr.id, pr.name, v_qty, pr.unit_price, pr.tax_rate);
+    v_pack := _sale_pack(pr, it, v_qty);
+    insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate, pack_units)
+    values (b.org_id, v_order, pr.id, pr.name || coalesce(' (x' || v_pack || ')', ''), v_qty, _sale_item_price(b.id, pr, it, now() - interval '7 days', false), pr.tax_rate, v_pack)
+    returning id into v_item;
+    perform _rx_record(b, pr, it, v_order, v_item, v_qty * coalesce(v_pack, 1));
   end loop;
 
+  perform _quotes_convert(v_order, p_items);
   perform generate_installments(v_order, p_count, p_every_days, p_first_due, false);
   update orders set status = 'confirmed' where id = v_order;
   select approval_status into v_status from orders where id = v_order;

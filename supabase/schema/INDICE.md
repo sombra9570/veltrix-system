@@ -397,7 +397,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `save_product_category(uuid, uuid, text)`
 - function `set_product_category(uuid, uuid)`
 - function `set_product_cost(uuid, numeric)`
+- function `set_product_pharma_info(uuid, text, text, boolean, boolean, integer, numeric)`
 - function `set_product_photo(uuid, text)`
+- function `set_product_sale_info(uuid, text, boolean, numeric)`
 - table `product_categories`
 - table `products`
 - type `product_type`
@@ -417,6 +419,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `inv_count(uuid, jsonb, text)`
 - function `inv_evidence_add(uuid, text, text, text, text, text)`
 - function `inv_evidence_list(uuid)`
+- function `inv_lot_block(uuid, boolean, text)`
 - function `inv_lots_list(uuid)`
 - function `inv_movements(uuid, uuid)`
 - function `inv_out(uuid, uuid, numeric, text, text)`
@@ -932,8 +935,14 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_imei_valid(text)`
 - function `_item_warranty(uuid)`
+- function `_lots_unsellable(uuid, uuid, date)`
 - function `_norm_label(text)`
+- function `_quotes_convert(uuid, jsonb)`
 - function `_receive_purchase(uuid)`
+- function `_rx_record(public.branches, public.products, jsonb, uuid, uuid, numeric)`
+- function `_sale_item_price(uuid, public.products, jsonb, timestamp with time zone, boolean)`
+- function `_sale_pack(public.products, jsonb, numeric)`
+- function `_sale_qty_check(public.products, numeric)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
 - function `_tests_valid(jsonb)`
 - function `_unit_label(text)`
@@ -960,12 +969,14 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `can_dispatch(uuid)`
 - function `can_handle_company_customers(uuid)`
 - function `can_read_company_customers(uuid)`
+- function `cancel_quote(uuid)`
 - function `check_sale_type(uuid, public.order_type, uuid)`
 - function `churn_reason_get(uuid)`
 - function `churn_reason_set(uuid, text, text)`
 - function `churn_reasons_summary(integer)`
 - function `companies_inv_format()`
 - function `company_invoicing(uuid)`
+- function `controlled_book(uuid, date, date)`
 - function `days_late(date, date)`
 - function `distribution_offered_keys(text)`
 - function `distribution_perm_keys()`
@@ -979,10 +990,17 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `my_platform_notices_read()`
 - function `my_workshop_profile()`
 - function `next_receipt_no(uuid, text)`
+- function `pharmacy_offered_keys(text)`
+- function `pharmacy_perm_keys()`
 - function `phone_key(text)`
 - function `price_seen_values(uuid, text, uuid, text, numeric, timestamp with time zone)`
 - function `process_business_events(integer)`
 - function `public_workshop_screen(text)`
+- function `quote_receipt_data(uuid)`
+- function `quotes_list(uuid)`
+- function `retail_offered_keys(text)`
+- function `retail_perm_keys()`
+- function `save_quote(uuid, jsonb, uuid, integer, text)`
 - function `set_company_invoicing(uuid, boolean)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
@@ -1008,6 +1026,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `workshop_setup(uuid)`
 - table `app_errors`
 - table `business_events`
+- table `dispensations`
+- table `quote_items`
+- table `quotes`
 - table `receipt_counters`
 - table `sale_units`
 - table `shipments`

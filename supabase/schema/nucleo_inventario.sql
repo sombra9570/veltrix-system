@@ -103,6 +103,12 @@ CREATE TABLE public.stock_lots (
     unit_cost numeric DEFAULT 0 NOT NULL,
     expires_on date,
     received_at timestamp with time zone DEFAULT now() NOT NULL,
+    lot_code text,
+    blocked_at timestamp with time zone,
+    blocked_by uuid,
+    blocked_note text,
+    CONSTRAINT stock_lots_blocked_note_check CHECK (((blocked_note IS NULL) OR (length(blocked_note) <= 200))),
+    CONSTRAINT stock_lots_lot_code_check CHECK (((lot_code IS NULL) OR (length(lot_code) <= 40))),
     CONSTRAINT stock_lots_qty_in_check CHECK ((qty_in > (0)::numeric)),
     CONSTRAINT stock_lots_qty_left_check CHECK ((qty_left >= (0)::numeric)),
     CONSTRAINT stock_lots_unit_cost_check CHECK ((unit_cost >= (0)::numeric))
@@ -530,7 +536,7 @@ begin
     update sale_units set returned_at = now() where order_id = p_order and returned_at is null;
   end if;
   for it in
-    select oi.product_id, oi.qty, p.track_stock, p.cost
+    select oi.product_id, oi.qty * coalesce(oi.pack_units, 1) as qty, p.track_stock, p.cost
       from order_items oi join products p on p.id = oi.product_id
      where oi.order_id = p_order and oi.kitchen_status is distinct from 'cancelled'
   loop
@@ -699,6 +705,28 @@ begin
     left join profiles p on p.id = e.created_by), '[]'::jsonb);
 end $$;
 
+-- FUNCTION: inv_lot_block(uuid, boolean, text)
+CREATE FUNCTION public.inv_lot_block(p_lot uuid, p_block boolean, p_note text DEFAULT NULL::text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare l stock_lots%rowtype; v_note text := nullif(left(trim(coalesce(p_note, '')), 200), '');
+begin
+  select * into l from stock_lots where id = p_lot for update;
+  if not found then raise exception 'Lote inexistente'; end if;
+  if not can_stock(l.branch_id) or not has_perm('inv.lot_block', l.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if p_block and v_note is null then raise exception 'LOT_BLOCK_REASON'; end if;
+  if p_block then
+    update stock_lots set blocked_at = now(), blocked_by = auth.uid(), blocked_note = v_note where id = l.id;
+  else
+    update stock_lots set blocked_at = null, blocked_by = null, blocked_note = null where id = l.id;
+  end if;
+  insert into audit_log (org_id, branch_id, table_name, row_id, action, actor_id, old_data, new_data)
+  values (l.org_id, l.branch_id, 'stock_lots', l.id, case when p_block then 'lot_block' else 'lot_release' end, auth.uid(),
+          jsonb_build_object('blocked', l.blocked_at is not null, 'note', l.blocked_note),
+          jsonb_build_object('blocked', p_block, 'note', v_note, 'lot', l.lot_code, 'qty', l.qty_left));
+end $$;
+
 -- FUNCTION: inv_lots_list(uuid)
 CREATE FUNCTION public.inv_lots_list(p_branch uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -713,7 +741,8 @@ begin
     select jsonb_agg(x order by (x->>'expires_on') nulls last, x->>'received_at')
       from (
         select jsonb_build_object('id', l.id, 'product', p.name, 'unit', p.unit, 'qty', l.qty_left,
-                 'cost', case when v_cost then l.unit_cost end, 'expires_on', l.expires_on, 'received_at', l.received_at) x
+                 'cost', case when v_cost then l.unit_cost end, 'expires_on', l.expires_on, 'received_at', l.received_at,
+                 'lot', l.lot_code, 'blocked', l.blocked_at is not null, 'blocked_note', l.blocked_note) x
           from stock_lots l join products p on p.id = l.product_id
          where l.branch_id = b.id and l.qty_left > 0
          limit 500
@@ -754,7 +783,9 @@ begin
   if p_qty > v_have then raise exception 'No hay suficiente stock'; end if;
   select cost into v_cost from products where id = p_product and company_id = b.company_id and deleted_at is null;
   if not found then raise exception 'Producto inválido'; end if;
+  perform set_config('veltrix.lot_bad_first', case when p_kind in ('expired', 'supplier_return') then '1' else '' end, true);
   perform post_stock(b.id, v_wh, p_product, -p_qty, 'adjustment', v_cost, 'stock_out', null, left(trim(p_reason), 200));
+  perform set_config('veltrix.lot_bad_first', '', true);
   return v_have - p_qty;
 end $$;
 
@@ -995,7 +1026,8 @@ CREATE FUNCTION public.stock_lots_apply() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 declare c record; v_use boolean; v_left numeric; l record; v_take numeric; v_cost numeric := 0; v_took numeric := 0;
-        v_exp date; v_next numeric; v_xfer jsonb; v_el jsonb; v_trail jsonb := '[]'::jsonb; v_q numeric;
+        v_exp date; v_code text; v_next numeric; v_xfer jsonb; v_el jsonb; v_trail jsonb := '[]'::jsonb; v_q numeric;
+        v_today date; v_sale boolean; v_bad_first boolean; v_blk numeric; v_expd numeric; v_level numeric;
 begin
   select inv_costing, inv_lots into c from companies where id = new.company_id;
   if not found then return new; end if;
@@ -1006,9 +1038,11 @@ begin
   if not v_use then return new; end if;
 
   if new.qty > 0 then
-    -- Vencimiento: el de la entrada manual o, en compras a proveedor, el de cada producto
+    -- Vencimiento y número de lote: los de la entrada manual o, en compras a proveedor, los de cada producto
     v_exp := coalesce(nullif(current_setting('veltrix.lot_expiry', true), '')::date,
                       nullif((nullif(current_setting('veltrix.lot_expiries', true), '')::jsonb) ->> new.product_id::text, '')::date);
+    v_code := left(coalesce(nullif(current_setting('veltrix.lot_code', true), ''),
+                            nullif((nullif(current_setting('veltrix.lot_codes', true), '')::jsonb) ->> new.product_id::text, '')), 40);
     v_left := new.qty;
     if new.movement_type = 'transfer_in' then
       v_xfer := nullif(current_setting('veltrix.xfer', true), '')::jsonb;
@@ -1016,28 +1050,50 @@ begin
         for v_el in select * from jsonb_array_elements(v_xfer) loop
           exit when v_left <= 0;
           v_q := least((v_el->>'q')::numeric, v_left);
-          insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on, received_at)
+          insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on, received_at,
+                                  lot_code, blocked_at, blocked_by, blocked_note)
           values (new.org_id, new.company_id, new.branch_id, new.warehouse_id, new.product_id, v_q, v_q, (v_el->>'c')::numeric,
-                  nullif(v_el->>'e', '')::date, coalesce(nullif(v_el->>'r', '')::timestamptz, now()));
+                  nullif(v_el->>'e', '')::date, coalesce(nullif(v_el->>'r', '')::timestamptz, now()),
+                  nullif(v_el->>'l', ''), nullif(v_el->>'k', '')::timestamptz, nullif(v_el->>'kb', '')::uuid, nullif(v_el->>'kn', ''));
           v_left := v_left - v_q;
         end loop;
         perform set_config('veltrix.xfer', '', true);
       end if;
     end if;
     if v_left > 0 then
-      insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on)
-      values (new.org_id, new.company_id, new.branch_id, new.warehouse_id, new.product_id, v_left, v_left, new.unit_cost, v_exp);
+      insert into stock_lots (org_id, company_id, branch_id, warehouse_id, product_id, qty_in, qty_left, unit_cost, expires_on, lot_code)
+      values (new.org_id, new.company_id, new.branch_id, new.warehouse_id, new.product_id, v_left, v_left, new.unit_cost, v_exp, v_code);
     end if;
   else
     v_left := -new.qty;
-    for l in select id, qty_left, unit_cost, expires_on, received_at from stock_lots
+    v_sale := new.movement_type = 'sale';
+    v_bad_first := current_setting('veltrix.lot_bad_first', true) = '1';
+    if c.inv_lots then v_today := branch_today(new.branch_id); end if;
+    if v_sale then
+      select coalesce(sum(qty_left) filter (where blocked_at is not null), 0),
+             coalesce(sum(qty_left) filter (where blocked_at is null and expires_on < v_today), 0)
+        into v_blk, v_expd
+        from stock_lots where warehouse_id = new.warehouse_id and product_id = new.product_id and qty_left > 0;
+      if v_blk + v_expd > 0 then
+        -- El stock de la sucursal todavía no tiene esta venta: lo que se puede vender es el stock sin esos lotes
+        select coalesce((select qty from stock_levels where warehouse_id = new.warehouse_id and product_id = new.product_id), 0) into v_level;
+        if v_left > v_level - v_blk - v_expd then
+          raise exception '%:%', case when v_expd > 0 then 'LOT_EXPIRED' else 'LOT_BLOCKED' end,
+            (select name from products where id = new.product_id);
+        end if;
+      end if;
+    end if;
+    for l in select id, qty_left, unit_cost, expires_on, received_at, lot_code, blocked_at, blocked_by, blocked_note from stock_lots
               where warehouse_id = new.warehouse_id and product_id = new.product_id and qty_left > 0
-              order by (case when c.inv_lots then expires_on end) nulls last, received_at, id for update loop
+                and (not v_sale or (blocked_at is null and (v_today is null or expires_on is null or expires_on >= v_today)))
+              order by (case when v_bad_first and (blocked_at is not null or expires_on < v_today) then 0 else 1 end),
+                       (case when c.inv_lots then expires_on end) nulls last, received_at, id for update loop
       exit when v_left <= 0;
       v_take := least(l.qty_left, v_left);
       update stock_lots set qty_left = qty_left - v_take where id = l.id;
       v_cost := v_cost + v_take * l.unit_cost; v_took := v_took + v_take; v_left := v_left - v_take;
-      v_trail := v_trail || jsonb_build_object('q', v_take, 'c', l.unit_cost, 'e', l.expires_on, 'r', l.received_at);
+      v_trail := v_trail || jsonb_build_object('q', v_take, 'c', l.unit_cost, 'e', l.expires_on, 'r', l.received_at,
+                                               'l', l.lot_code, 'k', l.blocked_at, 'kb', l.blocked_by, 'kn', l.blocked_note);
     end loop;
     if new.movement_type = 'transfer_out' then
       perform set_config('veltrix.xfer', v_trail::text, true);
@@ -1325,6 +1381,11 @@ GRANT ALL ON FUNCTION public.inv_evidence_add(p_branch uuid, p_kind text, p_cond
 REVOKE ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.inv_evidence_list(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION inv_lot_block(p_lot uuid, p_block boolean, p_note text)
+REVOKE ALL ON FUNCTION public.inv_lot_block(p_lot uuid, p_block boolean, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.inv_lot_block(p_lot uuid, p_block boolean, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.inv_lot_block(p_lot uuid, p_block boolean, p_note text) TO service_role;
 
 -- ACL: FUNCTION inv_lots_list(p_branch uuid)
 REVOKE ALL ON FUNCTION public.inv_lots_list(p_branch uuid) FROM PUBLIC;
