@@ -63,7 +63,7 @@ const MOD_LABEL: Record<string, string> = {
 const ROLE_LABEL: Record<string, string> = {
   owner: 'Dueño', supervisor: 'Supervisor', cashier: 'Cajero', vendor: 'Vendedor', collector: 'Cobrador', waiter: 'Mesero',
   kitchen: 'Cocina', technician: 'Técnico', storekeeper: 'Almacén', accountant: 'Contador', director: 'Director',
-  secretary: 'Secretariado', reception: 'Recepción', delivery: 'Delivery', manager: 'Gerente',
+  secretary: 'Secretariado', reception: 'Recepción', delivery: 'Delivery', housekeeping: 'Camarera de pisos', manager: 'Gerente',
 };
 export const METHOD_LABEL: Record<string, string> = {
   cash: 'Efectivo', qr: 'QR', transfer: 'Transferencia', card: 'Tarjeta', other: 'Otro', manual: 'Manual', paddle: 'Tarjeta (Paddle)', lemonsqueezy: 'Tarjeta',

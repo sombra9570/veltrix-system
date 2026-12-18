@@ -22,6 +22,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/supervisor/prestamos', icon: '💸', label: 'nav.loans', module: 'field_collection', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/cocina', icon: '🔥', label: 'nav.kitchen', module: 'restaurant', group: 'nav.g.sell' },
+  { href: '/dashboard/supervisor/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/envios', icon: '🚐', label: 'ship.title', module: 'transport', group: 'nav.g.sell' },
   { href: '/dashboard/supervisor/delivery', icon: '🛵', label: 'nav.delivery', group: 'nav.g.sell', delivery: true },
   { href: '/dashboard/supervisor/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
@@ -53,6 +54,7 @@ export const ROLE_NAV = {
   waiter: [
   { href: '/dashboard/waiter', icon: '🍽️', label: 'nav.tables' },
   { href: '/dashboard/waiter/caja', icon: '🧮', label: 'nav.myCash', charge: true },
+  { href: '/dashboard/waiter/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/waiter/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/waiter/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
@@ -60,6 +62,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/director', icon: '📈', label: 'nav.reports' },
   { href: '/dashboard/director/informes', icon: '📑', label: 'nav.informes' },
   { href: '/dashboard/director/ventas', icon: '🧾', label: 'nav.sales' },
+  { href: '/dashboard/director/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/director/inventario', icon: '📦', label: 'nav.inventory' },
   { href: '/dashboard/director/clientes', icon: '🤝', label: 'nav.customers' },
   { href: '/dashboard/director/ia', icon: '✨', label: 'nav.ai', ai: true },
@@ -68,6 +71,7 @@ export const ROLE_NAV = {
   secretary: [
   { href: '/dashboard/secretary', icon: '📑', label: 'nav.informes' },
   { href: '/dashboard/secretary/reportes', icon: '📈', label: 'nav.reports' },
+  { href: '/dashboard/secretary/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/secretary/clientes', icon: '🤝', label: 'nav.customers' },
   { href: '/dashboard/secretary/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/secretary/mensajes', icon: '💬', label: 'nav.messages' },
@@ -75,6 +79,7 @@ export const ROLE_NAV = {
   accountant: [
   { href: '/dashboard/accountant', icon: '📈', label: 'nav.reports' },
   { href: '/dashboard/accountant/ventas', icon: '🧾', label: 'nav.sales' },
+  { href: '/dashboard/accountant/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/accountant/inventario', icon: '📦', label: 'nav.inventory' },
   { href: '/dashboard/accountant/clientes', icon: '🤝', label: 'nav.customers' },
   { href: '/dashboard/accountant/ia', icon: '✨', label: 'nav.ai', ai: true },
@@ -82,6 +87,7 @@ export const ROLE_NAV = {
 ] as NavItem[],
   cashier: [
   { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
+  { href: '/dashboard/cashier/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/cashier/mesas', icon: '🍽️', label: 'nav.tables', module: 'restaurant' },
   { href: '/dashboard/cashier/tienda', icon: '🛍️', label: 'nav.store' },
   { href: '/dashboard/cashier/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
@@ -90,6 +96,7 @@ export const ROLE_NAV = {
   { href: '/dashboard/cashier/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
   reception: [
+  { href: '/dashboard/cashier/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/cashier/vender', icon: '🛒', label: 'nav.pos', also: ['/dashboard/cashier', '/dashboard/cashier/ventas'] },
   { href: '/dashboard/workshop', icon: '🔧', label: 'nav.workshop', module: 'workshop' },
   { href: '/dashboard/cashier/delivery', icon: '🛵', label: 'nav.delivery', delivery: true },
@@ -106,7 +113,13 @@ export const ROLE_NAV = {
 ] as NavItem[],
   technician: [
   { href: '/dashboard/workshop', icon: '🔧', label: 'nav.workshop' },
+  { href: '/dashboard/workshop/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging' },
   { href: '/dashboard/workshop/ia', icon: '✨', label: 'nav.ai', ai: true },
   { href: '/dashboard/workshop/mensajes', icon: '💬', label: 'nav.messages' },
+] as NavItem[],
+  housekeeping: [
+  { href: '/dashboard/housekeeping', icon: '🛏️', label: 'nav.housekeeping' },
+  { href: '/dashboard/housekeeping/ia', icon: '✨', label: 'nav.ai', ai: true },
+  { href: '/dashboard/housekeeping/mensajes', icon: '💬', label: 'nav.messages' },
 ] as NavItem[],
 } as const;

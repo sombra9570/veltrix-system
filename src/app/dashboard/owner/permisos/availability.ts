@@ -1,7 +1,7 @@
 // Qué módulo necesita cada rol y cada permiso: lo que el negocio no tiene activo no se muestra
 import type { PerfilTaller } from '../../_rubros/taller/perfil';
 import { conPuntoDeVenta } from '../../_nucleo/organizacion/rubro-modulos';
-const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory' };
+const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory', housekeeping: 'lodging' };
 
 export function roleAvailable(role: string, modules: string[]): boolean {
   const m = ROLE_MODULE[role];
@@ -28,6 +28,8 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   if (/^delivery\./.test(key)) return modules.some((m) => ['restaurant', 'retail', 'transport'].includes(m));
   // Transporte (Mixto): Mensajería y Carga por viaje
   if (/^transport\./.test(key)) return modules.includes('transport');
+  // Hotel: habitaciones, reservas, cuenta de la habitación y limpieza
+  if (/^hotel\./.test(key)) return modules.includes('lodging');
   // Platos disponibles: solo restaurante
   if (key === 'store.portions') return modules.includes('restaurant');
   if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');

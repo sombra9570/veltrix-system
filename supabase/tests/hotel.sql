@@ -4,7 +4,7 @@
 --   cuenta de la habitación (consumos, pedidos cargados, check-out y cobro del saldo), cancelación con devolución,
 --   limpieza por estados, informe (ocupación, ADR, RevPAR) y registro de extranjeros.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
--- Usa el hotel de demostración y crea personas de prueba (recepción, cajero, mesero y supervisor) que se borran al final.
+-- Usa el hotel de demostración y crea personas de prueba (recepción, cajero, mesero y dueño) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
 -- ============================================================================================
 begin;
@@ -12,7 +12,7 @@ do $test$
 declare
   adm uuid := (select user_id from platform_admins limit 1);
   o uuid; co uuid; b uuid; cur char(3);
-  rec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); mesero uuid := gen_random_uuid(); sup uuid := gen_random_uuid();
+  rec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); mesero uuid := gen_random_uuid(); dueno uuid := gen_random_uuid();
   reg uuid; tp uuid; room uuid; room2 uuid; st uuid; st2 uuid; st3 uuid; ord uuid; it uuid; pay uuid; d jsonb; e text; v_today date; n numeric; v_cust uuid;
   fails text := ''; oks int := 0; nf int := 0;
 begin
@@ -26,11 +26,11 @@ begin
   select id, base_currency into co, cur from companies where org_id = o and deleted_at is null order by created_at limit 1;
   select id into b from branches where org_id = o and deleted_at is null order by created_at limit 1;
   v_today := branch_today(b);
-  insert into auth.users (id, email) values (rec, rec || '@prueba.test'), (caja, caja || '@prueba.test'), (mesero, mesero || '@prueba.test'), (sup, sup || '@prueba.test');
-  insert into profiles (id, org_id, full_name) values (rec, o, 'Recepción prueba'), (caja, o, 'Cajero prueba'), (mesero, o, 'Mesero prueba'), (sup, o, 'Supervisor prueba')
+  insert into auth.users (id, email) values (rec, rec || '@prueba.test'), (caja, caja || '@prueba.test'), (mesero, mesero || '@prueba.test'), (dueno, dueno || '@prueba.test');
+  insert into profiles (id, org_id, full_name) values (rec, o, 'Recepción prueba'), (caja, o, 'Cajero prueba'), (mesero, o, 'Mesero prueba'), (dueno, o, 'Dueño prueba')
     on conflict (id) do update set org_id = excluded.org_id;
   insert into memberships (org_id, user_id, company_id, branch_id, role) values
-    (o, rec, co, b, 'reception'), (o, caja, co, b, 'cashier'), (o, mesero, co, b, 'waiter'), (o, sup, co, b, 'supervisor');
+    (o, rec, co, b, 'reception'), (o, caja, co, b, 'cashier'), (o, mesero, co, b, 'waiter'), (o, dueno, null, null, 'owner');
 
   -- ---------- 1. Módulo y permisos ----------
   if 'lodging' = any(company_modules(co)) then oks := oks + 1; else nf := nf + 1; fails := fails || ' | la empresa hotel no tiene el módulo de hotel'; end if;
@@ -50,7 +50,7 @@ begin
   perform pg_temp.as_user(rec);
   e := pg_temp.try(format('select hotel_room_type_save(null, %L, %L, 2, 300)', b, 'Doble'));
   if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción creó un tipo de habitación: ' || e; end if;
-  perform pg_temp.as_user(sup);
+  perform pg_temp.as_user(dueno);
   tp := hotel_room_type_save(null, b, 'Doble prueba', 2, 300);
   room := hotel_room_save(null, b, tp, '101', '1');
   room2 := hotel_room_save(null, b, tp, '102', '1');
@@ -71,7 +71,7 @@ begin
   st3 := hotel_reserve(b, room2, v_today + 5, v_today + 7, 'Ana Cancela', '70099988');
 
   -- ---------- 4. Anticipo en caja ----------
-  perform pg_temp.as_user(sup);
+  perform pg_temp.as_user(dueno);
   insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja hotel prueba') returning id into reg;
   perform pg_temp.as_user(caja);
   perform open_shift(reg, 0);
@@ -92,7 +92,7 @@ begin
 
   -- ---------- 6. Cuenta de la habitación ----------
   it := hotel_add_charge(st, null, 'Minibar', 2, 25);
-  perform pg_temp.as_user(sup);
+  perform pg_temp.as_user(dueno);
   insert into orders (org_id, company_id, branch_id, customer_id, vendor_id, payment_condition, currency, order_type, status)
   values (o, co, b, walk_in_customer(b), mesero, 'cash', cur, 'dine_in', 'draft') returning id into ord;
   insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind) values (o, ord, 'Cena prueba', 1, 80, 0, 'service');
@@ -130,7 +130,7 @@ begin
   e := pg_temp.try(format('select hotel_room_status(%L, %L)', room, 'inspected'));
   if e like '%PERM_DENIED%' or e like '%ROOM_NOT_CLEAN%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción revisó sin permiso: ' || e; end if;
   perform hotel_room_status(room, 'clean');
-  perform pg_temp.as_user(sup);
+  perform pg_temp.as_user(dueno);
   perform hotel_room_status(room, 'inspected');
   e := pg_temp.try(format('select hotel_room_status(%L, %L)', room2, 'out_of_service'));
   if e like '%ROOM_OOS_NOTE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | fuera de servicio sin motivo: ' || e; end if;
@@ -140,7 +140,7 @@ begin
   perform pg_temp.as_user(rec);
   e := pg_temp.try(format('select hotel_cancel(%L, false, false, %L)', st3, 'Cambio de planes'));
   if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción canceló sin permiso: ' || e; end if;
-  perform pg_temp.as_user(sup);
+  perform pg_temp.as_user(dueno);
   perform hotel_cancel(st3, false, false, 'Cambio de planes');
   if hotel_deposit_total(st3) = 0 and (select status from hotel_stays where id = st3) = 'cancelled'
      and (select status from orders where id = (select order_id from hotel_stays where id = st3)) = 'cancelled'
