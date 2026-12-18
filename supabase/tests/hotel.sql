@@ -38,7 +38,7 @@ begin
   if role_offered_keys_base('housekeeping') @> array['hotel.housekeeping', 'hotel.inspect', 'hotel.out_of_service']
      and not (role_offered_keys_base('housekeeping') @> array['hotel.reserve'])
      and perm_default('housekeeping', 'hotel.housekeeping') and not perm_default('housekeeping', 'hotel.inspect')
-     and not perm_default('housekeeping', 'hotel.checkout') and not perm_default('housekeeping', 'sales.quote') then oks := oks + 1;
+     and not perm_default('housekeeping', 'hotel.checkout') and not perm_default('housekeeping', 'hotel.reserve') then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | permisos de la camarera de pisos'; end if;
   if perm_default('waiter', 'hotel.charge') and not perm_default('waiter', 'hotel.charge_remove')
      and perm_default('reception', 'hotel.checkin') and not perm_default('reception', 'hotel.rate') and not perm_default('reception', 'hotel.cancel')
@@ -94,7 +94,7 @@ begin
   it := hotel_add_charge(st, null, 'Minibar', 2, 25);
   perform pg_temp.as_user(dueno);
   insert into orders (org_id, company_id, branch_id, customer_id, vendor_id, payment_condition, currency, order_type, status)
-  values (o, co, b, walk_in_customer(b), mesero, 'cash', cur, 'dine_in', 'draft') returning id into ord;
+  values (o, co, b, walk_in_customer(b), mesero, 'cash', cur, 'takeaway', 'draft') returning id into ord;
   insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind) values (o, ord, 'Cena prueba', 1, 80, 0, 'service');
   update orders set status = 'confirmed' where id = ord;
   perform pg_temp.as_user(mesero);
