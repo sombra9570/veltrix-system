@@ -39,7 +39,7 @@ type Fund = {
   liquidations: { id: string; created_at: string; expected: number; counted: number; difference: number; closing: number }[];
   moves: { at: string; type: string; amount: number; note: string | null }[];
 };
-const PERMS = ['loans.create', 'loans.customers', 'loans.interest', 'routes.liquidate', 'routes.invest', 'collector.expenses', 'collector.pay_out', 'collector.portfolio',
+const PERMS = ['loans.create', 'loans.customers', 'loans.interest', 'routes.liquidate', 'routes.invest', 'collector.expenses', 'collector.pay_out', 'collector.portfolio', 'collector.send_statement',
   'collector.delete_installments', 'collector.delete_expenses', 'collector.delete_credits', 'collector.delete_customers', 'loans.no_photo', 'loans.no_id_photo', 'loans.backdate', 'customers.photo_gallery', 'customers.change_location'];
 const NUMS: [string, string, number | null][] = [['commission_pct', 'rt.commPct', 3], ['max_loan', 'rt.maxLoan', null], ['max_cards', 'rt.maxCards', null]];
 

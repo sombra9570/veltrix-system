@@ -34,11 +34,11 @@ import { useBackButton } from '../_nucleo/datos/use-back';
 import { useScrollMemory } from '../_nucleo/datos/scroll-memory';
 import { readSaleMode, cacheSaleMode, COBRANZA_ERRORS, localCredit, type CreditOp } from './credit-ops';
 import { esCuentaSuspendida, friendlyError, PHOTO_ERRORS } from '../_nucleo/datos/errores';
-import { IconBack, IconClose, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
+import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
-import { PaymentReceiptButtons } from '../_nucleo/ventas/receipt-buttons';
+import { StatementCard, statementText } from './statement';
 import { useAlCambiar, useDatoPorClave, useEnLinea } from '../../../lib/hooks';
 import { leerUbicacion, type ModoUbicacion } from '../_nucleo/datos/ubicacion';
 
@@ -65,7 +65,7 @@ type Route = {
   fund_balance?: number; fund_float?: number;
   period?: Period; liquidations?: Liquidation[]; days?: DayRow[]; can_liquidate?: boolean; can_invest?: boolean;
   policy?: LoanPolicy; can_loan?: boolean; can_customers?: boolean; can_no_photo?: boolean; can_no_id_photo?: boolean; can_backdate?: boolean; can_gallery?: boolean; can_change_loc?: boolean; can_interest?: boolean;
-  can_expenses?: boolean; can_portfolio?: boolean; can_settings?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean; can_delete_installments?: boolean; commission_pct?: number; locked?: boolean; read_only?: boolean; max_loan?: number; pay_qr?: string | null; pay_qr_note?: string | null; org_id?: string; branch_id?: string; own_qr?: boolean; notices_unread?: number;
+  can_expenses?: boolean; can_portfolio?: boolean; can_statement?: boolean; can_settings?: boolean; can_delete_credits?: boolean; can_delete_customers?: boolean; can_delete_installments?: boolean; commission_pct?: number; locked?: boolean; read_only?: boolean; max_loan?: number; pay_qr?: string | null; pay_qr_note?: string | null; org_id?: string; branch_id?: string; own_qr?: boolean; notices_unread?: number;
   customers: Customer[]; settlements: Settlement[];
 };
 type Screen = 'home' | 'near' | 'list' | 'pending' | 'newclient' | 'settings';
@@ -181,8 +181,8 @@ export default function CollectorPage() {
     if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else if (sel || panel) { setSel(null); setPanel(null); } else back();
   });
   const [msg, , flash] = useNotice();
-  // Último cobro, para ofrecer su recibo (impreso o por WhatsApp); sin señal, el recibo sale al sincronizar
-  const [lastPay, setLastPay] = useState<{ id: string; name: string } | null>(null);
+  // Último cobro: el cobrador puede mandar al cliente su estado de cuenta por WhatsApp (opcional, también sin señal)
+  const [lastPay, setLastPay] = useState<{ customer: string; amount: number } | null>(null);
   const flushing = useRef(false);
   // Acciones hechas desde la última descarga completa: al pasar el límite (app muy cargada) se reconcilia con el servidor
   const sinceSync = useRef(0);
@@ -475,7 +475,7 @@ export default function CollectorPage() {
     const at = new Date().toISOString();
     enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order, pay: kind });
     flash(true, online ? t('col.paySaved') : t('col.savedOffline'));
-    setLastPay({ id, name: route.customers.find((c) => c.id === customer)?.name ?? '' });
+    if (route.can_statement !== false) setLastPay({ customer, amount });
     if (geoOn) getPosition('una-vez').then((pos) => {
       if (!pos) return;
       const q = load<Op[]>(QUEUE_KEY, []);
@@ -499,6 +499,8 @@ export default function CollectorPage() {
   const cardPay = (customer: string, order: string, amount: number, method: Method, kind?: 'installment' | 'partial') => pay(customer, method, amount, order, kind);
   // La ficha abierta se mantiene al día con lo guardado (tarjetas marcadas)
   const selNow = sel ? route?.customers.find((x) => x.id === sel.id) ?? sel : null;
+  // Cliente del último cobro, con sus créditos ya al día (para el estado de cuenta)
+  const payCustomer = lastPay ? route?.customers.find((x) => x.id === lastPay.customer) ?? null : null;
   const fmt = (n: number) => moneyWhole(Number(n), route?.currency ?? 'USD', lang);
 
   // Barra superior única de la app: nombre de la ruta, atrás y antena (sin segunda barra)
@@ -587,14 +589,9 @@ export default function CollectorPage() {
       )}
 
       <NoticeBox msg={msg} />
-      {lastPay && (
-        <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl p-3 ${ui.card}`}>
-          <p className="min-w-0 truncate text-sm font-semibold">🧾 {t('rc.payTitle')}{lastPay.name ? ` · ${lastPay.name}` : ''}</p>
-          <span className="flex items-center gap-2">
-            <PaymentReceiptButtons paymentId={lastPay.id} />
-            <button type="button" onClick={() => setLastPay(null)} aria-label={t('cash.cancel')} className={`${ui.btnGhost} !px-3 !py-1 text-xs`}><IconClose /></button>
-          </span>
-        </div>
+      {payCustomer && route.can_statement !== false && (
+        <StatementCard c={payCustomer} onClose={() => setLastPay(null)}
+          text={() => statementText(payCustomer, { branch: route.branch, today: route.today, lastPay: lastPay?.amount, fmt, t, lang })} />
       )}
       {rejected.length > 0 && (
         <div className={`space-y-2 rounded-xl border p-3 text-sm ${TONE.error}`}>
@@ -664,7 +661,7 @@ export default function CollectorPage() {
             ['perm.loans.create', !!route.can_loan], ['perm.loans.customers', route.can_customers !== false],
             ['perm.loans.interest', !!route.can_interest], ['perm.routes.liquidate', !!route.can_liquidate],
             ['perm.routes.invest', !!route.can_invest], ['perm.collector.expenses', canExpenses],
-            ['perm.collector.portfolio', !!route.can_portfolio]
+            ['perm.collector.portfolio', !!route.can_portfolio], ['perm.collector.send_statement', route.can_statement !== false]
           ] as [DictKey, boolean][]} />
       )}
 
