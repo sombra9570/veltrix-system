@@ -1018,6 +1018,7 @@ CREATE FUNCTION public.collector_day() RETURNS jsonb
         'can_interest', coalesce((r.permissions->>'loans.interest')::boolean, has_perm('loans.interest', r.branch_id)),
         'can_expenses', coalesce((r.permissions->>'collector.expenses')::boolean, has_perm('collector.expenses', r.branch_id)),
         'can_portfolio', coalesce((r.permissions->>'collector.portfolio')::boolean, has_perm('collector.portfolio', r.branch_id)),
+        'can_statement', coalesce((r.permissions->>'collector.send_statement')::boolean, has_perm('collector.send_statement', r.branch_id)),
         'can_delete_credits', coalesce((r.permissions->>'collector.delete_credits')::boolean, has_perm('collector.delete_credits', r.branch_id)),
         'can_delete_customers', coalesce((r.permissions->>'collector.delete_customers')::boolean, has_perm('collector.delete_customers', r.branch_id)),
         'can_delete_installments', coalesce((r.permissions->>'collector.delete_installments')::boolean, has_perm('collector.delete_installments', r.branch_id)),

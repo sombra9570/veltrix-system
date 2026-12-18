@@ -1299,7 +1299,9 @@ CREATE FUNCTION public.set_payment_receipt_no() RETURNS trigger
     SET search_path TO 'public'
     AS $$
 begin
-  if new.receipt_no is null and new.reverses_payment_id is null then
+  -- Solo los cobros de caja y taller llevan número; los de ruta (cobranza en calle) no
+  if new.receipt_no is null and new.reverses_payment_id is null
+     and new.route_id is null and new.origin_type is distinct from 'field_route' then
     new.receipt_no := next_receipt_no((select company_id from branches where id = new.branch_id), 'payment');
   end if;
   return new;
