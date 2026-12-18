@@ -1552,7 +1552,6 @@ const hi: Record<DictKey, string> = {
   "st.insts": "चुकाई गई किस्तें: {n} में से {paid}",
   "st.late": "बकाया किस्तें: {n} · {amount}",
   "st.next": "अगली किस्त: {date} · {amount}",
-  "st.lastPay": "अंतिम भुगतान: {amount}",
   "st.total": "कुल शेष",
   "st.send": "WhatsApp से खाता विवरण भेजें",
   "rc.subTitle": "सदस्यता रसीद",

@@ -1552,7 +1552,6 @@ const ko: Record<DictKey, string> = {
   "st.insts": "납부한 할부: {paid} / {n}",
   "st.late": "연체 할부: {n} · {amount}",
   "st.next": "다음 할부: {date} · {amount}",
-  "st.lastPay": "마지막 납부: {amount}",
   "st.total": "총 잔액",
   "st.send": "WhatsApp으로 계정 내역서 보내기",
   "rc.subTitle": "구독 영수증",

@@ -1552,7 +1552,6 @@ const ja: Record<DictKey, string> = {
   "st.insts": "支払済みの分割回数：{paid} / {n}",
   "st.late": "延滞中の分割：{n} · {amount}",
   "st.next": "次回の分割：{date} · {amount}",
-  "st.lastPay": "最終支払い：{amount}",
   "st.total": "残高合計",
   "st.send": "WhatsAppで口座明細を送信",
   "rc.subTitle": "サブスクリプションの領収書",

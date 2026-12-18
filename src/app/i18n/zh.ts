@@ -1552,7 +1552,6 @@ const zh: Record<DictKey, string> = {
   "st.insts": "已付期数：{paid} / {n}",
   "st.late": "逾期期数：{n} · {amount}",
   "st.next": "下一期：{date} · {amount}",
-  "st.lastPay": "最近一次付款：{amount}",
   "st.total": "总余额",
   "st.send": "通过 WhatsApp 发送账户对账单",
   "rc.subTitle": "订阅收据",

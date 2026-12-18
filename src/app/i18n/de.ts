@@ -1552,7 +1552,6 @@ const de: Record<DictKey, string> = {
   "st.insts": "Bezahlte Raten: {paid} von {n}",
   "st.late": "Überfällige Raten: {n} · {amount}",
   "st.next": "Nächste Rate: {date} · {amount}",
-  "st.lastPay": "Letzte Zahlung: {amount}",
   "st.total": "Gesamtsaldo",
   "st.send": "Kontoauszug per WhatsApp senden",
   "rc.subTitle": "Abonnementbeleg",

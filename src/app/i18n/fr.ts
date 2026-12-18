@@ -1552,7 +1552,6 @@ const fr: Record<DictKey, string> = {
   "st.insts": "Échéances payées : {paid} sur {n}",
   "st.late": "Échéances en retard : {n} · {amount}",
   "st.next": "Prochaine échéance : {date} · {amount}",
-  "st.lastPay": "Dernier paiement : {amount}",
   "st.total": "Solde total",
   "st.send": "Envoyer le relevé de compte par WhatsApp",
   "rc.subTitle": "Reçu d'abonnement",

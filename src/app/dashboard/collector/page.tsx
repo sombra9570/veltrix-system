@@ -38,7 +38,7 @@ import { IconBack, IconMenu, IconRefresh, EN_LINEA } from '../../icons';
 import { useManyBranches } from '../_nucleo/organizacion/many-branches';
 import { useNotice } from '../_nucleo/datos/notice';
 import { NoticeBox, TONE } from '../_nucleo/interfaz/aviso';
-import { StatementCard, statementText } from './statement';
+import { StatementButton, statementText } from './statement';
 import { useAlCambiar, useDatoPorClave, useEnLinea } from '../../../lib/hooks';
 import { leerUbicacion, type ModoUbicacion } from '../_nucleo/datos/ubicacion';
 
@@ -181,8 +181,6 @@ export default function CollectorPage() {
     if (sel && !panel && sheetAcct) setSheetAcct(null); else if (sel && panel) setPanel(null); else if (sel || panel) { setSel(null); setPanel(null); } else back();
   });
   const [msg, , flash] = useNotice();
-  // Último cobro: el cobrador puede mandar al cliente su estado de cuenta por WhatsApp (opcional, también sin señal)
-  const [lastPay, setLastPay] = useState<{ customer: string; amount: number } | null>(null);
   const flushing = useRef(false);
   // Acciones hechas desde la última descarga completa: al pasar el límite (app muy cargada) se reconcilia con el servidor
   const sinceSync = useRef(0);
@@ -475,7 +473,6 @@ export default function CollectorPage() {
     const at = new Date().toISOString();
     enqueue({ kind: 'payment', id, at, route: route.id, customer, method, amount, order, pay: kind });
     flash(true, online ? t('col.paySaved') : t('col.savedOffline'));
-    if (route.can_statement !== false) setLastPay({ customer, amount });
     if (geoOn) getPosition('una-vez').then((pos) => {
       if (!pos) return;
       const q = load<Op[]>(QUEUE_KEY, []);
@@ -499,8 +496,6 @@ export default function CollectorPage() {
   const cardPay = (customer: string, order: string, amount: number, method: Method, kind?: 'installment' | 'partial') => pay(customer, method, amount, order, kind);
   // La ficha abierta se mantiene al día con lo guardado (tarjetas marcadas)
   const selNow = sel ? route?.customers.find((x) => x.id === sel.id) ?? sel : null;
-  // Cliente del último cobro, con sus créditos ya al día (para el estado de cuenta)
-  const payCustomer = lastPay ? route?.customers.find((x) => x.id === lastPay.customer) ?? null : null;
   const fmt = (n: number) => moneyWhole(Number(n), route?.currency ?? 'USD', lang);
 
   // Barra superior única de la app: nombre de la ruta, atrás y antena (sin segunda barra)
@@ -589,10 +584,6 @@ export default function CollectorPage() {
       )}
 
       <NoticeBox msg={msg} />
-      {payCustomer && route.can_statement !== false && (
-        <StatementCard c={payCustomer} onClose={() => setLastPay(null)}
-          text={() => statementText(payCustomer, { branch: route.branch, today: route.today, lastPay: lastPay?.amount, fmt, t, lang })} />
-      )}
       {rejected.length > 0 && (
         <div className={`space-y-2 rounded-xl border p-3 text-sm ${TONE.error}`}>
           <h2 className="font-bold">⚠️ {t('col.rejectedTitle', { n: rejected.length })}</h2>
@@ -690,7 +681,13 @@ export default function CollectorPage() {
                 canChange={!!route.can_change_loc && !blocked}
                 onSaveLoc={async (lat, lng) => { try { await rpc('collector_set_customer_location', { p_route: route.id, p_customer: sel.id, p_lat: lat, p_lng: lng }); await patch(route.id, { customers: [sel.id] }); flash(true, t('cx.loc.saved')); setSheetTab('loc'); } catch (e) { const m = (e as Error).message; flash(false, m.includes('LOAN_NO_PERMISSION') ? t('loan.e.perm') : esCuentaSuspendida(m) ? t('err.suspended') : t('err.generic')); } }}
                 renderCards={(only) => (
-                  <Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={blocked} onReverse={route.can_delete_installments && !blocked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method, kind) => cardPay(sel.id, order, amount, method, kind)} />
+                  <>
+                    {/* La tarjeta ocupa el alto que queda; el botón va debajo, fuera de la tarjeta */}
+                    <div className="min-h-0 flex-1"><Credits only={only} liqs={(route.liquidations ?? []).map((l) => l.created_at)} locked={blocked} onReverse={route.can_delete_installments && !blocked ? (o, ns) => reverseInst(sel.id, o, ns) : undefined} c={selNow ?? sel} filter="all" today={route.today} policy={route.policy} fmt={fmt} onSave={(order, amount, method, kind) => cardPay(sel.id, order, amount, method, kind)} /></div>
+                    {route.can_statement !== false && (
+                      <StatementButton c={selNow ?? sel} text={() => statementText(selNow ?? sel, { branch: route.branch, today: route.today, fmt, t, lang })} />
+                    )}
+                  </>
                 )}
                 extra={<CollectorActions c={selNow ?? sel} qr={route.pay_qr ?? null} online={online} locked={blocked} onVisit={() => setPanel('visit')}>
                   <DeleteActions c={selNow ?? sel} canCredits={!!route.can_delete_credits} canCustomer={!!route.can_delete_customers} online={online} locked={blocked}

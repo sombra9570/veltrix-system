@@ -1562,7 +1562,6 @@ const es = {
   "st.insts": "Cuotas pagadas: {paid} de {n}",
   "st.late": "Cuotas atrasadas: {n} · {amount}",
   "st.next": "Próxima cuota: {date} · {amount}",
-  "st.lastPay": "Último pago: {amount}",
   "st.total": "Saldo total",
   "st.send": "Enviar estado de cuenta por WhatsApp",
   "rc.subTitle": "Recibo de suscripción",

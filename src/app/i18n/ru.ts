@@ -1552,7 +1552,6 @@ const ru: Record<DictKey, string> = {
   "st.insts": "Оплачено взносов: {paid} из {n}",
   "st.late": "Просроченные взносы: {n} · {amount}",
   "st.next": "Следующий взнос: {date} · {amount}",
-  "st.lastPay": "Последний платёж: {amount}",
   "st.total": "Общий остаток",
   "st.send": "Отправить выписку по счёту в WhatsApp",
   "rc.subTitle": "Квитанция за подписку",

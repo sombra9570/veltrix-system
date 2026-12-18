@@ -1552,7 +1552,6 @@ const ar: Record<DictKey, string> = {
   "st.insts": "الأقساط المدفوعة: {paid} من {n}",
   "st.late": "الأقساط المتأخرة: {n} · {amount}",
   "st.next": "القسط التالي: {date} · {amount}",
-  "st.lastPay": "آخر دفعة: {amount}",
   "st.total": "الرصيد الإجمالي",
   "st.send": "إرسال كشف الحساب عبر واتساب",
   "rc.subTitle": "إيصال الاشتراك",

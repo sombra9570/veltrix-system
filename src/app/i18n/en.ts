@@ -1552,7 +1552,6 @@ const en: Record<DictKey, string> = {
   "st.insts": "Installments paid: {paid} of {n}",
   "st.late": "Overdue installments: {n} · {amount}",
   "st.next": "Next installment: {date} · {amount}",
-  "st.lastPay": "Last payment: {amount}",
   "st.total": "Total balance",
   "st.send": "Send account statement by WhatsApp",
   "rc.subTitle": "Subscription receipt",
