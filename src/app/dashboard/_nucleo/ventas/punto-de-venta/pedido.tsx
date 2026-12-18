@@ -1,10 +1,11 @@
 'use client';
+import { useState } from 'react';
 import { ui } from '../../../../site-header';
 import { useT } from '../../../../i18n';
 import type { DictKey } from '../../../../i18n/es';
 import { QrPayBox, type useShiftQr } from '../sale-files';
 import { addDays, FREQS, lkey, lprice, type Cust, type Line, type PayMethod, type SaleType } from './tipos';
-import { parseAmount } from '../../datos/format';
+import { parseAmount, parseOptionalAmount } from '../../datos/format';
 
 /** Piezas del pedido del punto de venta. Solo muestran y avisan: las decisiones las toma PosScreen. */
 
@@ -51,7 +52,12 @@ export function SaleKind({ kinds, kind, onKind }: {
 }
 
 /** Renglones del pedido con − y + */
-export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: number) => string; onChange: (key: string, delta: number) => void }) {
+export function CartLines({ cart, fmt, onChange, onSet }: {
+  cart: Line[]; fmt: (n: number) => string; onChange: (key: string, delta: number) => void;
+  /** Venta fraccionada: cantidad escrita con decimales (2,5 m) */
+  onSet: (key: string, qty: number) => void;
+}) {
+  const { t } = useT();
   return (
     <ul className="space-y-2">
       {cart.map((l) => (
@@ -60,11 +66,17 @@ export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: numb
             <p className="truncate text-sm font-semibold">{l.product.name}</p>
             {l.opts?.label && <p className={`truncate text-xs ${ui.muted}`}>{l.opts.label}</p>}
             {l.unit && <p className="truncate font-mono text-xs font-semibold text-blue-700 dark:text-blue-300">{l.unit.identifier}</p>}
-            <p className={`text-xs ${ui.muted}`}>{fmt(lprice(l))}</p>
+            <p className={`text-xs ${ui.muted}`}>
+              {fmt(lprice(l))}{l.product.fractional && l.product.unit ? ` / ${l.product.unit}` : ''}
+              {l.tier === 'wholesale' && <b> · {t('pos.wholesale')}</b>}
+              {l.quoteLine && <b> · {t('quote.tag')}</b>}
+            </p>
           </div>
           <div className="flex items-center gap-1">
             <button type="button" onClick={() => onChange(lkey(l), -1)} aria-label="−" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer dark:border-slate-700">−</button>
-            <span className="w-8 text-center font-bold">{l.qty}</span>
+            {l.product.fractional
+              ? <QtyInput qty={l.qty} label={l.product.name} onSet={(q) => onSet(lkey(l), q)} />
+              : <span className="w-8 text-center font-bold">{l.qty}</span>}
             {/* Un equipo con IMEI es un renglón por equipo: no se suma, se elige otro desde el producto */}
             <button type="button" disabled={!!l.unit} onClick={() => onChange(lkey(l), 1)} aria-label="+" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-300 font-bold cursor-pointer disabled:opacity-30 dark:border-slate-700">+</button>
           </div>
@@ -72,6 +84,21 @@ export function CartLines({ cart, fmt, onChange }: { cart: Line[]; fmt: (n: numb
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Cantidad con decimales: se escribe libre (2,5) y se toma al quedar un número mayor a cero */
+function QtyInput({ qty, label, onSet }: { qty: number; label: string; onSet: (q: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <input inputMode="decimal" aria-label={label} value={text ?? String(qty)}
+      onChange={(e) => {
+        setText(e.target.value);
+        const q = parseOptionalAmount(e.target.value);
+        if (q != null && q > 0) onSet(q);
+      }}
+      onBlur={() => setText(null)}
+      className="h-9 w-16 rounded-lg border border-slate-300 bg-transparent text-center font-bold dark:border-slate-700" />
   );
 }
 

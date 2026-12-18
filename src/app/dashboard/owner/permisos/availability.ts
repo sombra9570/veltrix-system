@@ -29,6 +29,8 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   if (/^workshop\./.test(key)) return modules.includes('workshop');
   // Distribuidora: Preventa y Autoventa del vendedor
   if (key === 'sales.presale' || key === 'sales.van_sale') return modules.includes('distribution');
+  // Cotizar y Precio por mayor: tienda (ferretería, farmacia, almacén…) y distribuidora
+  if (key === 'sales.quote' || key === 'sales.wholesale_price') return modules.some((m) => ['retail', 'distribution'].includes(m));
   if (/^(inv|products)\./.test(key) && key !== 'products.see_code') return modules.includes('inventory');
   return true;
 }

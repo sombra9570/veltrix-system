@@ -21,7 +21,7 @@ import { PosTabs } from '../pos-tabs';
 import { ReceiptButtons } from '../receipt-buttons';
 import { QrRequests } from '../../../_rubros/restaurante/table-qr';
 import { markSentHere } from '../../../_rubros/restaurante/service-alerts';
-import { addDays, lkey, lname, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
+import { addDays, fitQty, lkey, lname, lprice, posError, type Branch, type Cust, type Line, type PayMethod, type PosCat, type Product, type SaleType } from './tipos';
 import { CategoryChips, ProductGrid } from './catalogo';
 import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, SaleKind, ServeKind } from './pedido';
 import { useMyModules } from '../../organizacion/my-modules';
@@ -32,6 +32,8 @@ import { IconClose } from '../../../../icons';
 import { UnitPicker, type Unit } from '../equipos';
 import { conPuntoDeVenta } from '../../organizacion/rubro-modulos';
 import { EnviosScreen } from '../../../_rubros/transporte/envios';
+import { QuoteSave, QuotesList, type Quote } from '../cotizaciones';
+import { BarcodeScanner, canScan } from '../escaner';
 
 /**
  * Punto de venta: lo usan el vendedor, el cajero y el administrador.
@@ -78,6 +80,18 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const [kindPicked, setKind] = useState<SaleType>('counter');
   const kind: SaleType = kinds.includes(kindPicked) ? kindPicked : (kinds[0] ?? 'counter');
   const presale = kind === 'field_presale';
+  // Tienda y distribuidora: Cotizar y Precio por mayor, según los permisos que el dueño da a quien vende
+  const retailLike = useMyModules()?.some((m) => m === 'retail' || m === 'distribution') === true;
+  const [canQuote, setCanQuote] = useState(false);
+  const [canWholesale, setCanWholesale] = useState(false);
+  const [wholesale, setWholesale] = useState(false);
+  const [quoteSave, setQuoteSave] = useState(false);
+  const [quotesOpen, setQuotesOpen] = useState(false);
+  const quoteOk = retailLike && canQuote;
+  // Lector de códigos con la cámara: solo si el navegador lo trae
+  const [scanning, setScanning] = useState(false);
+  const [scanOk, setScanOk] = useState(false);
+  useEffect(() => { setScanOk(canScan()); }, []);
   // Para mesa: número de mesa (opcional); sin mesa, el pedido lleva su N.º de ticket
   const [posTables, setPosTables] = useState<{ id: string; name: string }[]>([]);
   const [serveTable, setServeTable] = useState('');
@@ -159,6 +173,8 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       .then((p) => {
         const ok = p?.['sales.credit'] !== false; setCanCredit(ok); if (!ok) setMode('cash');
         setCanSaleKind({ counter: p?.['sales.van_sale'] !== false, field_presale: p?.['sales.presale'] === true });
+        setCanQuote(p?.['sales.quote'] === true);
+        const w = p?.['sales.wholesale_price'] === true; setCanWholesale(w); if (!w) setWholesale(false);
       })
       .catch(() => {});
   }, [branchId]);
@@ -229,7 +245,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return catalog;
-    return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q));
+    return catalog.filter((p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.barcode ?? '').toLowerCase() === q);
   }, [catalog, query]);
 
   // Grupos de cuadros: por categoría y en su orden; al buscar o elegir una categoría, un solo grupo
@@ -247,8 +263,35 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const [picking, setPicking] = useState<Product | null>(null);
   const addLine = (p: Product, opts: Picked | null) => {
     if (p.stock !== null && inCart(p.id) + 1 > Number(p.stock)) return;
-    const k = `${p.id}|${pickedKey(opts)}`;
-    setCart((c) => (c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: l.qty + 1 } : l)) : [...c, { product: p, qty: 1, opts }]));
+    // Precio por mayor encendido: el producto que lo tiene entra a ese precio
+    const line: Line = { product: p, qty: 1, opts, ...(wholesale && p.wholesale != null ? { tier: 'wholesale' as const } : {}) };
+    const k = lkey(line);
+    setCart((c) => (c.some((l) => lkey(l) === k) ? c.map((l) => (lkey(l) === k ? { ...l, qty: l.qty + 1 } : l)) : [...c, line]));
+  };
+  // Precio por mayor: cambia el precio de los renglones que lo tienen (los cotizados conservan su precio)
+  const hasWholesale = catalog.some((p) => p.wholesale != null);
+  const toggleWholesale = () => {
+    const on = !wholesale;
+    setWholesale(on);
+    setCart((c) => c.map((l) => (l.quoteLine || l.product.wholesale == null ? l : { ...l, tier: on ? ('wholesale' as const) : undefined })));
+  };
+  // Venta fraccionada: cantidad escrita (2,5 m), sin pasar el stock
+  const setQty = (key: string, q: number) => {
+    setCart((c) => c.map((l) => {
+      if (lkey(l) !== key) return l;
+      const max = l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
+      return { ...l, qty: fitQty(l.product, Math.min(max, q)) };
+    }).filter((l) => l.qty > 0));
+  };
+  // Código de barras o SKU exacto (lector de mano o cámara): se agrega directo
+  const byCode = (code: string) => {
+    const q = code.trim().toLowerCase();
+    return q ? catalog.find((p) => (p.barcode ?? '').toLowerCase() === q || p.sku.toLowerCase() === q) ?? null : null;
+  };
+  const onScanned = (code: string) => {
+    setScanning(false);
+    const p = byCode(code);
+    if (p) { add(p); setQuery(''); } else setQuery(code);
   };
   // Equipo con IMEI: primero se elige cuál sale (un renglón por equipo)
   const [pickingUnit, setPickingUnit] = useState<Product | null>(null);
@@ -271,7 +314,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
         .map((l) => {
           if (lkey(l) !== target) return l;
           const max = l.unit ? 1 : l.product.stock === null ? Infinity : Number(l.product.stock) - (inCart(l.product.id) - l.qty);
-          return { ...l, qty: Math.min(max, l.qty + delta) };
+          return { ...l, qty: fitQty(l.product, Math.min(max, l.qty + delta)) };
         })
         .filter((l) => l.qty > 0);
     });
@@ -283,6 +326,28 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const units = cart.reduce((s, l) => s + l.qty, 0);
   const nInst = Math.max(1, Math.min(120, parseInt(count, 10) || 1));
 
+  // Vender una cotización: pasa al pedido con su cliente y cada renglón a su precio cotizado
+  const sellQuote = async (q: Quote) => {
+    const lines: Line[] = [];
+    for (const i of q.items) {
+      const p = catalog.find((x) => x.id === i.product_id);
+      if (!p) return flash(false, t('quote.e.gone'));
+      lines.push({ product: p, qty: Number(i.qty), opts: null, ...(i.tier ? { tier: i.tier } : {}), quoteLine: i.id, quotePrice: Number(i.price) });
+    }
+    setQuotesOpen(false);
+    setCart(lines);
+    setMode('cash');
+    setDisc('');
+    // El cliente con su saldo al día (para venderle a crédito si corresponde)
+    let c: Cust | null = q.customer;
+    if (c) {
+      const id = c.id;
+      const found = await rpc<Cust[]>('customers_list', { p_branch: branchId, p_search: c.tax_id || c.name }).catch(() => null);
+      c = found?.find((x) => x.id === id) ?? c;
+    }
+    setCustomer(c);
+  };
+
   const send = async (collect = false) => {
     if (!cart.length || !branchId) return;
     if (soloLectura) return flash(false, t('err.suspended'));
@@ -292,10 +357,13 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
     setBusy(true);
     try {
       // Cada ítem lleva el precio que vio el cajero: la venta se registra con ese precio (también si se envía más tarde)
+      // Por mayor y cotizado: el precio que vio es el de ese nivel; la base lo verifica
       const items = cart.map((l) => ({
-        product_id: l.product.id, qty: l.qty, price: Number(l.product.price),
+        product_id: l.product.id, qty: l.qty, price: lprice({ ...l, opts: null }),
         ...(l.opts?.ids.length ? { options: l.opts.ids, delta: Number(l.opts.delta) } : {}),
         ...(l.unit ? { units: [l.unit.id] } : {}),
+        ...(l.tier ? { tier: l.tier } : {}),
+        ...(l.quoteLine ? { quote_line: l.quoteLine } : {}),
       }));
       if (mode === 'credit' && customer) {
         const r = await rpc<{ approval: string }>('create_credit_sale', {
@@ -377,6 +445,12 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       </div>
       {restaurant && svcPay?.qr_menu && <QrRequests branchId={branchId} currency={currency} onChanged={load} flash={flash} />}
       {distribution && <SaleKind kinds={kinds} kind={kind} onKind={setKind} />}
+      {retailLike && canWholesale && hasWholesale && (
+        <button type="button" aria-pressed={wholesale} onClick={toggleWholesale}
+          className={`w-full rounded-xl px-3 py-2 text-sm font-semibold transition cursor-pointer ${wholesale ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
+          🏗️ {t('pos.wholesale')}
+        </button>
+      )}
       {restaurant && mode !== 'credit' && (
         <ServeKind serve={serve} onServe={setServe} tables={posTables} table={serveTable} onTable={setServeTable} />
       )}
@@ -390,7 +464,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       {cart.length === 0 ? (
         <p className={`text-sm ${ui.muted}`}>{t('pos.cartEmpty')}</p>
       ) : (
-        <CartLines cart={cart} fmt={fmt} onChange={change} />
+        <CartLines cart={cart} fmt={fmt} onChange={change} onSet={setQty} />
       )}
       {/* Contado o crédito */}
       <div className={`grid gap-2 ${creditOk ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -444,6 +518,12 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       <button type="button" disabled={busy || soloLectura || cart.length === 0} onClick={() => send()} className={`${myShift && mode === 'cash' && !presale ? ui.btnGhost : ui.btnPrimary} w-full py-3 text-base`}>
         {busy ? t('common.wait') : mode === 'credit' ? `${t('pos.sendCredit')} →` : presale ? `${t('pos.sendPresale')} →` : `${t('pos.send')} →`}
       </button>
+      {/* Cotizar: guarda el pedido con sus precios para que el cliente lo compre después (sin opciones ni equipos con IMEI) */}
+      {quoteOk && online && mode === 'cash' && !presale && cart.length > 0 && cart.every((l) => !l.opts?.ids.length && !l.unit && !l.quoteLine) && (
+        <button type="button" disabled={busy || soloLectura} onClick={() => setQuoteSave(true)} className={`${ui.btnGhost} w-full`}>
+          📝 {t('quote.save')}
+        </button>
+      )}
     </div>
   );
 
@@ -456,6 +536,14 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
           taken={cart.flatMap((l) => (l.unit ? [l.unit.id] : []))}
           onClose={() => setPickingUnit(null)} onPick={(u) => { addUnit(pickingUnit, u); setPickingUnit(null); }} />
       )}
+      {scanning && <BarcodeScanner onCode={onScanned} onClose={() => setScanning(false)} />}
+      {quoteSave && (
+        <QuoteSave branchId={branchId} customer={customer} notes={notes} total={gross} fmt={fmt}
+          items={cart.map((l) => ({ product_id: l.product.id, qty: l.qty, price: lprice(l), ...(l.tier ? { tier: l.tier } : {}) }))}
+          onClose={() => setQuoteSave(false)}
+          onDone={() => { setCart([]); setCustomer(null); setCustQuery(''); setNotes(''); setDisc(''); setSheet(false); }} />
+      )}
+      {quotesOpen && <QuotesList branchId={branchId} fmt={fmt} onSell={sellQuote} onClose={() => setQuotesOpen(false)} />}
       {picking && (
         <ModsPicker name={picking.name} price={Number(picking.price)} mods={picking.mods ?? []} fmt={fmt}
           onClose={() => setPicking(null)} onPick={(o) => { addLine(picking, o); setPicking(null); }} />
@@ -465,6 +553,9 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
           <h1 className="text-xl font-extrabold sm:text-2xl">🛒 {t('pos.title')}</h1>
           {branch && <p className={`text-sm ${ui.muted}`}>{manyBranches ? `${branch.company} · ${branch.name}` : branch.company}</p>}
         </div>
+        {quoteOk && (
+          <button type="button" onClick={() => setQuotesOpen(true)} className={`${ui.btnGhost} !py-2 text-sm`}>📋 {t('quote.list')}</button>
+        )}
         {branches.length > 1 && (
           <select
             aria-label={t('pos.branch')}
@@ -493,13 +584,21 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
       <div className="grid gap-5 desk:grid-cols-3">
         {/* Catálogo */}
         <div className="min-w-0 space-y-3 desk:col-span-2">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('pos.search')}
-            className={ui.input}
-          />
+          <div className="flex gap-2">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              // Lector de mano: escribe el código y Enter; con el código exacto se agrega directo
+              onKeyDown={(e) => { if (e.key === 'Enter') { const p = byCode(query); if (p) { e.preventDefault(); add(p); setQuery(''); } } }}
+              placeholder={t('pos.search')}
+              className={ui.input}
+            />
+            {scanOk && (
+              <button type="button" onClick={() => setScanning(true)} aria-label={t('pos.scan')} title={t('pos.scan')}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-300 text-lg cursor-pointer dark:border-slate-700">📷</button>
+            )}
+          </div>
           {posCats.length > 0 && !query.trim() && (
             <CategoryChips cats={posCats} total={catalog.length} count={catCount} selected={catSel} onSelect={setCatSel} />
           )}

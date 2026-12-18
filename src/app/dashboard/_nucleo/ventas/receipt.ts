@@ -16,9 +16,9 @@ export type Receipt = {
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 export const shortId = (id: string) => id.slice(0, 8).toUpperCase();
-/** Número del recibo: serie de ventas (V) o de cobros (C), seguido por empresa, o de la suscripción a Veltrix (S);
- *  sin número, el código interno */
-export const receiptNo = (prefix: 'V' | 'C' | 'S', n: number | null, id: string) => (n ? `${prefix}-${String(n).padStart(6, '0')}` : shortId(id));
+/** Número del recibo: serie de ventas (V) o de cobros (C), seguido por empresa, de la suscripción a Veltrix (S)
+ *  o de las cotizaciones (COT); sin número, el código interno */
+export const receiptNo = (prefix: 'V' | 'C' | 'S' | 'COT', n: number | null, id: string) => (n ? `${prefix}-${String(n).padStart(6, '0')}` : shortId(id));
 
 /** Recibo de un cobro (cuota, abono o adelanto) */
 export type PaymentReceipt = {
@@ -88,6 +88,54 @@ ${r.tip && Number(r.tip) > 0 ? `<table><tr><td>${esc(t('rc.tip'))}</td><td class
 ${inst}
 ${r.vendor ? `<p>${esc(t('rc.vendor'))}: ${esc(r.vendor)}</p>` : ''}
 <hr><p class="c">${esc(t('rc.thanks'))}</p>${r.invoice ? '' : `<p class="s">${esc(t('rc.notFiscal'))}</p>`}`);
+}
+
+/** Cotización: precios ofrecidos al cliente hasta una fecha; no es una venta */
+export type QuoteReceipt = {
+  id: string; number: number; at: string; valid_until: string; currency: string; total: number; notes: string | null; status: string;
+  company: { name: string; tax_id: string | null } | null;
+  branch: { name: string; address: string | null; timezone: string } | null;
+  customer: string | null; vendor: string | null;
+  items: { description: string; qty: number; price: number; total: number }[];
+};
+
+export function quoteReceiptText(r: QuoteReceipt, t: T, lang: string): string {
+  const m = (n: number) => money(Number(n), r.currency, lang);
+  const L: string[] = [];
+  L.push(`*${r.company?.name ?? ''}*`);
+  if (r.company?.tax_id) L.push(`NIT/ID: ${r.company.tax_id}`);
+  if (r.branch) L.push([r.branch.name, r.branch.address].filter(Boolean).join(' · '));
+  L.push(`*${t('quote.title')} ${receiptNo('COT', r.number, r.id)}* · ${when(r, lang)}`);
+  if (r.status === 'cancelled') L.push(`⚠️ ${t('quote.cancelled')}`);
+  if (r.customer) L.push(`${t('rc.customer')}: ${r.customer}`);
+  L.push('');
+  for (const i of r.items) L.push(`${qty(i.qty)} × ${i.description} (${m(i.price)}) — ${m(i.total)}`);
+  L.push('');
+  L.push(`*${t('rc.total')}: ${m(r.total)}*`);
+  L.push(t('quote.validUntil', { date: dayLabel(r.valid_until, lang) }));
+  if (r.notes) L.push(r.notes);
+  if (r.vendor) L.push(`${t('rc.vendor')}: ${r.vendor}`);
+  return L.join('\n');
+}
+
+export function quoteReceiptHtml(r: QuoteReceipt, t: T, lang: string): string {
+  const m = (n: number) => money(Number(n), r.currency, lang);
+  const no = receiptNo('COT', r.number, r.id);
+  const rows = r.items.map((i) =>
+    `<tr><td>${esc(qty(i.qty))} × ${esc(i.description)}<br><span class="s">${esc(m(i.price))}</span></td><td class="r">${esc(m(i.total))}</td></tr>`).join('');
+  return page(`${t('quote.title')} ${no}`, `
+<h1>${esc(r.company?.name ?? '')}</h1>
+${r.company?.tax_id ? `<p class="c">NIT/ID: ${esc(r.company.tax_id)}</p>` : ''}
+${r.branch ? `<p class="c">${esc([r.branch.name, r.branch.address].filter(Boolean).join(' · '))}</p>` : ''}
+<hr><p>${esc(t('quote.title'))} <b>${esc(no)}</b></p><p>${esc(when(r, lang))}</p>
+${r.customer ? `<p>${esc(t('rc.customer'))}: ${esc(r.customer)}</p>` : ''}
+${r.status === 'cancelled' ? `<div class="v">${esc(t('quote.cancelled'))}</div>` : ''}
+<hr><table>${rows}</table>
+<hr><table class="tot"><tr><td>${esc(t('rc.total'))}</td><td class="r">${esc(m(r.total))}</td></tr></table>
+<p><b>${esc(t('quote.validUntil', { date: dayLabel(r.valid_until, lang) }))}</b></p>
+${r.notes ? `<p>${esc(r.notes)}</p>` : ''}
+${r.vendor ? `<p>${esc(t('rc.vendor'))}: ${esc(r.vendor)}</p>` : ''}
+<hr><p class="s">${esc(t('quote.notSale'))}</p>`);
 }
 
 /** Hoja del ticket de 80 mm (también sale bien en A4) */

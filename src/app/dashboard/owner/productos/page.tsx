@@ -5,7 +5,7 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { usePaged, ShowMore } from '../../_nucleo/interfaz/paged';
 import { useT } from '../../../i18n';
-import { money, parseAmount } from '../../_nucleo/datos/format';
+import { money, parseAmount, parseOptionalAmount } from '../../_nucleo/datos/format';
 import { useOwner } from '../owner-context';
 import { allFoodCategories } from '../../_nucleo/organizacion/rubro-comida';
 import { ModelForm } from './model-form';
@@ -30,12 +30,19 @@ type Product = {
   type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; active: boolean;
   stock: Record<string, number>; model?: string | null; size?: string | null; color?: string | null;
   cost?: number | null; recipe_n?: number; recipe_cost?: number | null; category?: string | null; photo?: string | null;
+  barcode?: string | null; fractional?: boolean; wholesale?: number | null;
 };
 type Admin = { branches: { id: string; name: string }[]; products: Product[] };
 type Row = { kind: 'p'; p: Product } | { kind: 'm'; model: string; items: Product[] };
-type Form = { id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string };
+type Form = {
+  id: string | null; name: string; price: string; type: 'good' | 'service' | 'ingredient' | 'combo'; track: boolean; unit: string; sku: string; stock: string; category: string;
+  /** Tienda y distribuidora: código de barras, venta fraccionada (2,5 m) y precio por mayor */
+  barcode: string; fractional: boolean; wholesale: string;
+};
 
-const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '' };
+const empty: Form = { id: null, name: '', price: '', type: 'good', track: true, unit: 'unid', sku: '', stock: '', category: '', barcode: '', fractional: false, wholesale: '' };
+/** Errores del código de barras del producto */
+const PRODUCT_ERRORS = [{ match: 'BARCODE_TAKEN', key: 'prod.e.barcodeTaken' as const }, { match: 'BARCODE_INVALID', key: 'prod.e.barcodeInvalid' as const }];
 
 export default function ProductsPage() {
   const { t, lang } = useT();
@@ -54,6 +61,8 @@ export default function ProductsPage() {
   // Receta del plato (insumos que descuenta al venderse)
   const [recipeOf, setRecipeOf] = useState<Product | null>(null);
   const apparel = categories.includes('clothing');
+  // Tienda (ferretería, farmacia, almacén…) y distribuidora: código de barras, venta fraccionada y precio por mayor
+  const saleInfo = modules.some((m) => m === 'retail' || m === 'distribution');
   // "Servicio" solo en rubros de servicios (que además venden productos); un rubro de productos vende productos
   const offersServices = categories.length === 0 || categories.some((c) => BUSINESS_CATEGORIES.find((b) => b.id === c)?.kind === 'services');
   const [modelOpen, setModelOpen] = useState(false);
@@ -145,6 +154,8 @@ export default function ProductsPage() {
     if (!form || !companyId) return;
     const price = parseAmount(form.price);
     if (!form.name.trim() || Number.isNaN(price) || price < 0) return flash(false, t('cash.invalidAmount'));
+    const wholesale = parseOptionalAmount(form.wholesale);
+    if (wholesale !== null && wholesale < 0) return flash(false, t('cash.invalidAmount'));
     setBusy(true);
     try {
       const id = await rpc<string>('save_product', {
@@ -156,9 +167,15 @@ export default function ProductsPage() {
       // Categoría del producto (para el Punto de venta)
       const prev = form.id ? data?.products.find((x) => x.id === form.id)?.category ?? '' : '';
       if (id && form.type !== 'ingredient' && (form.category || '') !== (prev || '')) await rpc('set_product_category', { p_product: id, p_category: form.category || null });
+      // Código de barras, venta fraccionada y precio por mayor (solo si cambió)
+      const was = form.id ? data?.products.find((x) => x.id === form.id) : undefined;
+      if (id && saleInfo && form.type !== 'ingredient'
+        && ((was?.barcode ?? '') !== form.barcode.trim() || !!was?.fractional !== form.fractional || (was?.wholesale ?? null) !== wholesale)) {
+        await rpc('set_product_sale_info', { p_product: id, p_barcode: form.barcode.trim() || null, p_fractional: form.fractional, p_wholesale: wholesale });
+      }
       // Insumo: lo que se escribe es su costo por unidad
       if (id && form.type === 'ingredient') await rpc('set_product_cost', { p_product: id, p_cost: price });
-      const q = form.type === 'ingredient' ? parseAmount(form.stock || '0') : Math.floor(Number(form.stock));
+      const q = form.type === 'ingredient' || form.fractional ? parseAmount(form.stock || '0') : Math.floor(Number(form.stock));
       if (id && (form.type === 'ingredient' || (form.type === 'good' && form.track && !suppliesApart)) && q > 0 && branchId) {
         await rpc('inv_receive', { p_branch: branchId, p_supplier: null, p_items: [{ product_id: id, qty: q, cost: form.type === 'ingredient' ? price : 0 }], p_doc_ref: null, p_due_days: null });
       }
@@ -183,7 +200,7 @@ export default function ProductsPage() {
       } else setForm(null);
       await load();
     } catch (err) {
-      flash(false, friendlyError((err as Error).message, t));
+      flash(false, friendlyError((err as Error).message, t, PRODUCT_ERRORS));
     } finally {
       setBusy(false);
     }
@@ -355,7 +372,7 @@ export default function ProductsPage() {
             {((form.type === 'good' && form.track && !suppliesApart) || form.type === 'ingredient') && (
               <div className="grid grid-cols-2 gap-2">
                 {!form.id ? (
-                  <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })}
+                  <input inputMode="decimal" value={form.stock} onChange={(e) => setForm({ ...form, stock: form.type === 'ingredient' || form.fractional ? e.target.value.replace(/[^\d.,]/g, '') : e.target.value.replace(/\D/g, '') })}
                     placeholder={t('prod.stockInit')} aria-label={t('prod.stockInit')} className={ui.input} />
                 ) : <span />}
                 <input value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} placeholder={t('prod.unit')} aria-label={t('prod.unit')} className={ui.input} />
@@ -369,6 +386,19 @@ export default function ProductsPage() {
               </summary>
               <div className="space-y-2 border-t border-slate-200 p-3 dark:border-slate-800">
                 <input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} placeholder={t('prod.sku')} aria-label={t('prod.sku')} className={ui.input} />
+                {saleInfo && form.type !== 'ingredient' && (
+                  <input value={form.barcode} maxLength={64} onChange={(e) => setForm({ ...form, barcode: e.target.value })} placeholder={t('prod.barcode')} aria-label={t('prod.barcode')} className={ui.input} />
+                )}
+                {saleInfo && (form.type === 'good' || form.type === 'combo') && (
+                  <input inputMode="decimal" value={form.wholesale} onChange={(e) => setForm({ ...form, wholesale: e.target.value.replace(/[^\d.,]/g, '') })}
+                    placeholder={t('prod.wholesale')} aria-label={t('prod.wholesale')} className={ui.input} />
+                )}
+                {saleInfo && form.type === 'good' && (
+                  <label className="flex cursor-pointer items-start gap-2.5">
+                    <input type="checkbox" checked={form.fractional} onChange={(e) => setForm({ ...form, fractional: e.target.checked })} className="mt-0.5 h-4 w-4" />
+                    <span className="text-sm"><span className="font-semibold">{t('prod.fractional')}</span> <span className={`text-xs ${ui.muted}`}>· {t('prod.fractionalHint')}</span></span>
+                  </label>
+                )}
                 {form.type === 'good' && !suppliesApart && (
                   <label className="flex cursor-pointer items-start gap-2.5">
                     <input type="checkbox" checked={form.track} onChange={(e) => setForm({ ...form, track: e.target.checked })} className="mt-0.5 h-4 w-4" />
@@ -457,7 +487,7 @@ export default function ProductsPage() {
                       {p.active ? '' : ` · ${t('prod.inactive')}`}
                     </p>
                   </div>
-                  <button type="button" onClick={() => { setForm({ id: p.id, name: p.name, price: String(p.type === 'ingredient' ? p.cost ?? 0 : p.price), type: p.type, track: p.track, unit: p.unit, sku: p.sku, stock: '', category: p.category ?? '' }); setPhoto(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                  <button type="button" onClick={() => { setForm({ id: p.id, name: p.name, price: String(p.type === 'ingredient' ? p.cost ?? 0 : p.price), type: p.type, track: p.track, unit: p.unit, sku: p.sku, stock: '', category: p.category ?? '', barcode: p.barcode ?? '', fractional: !!p.fractional, wholesale: p.wholesale != null ? String(p.wholesale) : '' }); setPhoto(null); setModelOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                     className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold cursor-pointer dark:border-slate-700">✏️ {t('prod.edit')}</button>
                   {food && (p.type === 'good' || p.type === 'combo') && (
                     <button type="button" onClick={() => setRecipeOf(p)}

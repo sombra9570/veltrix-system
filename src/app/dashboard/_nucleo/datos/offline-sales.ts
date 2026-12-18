@@ -7,8 +7,9 @@
  * ------------------------------------------------------------------ */
 export type PendingSale = {
   id: string; branchId: string;
-  /** price: precio del producto que vio el cajero · delta: lo que sumaron sus opciones (la venta usa ese precio si fue real) */
-  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number; units?: string[] }[];
+  /** price: precio del producto que vio el cajero · delta: lo que sumaron sus opciones (la venta usa ese precio si fue real)
+   *  tier: vendido a precio por mayor · quote_line: renglón de una cotización, al precio cotizado */
+  items: { product_id: string; qty: number; options?: string[]; price?: number; delta?: number; units?: string[]; tier?: 'wholesale'; quote_line?: string }[];
   notes: string; discount: number; at: string;
   total: number; currency: string;
   lines: { name: string; qty: number }[];

@@ -155,6 +155,15 @@ export default function InventoryPage() {
     finally { setBusy(false); }
   };
 
+  // Compra sugerida: productos con mínimo definido que están en el mínimo o por debajo; se pide hasta el doble del mínimo
+  const suggested = (data?.items ?? []).filter((i) => Number(i.min) > 0 && Number(i.qty) <= Number(i.min));
+  const fillSuggested = () => setLines(suggested.map((i) => ({
+    product_id: i.id,
+    qty: String(Math.max(Math.round((2 * Number(i.min) - Number(i.qty)) * 1000) / 1000, 1)),
+    cost: Number(i.cost) > 0 ? String(Number(i.cost)) : '',
+    expires: '',
+  })));
+
   const entryTotal = lines.reduce((s, l) => s + (parseOptionalAmount(l.qty) ?? 0) * (parseOptionalAmount(l.cost) ?? 0), 0);
   const validLines = lines.filter((l) => l.product_id && (parseOptionalAmount(l.qty) ?? 0) > 0);
 
@@ -338,6 +347,12 @@ export default function InventoryPage() {
             <p className={`text-sm ${ui.muted}`}>{t('inv.noProducts')}</p>
           ) : (
             <div className="space-y-2">
+              {suggested.length > 0 && (
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2 text-sm ${TONE.warn}`}>
+                  <span>{t('inv.suggested.hint', { n: suggested.length })}</span>
+                  <button type="button" onClick={fillSuggested} className={`${ui.btnGhost} !py-1.5`}>{t('inv.suggested.fill')}</button>
+                </div>
+              )}
               <div className={`hidden gap-2 text-xs font-semibold sm:grid ${entryCols} ${ui.muted}`}>
                 <span>{t('inv.product')}</span><span>{t('inv.qty')}</span><span>{t('inv.unitCost')}</span>{fmtSettings?.lots && <span>{t('inv.entry.expires')}</span>}<span />
               </div>

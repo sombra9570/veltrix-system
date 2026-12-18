@@ -10,21 +10,27 @@ export type Product = {
   mods?: Mod[]; station?: string | null; category?: string | null; photo?: string | null;
   /** Equipo con IMEI: los disponibles (se vende eligiendo cuál) y su garantía de venta en días */
   units?: Unit[] | null; warranty_days?: number | null;
+  /** Código de barras; `fractional`: se vende por cantidad con decimales (2,5 m); `wholesale`: precio por mayor (solo llega si el usuario tiene el permiso) */
+  barcode?: string | null; fractional?: boolean; wholesale?: number | null;
 };
 export type PosCat = { id: string; name: string };
-/** Renglón del pedido; `unit`: el equipo (IMEI) elegido, un renglón por equipo */
-export type Line = { product: Product; qty: number; opts?: Picked | null; unit?: Unit | null };
+/** Renglón del pedido; `unit`: el equipo (IMEI) elegido, un renglón por equipo;
+ *  `tier`: vendido a precio por mayor; `quoteLine`/`quotePrice`: renglón que viene de una cotización, al precio cotizado */
+export type Line = { product: Product; qty: number; opts?: Picked | null; unit?: Unit | null; tier?: 'wholesale'; quoteLine?: string; quotePrice?: number };
 export type Cust = { id: string; name: string; tax_id: string | null; credit_status: string; balance: number; credit_limit: number };
 export type PayMethod = 'cash' | 'qr_transfer' | 'card';
 /** Distribuidora: Autoventa (counter, se entrega en la visita) o Preventa (field_presale, se entrega desde Despacho) */
 export type SaleType = 'counter' | 'field_presale';
 
-/** Renglón del pedido: mismo producto con las mismas opciones (y el mismo equipo, si tiene IMEI) */
-export const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}${l.unit ? `|${l.unit.id}` : ''}`;
+/** Renglón del pedido: mismo producto con las mismas opciones (y el mismo equipo, si tiene IMEI), al mismo precio */
+export const lkey = (l: Line) => `${l.product.id}|${pickedKey(l.opts)}${l.unit ? `|${l.unit.id}` : ''}${l.tier ? `|${l.tier}` : ''}${l.quoteLine ? `|q${l.quoteLine}` : ''}`;
 /** Nombre del renglón: producto, opciones y el IMEI del equipo */
 export const lname = (l: Line) => [l.product.name, l.opts?.label, l.unit?.identifier].filter(Boolean).join(' · ');
-/** Precio de un renglón: producto más lo que suman sus opciones */
-export const lprice = (l: Line) => Number(l.product.price) + Number(l.opts?.delta ?? 0);
+/** Precio de un renglón: el cotizado, el por mayor o el de lista, más lo que suman sus opciones */
+export const lprice = (l: Line) =>
+  Number(l.quotePrice ?? (l.tier === 'wholesale' ? l.product.wholesale : l.product.price) ?? 0) + Number(l.opts?.delta ?? 0);
+/** Cantidad válida para el producto: con decimales (hasta 3) si se vende fraccionado, entera si no */
+export const fitQty = (p: Product, q: number) => (p.fractional ? Math.round(q * 1000) / 1000 : Math.round(q));
 
 /** Frecuencias de pago de la venta a crédito */
 export const FREQS = [
@@ -49,6 +55,18 @@ export const POS_ERRORS: ErrorRule[] = [
   { match: 'PRESALE_OFF', key: 'pos.e.presaleOff' },
   { match: 'PRESALE_CUSTOMER', key: 'pos.presaleCustomer' },
   { match: 'VAN_SALE_OFF', key: 'pos.e.vanSaleOff' },
+  // Venta fraccionada, precio por mayor y cotizaciones
+  { match: /QTY_WHOLE:(.+)/, key: 'pos.e.qtyWhole', vars: (m) => ({ name: m[1].trim() }) },
+  { match: 'WHOLESALE_OFF', key: 'pos.e.wholesaleOff' },
+  { match: /WHOLESALE_NONE:(.+)/, key: 'pos.e.wholesaleNone', vars: (m) => ({ name: m[1].trim() }) },
+  { match: 'QUOTE_OFF', key: 'quote.e.off' },
+  { match: 'QUOTE_CLOSED', key: 'quote.e.closed' },
+  { match: 'QUOTE_EXPIRED', key: 'quote.e.expired' },
+  { match: 'QUOTE_GONE', key: 'quote.e.gone' },
+  { match: 'QUOTE_ITEM', key: 'quote.e.item' },
+  { match: 'QUOTE_DAYS', key: 'quote.e.days' },
+  { match: 'BARCODE_TAKEN', key: 'prod.e.barcodeTaken' },
+  { match: 'BARCODE_INVALID', key: 'prod.e.barcodeInvalid' },
 ];
 /** Mensaje claro para cada error que devuelve la base al vender */
 export const posError = (msg: string, t: Translate) => friendlyError(msg, t, POS_ERRORS);

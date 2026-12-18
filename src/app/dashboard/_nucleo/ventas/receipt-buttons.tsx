@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
-import { paymentReceiptHtml, paymentReceiptText, printReceipt, receiptHtml, receiptText, subscriptionReceiptHtml, subscriptionReceiptText,
-  type PaymentReceipt, type Receipt, type SubscriptionReceipt, type T } from './receipt';
+import { paymentReceiptHtml, paymentReceiptText, printReceipt, quoteReceiptHtml, quoteReceiptText, receiptHtml, receiptText,
+  subscriptionReceiptHtml, subscriptionReceiptText, type PaymentReceipt, type QuoteReceipt, type Receipt, type SubscriptionReceipt, type T } from './receipt';
 
 type Make = (t: T, lang: string) => Promise<{ html: string; text: string }>;
 
@@ -56,5 +56,13 @@ export function SubscriptionReceiptButtons({ eventId }: { eventId: string }) {
   return <Buttons make={async (t, lang) => {
     const r = await rpc<SubscriptionReceipt>('subscription_receipt_data', { p_event: eventId });
     return { html: subscriptionReceiptHtml(r, t, lang), text: subscriptionReceiptText(r, t, lang) };
+  }} />;
+}
+
+/** Cotización para imprimir o enviar al cliente */
+export function QuoteReceiptButtons({ quoteId }: { quoteId: string }) {
+  return <Buttons make={async (t, lang) => {
+    const r = await rpc<QuoteReceipt>('quote_receipt_data', { p_quote: quoteId });
+    return { html: quoteReceiptHtml(r, t, lang), text: quoteReceiptText(r, t, lang) };
   }} />;
 }
