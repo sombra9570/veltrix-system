@@ -22,7 +22,8 @@ CREATE TYPE public.app_role AS ENUM (
     'secretary',
     'reception',
     'delivery',
-    'manager'
+    'manager',
+    'housekeeping'
 );
 
 -- ======================================================================
@@ -304,7 +305,7 @@ CREATE FUNCTION public.org_add_team_role(p_org uuid, p_role text) RETURNS text[]
 declare cur text[]; lim int; ok boolean;
 begin
   if not is_org_owner(p_org) then raise exception 'Solo el administrador activa roles'; end if;
-  if p_role not in ('supervisor','manager','cashier','vendor','collector','waiter','kitchen','technician','storekeeper','accountant','reception','delivery') then
+  if p_role not in ('supervisor','manager','cashier','vendor','collector','waiter','kitchen','technician','storekeeper','accountant','reception','delivery','housekeeping') then
     raise exception 'ROLE_NOT_IN_NICHE';
   end if;
   if p_role = 'delivery' and (module_enabled(p_org,'retail') or module_enabled(p_org,'restaurant') or module_enabled(p_org,'distribution'))
@@ -382,7 +383,7 @@ CREATE FUNCTION public.perm_catalog() RETURNS text[]
     'payments.record_installment', 'payments.record_partial', 'collector.delete_installments', 'collector.delete_credits', 'collector.delete_customers', 'collector.delete_expenses', 'perms.manage', 'routes.assign', 'reports.supervisors', 'collectors.rate', 'customers.photo_gallery', 'loans.set_cap', 'customers.change_location', 'collectors.lock',
     'tables.void_sent', 'tables.discount', 'tables.transfer', 'tables.others', 'tables.close', 'kitchen.sold_out', 'tables.split', 'tables.reopen', 'tables.reservations', 'tables.release', 'supplies.view', 'supplies.create', 'supplies.receive', 'supplies.waste', 'supplies.delete', 'delivery.view', 'delivery.accept', 'delivery.assign', 'delivery.cash', 'tables.fire', 'tables.customer', 'org.branding', 'tables.qr_alert', 'tables.charge', 'kitchen.alert_new', 'tables.alert_new', 'tables.alert_preparing', 'tables.alert_ready', 'tables.alert_togo', 'kitchen.alert_late', 'kitchen.alert_void', 'tables.merge', 'tables.history',
     'tables.qr_accept', 'tables.qr_reject', 'tables.setup', 'collector.send_statement']
-    || workshop_perm_keys() || distribution_perm_keys() || transport_perm_keys() || retail_perm_keys() || pharmacy_perm_keys();
+    || workshop_perm_keys() || distribution_perm_keys() || transport_perm_keys() || retail_perm_keys() || pharmacy_perm_keys() || hotel_perm_keys();
 $$;
 
 -- FUNCTION: perm_default(text, text)
@@ -395,6 +396,7 @@ CREATE FUNCTION public.perm_default(p_role text, p_key text) RETURNS boolean
     when p_key = 'tables.setup' then false
     when p_key = any(distribution_perm_keys()) then true
     when p_key = any(transport_perm_keys()) then true
+    when p_key = any(hotel_perm_keys()) then hotel_perm_default(p_role, p_key)
     when p_key = 'sales.quote' then true
     when p_key = 'sales.wholesale_price' then p_role in ('supervisor', 'manager')
     when p_key in ('sales.controlled', 'inv.controlled_book') then p_role in ('supervisor', 'manager')
@@ -402,7 +404,7 @@ CREATE FUNCTION public.perm_default(p_role text, p_key text) RETURNS boolean
     when p_role = 'manager' then perm_default_base('supervisor', p_key)
     when p_key like 'workshop.%' then workshop_perm_default(p_role, p_key)
     when p_key = 'tables.remove_item' then p_role = 'supervisor' or p_key = any(role_offered_keys(p_role))
-    when p_role in ('cashier','storekeeper','accountant','director','secretary','waiter','kitchen','technician','delivery','reception')
+    when p_role in ('cashier','storekeeper','accountant','director','secretary','waiter','kitchen','technician','delivery','reception','housekeeping')
          and p_key = any(perm_catalog()) then p_key = any(role_default_keys(p_role))
     else perm_default_base(p_role, p_key) end;
 $$;
@@ -437,7 +439,7 @@ CREATE FUNCTION public.permissions_admin(p_org uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_roles text[] := array['manager','supervisor','cashier','vendor','collector','waiter','kitchen','technician','storekeeper','accountant','director','secretary','reception','delivery'];
+declare v_roles text[] := array['manager','supervisor','cashier','vendor','collector','waiter','kitchen','technician','storekeeper','accountant','director','secretary','reception','delivery','housekeeping'];
 begin
   if not (is_org_owner(p_org) or is_platform_admin() or (street_org(p_org) and org_delegate_can(p_org, 'perms.manage'))) then raise exception 'Sin permiso'; end if;
   return jsonb_build_object(
@@ -523,7 +525,7 @@ CREATE FUNCTION public.role_module_ok(p_org uuid, p_roles public.app_role[]) RET
     AS $$
   select not exists (
     select 1 from unnest(coalesce(p_roles,'{}')) r
-    where r::text in ('cashier','vendor','waiter','kitchen','technician','storekeeper','reception','delivery','collector','supervisor')
+    where r::text in ('cashier','vendor','waiter','kitchen','technician','storekeeper','reception','delivery','collector','supervisor','housekeeping')
       and not role_in_org_rubros(p_org, r::text));
 $$;
 
@@ -555,7 +557,7 @@ CREATE FUNCTION public.role_offered_keys_base(p_role text) RETURNS text[]
     when 'technician' then array['customers.create','customers.edit','customers.view_docs','customers.upload_docs','products.see_code']
     when 'delivery' then array['products.see_code']
     when 'reception' then array['customers.create','customers.edit','customers.view_docs','customers.upload_docs','products.see_code','sales.cancel_request','store.orders','cash.expense','cash.withdraw','cash.deposit','cash.change_fund','payments.reverse','delivery.view','delivery.accept','delivery.assign','delivery.cash','tables.alert_togo','tables.qr_accept','tables.qr_reject']
-    else '{}'::text[] end) || workshop_offered_keys(p_role) || distribution_offered_keys(p_role) || transport_offered_keys(p_role) || retail_offered_keys(p_role) || pharmacy_offered_keys(p_role);
+    else '{}'::text[] end) || workshop_offered_keys(p_role) || distribution_offered_keys(p_role) || transport_offered_keys(p_role) || retail_offered_keys(p_role) || pharmacy_offered_keys(p_role) || hotel_offered_keys(p_role);
 $$;
 
 -- FUNCTION: role_plan_ok(uuid, public.app_role[])

@@ -985,7 +985,7 @@ begin
 
   if p_kind not in ('products', 'services') or coalesce(trim(p_label), '') = '' then raise exception 'Rubro de demostración inválido'; end if;
   v_mods := array(select distinct x from unnest(p_modules || array['finance']) x
-                   where x in ('retail','inventory','purchasing','finance','restaurant','workshop','field_collection','distribution','transport','hr'));
+                   where x in ('retail','inventory','purchasing','finance','restaurant','workshop','field_collection','distribution','transport','lodging','hr'));
   if array_length(v_mods, 1) is null then raise exception 'Rubro de demostración inválido'; end if;
 
   select id into v_plan from plans where is_active order by price_usd desc limit 1;

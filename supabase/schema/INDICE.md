@@ -933,6 +933,16 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_hotel_allocate(uuid, uuid, numeric)`
+- function `_hotel_branch(uuid)`
+- function `_hotel_folio_orders(uuid)`
+- function `_hotel_lock_room(uuid, uuid)`
+- function `_hotel_need(uuid, text)`
+- function `_hotel_order_chargeable(public.orders)`
+- function `_hotel_perms(uuid)`
+- function `_hotel_room_free(uuid, date, date, uuid)`
+- function `_hotel_see(uuid)`
+- function `_hotel_stay(uuid, text)`
 - function `_imei_valid(text)`
 - function `_item_warranty(uuid)`
 - function `_lots_unsellable(uuid, uuid, date)`
@@ -985,6 +995,36 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `errors_my_access()`
 - function `fits_whole_installments(uuid, uuid, numeric)`
 - function `handle_business_event(public.business_events)`
+- function `hotel_add_charge(uuid, uuid, text, numeric, numeric)`
+- function `hotel_board(uuid, date, integer)`
+- function `hotel_branches()`
+- function `hotel_cancel(uuid, boolean, boolean, text)`
+- function `hotel_charge_order(uuid, uuid)`
+- function `hotel_chargeable_orders(uuid)`
+- function `hotel_checkin(uuid, jsonb)`
+- function `hotel_checkout(uuid)`
+- function `hotel_deposit(uuid, public.payment_method, numeric, uuid)`
+- function `hotel_deposit_total(uuid)`
+- function `hotel_folio_balance(uuid)`
+- function `hotel_folio_pay(uuid, public.payment_method, numeric, uuid)`
+- function `hotel_guest_register(uuid, date, date, boolean)`
+- function `hotel_offered_keys(text)`
+- function `hotel_perm_default(text, text)`
+- function `hotel_perm_keys()`
+- function `hotel_remove_charge(uuid)`
+- function `hotel_report(uuid, date, date)`
+- function `hotel_reserve(uuid, uuid, date, date, text, text, integer, integer, text, text, numeric, uuid)`
+- function `hotel_room_remove(uuid)`
+- function `hotel_room_save(uuid, uuid, uuid, text, text)`
+- function `hotel_room_status(uuid, text, text)`
+- function `hotel_room_type_remove(uuid)`
+- function `hotel_room_type_save(uuid, uuid, text, integer, numeric)`
+- function `hotel_set_rate(uuid, numeric)`
+- function `hotel_setup(uuid)`
+- function `hotel_stay_detail(uuid)`
+- function `hotel_stay_update(uuid, uuid, date, date, integer, integer, text)`
+- function `hotel_today(uuid)`
+- function `hotel_uncharge_order(uuid, uuid)`
 - function `my_open_shift()`
 - function `my_platform_notices()`
 - function `my_platform_notices_read()`
@@ -1027,6 +1067,12 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `app_errors`
 - table `business_events`
 - table `dispensations`
+- table `hotel_guests`
+- table `hotel_room_types`
+- table `hotel_rooms`
+- table `hotel_stay_deposits`
+- table `hotel_stay_orders`
+- table `hotel_stays`
 - table `quote_items`
 - table `quotes`
 - table `receipt_counters`

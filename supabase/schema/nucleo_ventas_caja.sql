@@ -79,28 +79,6 @@ CREATE TYPE public.shift_status AS ENUM (
 -- Tablas
 -- ======================================================================
 
--- TABLE: register_shifts
-CREATE TABLE public.register_shifts (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    branch_id uuid NOT NULL,
-    register_id uuid NOT NULL,
-    cashier_id uuid NOT NULL,
-    opened_at timestamp with time zone DEFAULT now() NOT NULL,
-    closed_at timestamp with time zone,
-    opening_cash numeric(14,2) NOT NULL,
-    expected_cash numeric(14,2),
-    declared_cash numeric(14,2),
-    difference numeric(14,2),
-    status public.shift_status DEFAULT 'open'::public.shift_status NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT register_shifts_check CHECK (((status = 'open'::public.shift_status) = (closed_at IS NULL))),
-    CONSTRAINT register_shifts_check1 CHECK (((status = 'open'::public.shift_status) OR ((expected_cash IS NOT NULL) AND (declared_cash IS NOT NULL)))),
-    CONSTRAINT register_shifts_opening_cash_check CHECK ((opening_cash >= (0)::numeric))
-);
-
 -- TABLE: orders
 CREATE TABLE public.orders (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -142,6 +120,28 @@ CREATE TABLE public.orders (
     CONSTRAINT orders_check1 CHECK (((order_type <> 'dine_in'::public.order_type) OR (table_id IS NOT NULL))),
     CONSTRAINT orders_guests_check CHECK ((guests > 0)),
     CONSTRAINT orders_tip_amount_check CHECK ((tip_amount >= (0)::numeric))
+);
+
+-- TABLE: register_shifts
+CREATE TABLE public.register_shifts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    register_id uuid NOT NULL,
+    cashier_id uuid NOT NULL,
+    opened_at timestamp with time zone DEFAULT now() NOT NULL,
+    closed_at timestamp with time zone,
+    opening_cash numeric(14,2) NOT NULL,
+    expected_cash numeric(14,2),
+    declared_cash numeric(14,2),
+    difference numeric(14,2),
+    status public.shift_status DEFAULT 'open'::public.shift_status NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT register_shifts_check CHECK (((status = 'open'::public.shift_status) = (closed_at IS NULL))),
+    CONSTRAINT register_shifts_check1 CHECK (((status = 'open'::public.shift_status) OR ((expected_cash IS NOT NULL) AND (declared_cash IS NOT NULL)))),
+    CONSTRAINT register_shifts_opening_cash_check CHECK ((opening_cash >= (0)::numeric))
 );
 
 -- TABLE: cash_movements
@@ -1241,6 +1241,8 @@ CREATE FUNCTION public.get_cashier_queue() RETURNS TABLE(order_id uuid, customer
      and o.approval_status in ('auto_approved','approved')
      and o.branch_id = (my_open_shift()).branch_id
      and o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0) > 0
+     and not exists (select 1 from hotel_stays hs where hs.order_id = o.id)
+     and not exists (select 1 from hotel_stay_orders so where so.order_id = o.id)
      and (has_branch_role(o.branch_id, '{cashier}') or owner_of_branch(o.branch_id) or is_branch_manager(o.branch_id)
           or (o.table_id is not null and can_charge_tables(o.branch_id)
               and (o.vendor_id = auth.uid() or has_perm('tables.others', o.branch_id))))
@@ -2293,6 +2295,10 @@ CREATE POLICY shifts_read ON public.register_shifts FOR SELECT TO authenticated 
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
 
+-- ACL: TABLE orders
+GRANT ALL ON TABLE public.orders TO service_role;
+GRANT SELECT,INSERT,UPDATE ON TABLE public.orders TO authenticated;
+
 -- ACL: FUNCTION _order_paid(p_order uuid)
 REVOKE ALL ON FUNCTION public._order_paid(p_order uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._order_paid(p_order uuid) TO service_role;
@@ -2512,10 +2518,6 @@ GRANT ALL ON FUNCTION public.shift_detail(p_shift uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.shift_proofs(p_shift uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.shift_proofs(p_shift uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.shift_proofs(p_shift uuid) TO service_role;
-
--- ACL: TABLE orders
-GRANT ALL ON TABLE public.orders TO service_role;
-GRANT SELECT,INSERT,UPDATE ON TABLE public.orders TO authenticated;
 
 -- ACL: FUNCTION track_allocation()
 REVOKE ALL ON FUNCTION public.track_allocation() FROM PUBLIC;
