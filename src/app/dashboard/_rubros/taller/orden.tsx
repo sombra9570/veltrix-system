@@ -14,7 +14,7 @@ import { useAhora, useAlCambiar } from '../../../../lib/hooks';
 import { isoDay } from '../../_nucleo/interfaz/sheet';
 import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type Detail, type Perms, type Status, type Tech } from './tipos';
 import { PartsOrder } from './repuestos';
-import { RepairFee, FunctionTests } from './servicio';
+import { RepairFee, FunctionTests, StorageBox } from './servicio';
 import type { PerfilTaller } from './perfil';
 import { useCatalog } from './catalogo';
 import { InspectionCard } from './inspeccion';
@@ -120,6 +120,7 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
 
       {/* Cobro de revisión y "el cliente no aprobó" */}
       <RepairFee d={d} perms={perms} busy={busy} fmt={fmt} call={call} />
+      {perfil.equipos && <StorageBox d={d} perms={perms} busy={busy} fmt={fmt} call={call} />}
 
       {/* Servicio técnico: prueba de funciones antes y después de reparar */}
       {perfil.pruebas && <FunctionTests d={d} perms={perms} busy={busy} call={call} />}

@@ -130,7 +130,7 @@ export function WorkshopScreen() {
       {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
       {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
       {current === 'packages' && <WorkshopPackages branchId={branchId} perfil={perfil} fmt={(n) => fmt(n)} flash={flash} />}
-      {current === 'unclaimed' && <WorkshopUnclaimed branchId={branchId} flash={flash} onOpen={(id) => { setTab('orders'); void open(id); }} />}
+      {current === 'unclaimed' && <WorkshopUnclaimed branchId={branchId} canAbandon={!!p?.abandon} flash={flash} onOpen={(id) => { setTab('orders'); void open(id); }} />}
       {current === 'units' && p && <WorkshopUnits branchId={branchId} perms={p} fmt={(n) => fmt(n)} flash={flash} />}
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 

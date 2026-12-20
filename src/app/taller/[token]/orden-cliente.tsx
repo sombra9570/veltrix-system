@@ -244,6 +244,14 @@ export function OrdenCliente({ token }: { token: string }) {
           </section>
         )}
 
+        {/* Servicio técnico: regla de retiro de la empresa (sale desde la recepción) y almacenaje que corre */}
+        {o.repair.pickup_days && !['delivered', 'cancelled'].includes(o.status) && (
+          <section className={`space-y-1 rounded-2xl p-4 text-xs print:border print:border-slate-300 ${ui.card}`}>
+            <p>📦 {t('unc.rule', { n: o.repair.pickup_days })}{o.repair.storage_fee ? ` ${t('unc.ruleStorage', { amount: fmt(o.repair.storage_fee) })}` : ''}</p>
+            {o.repair.storage && o.repair.storage.due > 0 && <p className="font-semibold">🗄️ {t('unc.storageDue', { amount: fmt(o.repair.storage.due), days: o.repair.storage.days })}</p>}
+          </section>
+        )}
+
         {/* Garantía y próximo servicio */}
         {(o.delivered_at || o.next_service_date) && (
           <section className={`space-y-1 rounded-2xl p-4 text-sm print:border print:border-slate-300 ${ui.card}`}>

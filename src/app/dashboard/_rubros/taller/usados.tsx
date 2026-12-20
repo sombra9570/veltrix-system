@@ -1,9 +1,10 @@
 'use client';
 // Servicio técnico: compra de un equipo usado.
-// 1) Vendedor (se busca por su carnet: si ya es cliente no se duplica) y foto de su carnet, con su autorización.
+// 1) Vendedor (se busca por su carnet: si ya es cliente no se duplica), foto de su carnet y foto del vendedor, con su autorización.
 // 2) Verificación ATT: se abre att.gob.bo/verificacion con el IMEI copiado y se anota el resultado (la base guarda quién y cuándo).
 //    Un IMEI reportado no se compra.
-// 3) Prueba de funciones, estado y precio pagado. En efectivo sale de la caja abierta de quien compra.
+// 3) Segundo IMEI, estado (un usado nunca entra como nuevo) y color; prueba de funciones y precio pagado.
+//    En efectivo sale de la caja abierta de quien compra.
 // Todas las reglas las aplica la base (used_seller, used_purchase); el equipo entra al inventario por IMEI.
 import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
@@ -15,17 +16,22 @@ import { PhotoPicker, photoErrorKey } from '../../_nucleo/interfaz/photo-picker'
 import { uploadCustomerFile } from '../../_nucleo/clientes/archivos';
 import { TestsChecklist } from './servicio';
 import { woError, type TestResult } from './tipos';
+import { CONDITIONS, conditionKey, type Condition } from '../../_nucleo/ventas/equipos';
 
 /** Página oficial de la ATT para verificar si un IMEI está reportado (pide el IMEI y aceptar sus términos) */
 const ATT_URL = 'https://att.gob.bo/verificacion';
 type Method = 'cash' | 'qr_transfer' | 'card';
+/** Un usado se compra como reacondicionado o usado A/B/C */
+const USED_CONDITIONS = CONDITIONS.filter((c) => c !== 'new');
 
 export function UsedPurchase({ branchId, products, fmt, flash, onDone, onCancel }: {
   branchId: string; products: { id: string; name: string; price: number }[]; fmt: (n: number) => string;
   flash: (ok: boolean, text: string) => void; onDone: () => void; onCancel: () => void;
 }) {
   const { t } = useT();
-  const [f, setF] = useState({ product: '', imei: '', name: '', doc: '', phone: '', notes: '', price: '' });
+  const [f, setF] = useState({ product: '', imei: '', imei2: '', color: '', name: '', doc: '', phone: '', notes: '', price: '' });
+  const [condition, setCondition] = useState<Condition>('used_a');
+  const [face, setFace] = useState<File | null>(null);
   const [att, setAtt] = useState<'clear' | 'reported' | null>(null);
   const [front, setFront] = useState<File | null>(null);
   const [back, setBack] = useState<File | null>(null);
@@ -49,14 +55,16 @@ export function UsedPurchase({ branchId, products, fmt, flash, onDone, onCancel 
     setBusy(true);
     try {
       const seller = await rpc<{ id: string; org: string }>('used_seller', { p_branch: branchId, p_name: f.name, p_tax_id: f.doc, p_phone: f.phone || null });
-      let docFront: string; let docBack: string | null = null;
+      let docFront: string; let docBack: string | null = null; let sellerPhoto: string | null = null;
       try {
         docFront = await uploadCustomerFile(seller.org, seller.id, front, 'used-doc');
         if (back) docBack = await uploadCustomerFile(seller.org, seller.id, back, 'used-docback');
+        if (face) sellerPhoto = await uploadCustomerFile(seller.org, seller.id, face, 'used-face');
       } catch (err) { flash(false, t(photoErrorKey((err as Error).message))); return; }
       await rpc('used_purchase', {
-        p_branch: branchId, p_seller: seller.id, p_product: f.product, p_identifier: f.imei, p_att: att,
-        p_doc_front: docFront, p_doc_back: docBack, p_consent: consent, p_tests: tests, p_notes: f.notes || null,
+        p_branch: branchId, p_seller: seller.id, p_product: f.product, p_identifier: f.imei, p_identifier2: f.imei2.trim() || null,
+        p_condition: condition, p_color: f.color.trim() || null, p_att: att,
+        p_doc_front: docFront, p_doc_back: docBack, p_seller_photo: sellerPhoto, p_consent: consent, p_tests: tests, p_notes: f.notes || null,
         p_price: price, p_method: method,
       });
       flash(true, t('used.bought'));
@@ -75,6 +83,14 @@ export function UsedPurchase({ branchId, products, fmt, flash, onDone, onCancel 
         </select>
         <input required value={f.imei} onChange={(e) => { set('imei', e.target.value); setAtt(null); }} inputMode="numeric" maxLength={40}
           placeholder={t('shop.imei')} aria-label={t('shop.imei')} className={`${ui.input} font-mono`} />
+        <input value={f.imei2} onChange={(e) => set('imei2', e.target.value)} inputMode="numeric" maxLength={40}
+          placeholder={t('unit.imei2')} aria-label={t('unit.imei2')} className={`${ui.input} font-mono`} />
+        <div className="grid grid-cols-2 gap-2">
+          <select value={condition} onChange={(e) => setCondition(e.target.value as Condition)} aria-label={t('unit.condition')} className={ui.input}>
+            {USED_CONDITIONS.map((c) => <option key={c} value={c}>{t(conditionKey(c))}</option>)}
+          </select>
+          <input value={f.color} onChange={(e) => set('color', e.target.value)} maxLength={40} placeholder={t('unit.color')} aria-label={t('unit.color')} className={ui.input} />
+        </div>
         {products.length === 0 && <p className={`text-xs ${ui.muted} sm:col-span-2`}>{t('units.noSerial')}</p>}
 
         {/* Verificación ATT: se abre la página oficial con el IMEI copiado y se anota el resultado */}
@@ -108,6 +124,10 @@ export function UsedPurchase({ branchId, products, fmt, flash, onDone, onCancel 
         <div className="space-y-1">
           <p className="text-xs font-semibold">{t('used.docBack')}</p>
           <PhotoPicker value={back} onChange={setBack} disabled={busy} />
+        </div>
+        <div className="space-y-1 sm:col-span-2">
+          <p className="text-xs font-semibold">{t('used.sellerPhoto')}</p>
+          <PhotoPicker value={face} onChange={setFace} disabled={busy} facing="user" />
         </div>
         <label className="flex items-start gap-2 text-sm cursor-pointer sm:col-span-2">
           <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-600" />
