@@ -7,7 +7,7 @@ export type BusinessKind = 'products' | 'services' | 'mixed';
 
 export type ModuleCode =
   | 'retail' | 'inventory' | 'purchasing' | 'finance' | 'restaurant'
-  | 'workshop' | 'field_collection' | 'distribution' | 'transport' | 'lodging' | 'hr';
+  | 'workshop' | 'field_collection' | 'distribution' | 'transport' | 'lodging' | 'membership' | 'hr';
 
 export type BusinessCategory = {
   id: string;
@@ -43,8 +43,8 @@ export const BUSINESS_CATEGORIES: BusinessCategory[] = [
   { id: 'tech_repair',  label: 'Servicio técnico (celulares, PC)', icon: '🧰', kind: 'services', modules: ['workshop', 'inventory'] },
   { id: 'beauty',       label: 'Salón de belleza / Barbería / Spa', icon: '💇', kind: 'services', modules: ['workshop', 'retail'] },
   { id: 'health',       label: 'Clínica / Consultorio / Fisioterapia', icon: '🩺', kind: 'services', modules: ['workshop', 'retail'] },
-  { id: 'gym',          label: 'Gimnasio / Academia deportiva',   icon: '🏋️', kind: 'services', modules: ['retail', 'field_collection'] },
-  { id: 'education',    label: 'Educación / Cursos / Academia',   icon: '🎓', kind: 'services', modules: ['retail', 'field_collection'] },
+  { id: 'gym',          label: 'Gimnasio / Academia deportiva',   icon: '🏋️', kind: 'services', modules: ['membership', 'retail', 'field_collection'] },
+  { id: 'education',    label: 'Educación / Cursos / Academia',   icon: '🎓', kind: 'services', modules: ['membership', 'retail', 'field_collection'] },
   { id: 'laundry',      label: 'Lavandería / Tintorería',         icon: '🧺', kind: 'services', modules: ['workshop', 'retail'] },
   { id: 'lodging',      label: 'Hotel / Hospedaje',               icon: '🏨', kind: 'services', modules: ['lodging', 'retail', 'restaurant'] },
   { id: 'transport',    label: 'Transporte / Mensajería',         icon: '🚐', kind: 'services', modules: ['transport', 'field_collection'] },
@@ -80,6 +80,7 @@ export const MODULE_LABELS: Record<ModuleCode, string> = {
   distribution: 'Distribución y rutas',
   transport: 'Transporte (mensajería y carga)',
   lodging: 'Hotel (habitaciones, reservas y huéspedes)',
+  membership: 'Membresías y clases (planes, ingreso, grupos y asistencia)',
   hr: 'Personal y asistencia',
 };
 
@@ -90,7 +91,7 @@ export const catKey = (id: string) => `cat.${id}` as DictKey;
 export const modKey = (m: ModuleCode) => `mod.${m}` as DictKey;
 
 // Cargos que suelen hacer falta según los módulos del rubro (se muestran marcados y el cliente los ajusta)
-export const TEAM_ROLES = ['cashier', 'vendor', 'waiter', 'kitchen', 'collector', 'supervisor', 'storekeeper', 'accountant', 'technician', 'reception', 'delivery', 'housekeeping', 'manager'] as const;
+export const TEAM_ROLES = ['cashier', 'vendor', 'waiter', 'kitchen', 'collector', 'supervisor', 'storekeeper', 'accountant', 'technician', 'reception', 'delivery', 'housekeeping', 'instructor', 'teacher', 'manager'] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
 // Roles que ofrece cada rubro (matriz aprobada; espejo de la tabla rubro_roles en la base de datos)
@@ -105,7 +106,8 @@ export const RUBRO_ROLES: Record<string, TeamRole[]> = {
   credit_sales: CREDITO_MAYORISTA, wholesale: CREDITO_MAYORISTA,
   restaurant: COMIDA.filter((r) => r !== 'reception'), fast_food: COMIDA, // restaurante sin Recepción (lo hacen cajero o encargado)
   mechanic: TALLER, tech_repair: TALLER,
-  beauty: SERVICIOS, health: SERVICIOS, laundry: SERVICIOS, gym: SERVICIOS, education: SERVICIOS,
+  beauty: SERVICIOS, health: SERVICIOS, laundry: SERVICIOS,
+  gym: ['reception', 'instructor', 'cashier'], education: ['reception', 'teacher', 'cashier'],
   lodging: ['reception', 'housekeeping', 'cashier', 'waiter', 'kitchen', 'technician'],
   transport: ['supervisor', 'delivery', 'cashier', 'reception', 'collector'],
   collections: COBRANZA, microfinance: COBRANZA,

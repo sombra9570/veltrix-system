@@ -1,7 +1,7 @@
 // Qué módulo necesita cada rol y cada permiso: lo que el negocio no tiene activo no se muestra
 import type { PerfilTaller } from '../../_rubros/taller/perfil';
 import { conPuntoDeVenta } from '../../_nucleo/organizacion/rubro-modulos';
-const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory', housekeeping: 'lodging' };
+const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory', housekeeping: 'lodging', instructor: 'membership', teacher: 'membership' };
 
 export function roleAvailable(role: string, modules: string[]): boolean {
   const m = ROLE_MODULE[role];
@@ -30,6 +30,10 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   if (/^transport\./.test(key)) return modules.includes('transport');
   // Hotel: habitaciones, reservas, cuenta de la habitación y limpieza
   if (/^hotel\./.test(key)) return modules.includes('lodging');
+  // Gimnasio y academia: notas y certificado solo en academia; ingreso por cédula y reservas de clases solo en gimnasio
+  if (key === 'members.grades' || key === 'members.certificate') return modules.includes('membership') && (categories.length === 0 || categories.includes('education'));
+  if (key === 'members.kiosk' || key === 'members.book') return modules.includes('membership') && (categories.length === 0 || categories.includes('gym'));
+  if (/^members\./.test(key)) return modules.includes('membership');
   // Platos disponibles: solo restaurante
   if (key === 'store.portions') return modules.includes('restaurant');
   if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');

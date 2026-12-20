@@ -58,12 +58,12 @@ export type ReminderDraft = { org_id: string; name: string; title: string; body:
 const CAT_LABEL: Record<string, string> = Object.fromEntries(BUSINESS_CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label.split(' / ')[0]}`]));
 const MOD_LABEL: Record<string, string> = {
   retail: 'Ventas', inventory: 'Inventario', purchasing: 'Compras', finance: 'Finanzas', restaurant: 'Restaurante',
-  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', hr: 'Personal',
+  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', membership: 'Membresías', hr: 'Personal',
 };
 const ROLE_LABEL: Record<string, string> = {
   owner: 'Dueño', supervisor: 'Supervisor', cashier: 'Cajero', vendor: 'Vendedor', collector: 'Cobrador', waiter: 'Mesero',
   kitchen: 'Cocina', technician: 'Técnico', storekeeper: 'Almacén', accountant: 'Contador', director: 'Director',
-  secretary: 'Secretariado', reception: 'Recepción', delivery: 'Delivery', housekeeping: 'Camarera de pisos', manager: 'Gerente',
+  secretary: 'Secretariado', reception: 'Recepción', delivery: 'Delivery', housekeeping: 'Camarera de pisos', instructor: 'Instructor', teacher: 'Docente', manager: 'Gerente',
 };
 export const METHOD_LABEL: Record<string, string> = {
   cash: 'Efectivo', qr: 'QR', transfer: 'Transferencia', card: 'Tarjeta', other: 'Otro', manual: 'Manual', paddle: 'Tarjeta (Paddle)', lemonsqueezy: 'Tarjeta',
