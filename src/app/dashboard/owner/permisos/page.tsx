@@ -7,6 +7,7 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner } from '../owner-context';
 import { usePerfilTaller } from '../../_rubros/taller/perfil';
+import { woError } from '../../_rubros/taller/tipos';
 import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-credit';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
@@ -142,6 +143,21 @@ export default function PermissionsPage() {
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };
+  // Servicio técnico: equipos no retirados, por empresa (cada cuántos días avisar y plazo de retiro); vacío = sin aviso / sin plazo
+  type Unclaimed = { id: string; name: string; notice_days: number | null; limit_days: number | null };
+  const [unclaimed, setUnclaimed] = useState<Unclaimed[] | null>(null);
+  useEffect(() => {
+    if (orgId && !manager && perfilT.equipos) rpc<Unclaimed[]>('company_unclaimed', { p_org: orgId }).then((r) => setUnclaimed(r ?? [])).catch(() => setUnclaimed(null));
+  }, [orgId, manager, perfilT.equipos]);
+  const saveUnclaimed = async (c: Unclaimed, field: 'notice_days' | 'limit_days', v: string) => {
+    const n = v.trim() === '' ? null : Number(v);
+    if (n === c[field]) return;
+    const next = { ...c, [field]: n };
+    setBusy(true); setErr('');
+    try { setUnclaimed(await rpc<Unclaimed[]>('set_company_unclaimed', { p_company: c.id, p_notice_days: next.notice_days, p_limit_days: next.limit_days })); }
+    catch (e) { setErr(woError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
   const saveLimit = async (role: string, v: string) => {
     const n = parsePercent(v);
     setBusy(true); setErr('');
@@ -193,6 +209,32 @@ export default function PermissionsPage() {
                 <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 truncate text-sm font-semibold">{c.name}</span>
                   <Toggle on={c.on} disabled={busy} label={`${t('svc.invoicing')} · ${c.name}`} onChange={(v) => setCompanyInvoicing(c.id, v)} />
+                </li>
+              ))}
+            </ul>
+          </Card>}
+
+          {/* Servicio técnico: equipos no retirados (aviso y plazo de retiro de cada empresa) */}
+          {!manager && unclaimed && unclaimed.length > 0 && <Card className="space-y-3">
+            <div>
+              <h2 className="font-bold">📦 {t('unc.title')}</h2>
+              <p className={`text-xs ${ui.muted}`}>{t('unc.hint')}</p>
+            </div>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {unclaimed.map((c) => (
+                <li key={c.id} className="space-y-2 py-2.5">
+                  {unclaimed.length > 1 && <p className="truncate text-sm font-semibold">{c.name}</p>}
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['notice_days', 'limit_days'] as const).map((f) => (
+                      <label key={f} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <span className="text-xs font-semibold">{t(f === 'notice_days' ? 'unc.noticeDays' : 'unc.limitDays')}</span>
+                        <input key={`${c.id}-${f}-${c[f] ?? ''}`} inputMode="numeric" maxLength={3} defaultValue={c[f] ?? ''} disabled={busy}
+                          onChange={(e) => { e.target.value = e.target.value.replace(/\D/g, ''); }}
+                          onBlur={(e) => saveUnclaimed(c, f, e.target.value)}
+                          className={`${ui.input} !w-16 text-right`} aria-label={t(f === 'notice_days' ? 'unc.noticeDays' : 'unc.limitDays')} />
+                      </label>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>

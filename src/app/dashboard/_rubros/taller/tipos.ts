@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -81,7 +81,8 @@ export type Line = { id: string; kind: string; description: string; qty: number;
 export type TestResult = 'ok' | 'fail' | 'na';
 export type Tests = { before?: Record<string, TestResult>; after?: Record<string, TestResult> };
 export const TESTS = ['touch', 'display', 'charge', 'battery', 'camera', 'speaker', 'mic', 'wifi', 'signal', 'biometric', 'buttons'] as const;
-export type Repair = { fee: number; tests: Tests; declined: boolean };
+/** pickup_until: plazo de retiro (AAAA-MM-DD) de un equipo Terminado, si la empresa fijó plazo (servicio técnico) */
+export type Repair = { fee: number; tests: Tests; declined: boolean; pickup_until?: string | null };
 export type Detail = {
   id: string; branch_id: string; status: Status; problem: string; diagnosis: string | null; received_at: string; promised_at: string | null;
   delivered_at: string | null; odometer: number | null; odometer_out: number | null; warranty_days: number;
@@ -154,6 +155,8 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: 'USED_PRICE', key: 'used.e.price' },
   { match: 'USED_METHOD', key: 'used.e.method' },
   { match: 'USED_NO_SHIFT', key: 'used.e.noShift' },
+  { match: 'UNCLAIMED_NOTICE', key: 'unc.e.notice' },
+  { match: 'UNCLAIMED_LIMIT', key: 'unc.e.limit' },
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

@@ -6,7 +6,7 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
-import { parseAmount } from '../../_nucleo/datos/format';
+import { dayLabel, parseAmount } from '../../_nucleo/datos/format';
 import { WorkshopFiles } from '../../_nucleo/ventas/sale-files';
 import { PaymentReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import { IconClose } from '../../../icons';
@@ -59,6 +59,7 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
     if (d.diagnosis) L.push(`📝 ${t('shop.diagnosis')}: ${d.diagnosis}`);
     if (d.promised_at && open && st !== 'done') L.push(`📅 ${t('shop.promisedAt', { date: dt(d.promised_at) })}`);
     if (st === 'done') L.push(`✅ ${t('shop.waReady')}`);
+    if (st === 'done' && d.repair.pickup_until) L.push(`📦 ${t('unc.until', { date: dayLabel(d.repair.pickup_until, lang) })}`);
     L.push('', `🔗 ${t('shop.waLink')} ${link}`);
     return L.join('\n');
   };
@@ -95,6 +96,13 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
         </div>
         <div className="flex flex-wrap gap-2">
           <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${pill[d.status]}`}>{t(statusLabel(d.status))}</span>
+          {/* Servicio técnico: plazo de retiro del equipo terminado (lo fija la empresa) */}
+          {d.repair.pickup_until && (
+            <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${d.repair.pickup_until < isoDay(new Date())
+              ? 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300' : 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300'}`}>
+              📦 {t(d.repair.pickup_until < isoDay(new Date()) ? 'unc.over' : 'unc.until', { date: dayLabel(d.repair.pickup_until, lang) })}
+            </span>
+          )}
           {d.warranty_of && <span className="inline-block rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">🛡️ {t('shop.warrantyOf', { date: d.warranty_of_at ? new Date(d.warranty_of_at).toLocaleDateString(lang) : '' })}</span>}
         </div>
         <p className="text-sm"><b>{t('shop.problem')}:</b> {d.problem}</p>

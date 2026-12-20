@@ -3,7 +3,8 @@
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
 --   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
---   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT.
+--   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT;
+--   equipos no retirados (aviso y plazo de retiro por empresa).
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -18,6 +19,7 @@ declare
   fails text := ''; oks int := 0; nf int := 0;
   v_phone uuid; v_acc uuid; v_wh uuid; v_sale uuid; u1 uuid; u2 uuid; n int;
   v_seller uuid; v_doc text; reg2 uuid; sh2 uuid; v_used uuid;
+  own uuid := gen_random_uuid(); w9 uuid;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
     $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true) $$ $f$;
@@ -355,6 +357,48 @@ begin
      and _shift_expected_cash(sh2) = 500
      and d->'units'->0->'sale' = 'null'::jsonb and d->'units'->0->'used'->>'seller' = 'Vendedor Prueba' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | recompra del equipo vendido en efectivo: ' || coalesce(_shift_expected_cash(sh2)::text, 'null') || ' ' || (d->'units')::text; end if;
+
+  -- ---------- 13. Equipos no retirados: aviso y plazo de retiro por empresa ----------
+  insert into auth.users (id, email) values (own, own || '@prueba.test');
+  insert into profiles (id, org_id, full_name) values (own, o, 'Dueño prueba') on conflict (id) do update set org_id = excluded.org_id;
+  insert into memberships (org_id, user_id, company_id, branch_id, role) values (o, own, null, null, 'owner');
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select set_company_unclaimed(%L, 3, 30)', co));
+  if e like '%Sin permiso%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción fijó el plazo de retiro: ' || e; end if;
+  perform pg_temp.as_user(own);
+  e := pg_temp.try(format('select set_company_unclaimed(%L, 0, 30)', co));
+  if e like '%UNCLAIMED_NOTICE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | aviso cada 0 días: ' || e; end if;
+  d := set_company_unclaimed(co, 3, 30);
+  if exists (select 1 from jsonb_array_elements(d) x where x->>'id' = co::text and (x->>'notice_days')::int = 3 and (x->>'limit_days')::int = 30) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | plazo de retiro guardado: ' || d::text; end if;
+  -- Un equipo reparado queda Terminado y nadie lo retira
+  perform pg_temp.as_user(rec);
+  w9 := wo_create(b, null, 'Eva Prueba', '70000999', null, 'device', 'Xiaomi', 'Redmi 12', null, null, null, null, 'No carga', tec, null);
+  perform wo_add_line(w9, null, 'Cambio de pin de carga', 1, 80);
+  perform wo_approve(w9, null, 'Aprobó en mostrador', false);
+  e := pg_temp.try(format('select wo_unclaimed_notice(%L)', w9));
+  if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | aviso de no retirado antes de terminar: ' || e; end if;
+  perform pg_temp.as_user(tec);
+  perform wo_set_status(w9, 'done');
+  e := pg_temp.try(format('select wo_unclaimed(%L)', b));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico ve no retirados por defecto: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  if (d->>'until')::date = branch_today(b) + 30 and not (d->>'overdue')::boolean and (d->>'notice_due')::boolean and (d->>'days')::int = 0
+     and (wo_detail(w9)->'repair'->>'pickup_until')::date = branch_today(b) + 30 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | equipo listo en no retirados: ' || coalesce(d::text, 'null'); end if;
+  perform wo_unclaimed_notice(w9);
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  if (d->>'notices')::int = 1 and not (d->>'notice_due')::boolean then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aviso registrado: ' || d::text; end if;
+  -- 40 días después y 4 días desde el último aviso: plazo vencido y toca volver a avisar
+  update work_order_events set at = now() - interval '40 days' where work_order_id = w9 and to_status = 'done';
+  update work_orders set unclaimed_notified_at = now() - interval '4 days' where id = w9;
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  if (d->>'overdue')::boolean and (d->>'notice_due')::boolean and (d->>'days')::int = 40
+     and (wo_public((select public_token from work_orders where id = w9))->'repair'->>'pickup_until')::date = branch_today(b) - 10 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | plazo vencido: ' || d::text; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

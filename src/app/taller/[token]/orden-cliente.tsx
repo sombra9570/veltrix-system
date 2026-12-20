@@ -9,7 +9,7 @@ import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { ui } from '../../site-header';
-import { money } from '../../dashboard/_nucleo/datos/format';
+import { dayLabel, money } from '../../dashboard/_nucleo/datos/format';
 import { orgLogoUrl } from '../../dashboard/_nucleo/organizacion/branding';
 import { ChecklistSummary } from '../../dashboard/_rubros/taller/checklist';
 import { light, type Checklist, type Inspection, type Repair, type Status } from '../../dashboard/_rubros/taller/tipos';
@@ -140,6 +140,7 @@ export function OrdenCliente({ token }: { token: string }) {
             </ol>
           )}
           {o.status === 'done' && <p className="mt-3 text-center font-bold text-emerald-600 dark:text-emerald-400">✅ {t('shop.waReady')}</p>}
+          {o.status === 'done' && o.repair.pickup_until && <p className="mt-1 text-center text-sm font-semibold">📦 {t('unc.until', { date: dayLabel(o.repair.pickup_until, lang) })}</p>}
           {o.promised_at && !['done', 'delivered', 'cancelled'].includes(o.status) && <p className={`mt-3 text-center text-sm ${ui.muted}`}>📅 {t('shop.promisedAt', { date: dt(o.promised_at) })}</p>}
         </section>
 
