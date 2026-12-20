@@ -62,6 +62,8 @@ CREATE TABLE public.work_orders (
     diagnostic_fee numeric(12,2) DEFAULT 0 NOT NULL,
     tests jsonb DEFAULT '{}'::jsonb NOT NULL,
     declined_at timestamp with time zone,
+    unclaimed_notices smallint DEFAULT 0 NOT NULL,
+    unclaimed_notified_at timestamp with time zone,
     CONSTRAINT work_orders_diagnostic_fee_check CHECK ((diagnostic_fee >= (0)::numeric)),
     CONSTRAINT work_orders_odometer_check CHECK ((((odometer IS NULL) OR (odometer >= 0)) AND ((odometer_out IS NULL) OR (odometer_out >= 0)))),
     CONSTRAINT work_orders_survey_rating_check CHECK (((survey_rating >= 1) AND (survey_rating <= 5))),
@@ -232,6 +234,9 @@ CREATE INDEX work_order_time_user_idx ON public.work_order_time USING btree (use
 
 -- INDEX: work_order_time_wo_idx
 CREATE INDEX work_order_time_wo_idx ON public.work_order_time USING btree (work_order_id);
+
+-- INDEX: work_orders_done_idx
+CREATE INDEX work_orders_done_idx ON public.work_orders USING btree (branch_id) WHERE (status = 'done'::public.work_order_status);
 
 -- INDEX: work_orders_next_service_idx
 CREATE INDEX work_orders_next_service_idx ON public.work_orders USING btree (branch_id, next_service_date) WHERE (next_service_date IS NOT NULL);
@@ -747,7 +752,6 @@ begin
                   else coalesce((select sum(line_total) from order_items where order_id = o.id), 0) end,
     'due', case when o.status = 'confirmed' then greatest(o.total_amount - v_paid, 0) end,
     'paid', o.status = 'confirmed' and o.total_amount - v_paid <= 0.004,
-    -- Costo de los repuestos (al costo promedio) y margen: solo para quien ve costos
     'cost', case when v_cost then (select coalesce(round(sum(i.qty * coalesce(p.cost, 0)), 2), 0) from order_items i join products p on p.id = i.product_id where i.order_id = o.id) end,
     'hours', wo_hours(w.id),
     'std_hours', (select sum(std_hours * qty) from order_items where order_id = o.id),
@@ -771,14 +775,12 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
-    -- Trabajos recomendados que el cliente no aprobó en visitas anteriores de este vehículo
     'recommended', (select coalesce(jsonb_agg(jsonb_build_object('item', i.item, 'status', i.status, 'note', i.note, 'estimate', i.estimate,
                 'at', x.received_at) order by x.received_at desc), '[]'::jsonb)
                 from work_order_inspections i join work_orders x on x.id = i.work_order_id
                where x.asset_id = w.asset_id and x.id <> w.id and x.status = 'delivered'
                  and i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined'),
-    -- Servicio técnico: cobro de revisión, prueba de funciones y si el cliente no aprobó la reparación
-    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
+    'repair', _wo_repair_json(w),
     'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.at,
                 'by', (select full_name from profiles where id = e.actor)) order by e.at), '[]'::jsonb)
                 from work_order_events e where e.work_order_id = w.id));
@@ -1209,7 +1211,7 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path is not null, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
-    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
+    'repair', _wo_repair_json(w),
     'lines', (select coalesce(jsonb_agg(jsonb_build_object('kind', i.item_kind, 'description', i.description, 'qty', i.qty,
                 'price', i.unit_price, 'total', i.line_total) order by i.created_at), '[]'::jsonb)
                 from order_items i where i.order_id = o.id));
@@ -1484,6 +1486,53 @@ begin
   insert into work_order_advances (org_id, branch_id, work_order_id, payment_id, created_by)
   values (w.org_id, w.branch_id, w.id, v_pay, auth.uid());
   return v_pay;
+end $$;
+
+-- FUNCTION: wo_unclaimed(uuid)
+CREATE FUNCTION public.wo_unclaimed(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; c companies%rowtype; v_now timestamptz := now();
+begin
+  b := _units_branch(p_branch, 'workshop.unclaimed');
+  select * into c from companies where id = b.company_id;
+  return jsonb_build_object(
+    'notice_days', c.unclaimed_notice_days, 'limit_days', c.unclaimed_limit_days,
+    'list', (select coalesce(jsonb_agg(x.j order by x.overdue desc, x.ready_at), '[]'::jsonb) from (
+      select r.ready_at, coalesce(r.until < branch_today(b.id), false) as overdue, jsonb_build_object(
+          'id', w.id, 'no', upper(left(w.id::text, 8)), 'token', w.public_token,
+          'customer', cu.name, 'phone', cu.phone,
+          'asset', (select trim(concat_ws(' ', a.brand, a.model)) from assets a where a.id = w.asset_id),
+          'identifier', (select a.identifier from assets a where a.id = w.asset_id),
+          'ready_at', r.ready_at, 'days', (branch_today(b.id) - (r.ready_at at time zone b.timezone)::date),
+          'until', r.until, 'overdue', coalesce(r.until < branch_today(b.id), false),
+          'notice_due', w.unclaimed_notified_at is null
+                        or (c.unclaimed_notice_days is not null and w.unclaimed_notified_at <= v_now - make_interval(days => c.unclaimed_notice_days)),
+          'notices', w.unclaimed_notices, 'notified_at', w.unclaimed_notified_at,
+          'currency', o.currency, 'invoiced', o.status = 'confirmed',
+          'total', case when o.status = 'confirmed' then o.total_amount
+                        else coalesce((select sum(line_total) from order_items where order_id = o.id), 0) end,
+          'due', case when o.status = 'confirmed'
+                      then greatest(o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0), 0) end) j
+        from work_orders w
+        join orders o on o.id = w.order_id
+        join customers cu on cu.id = o.customer_id
+        cross join lateral (select _wo_ready_at(w) as ready_at, _wo_pickup_until(w) as until) r
+       where w.branch_id = b.id and w.status = 'done' and wo_visible(w)) x));
+end $$;
+
+-- FUNCTION: wo_unclaimed_notice(uuid)
+CREATE FUNCTION public.wo_unclaimed_notice(p_wo uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.unclaimed');
+  if _workshop_profile((select company_id from branches where id = w.branch_id)) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
+  if w.status <> 'done' then raise exception 'WO_BAD_STEP'; end if;
+  update work_orders set unclaimed_notices = least(unclaimed_notices + 1, 999), unclaimed_notified_at = now() where id = w.id;
 end $$;
 
 -- FUNCTION: wo_visible(public.work_orders)
@@ -1869,6 +1918,16 @@ GRANT ALL ON FUNCTION public.wo_suppliers(p_branch uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) TO service_role;
+
+-- ACL: FUNCTION wo_unclaimed(p_branch uuid)
+REVOKE ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_unclaimed_notice(p_wo uuid)
+REVOKE ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) TO service_role;
 
 -- ACL: FUNCTION wo_visible(w public.work_orders)
 REVOKE ALL ON FUNCTION public.wo_visible(w public.work_orders) FROM PUBLIC;

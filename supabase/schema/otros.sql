@@ -1487,6 +1487,34 @@ CREATE FUNCTION public._wo_package_json(k public.workshop_packages) RETURNS json
                                          join products p on p.id = (x->>'product_id')::uuid and p.deleted_at is null), 0))
 $$;
 
+-- FUNCTION: _wo_pickup_until(public.work_orders)
+CREATE FUNCTION public._wo_pickup_until(w public.work_orders) RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when w.status = 'done' and c.unclaimed_limit_days is not null and _workshop_profile(c.id) = 'devices'
+              then (_wo_ready_at(w) at time zone b.timezone)::date + c.unclaimed_limit_days end
+    from branches b join companies c on c.id = b.company_id
+   where b.id = w.branch_id;
+$$;
+
+-- FUNCTION: _wo_ready_at(public.work_orders)
+CREATE FUNCTION public._wo_ready_at(w public.work_orders) RETURNS timestamp with time zone
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select max(e.at) from work_order_events e where e.work_order_id = w.id and e.to_status = 'done'), w.updated_at);
+$$;
+
+-- FUNCTION: _wo_repair_json(public.work_orders)
+CREATE FUNCTION public._wo_repair_json(w public.work_orders) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null,
+                            'pickup_until', _wo_pickup_until(w));
+$$;
+
 -- FUNCTION: _workshop_kinds(uuid)
 CREATE FUNCTION public._workshop_kinds(p_company uuid) RETURNS text[]
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1712,6 +1740,18 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'on', c.invoicing_enabled)
                                     order by c.created_at), '[]'::jsonb)
             from companies c where c.org_id = p_org and c.deleted_at is null);
+end $$;
+
+-- FUNCTION: company_unclaimed(uuid)
+CREATE FUNCTION public.company_unclaimed(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name,
+            'notice_days', c.unclaimed_notice_days, 'limit_days', c.unclaimed_limit_days) order by c.created_at), '[]'::jsonb)
+            from companies c where c.org_id = p_org and c.deleted_at is null and _workshop_profile(c.id) = 'devices');
 end $$;
 
 -- FUNCTION: controlled_book(uuid, date, date)
@@ -2802,6 +2842,22 @@ begin
   return company_invoicing(v_org);
 end $$;
 
+-- FUNCTION: set_company_unclaimed(uuid, integer, integer)
+CREATE FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_org uuid;
+begin
+  select org_id into v_org from companies where id = p_company and deleted_at is null;
+  if v_org is null or not is_org_owner(v_org) then raise exception 'Sin permiso'; end if;
+  if _workshop_profile(p_company) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
+  if p_notice_days is not null and (p_notice_days < 1 or p_notice_days > 60) then raise exception 'UNCLAIMED_NOTICE'; end if;
+  if p_limit_days is not null and (p_limit_days < 1 or p_limit_days > 365) then raise exception 'UNCLAIMED_LIMIT'; end if;
+  update companies set unclaimed_notice_days = p_notice_days, unclaimed_limit_days = p_limit_days, updated_at = now() where id = p_company;
+  return company_unclaimed(v_org);
+end $$;
+
 -- FUNCTION: set_order_receipt_no()
 CREATE FUNCTION public.set_order_receipt_no() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER
@@ -3259,7 +3315,7 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
       'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
-      'workshop.units_view', 'workshop.used_buy']
+      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
@@ -3275,7 +3331,7 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
       'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests',
-      'workshop.owner_change', 'workshop.units_view')
+      'workshop.owner_change', 'workshop.units_view', 'workshop.unclaimed')
     when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance', 'workshop.units_view')
     when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive')
@@ -3293,7 +3349,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
-    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy'];
+    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -3677,6 +3733,18 @@ GRANT ALL ON FUNCTION public._wo_package_fit(k public.workshop_packages, a publi
 REVOKE ALL ON FUNCTION public._wo_package_json(k public.workshop_packages) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_package_json(k public.workshop_packages) TO service_role;
 
+-- ACL: FUNCTION _wo_pickup_until(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_pickup_until(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_pickup_until(w public.work_orders) TO service_role;
+
+-- ACL: FUNCTION _wo_ready_at(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_ready_at(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_ready_at(w public.work_orders) TO service_role;
+
+-- ACL: FUNCTION _wo_repair_json(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_repair_json(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_repair_json(w public.work_orders) TO service_role;
+
 -- ACL: FUNCTION _workshop_kinds(p_company uuid)
 REVOKE ALL ON FUNCTION public._workshop_kinds(p_company uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._workshop_kinds(p_company uuid) TO service_role;
@@ -3749,6 +3817,11 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.company_invoicing(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION company_unclaimed(p_org uuid)
+REVOKE ALL ON FUNCTION public.company_unclaimed(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.company_unclaimed(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.company_unclaimed(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION controlled_book(p_branch uuid, p_from date, p_to date)
 REVOKE ALL ON FUNCTION public.controlled_book(p_branch uuid, p_from date, p_to date) FROM PUBLIC;
@@ -4015,6 +4088,11 @@ GRANT ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer
 REVOKE ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO service_role;
+
+-- ACL: FUNCTION set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer)
+REVOKE ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) TO service_role;
 
 -- ACL: FUNCTION set_order_receipt_no()
 REVOKE ALL ON FUNCTION public.set_order_receipt_no() FROM PUBLIC;

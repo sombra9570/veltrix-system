@@ -157,6 +157,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_set_tests(uuid, text, jsonb)`
 - function `wo_suppliers(uuid)`
 - function `wo_take_advance(uuid, public.payment_method, numeric)`
+- function `wo_unclaimed(uuid)`
+- function `wo_unclaimed_notice(uuid)`
 - function `wo_visible(public.work_orders)`
 - function `workshop_board(uuid)`
 - table `work_order_advances`
@@ -970,6 +972,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_inspection_decide(uuid, boolean)`
 - function `_wo_package_fit(public.workshop_packages, public.assets)`
 - function `_wo_package_json(public.workshop_packages)`
+- function `_wo_pickup_until(public.work_orders)`
+- function `_wo_ready_at(public.work_orders)`
+- function `_wo_repair_json(public.work_orders)`
 - function `_workshop_kinds(uuid)`
 - function `_workshop_profile(uuid)`
 - function `app_error_review(uuid, text)`
@@ -986,6 +991,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `churn_reasons_summary(integer)`
 - function `companies_inv_format()`
 - function `company_invoicing(uuid)`
+- function `company_unclaimed(uuid)`
 - function `controlled_book(uuid, date, date)`
 - function `days_late(date, date)`
 - function `distribution_offered_keys(text)`
@@ -1042,6 +1048,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `retail_perm_keys()`
 - function `save_quote(uuid, jsonb, uuid, integer, text)`
 - function `set_company_invoicing(uuid, boolean)`
+- function `set_company_unclaimed(uuid, integer, integer)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
 - function `subscription_receipt_data(uuid)`

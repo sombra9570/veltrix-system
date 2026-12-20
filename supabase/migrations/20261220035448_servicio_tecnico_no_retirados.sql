@@ -1,15 +1,4 @@
--- Servicio técnico, fase 2, punto 5 (aprobado por el usuario, 15 dic): equipos no retirados.
--- Solo el perfil 'devices'. Un equipo "no retirado" es una orden Terminada que el cliente aún no recoge.
---   * Cada empresa fija en el panel de permisos del administrador (set_company_unclaimed):
---       unclaimed_notice_days: cada cuántos días se vuelve a avisar al cliente (vacío = sin recordatorio)
---       unclaimed_limit_days : plazo de retiro en días desde que el equipo quedó listo (vacío = sin plazo)
---     Vienen vacíos: la empresa decide sus números.
---   * Listo desde = la última vez que la orden pasó a Terminado (work_order_events), una sola regla: _wo_ready_at.
---     Plazo de retiro = listo desde + plazo (_wo_pickup_until); sale en el detalle, el enlace del cliente y la orden impresa
---     (_wo_repair_json, que ahora usan wo_detail y wo_public en lugar de armarlo cada uno).
---   * Pestaña "No retirados" (wo_unclaimed) y aviso por WhatsApp registrado (wo_unclaimed_notice: cuántos y cuándo).
--- Permiso nuevo, una sola acción: workshop.unclaimed (ON recepción; se ofrece también al cajero).
-
+-- Servicio técnico, fase 2, punto 5 (aprobado por el usuario, 15 dic): equipos no retirados. Solo perfil 'devices'.
 alter table public.companies
   add column if not exists unclaimed_notice_days smallint,
   add column if not exists unclaimed_limit_days smallint;
@@ -23,15 +12,12 @@ alter table public.work_orders
   add column if not exists unclaimed_notified_at timestamptz;
 create index if not exists work_orders_done_idx on public.work_orders (branch_id) where status = 'done';
 
--- ---------- Reglas únicas ----------
--- Desde cuándo el equipo está listo para retirar
 create or replace function public._wo_ready_at(w public.work_orders)
 returns timestamptz language sql stable security definer set search_path = public as $$
   select coalesce((select max(e.at) from work_order_events e where e.work_order_id = w.id and e.to_status = 'done'), w.updated_at);
 $$;
 revoke all on function public._wo_ready_at(public.work_orders) from public, anon, authenticated;
 
--- Hasta qué día puede retirarlo (solo Terminado, en servicio técnico y con plazo fijado por la empresa)
 create or replace function public._wo_pickup_until(w public.work_orders)
 returns date language sql stable security definer set search_path = public as $$
   select case when w.status = 'done' and c.unclaimed_limit_days is not null and _workshop_profile(c.id) = 'devices'
@@ -41,7 +27,6 @@ returns date language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public._wo_pickup_until(public.work_orders) from public, anon, authenticated;
 
--- Lo propio del servicio técnico en la orden (detalle y enlace del cliente)
 create or replace function public._wo_repair_json(w public.work_orders)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null,
@@ -49,7 +34,6 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public._wo_repair_json(public.work_orders) from public, anon, authenticated;
 
--- ---------- wo_detail y wo_public: igual que antes, con 'repair' de _wo_repair_json ----------
 CREATE OR REPLACE FUNCTION public.wo_detail(p_wo uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -82,7 +66,6 @@ begin
                   else coalesce((select sum(line_total) from order_items where order_id = o.id), 0) end,
     'due', case when o.status = 'confirmed' then greatest(o.total_amount - v_paid, 0) end,
     'paid', o.status = 'confirmed' and o.total_amount - v_paid <= 0.004,
-    -- Costo de los repuestos (al costo promedio) y margen: solo para quien ve costos
     'cost', case when v_cost then (select coalesce(round(sum(i.qty * coalesce(p.cost, 0)), 2), 0) from order_items i join products p on p.id = i.product_id where i.order_id = o.id) end,
     'hours', wo_hours(w.id),
     'std_hours', (select sum(std_hours * qty) from order_items where order_id = o.id),
@@ -106,13 +89,11 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
-    -- Trabajos recomendados que el cliente no aprobó en visitas anteriores de este vehículo
     'recommended', (select coalesce(jsonb_agg(jsonb_build_object('item', i.item, 'status', i.status, 'note', i.note, 'estimate', i.estimate,
                 'at', x.received_at) order by x.received_at desc), '[]'::jsonb)
                 from work_order_inspections i join work_orders x on x.id = i.work_order_id
                where x.asset_id = w.asset_id and x.id <> w.id and x.status = 'delivered'
                  and i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined'),
-    -- Servicio técnico: cobro de revisión, prueba de funciones, si el cliente no aprobó y plazo de retiro
     'repair', _wo_repair_json(w),
     'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.at,
                 'by', (select full_name from profiles where id = e.actor)) order by e.at), '[]'::jsonb)
@@ -161,7 +142,6 @@ begin
                 from order_items i where i.order_id = o.id));
 end $function$;
 
--- ---------- Permiso ----------
 CREATE OR REPLACE FUNCTION public.workshop_perm_keys()
  RETURNS text[]
  LANGUAGE sql
@@ -213,7 +193,6 @@ AS $function$
     else '{}'::text[] end;
 $function$;
 
--- ---------- Panel del administrador: aviso y plazo por empresa ----------
 create or replace function public.company_unclaimed(p_org uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -240,7 +219,6 @@ end $$;
 revoke all on function public.set_company_unclaimed(uuid, integer, integer) from public, anon;
 grant execute on function public.set_company_unclaimed(uuid, integer, integer) to authenticated;
 
--- ---------- Pestaña No retirados ----------
 create or replace function public.wo_unclaimed(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare b branches%rowtype; c companies%rowtype; v_now timestamptz := now();
@@ -257,7 +235,6 @@ begin
           'identifier', (select a.identifier from assets a where a.id = w.asset_id),
           'ready_at', r.ready_at, 'days', (branch_today(b.id) - (r.ready_at at time zone b.timezone)::date),
           'until', r.until, 'overdue', coalesce(r.until < branch_today(b.id), false),
-          -- Toca volver a avisar: nunca se avisó, o pasaron los días que fijó la empresa desde el último aviso
           'notice_due', w.unclaimed_notified_at is null
                         or (c.unclaimed_notice_days is not null and w.unclaimed_notified_at <= v_now - make_interval(days => c.unclaimed_notice_days)),
           'notices', w.unclaimed_notices, 'notified_at', w.unclaimed_notified_at,
@@ -275,7 +252,6 @@ end $$;
 revoke all on function public.wo_unclaimed(uuid) from public, anon;
 grant execute on function public.wo_unclaimed(uuid) to authenticated;
 
--- Aviso al cliente por WhatsApp: queda anotado cuántas veces y cuándo
 create or replace function public.wo_unclaimed_notice(p_wo uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare w work_orders%rowtype;
