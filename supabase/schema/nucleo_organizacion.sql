@@ -81,11 +81,15 @@ CREATE TABLE public.companies (
     invoicing_enabled boolean DEFAULT false NOT NULL,
     unclaimed_notice_days smallint,
     unclaimed_limit_days smallint,
+    unclaimed_final_days smallint,
+    unclaimed_storage_fee numeric(14,2),
     CONSTRAINT companies_business_sector_check CHECK ((business_sector = ANY (ARRAY['standard'::text, 'essential'::text, 'special'::text]))),
     CONSTRAINT companies_inv_costing_check CHECK ((inv_costing = ANY (ARRAY['avg'::text, 'fifo'::text, 'last'::text]))),
     CONSTRAINT companies_tax_rate_check CHECK (((tax_rate >= (0)::numeric) AND (tax_rate <= (1)::numeric))),
+    CONSTRAINT companies_unclaimed_final_days_check CHECK (((unclaimed_final_days >= 1) AND (unclaimed_final_days <= 60))),
     CONSTRAINT companies_unclaimed_limit_days_check CHECK (((unclaimed_limit_days >= 1) AND (unclaimed_limit_days <= 365))),
-    CONSTRAINT companies_unclaimed_notice_days_check CHECK (((unclaimed_notice_days >= 1) AND (unclaimed_notice_days <= 60)))
+    CONSTRAINT companies_unclaimed_notice_days_check CHECK (((unclaimed_notice_days >= 1) AND (unclaimed_notice_days <= 60))),
+    CONSTRAINT companies_unclaimed_storage_fee_check CHECK ((unclaimed_storage_fee > (0)::numeric))
 );
 
 -- TABLE: memberships

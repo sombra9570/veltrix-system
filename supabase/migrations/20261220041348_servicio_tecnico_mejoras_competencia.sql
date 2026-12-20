@@ -1,19 +1,4 @@
 -- Servicio técnico: mejoras tras comparar con RepairDesk, RepairShopr y CellSmart (aprobado por el usuario el 20 dic: "todo").
--- Solo el perfil 'devices'.
---   1) Cada equipo: segundo IMEI (celulares con dos chips), estado (nuevo, reacondicionado, usado A/B/C) y color.
---      Un IMEI (primero o segundo) es un solo equipo en la empresa. Una sola regla para que un equipo entre al inventario:
---      _unit_stock_in (la usan el ingreso, la compra de usados y el abandono).
---   2) Compra de usados: foto del vendedor (además de su carnet), segundo IMEI, estado y color.
---   3) Equipos no retirados:
---      - La regla de retiro sale en la orden desde la recepción (pickup_days, storage_fee en _wo_repair_json).
---      - Aviso final: el primer aviso con el plazo vencido queda como aviso final (unclaimed_final_at).
---      - Almacenaje opcional por empresa (monto por día desde el día siguiente al plazo): al facturar se agrega a la orden;
---        si ya estaba facturada, se cobra aparte (wo_storage_bill) y sin pagarlo no se entrega. Se puede perdonar con permiso.
---      - Abandono (wo_abandon, permiso propio): con el plazo vencido, el aviso final hecho y los días de gracia cumplidos.
---        Destino: al inventario como usado, para repuestos o reciclaje. Solo órdenes sin facturar y sin adelantos.
--- Permisos nuevos, uno por acción: workshop.abandon, workshop.storage_waive (por defecto solo gerente y supervisor).
-
--- ---------- 1) Equipos: segundo IMEI, estado y color ----------
 alter table public.stock_units
   add column if not exists identifier2 text,
   add column if not exists condition text not null default 'new',
@@ -22,7 +7,6 @@ alter table public.stock_units drop constraint if exists stock_units_condition_c
 alter table public.stock_units add constraint stock_units_condition_check check (condition in ('new', 'refurbished', 'used_a', 'used_b', 'used_c'));
 create unique index if not exists stock_units_identifier2 on public.stock_units (company_id, identifier2) where identifier2 is not null;
 
--- Estado válido de un equipo
 create or replace function public._unit_condition(p text)
 returns text language plpgsql immutable set search_path = public as $$
 begin
@@ -31,15 +15,12 @@ begin
 end $$;
 revoke all on function public._unit_condition(text) from public, anon, authenticated;
 
--- El equipo que tiene este IMEI (primero o segundo) en la empresa
 create or replace function public._unit_by_ident(p_company uuid, p_ident text)
 returns public.stock_units language sql stable security definer set search_path = public as $$
   select * from stock_units where company_id = p_company and (identifier = p_ident or identifier2 = p_ident) limit 1;
 $$;
 revoke all on function public._unit_by_ident(uuid, text) from public, anon, authenticated;
 
--- Una sola regla para que un equipo entre al inventario: nuevo, o uno que ya salió (vendido) y vuelve.
--- Valida los dos IMEI, que no sean de otro equipo, y mueve el stock (la regla _units_match lo exige).
 create or replace function public._unit_stock_in(b public.branches, p_product uuid, p_ident text, p_ident2 text, p_cost numeric,
   p_condition text, p_color text, p_ref_table text, p_ref uuid, p_note text)
 returns public.stock_units language plpgsql security definer set search_path = public as $$
@@ -64,7 +45,6 @@ begin
   if v is null then raise exception 'USED_IDENT'; end if;
   if v2 = v then v2 := null; end if;
   select * into u from stock_units where company_id = b.company_id and (identifier = v or identifier2 = v) for update;
-  -- El segundo IMEI no puede ser de otro equipo
   if v2 is not null then
     select * into o from stock_units where company_id = b.company_id and (identifier = v2 or identifier2 = v2) and id is distinct from u.id;
     if found then raise exception 'UNIT_EXISTS:%', v2; end if;
@@ -87,14 +67,12 @@ begin
 end $$;
 revoke all on function public._unit_stock_in(public.branches, uuid, text, text, numeric, text, text, text, uuid, text) from public, anon, authenticated;
 
--- IMEI o serie (y el segundo IMEI), como se escribe en la venta y el recibo
 create or replace function public._unit_text(u public.stock_units)
 returns text language sql immutable set search_path = public as $$
   select _unit_label(u.identifier) || coalesce(' / ' || u.identifier2, '');
 $$;
 revoke all on function public._unit_text(public.stock_units) from public, anon, authenticated;
 
--- Ingreso de equipos: cada línea "IMEI" o "IMEI / IMEI2"; estado y color para el lote
 drop function if exists public.units_receive(uuid, uuid, text[], numeric);
 create or replace function public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text)
 returns integer language plpgsql security definer set search_path = public as $$
@@ -107,7 +85,6 @@ begin
   foreach x in array p_identifiers loop
     continue when coalesce(trim(x), '') = '';
     parts := regexp_split_to_array(trim(x), '\s*[/|]\s*');
-    -- Repetido en la misma lista (primero o segundo IMEI)
     foreach y in array parts loop
       v := upper(regexp_replace(regexp_replace(y, '\s+', '', 'g'), '[-.]', '', 'g'));
       if v <> '' and v = any(v_seen) then raise exception 'UNIT_DUP:%', v; end if;
@@ -123,7 +100,6 @@ end $$;
 revoke all on function public.units_receive(uuid, uuid, text[], numeric, text, text) from public, anon;
 grant execute on function public.units_receive(uuid, uuid, text[], numeric, text, text) to authenticated;
 
--- Venta: el renglón lleva los dos IMEI
 CREATE OR REPLACE FUNCTION public._units_sell(p_item uuid, p_units jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -154,7 +130,6 @@ begin
   update order_items set description = left(description || ' · ' || v_label, 1000) where id = it.id;
 end $function$;
 
--- Punto de venta: igual que antes; cada equipo trae su segundo IMEI, estado y color
 CREATE OR REPLACE FUNCTION public.pos_catalog(p_branch uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -166,9 +141,7 @@ begin
   if not can_sell(p_branch) then raise exception 'Sin permiso para vender en esta sucursal'; end if;
   select company_id into v_company from branches where id = p_branch;
   v_wh := default_warehouse(p_branch);
-  -- El precio por mayor solo lo recibe quien puede venderlo
   v_whole := has_perm('sales.wholesale_price', p_branch);
-  -- Con vencimientos: el stock que se ofrece no cuenta los lotes vencidos ni retirados
   if (select c.inv_lots from companies c where c.id = v_company) then v_today := branch_today(p_branch); end if;
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
@@ -193,7 +166,6 @@ begin
        and p.product_type in ('good', 'service', 'combo'));
 end $function$;
 
--- ---------- 2) Compra de usados: foto del vendedor, segundo IMEI, estado y color ----------
 alter table public.used_purchases add column if not exists seller_photo_path text;
 
 drop function if exists public.used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method);
@@ -207,7 +179,6 @@ begin
   b := _units_branch(p_branch, 'workshop.used_buy');
   select * into c from customers where id = p_seller and company_id = b.company_id and not is_walk_in and deleted_at is null;
   if not found or coalesce(trim(c.tax_id), '') = '' then raise exception 'USED_SELLER'; end if;
-  -- Un usado nunca entra como nuevo
   v_cond := _unit_condition(p_condition);
   if v_cond = 'new' then raise exception 'UNIT_CONDITION'; end if;
   begin
@@ -217,11 +188,9 @@ begin
     raise;
   end;
   if v is null then raise exception 'USED_IDENT'; end if;
-  -- Verificación ATT: obligatoria para un IMEI; un equipo reportado no se compra
   v_imei := _imei_valid(v);
   if v_imei and coalesce(p_att, '') not in ('clear', 'reported') then raise exception 'USED_ATT'; end if;
   if p_att = 'reported' then raise exception 'USED_ATT_REPORTED'; end if;
-  -- Carnet del vendedor (y su foto, si se tomó), con su autorización: solo archivos used-… de ese vendedor
   if not coalesce(p_consent, false) then raise exception 'USED_CONSENT'; end if;
   if coalesce(p_doc_front, '') = '' then raise exception 'USED_DOC'; end if;
   if exists (select 1 from unnest(array[p_doc_front, p_doc_back, p_seller_photo]) x
@@ -256,7 +225,6 @@ end $$;
 revoke all on function public.used_purchase(uuid, uuid, uuid, text, text, text, text, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method) from public, anon;
 grant execute on function public.used_purchase(uuid, uuid, uuid, text, text, text, text, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method) to authenticated;
 
--- ---------- 3) No retirados: aviso final, almacenaje y abandono ----------
 alter table public.companies
   add column if not exists unclaimed_final_days smallint,
   add column if not exists unclaimed_storage_fee numeric(14,2);
@@ -278,7 +246,6 @@ alter table public.work_orders
 alter table public.work_orders drop constraint if exists work_orders_abandon_destination_check;
 alter table public.work_orders add constraint work_orders_abandon_destination_check check (abandon_destination in ('stock', 'parts', 'recycle'));
 
--- Almacenaje: días desde el día siguiente al plazo × monto de la empresa, menos lo ya cobrado; perdonado = 0
 create or replace function public._wo_storage(w public.work_orders)
 returns jsonb language sql stable security definer set search_path = public as $$
   select case when c.unclaimed_storage_fee is null or u.until is null or w.storage_waived_at is not null then null
@@ -295,7 +262,6 @@ returns numeric language sql stable security definer set search_path = public as
 $$;
 revoke all on function public._wo_storage_due(public.work_orders) from public, anon, authenticated;
 
--- Lo propio del servicio técnico en la orden: + regla de retiro (días y almacenaje) desde la recepción y lo que se debe de almacenaje
 create or replace function public._wo_repair_json(w public.work_orders)
 returns jsonb language sql stable security definer set search_path = public as $$
   select jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null,
@@ -313,7 +279,6 @@ returns jsonb language sql stable security definer set search_path = public as $
 $$;
 revoke all on function public._wo_repair_json(public.work_orders) from public, anon, authenticated;
 
--- Renglón de almacenaje en la orden sin facturar (no es un trabajo: no pasa por las reglas de líneas)
 create or replace function public._wo_storage_line(w public.work_orders)
 returns void language plpgsql security definer set search_path = public as $$
 declare v_due numeric := _wo_storage_due(w); s jsonb := _wo_storage(w);
@@ -325,7 +290,6 @@ begin
 end $$;
 revoke all on function public._wo_storage_line(public.work_orders) from public, anon, authenticated;
 
--- Facturar: igual que antes; si corre almacenaje, se agrega a la orden
 CREATE OR REPLACE FUNCTION public.wo_invoice(p_wo uuid, p_credit_days integer DEFAULT NULL::integer)
  RETURNS void
  LANGUAGE plpgsql
@@ -340,11 +304,8 @@ begin
   perform _wo_check_advance(w.id);
   select * into o from orders where id = w.order_id for update;
   if o.status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
-  -- Servicio técnico: el almacenaje que corre desde el día siguiente al plazo de retiro va en la misma orden
   perform _wo_storage_line(w);
   if p_credit_days is not null then
-    -- A crédito: cliente con cuenta (no consumidor final), empresa con ventas a crédito y permiso propio.
-    -- Si pasa su límite, queda para aprobación del supervisor (order_lifecycle).
     if not has_perm('workshop.invoice_credit', w.branch_id) then raise exception 'PERM_DENIED'; end if;
     if not org_uses_credit(w.org_id) then raise exception 'CREDIT_OFF'; end if;
     if p_credit_days < 1 or p_credit_days > 120 then raise exception 'Frecuencia inválida'; end if;
@@ -369,7 +330,6 @@ begin
   end loop;
 end $function$;
 
--- Orden ya facturada y corre almacenaje: se cobra aparte, en caja (va a la cola como cualquier venta)
 create or replace function public.wo_storage_bill(p_wo uuid)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare w work_orders%rowtype; o orders%rowtype; v_due numeric; s jsonb; v_order uuid;
@@ -398,7 +358,6 @@ end $$;
 revoke all on function public.wo_storage_bill(uuid) from public, anon;
 grant execute on function public.wo_storage_bill(uuid) to authenticated;
 
--- Perdonar el almacenaje (desde ahora no corre más para esta orden)
 create or replace function public.wo_storage_waive(p_wo uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare w work_orders%rowtype;
@@ -410,7 +369,6 @@ end $$;
 revoke all on function public.wo_storage_waive(uuid) from public, anon;
 grant execute on function public.wo_storage_waive(uuid) to authenticated;
 
--- Entregar: igual que antes; con almacenaje por cobrar o sin pagar no se entrega (salvo permiso de entregar sin pagar)
 CREATE OR REPLACE FUNCTION public.wo_deliver(p_wo uuid, p_odometer_out integer, p_warranty_days integer, p_next_date date DEFAULT NULL::date, p_next_km integer DEFAULT NULL::integer, p_next_note text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
@@ -428,7 +386,6 @@ begin
     v_due := o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0);
     if v_due > 0.004 and not has_perm('workshop.deliver_unpaid', w.branch_id) then raise exception 'WO_UNPAID'; end if;
   end if;
-  -- Servicio técnico: el almacenaje se cobra antes de entregar
   if _wo_storage_due(w) > 0 then raise exception 'WO_STORAGE_DUE'; end if;
   if w.storage_order_id is not null and not has_perm('workshop.deliver_unpaid', w.branch_id) and exists (
        select 1 from orders x where x.id = w.storage_order_id and x.status = 'confirmed'
@@ -446,7 +403,6 @@ begin
   perform set_work_order_status(w.id, 'delivered');
 end $function$;
 
--- Estados: igual que antes; un equipo Terminado sin facturar puede anularse solo al declararlo abandonado
 CREATE OR REPLACE FUNCTION public.set_work_order_status(p_wo uuid, p_status work_order_status)
  RETURNS void
  LANGUAGE plpgsql
@@ -470,7 +426,6 @@ begin
     or (w.status = 'done' and p_status = 'cancelled' and not v_invoiced and current_setting('veltrix.wo_abandon', true) = 'on')
     or (w.declined_at is not null and w.status in ('received', 'diagnosing', 'waiting_approval') and p_status = 'done')
   ) then raise exception 'WO_BAD_STEP'; end if;
-  -- Reparar exige la aprobación del cliente anotada
   if p_status in ('waiting_parts', 'in_progress') and w.approved_at is null then raise exception 'WO_NOT_APPROVED'; end if;
   if p_status = 'cancelled' and v_invoiced then raise exception 'La orden ya fue facturada'; end if;
   update work_orders set status = p_status,
@@ -481,7 +436,6 @@ begin
    where id = w.id;
   insert into work_order_events (org_id, branch_id, work_order_id, from_status, to_status, actor)
   values (w.org_id, w.branch_id, w.id, w.status, p_status, auth.uid());
-  -- Reloj: al salir de "En trabajo" se detiene; si el técnico asignado la pone en trabajo, empieza a correr el suyo
   if w.status = 'in_progress' then perform _wo_clock_stop(w.id, null); end if;
   if p_status = 'in_progress' and auth.uid() is not null and auth.uid() = w.technician_id then
     perform _wo_clock_stop(null, auth.uid());
@@ -489,7 +443,6 @@ begin
   end if;
 end $function$;
 
--- Se puede declarar abandonado: plazo vencido, aviso final hecho y días de gracia cumplidos
 create or replace function public._wo_abandon_ready(w public.work_orders)
 returns boolean language sql stable security definer set search_path = public as $$
   select w.status = 'done' and w.abandoned_at is null and w.unclaimed_final_at is not null
@@ -499,8 +452,6 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public._wo_abandon_ready(public.work_orders) from public, anon, authenticated;
 
--- Declarar abandonado. Los repuestos puestos salen del inventario (como al facturar), la orden se anula
--- y el equipo va a su destino: al inventario como usado (con el costo de esos repuestos), para repuestos o reciclaje.
 create or replace function public.wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text)
 returns void language plpgsql security definer set search_path = public as $$
 declare w work_orders%rowtype; b branches%rowtype; a assets%rowtype; o orders%rowtype; u stock_units%rowtype; v_cost numeric;
@@ -516,7 +467,6 @@ begin
               and not exists (select 1 from payments r where r.reverses_payment_id = p.id)) then
     raise exception 'WO_ABANDON_ADVANCE';
   end if;
-  -- Repuestos ya puestos en el equipo: salen del inventario
   perform apply_order_stock(o.id, o.branch_id, o.warehouse_id, 'work_order', 1);
   v_cost := coalesce((select round(sum(i.qty * coalesce(p.cost, 0)), 2) from order_items i join products p on p.id = i.product_id
                        where i.order_id = o.id and p.track_stock), 0);
@@ -536,7 +486,6 @@ end $$;
 revoke all on function public.wo_abandon(uuid, text, uuid, text) from public, anon;
 grant execute on function public.wo_abandon(uuid, text, uuid, text) to authenticated;
 
--- Aviso al cliente: el primero con el plazo vencido queda como aviso final
 create or replace function public.wo_unclaimed_notice(p_wo uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare w work_orders%rowtype;
@@ -549,7 +498,6 @@ begin
    where id = w.id;
 end $$;
 
--- Lista de no retirados: + aviso final, almacenaje y si ya se puede declarar abandonado
 create or replace function public.wo_unclaimed(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare b branches%rowtype; c companies%rowtype; v_now timestamptz := now();
@@ -585,7 +533,6 @@ begin
        where w.branch_id = b.id and w.status = 'done' and wo_visible(w)) x));
 end $$;
 
--- Panel del administrador: + días de gracia tras el aviso final y almacenaje por día
 create or replace function public.company_unclaimed(p_org uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
@@ -616,7 +563,6 @@ end $$;
 revoke all on function public.set_company_unclaimed(uuid, integer, integer, integer, numeric) from public, anon;
 grant execute on function public.set_company_unclaimed(uuid, integer, integer, integer, numeric) to authenticated;
 
--- ---------- Búsquedas por cualquiera de los dos IMEI ----------
 CREATE OR REPLACE FUNCTION public.wo_identifier_check(p_branch uuid, p_identifier text, p_kind text, p_customer uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -641,7 +587,6 @@ begin
     select * into w from work_orders where asset_id = a.id and status not in ('delivered', 'cancelled')
      order by received_at desc limit 1;
   end if;
-  -- Vendido por la empresa (por cualquiera de sus dos IMEI): fecha, producto y garantía de venta
   select jsonb_build_object('at', s.sold_at, 'product', p.name, 'until', s.warranty_until,
            'active', s.warranty_until is not null and s.warranty_until >= branch_today(b.id))
     into v_sale
@@ -688,7 +633,6 @@ begin
                      'customer', (select case when c.is_walk_in then null else c.name end from orders o join customers c on c.id = o.customer_id where o.id = s.order_id),
                      'receipt_no', (select o.receipt_no from orders o where o.id = s.order_id))
                    from sale_units s where s.unit_id = u.id and s.returned_at is null order by s.sold_at desc limit 1) end,
-          -- Comprado usado: a quién, su carnet, ATT (resultado, quién y cuándo) y las fotos (solo para quien compra usados)
           'used', (select jsonb_build_object('at', up.created_at, 'seller', c.name, 'doc', up.seller_doc,
                      'att', up.att_result, 'att_at', up.att_checked_at, 'att_by', (select full_name from profiles where id = up.att_checked_by),
                      'tests', up.tests, 'notes', up.notes,
@@ -697,7 +641,6 @@ begin
                    from used_purchases up join customers c on c.id = up.customer_id
                   where up.unit_id = u.id
                   order by up.created_at desc limit 1),
-          -- Quedó de un equipo abandonado
           'abandoned', exists (select 1 from work_orders wa where wa.abandon_unit_id = u.id)) j
         from stock_units u join products p on p.id = u.product_id
        where u.branch_id = b.id
@@ -705,7 +648,6 @@ begin
        order by u.received_at desc limit 200) x));
 end $function$;
 
--- ---------- Permisos ----------
 CREATE OR REPLACE FUNCTION public.workshop_perm_keys()
  RETURNS text[]
  LANGUAGE sql

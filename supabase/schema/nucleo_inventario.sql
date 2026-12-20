@@ -31,6 +31,28 @@ CREATE TYPE public.stock_movement_type AS ENUM (
 -- Tablas
 -- ======================================================================
 
+-- TABLE: stock_units
+CREATE TABLE public.stock_units (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    warehouse_id uuid NOT NULL,
+    product_id uuid NOT NULL,
+    identifier text NOT NULL,
+    status text DEFAULT 'in_stock'::text NOT NULL,
+    cost numeric(14,2) DEFAULT 0 NOT NULL,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    received_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    identifier2 text,
+    condition text DEFAULT 'new'::text NOT NULL,
+    color text,
+    CONSTRAINT stock_units_condition_check CHECK ((condition = ANY (ARRAY['new'::text, 'refurbished'::text, 'used_a'::text, 'used_b'::text, 'used_c'::text]))),
+    CONSTRAINT stock_units_cost_check CHECK ((cost >= (0)::numeric)),
+    CONSTRAINT stock_units_status_check CHECK ((status = ANY (ARRAY['in_stock'::text, 'sold'::text])))
+);
+
 -- TABLE: inventory_evidence
 CREATE TABLE public.inventory_evidence (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -131,24 +153,6 @@ CREATE TABLE public.stock_movements (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT stock_movements_qty_check CHECK ((qty <> (0)::numeric))
-);
-
--- TABLE: stock_units
-CREATE TABLE public.stock_units (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    company_id uuid NOT NULL,
-    branch_id uuid NOT NULL,
-    warehouse_id uuid NOT NULL,
-    product_id uuid NOT NULL,
-    identifier text NOT NULL,
-    status text DEFAULT 'in_stock'::text NOT NULL,
-    cost numeric(14,2) DEFAULT 0 NOT NULL,
-    received_at timestamp with time zone DEFAULT now() NOT NULL,
-    received_by uuid,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT stock_units_cost_check CHECK ((cost >= (0)::numeric)),
-    CONSTRAINT stock_units_status_check CHECK ((status = ANY (ARRAY['in_stock'::text, 'sold'::text])))
 );
 
 -- TABLE: supplier_payments
@@ -351,6 +355,9 @@ CREATE INDEX stock_units_branch ON public.stock_units USING btree (branch_id, re
 
 -- INDEX: stock_units_identifier
 CREATE UNIQUE INDEX stock_units_identifier ON public.stock_units USING btree (company_id, identifier);
+
+-- INDEX: stock_units_identifier2
+CREATE UNIQUE INDEX stock_units_identifier2 ON public.stock_units USING btree (company_id, identifier2) WHERE (identifier2 IS NOT NULL);
 
 -- INDEX: stock_units_in_stock
 CREATE INDEX stock_units_in_stock ON public.stock_units USING btree (warehouse_id, product_id) WHERE (status = 'in_stock'::text);
@@ -1329,6 +1336,9 @@ CREATE POLICY warehouses_update ON public.warehouses FOR UPDATE TO authenticated
 REVOKE ALL ON FUNCTION public._inv_overview_full(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._inv_overview_full(p_branch uuid) TO service_role;
 
+-- ACL: TABLE stock_units
+GRANT ALL ON TABLE public.stock_units TO service_role;
+
 -- ACL: FUNCTION adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text)
 REVOKE ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.adjust_stock(p_warehouse uuid, p_product uuid, p_counted numeric, p_note text) TO service_role;
@@ -1494,9 +1504,6 @@ GRANT ALL ON TABLE public.stock_lots TO service_role;
 -- ACL: TABLE stock_movements
 GRANT ALL ON TABLE public.stock_movements TO authenticated;
 GRANT ALL ON TABLE public.stock_movements TO service_role;
-
--- ACL: TABLE stock_units
-GRANT ALL ON TABLE public.stock_units TO service_role;
 
 -- ACL: TABLE supplier_payments
 GRANT ALL ON TABLE public.supplier_payments TO authenticated;

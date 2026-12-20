@@ -345,6 +345,7 @@ CREATE TABLE public.used_purchases (
     cash_movement_id uuid,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    seller_photo_path text,
     CONSTRAINT used_purchases_att_result_check CHECK ((att_result = ANY (ARRAY['clear'::text, 'reported'::text]))),
     CONSTRAINT used_purchases_price_check CHECK ((price > (0)::numeric))
 );
@@ -1251,12 +1252,85 @@ CREATE FUNCTION public._tests_valid(p_tests jsonb) RETURNS boolean
      and not exists (select 1 from jsonb_each(coalesce(p_tests, '{}'::jsonb)) e where e.value not in ('"ok"', '"fail"', '"na"'));
 $$;
 
+-- FUNCTION: _unit_by_ident(uuid, text)
+CREATE FUNCTION public._unit_by_ident(p_company uuid, p_ident text) RETURNS public.stock_units
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select * from stock_units where company_id = p_company and (identifier = p_ident or identifier2 = p_ident) limit 1;
+$$;
+
+-- FUNCTION: _unit_condition(text)
+CREATE FUNCTION public._unit_condition(p text) RETURNS text
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+begin
+  if coalesce(p, '') not in ('new', 'refurbished', 'used_a', 'used_b', 'used_c') then raise exception 'UNIT_CONDITION'; end if;
+  return p;
+end $$;
+
 -- FUNCTION: _unit_label(text)
 CREATE FUNCTION public._unit_label(p_identifier text) RETURNS text
     LANGUAGE sql IMMUTABLE
     SET search_path TO 'public'
     AS $$
   select case when _imei_valid(p_identifier) then 'IMEI ' else 'S/N ' end || p_identifier;
+$$;
+
+-- FUNCTION: _unit_stock_in(public.branches, uuid, text, text, numeric, text, text, text, uuid, text)
+CREATE FUNCTION public._unit_stock_in(b public.branches, p_product uuid, p_ident text, p_ident2 text, p_cost numeric, p_condition text, p_color text, p_ref_table text, p_ref uuid, p_note text) RETURNS public.stock_units
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pr products%rowtype; v text; v2 text; u stock_units%rowtype; o stock_units%rowtype; v_wh uuid; v_cond text := _unit_condition(p_condition);
+begin
+  select * into pr from products where id = p_product and company_id = b.company_id and is_active and deleted_at is null;
+  if not found then raise exception 'Producto no disponible'; end if;
+  if not pr.serialized then raise exception 'UNITS_NOT_SERIAL'; end if;
+  if p_cost is null or p_cost < 0 then raise exception 'Costo inválido'; end if;
+  begin
+    v := _wo_identifier(p_ident, b.company_id, 'device');
+  exception when raise_exception then
+    if sqlerrm = 'WO_IMEI' then raise exception 'UNIT_IMEI:%', trim(p_ident); end if;
+    raise;
+  end;
+  begin
+    v2 := _wo_identifier(p_ident2, b.company_id, 'device');
+  exception when raise_exception then
+    if sqlerrm = 'WO_IMEI' then raise exception 'UNIT_IMEI:%', trim(p_ident2); end if;
+    raise;
+  end;
+  if v is null then raise exception 'USED_IDENT'; end if;
+  if v2 = v then v2 := null; end if;
+  select * into u from stock_units where company_id = b.company_id and (identifier = v or identifier2 = v) for update;
+  if v2 is not null then
+    select * into o from stock_units where company_id = b.company_id and (identifier = v2 or identifier2 = v2) and id is distinct from u.id;
+    if found then raise exception 'UNIT_EXISTS:%', v2; end if;
+  end if;
+  perform ensure_default_warehouse(b.id);
+  v_wh := default_warehouse(b.id);
+  if u.id is not null then
+    if u.status <> 'sold' then raise exception 'UNIT_EXISTS:%', v; end if;
+    update stock_units set status = 'in_stock', product_id = pr.id, branch_id = b.id, warehouse_id = v_wh, cost = round(p_cost, 2),
+           identifier2 = coalesce(v2, identifier2), condition = v_cond, color = coalesce(nullif(trim(coalesce(p_color, '')), ''), color),
+           received_at = now(), received_by = auth.uid(), updated_at = now()
+     where id = u.id returning * into u;
+  else
+    insert into stock_units (org_id, company_id, branch_id, warehouse_id, product_id, identifier, identifier2, condition, color, cost, received_by)
+    values (b.org_id, b.company_id, b.id, v_wh, pr.id, v, v2, v_cond, nullif(left(trim(coalesce(p_color, '')), 40), ''), round(p_cost, 2), auth.uid())
+    returning * into u;
+  end if;
+  perform post_stock(b.id, v_wh, pr.id, 1, 'purchase', round(p_cost, 2), p_ref_table, p_ref, p_note);
+  return u;
+end $$;
+
+-- FUNCTION: _unit_text(public.stock_units)
+CREATE FUNCTION public._unit_text(u public.stock_units) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select _unit_label(u.identifier) || coalesce(' / ' || u.identifier2, '');
 $$;
 
 -- FUNCTION: _units_branch(uuid, text)
@@ -1307,8 +1381,8 @@ begin
   select * into o from orders where id = it.order_id;
   v_wh := coalesce(o.warehouse_id, default_warehouse(o.branch_id));
   perform 1 from stock_units where id = any(v_ids) order by id for update;
-  select count(*), string_agg(_unit_label(identifier), ', ' order by identifier) into v_n, v_label
-    from stock_units where id = any(v_ids) and product_id = pr.id and warehouse_id = v_wh and status = 'in_stock';
+  select count(*), string_agg(_unit_text(u), ', ' order by u.identifier) into v_n, v_label
+    from stock_units u where u.id = any(v_ids) and u.product_id = pr.id and u.warehouse_id = v_wh and u.status = 'in_stock';
   if v_n <> cardinality(v_ids) then raise exception 'UNIT_NOT_AVAILABLE'; end if;
   v_until := case when pr.warranty_days > 0 then branch_today(o.branch_id) + pr.warranty_days end;
   update stock_units set status = 'sold', updated_at = now() where id = any(v_ids);
@@ -1326,6 +1400,17 @@ CREATE FUNCTION public._used_doc_access(p_name text) RETURNS boolean
     select 1 from customers c join branches b on b.company_id = c.company_id and b.deleted_at is null
      where c.id::text = split_part(p_name, '/', 2) and c.org_id::text = split_part(p_name, '/', 1) and c.deleted_at is null
        and can_work_shop(b.id) and has_perm('workshop.used_buy', b.id));
+$$;
+
+-- FUNCTION: _wo_abandon_ready(public.work_orders)
+CREATE FUNCTION public._wo_abandon_ready(w public.work_orders) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select w.status = 'done' and w.abandoned_at is null and w.unclaimed_final_at is not null
+     and coalesce(_wo_pickup_until(w) < branch_today(w.branch_id), false)
+     and (w.unclaimed_final_at at time zone b.timezone)::date + coalesce(c.unclaimed_final_days, 0) <= branch_today(w.branch_id)
+    from branches b join companies c on c.id = b.company_id where b.id = w.branch_id;
 $$;
 
 -- FUNCTION: _wo_assert_lines_open(public.work_orders)
@@ -1512,8 +1597,51 @@ CREATE FUNCTION public._wo_repair_json(w public.work_orders) RETURNS jsonb
     SET search_path TO 'public'
     AS $$
   select jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null,
-                            'pickup_until', _wo_pickup_until(w));
+           'pickup_until', _wo_pickup_until(w),
+           'pickup_days', case when _workshop_profile(c.id) = 'devices' then c.unclaimed_limit_days end,
+           'storage_fee', case when _workshop_profile(c.id) = 'devices' and c.unclaimed_limit_days is not null then c.unclaimed_storage_fee end,
+           'storage', _wo_storage(w),
+           'storage_order', case when w.storage_order_id is not null then (
+               select jsonb_build_object('total', o.total_amount,
+                        'due', greatest(o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0), 0))
+                 from orders o where o.id = w.storage_order_id) end,
+           'abandoned', case when w.abandoned_at is not null then jsonb_build_object('at', w.abandoned_at, 'destination', w.abandon_destination,
+               'by', (select full_name from profiles where id = w.abandoned_by)) end)
+    from branches b join companies c on c.id = b.company_id where b.id = w.branch_id;
 $$;
+
+-- FUNCTION: _wo_storage(public.work_orders)
+CREATE FUNCTION public._wo_storage(w public.work_orders) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when c.unclaimed_storage_fee is null or u.until is null or w.storage_waived_at is not null then null
+              else jsonb_build_object('days', greatest(branch_today(w.branch_id) - u.until, 0), 'fee', c.unclaimed_storage_fee,
+                     'due', greatest(round(greatest(branch_today(w.branch_id) - u.until, 0) * c.unclaimed_storage_fee, 2) - w.storage_charged, 0)) end
+    from branches b join companies c on c.id = b.company_id cross join (select _wo_pickup_until(w) as until) u
+   where b.id = w.branch_id;
+$$;
+
+-- FUNCTION: _wo_storage_due(public.work_orders)
+CREATE FUNCTION public._wo_storage_due(w public.work_orders) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((_wo_storage(w)->>'due')::numeric, 0);
+$$;
+
+-- FUNCTION: _wo_storage_line(public.work_orders)
+CREATE FUNCTION public._wo_storage_line(w public.work_orders) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_due numeric := _wo_storage_due(w); s jsonb := _wo_storage(w);
+begin
+  if v_due <= 0 then return; end if;
+  insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind)
+  values (w.org_id, w.order_id, 'Almacenaje · ' || (s->>'days') || ' días', 1, v_due, 0, 'service');
+  update work_orders set storage_charged = storage_charged + v_due, updated_at = now() where id = w.id;
+end $$;
 
 -- FUNCTION: _workshop_kinds(uuid)
 CREATE FUNCTION public._workshop_kinds(p_company uuid) RETURNS text[]
@@ -1749,8 +1877,9 @@ CREATE FUNCTION public.company_unclaimed(p_org uuid) RETURNS jsonb
     AS $$
 begin
   if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
-  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name,
-            'notice_days', c.unclaimed_notice_days, 'limit_days', c.unclaimed_limit_days) order by c.created_at), '[]'::jsonb)
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'currency', c.base_currency,
+            'notice_days', c.unclaimed_notice_days, 'limit_days', c.unclaimed_limit_days,
+            'final_days', c.unclaimed_final_days, 'storage_fee', c.unclaimed_storage_fee) order by c.created_at), '[]'::jsonb)
             from companies c where c.org_id = p_org and c.deleted_at is null and _workshop_profile(c.id) = 'devices');
 end $$;
 
@@ -2842,8 +2971,8 @@ begin
   return company_invoicing(v_org);
 end $$;
 
--- FUNCTION: set_company_unclaimed(uuid, integer, integer)
-CREATE FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) RETURNS jsonb
+-- FUNCTION: set_company_unclaimed(uuid, integer, integer, integer, numeric)
+CREATE FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -2854,7 +2983,11 @@ begin
   if _workshop_profile(p_company) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
   if p_notice_days is not null and (p_notice_days < 1 or p_notice_days > 60) then raise exception 'UNCLAIMED_NOTICE'; end if;
   if p_limit_days is not null and (p_limit_days < 1 or p_limit_days > 365) then raise exception 'UNCLAIMED_LIMIT'; end if;
-  update companies set unclaimed_notice_days = p_notice_days, unclaimed_limit_days = p_limit_days, updated_at = now() where id = p_company;
+  if p_final_days is not null and (p_final_days < 1 or p_final_days > 60) then raise exception 'UNCLAIMED_FINAL'; end if;
+  if p_storage_fee is not null and p_storage_fee <= 0 then raise exception 'UNCLAIMED_FEE'; end if;
+  update companies set unclaimed_notice_days = p_notice_days, unclaimed_limit_days = p_limit_days,
+         unclaimed_final_days = p_final_days, unclaimed_storage_fee = round(p_storage_fee, 2), updated_at = now()
+   where id = p_company;
   return company_unclaimed(v_org);
 end $$;
 
@@ -3087,13 +3220,14 @@ CREATE FUNCTION public.units_list(p_branch uuid, p_search text) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date; v_used boolean;
+declare b branches%rowtype; v_wh uuid; q text := nullif(trim(coalesce(p_search, '')), ''); v_cost boolean; v_today date; v_used boolean; v_q text;
 begin
   b := _units_branch(p_branch, 'workshop.units_view');
   v_wh := default_warehouse(b.id);
   v_cost := is_branch_manager(b.id);
   v_used := has_perm('workshop.used_buy', b.id);
   v_today := branch_today(b.id);
+  v_q := regexp_replace(upper(coalesce(q, '')), '[\s\-./]', '', 'g');
   return jsonb_build_object(
     'products', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'name', p.name, 'price', p.unit_price, 'serialized', p.serialized, 'warranty_days', p.warranty_days,
@@ -3102,7 +3236,8 @@ begin
       from products p where p.company_id = b.company_id and p.is_active and p.deleted_at is null and p.product_type = 'good'),
     'units', (select coalesce(jsonb_agg(x.j order by x.received_at desc), '[]'::jsonb) from (
       select u.received_at, jsonb_build_object(
-          'id', u.id, 'identifier', u.identifier, 'imei', _imei_valid(u.identifier), 'status', u.status, 'product', p.name,
+          'id', u.id, 'identifier', u.identifier, 'identifier2', u.identifier2, 'condition', u.condition, 'color', u.color,
+          'imei', _imei_valid(u.identifier), 'status', u.status, 'product', p.name,
           'received_at', u.received_at, 'cost', case when v_cost or v_used then u.cost end,
           'sale', case when u.status = 'sold' then (select jsonb_build_object('at', s.sold_at, 'until', s.warranty_until,
                      'active', s.warranty_until is not null and s.warranty_until >= v_today,
@@ -3112,13 +3247,15 @@ begin
           'used', (select jsonb_build_object('at', up.created_at, 'seller', c.name, 'doc', up.seller_doc,
                      'att', up.att_result, 'att_at', up.att_checked_at, 'att_by', (select full_name from profiles where id = up.att_checked_by),
                      'tests', up.tests, 'notes', up.notes,
-                     'doc_front', case when v_used then up.doc_front_path end, 'doc_back', case when v_used then up.doc_back_path end)
+                     'doc_front', case when v_used then up.doc_front_path end, 'doc_back', case when v_used then up.doc_back_path end,
+                     'seller_photo', case when v_used then up.seller_photo_path end)
                    from used_purchases up join customers c on c.id = up.customer_id
                   where up.unit_id = u.id
-                  order by up.created_at desc limit 1)) j
+                  order by up.created_at desc limit 1),
+          'abandoned', exists (select 1 from work_orders wa where wa.abandon_unit_id = u.id)) j
         from stock_units u join products p on p.id = u.product_id
        where u.branch_id = b.id
-         and (q is null or u.identifier ilike '%' || regexp_replace(upper(q), '[\s\-./]', '', 'g') || '%' or p.name ilike '%' || q || '%')
+         and (q is null or u.identifier ilike '%' || v_q || '%' or coalesce(u.identifier2, '') ilike '%' || v_q || '%' or p.name ilike '%' || q || '%')
        order by u.received_at desc limit 200) x));
 end $$;
 
@@ -3144,39 +3281,31 @@ begin
    where id = pr.id;
 end $$;
 
--- FUNCTION: units_receive(uuid, uuid, text[], numeric)
-CREATE FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) RETURNS integer
+-- FUNCTION: units_receive(uuid, uuid, text[], numeric, text, text)
+CREATE FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; pr products%rowtype; v_wh uuid; x text; v text; v_list text[] := '{}'; v_cost numeric;
+declare b branches%rowtype; pr products%rowtype; x text; y text; parts text[]; v_seen text[] := '{}'; v text; n integer := 0;
 begin
   b := _units_branch(p_branch, 'workshop.units_receive');
   select * into pr from products where id = p_product and company_id = b.company_id and is_active and deleted_at is null;
   if not found then raise exception 'Producto no disponible'; end if;
-  if not pr.serialized then raise exception 'UNITS_NOT_SERIAL'; end if;
   if coalesce(cardinality(p_identifiers), 0) = 0 or cardinality(p_identifiers) > 100 then raise exception 'UNITS_COUNT'; end if;
-  v_cost := coalesce(p_cost, pr.cost, 0);
-  if v_cost < 0 then raise exception 'Costo inválido'; end if;
   foreach x in array p_identifiers loop
-    begin
-      v := _wo_identifier(x, b.company_id, 'device');
-    exception when raise_exception then
-      if sqlerrm = 'WO_IMEI' then raise exception 'UNIT_IMEI:%', trim(x); end if;
-      raise;
-    end;
-    if v is null then continue; end if;
-    if v = any(v_list) then raise exception 'UNIT_DUP:%', v; end if;
-    if exists (select 1 from stock_units where company_id = b.company_id and identifier = v) then raise exception 'UNIT_EXISTS:%', v; end if;
-    v_list := v_list || v;
+    continue when coalesce(trim(x), '') = '';
+    parts := regexp_split_to_array(trim(x), '\s*[/|]\s*');
+    foreach y in array parts loop
+      v := upper(regexp_replace(regexp_replace(y, '\s+', '', 'g'), '[-.]', '', 'g'));
+      if v <> '' and v = any(v_seen) then raise exception 'UNIT_DUP:%', v; end if;
+      v_seen := v_seen || v;
+    end loop;
+    perform _unit_stock_in(b, pr.id, parts[1], parts[2], coalesce(p_cost, pr.cost, 0), coalesce(p_condition, 'new'), p_color,
+                           'stock_units', null, 'Ingreso por IMEI');
+    n := n + 1;
   end loop;
-  if cardinality(v_list) = 0 then raise exception 'UNITS_COUNT'; end if;
-  perform ensure_default_warehouse(b.id);
-  v_wh := default_warehouse(b.id);
-  insert into stock_units (org_id, company_id, branch_id, warehouse_id, product_id, identifier, cost, received_by)
-  select b.org_id, b.company_id, b.id, v_wh, pr.id, u, v_cost, auth.uid() from unnest(v_list) u;
-  perform post_stock(b.id, v_wh, pr.id, cardinality(v_list), 'purchase', v_cost, 'stock_units', null, 'Ingreso por IMEI');
-  return cardinality(v_list);
+  if n = 0 then raise exception 'UNITS_COUNT'; end if;
+  return n;
 end $$;
 
 -- FUNCTION: usd_rate(text)
@@ -3189,20 +3318,19 @@ CREATE FUNCTION public.usd_rate(p_currency text) RETURNS numeric
               else (select f.rate from fx_rates f where f.currency = upper(p_currency) order by f.day desc limit 1) end;
 $$;
 
--- FUNCTION: used_purchase(uuid, uuid, uuid, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)
-CREATE FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) RETURNS uuid
+-- FUNCTION: used_purchase(uuid, uuid, uuid, text, text, text, text, text, text, text, text, boolean, jsonb, text, numeric, public.payment_method)
+CREATE FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_identifier2 text, p_condition text, p_color text, p_att text, p_doc_front text, p_doc_back text, p_seller_photo text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare b branches%rowtype; c customers%rowtype; pr products%rowtype; v text; u stock_units%rowtype; s register_shifts%rowtype;
-  v_wh uuid; v_id uuid := gen_random_uuid(); v_mov uuid; v_cur char(3); v_imei boolean;
+declare b branches%rowtype; c customers%rowtype; v text; u stock_units%rowtype; s register_shifts%rowtype;
+  v_id uuid := gen_random_uuid(); v_mov uuid; v_cur char(3); v_imei boolean; v_cond text;
 begin
   b := _units_branch(p_branch, 'workshop.used_buy');
   select * into c from customers where id = p_seller and company_id = b.company_id and not is_walk_in and deleted_at is null;
   if not found or coalesce(trim(c.tax_id), '') = '' then raise exception 'USED_SELLER'; end if;
-  select * into pr from products where id = p_product and company_id = b.company_id and is_active and deleted_at is null;
-  if not found then raise exception 'Producto no disponible'; end if;
-  if not pr.serialized then raise exception 'UNITS_NOT_SERIAL'; end if;
+  v_cond := _unit_condition(p_condition);
+  if v_cond = 'new' then raise exception 'UNIT_CONDITION'; end if;
   begin
     v := _wo_identifier(p_identifier, b.company_id, 'device');
   exception when raise_exception then
@@ -3215,7 +3343,7 @@ begin
   if p_att = 'reported' then raise exception 'USED_ATT_REPORTED'; end if;
   if not coalesce(p_consent, false) then raise exception 'USED_CONSENT'; end if;
   if coalesce(p_doc_front, '') = '' then raise exception 'USED_DOC'; end if;
-  if exists (select 1 from unnest(array[p_doc_front, p_doc_back]) x
+  if exists (select 1 from unnest(array[p_doc_front, p_doc_back, p_seller_photo]) x
               where x is not null and (split_part(x, '/', 1) <> b.org_id::text or split_part(x, '/', 2) <> c.id::text or split_part(x, '/', 3) not like 'used-%')) then
     raise exception 'USED_DOC';
   end if;
@@ -3227,32 +3355,20 @@ begin
     if s.id is null or s.branch_id <> b.id then raise exception 'USED_NO_SHIFT'; end if;
   end if;
 
-  perform ensure_default_warehouse(b.id);
-  v_wh := default_warehouse(b.id);
-  select * into u from stock_units where company_id = b.company_id and identifier = v for update;
-  if found then
-    if u.status <> 'sold' then raise exception 'UNIT_EXISTS:%', v; end if;
-    update stock_units set status = 'in_stock', product_id = pr.id, branch_id = b.id, warehouse_id = v_wh, cost = round(p_price, 2),
-           received_at = now(), received_by = auth.uid(), updated_at = now()
-     where id = u.id;
-  else
-    insert into stock_units (org_id, company_id, branch_id, warehouse_id, product_id, identifier, cost, received_by)
-    values (b.org_id, b.company_id, b.id, v_wh, pr.id, v, round(p_price, 2), auth.uid())
-    returning * into u;
-  end if;
-  perform post_stock(b.id, v_wh, pr.id, 1, 'purchase', round(p_price, 2), 'used_purchases', v_id, 'Compra de usado');
+  u := _unit_stock_in(b, p_product, v, p_identifier2, p_price, v_cond, p_color, 'used_purchases', v_id, 'Compra de usado');
 
   if p_method = 'cash' then
     select base_currency into v_cur from companies where id = b.company_id;
     insert into cash_movements (branch_id, type, amount, currency, shift_id, description, created_by)
-    values (b.id, 'used_purchase', round(p_price, 2), v_cur, s.id, left(_unit_label(v) || ' · ' || pr.name || ' · ' || c.name, 300), auth.uid())
+    values (b.id, 'used_purchase', round(p_price, 2), v_cur, s.id,
+            left(_unit_text(u) || ' · ' || (select name from products where id = u.product_id) || ' · ' || c.name, 300), auth.uid())
     returning id into v_mov;
   end if;
 
   insert into used_purchases (id, org_id, company_id, branch_id, unit_id, product_id, customer_id, seller_doc, doc_front_path, doc_back_path,
-                              att_result, att_checked_by, att_checked_at, tests, notes, price, pay_method, cash_movement_id, created_by)
-  values (v_id, b.org_id, b.company_id, b.id, u.id, pr.id, c.id, trim(c.tax_id), p_doc_front, nullif(p_doc_back, ''),
-          case when v_imei then p_att end, case when v_imei then auth.uid() end, case when v_imei then now() end,
+                              seller_photo_path, att_result, att_checked_by, att_checked_at, tests, notes, price, pay_method, cash_movement_id, created_by)
+  values (v_id, b.org_id, b.company_id, b.id, u.id, u.product_id, c.id, trim(c.tax_id), p_doc_front, nullif(p_doc_back, ''),
+          nullif(p_seller_photo, ''), case when v_imei then p_att end, case when v_imei then auth.uid() end, case when v_imei then now() end,
           coalesce(p_tests, '{}'::jsonb), nullif(left(trim(coalesce(p_notes, '')), 500), ''), round(p_price, 2), p_method, v_mov, auth.uid());
   return v_id;
 end $$;
@@ -3315,7 +3431,7 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
       'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
-      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed']
+      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed', 'workshop.storage_waive']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
@@ -3349,7 +3465,8 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.warranty', 'workshop.appointments', 'workshop.reminders', 'workshop.reports',
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
-    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed'];
+    'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed',
+    'workshop.abandon', 'workshop.storage_waive'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -3669,9 +3786,25 @@ GRANT ALL ON FUNCTION public._stock_receive(p_branch uuid, p_supplier uuid, p_it
 REVOKE ALL ON FUNCTION public._tests_valid(p_tests jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._tests_valid(p_tests jsonb) TO service_role;
 
+-- ACL: FUNCTION _unit_by_ident(p_company uuid, p_ident text)
+REVOKE ALL ON FUNCTION public._unit_by_ident(p_company uuid, p_ident text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._unit_by_ident(p_company uuid, p_ident text) TO service_role;
+
+-- ACL: FUNCTION _unit_condition(p text)
+REVOKE ALL ON FUNCTION public._unit_condition(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._unit_condition(p text) TO service_role;
+
 -- ACL: FUNCTION _unit_label(p_identifier text)
 REVOKE ALL ON FUNCTION public._unit_label(p_identifier text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._unit_label(p_identifier text) TO service_role;
+
+-- ACL: FUNCTION _unit_stock_in(b public.branches, p_product uuid, p_ident text, p_ident2 text, p_cost numeric, p_condition text, p_color text, p_ref_table text, p_ref uuid, p_note text)
+REVOKE ALL ON FUNCTION public._unit_stock_in(b public.branches, p_product uuid, p_ident text, p_ident2 text, p_cost numeric, p_condition text, p_color text, p_ref_table text, p_ref uuid, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._unit_stock_in(b public.branches, p_product uuid, p_ident text, p_ident2 text, p_cost numeric, p_condition text, p_color text, p_ref_table text, p_ref uuid, p_note text) TO service_role;
+
+-- ACL: FUNCTION _unit_text(u public.stock_units)
+REVOKE ALL ON FUNCTION public._unit_text(u public.stock_units) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._unit_text(u public.stock_units) TO service_role;
 
 -- ACL: FUNCTION _units_branch(p_branch uuid, p_perm text)
 REVOKE ALL ON FUNCTION public._units_branch(p_branch uuid, p_perm text) FROM PUBLIC;
@@ -3688,6 +3821,10 @@ GRANT ALL ON FUNCTION public._units_sell(p_item uuid, p_units jsonb) TO service_
 -- ACL: FUNCTION _used_doc_access(p_name text)
 REVOKE ALL ON FUNCTION public._used_doc_access(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._used_doc_access(p_name text) TO service_role;
+
+-- ACL: FUNCTION _wo_abandon_ready(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_abandon_ready(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_abandon_ready(w public.work_orders) TO service_role;
 
 -- ACL: FUNCTION _wo_assert_lines_open(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_assert_lines_open(w public.work_orders) FROM PUBLIC;
@@ -3744,6 +3881,18 @@ GRANT ALL ON FUNCTION public._wo_ready_at(w public.work_orders) TO service_role;
 -- ACL: FUNCTION _wo_repair_json(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_repair_json(w public.work_orders) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_repair_json(w public.work_orders) TO service_role;
+
+-- ACL: FUNCTION _wo_storage(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_storage(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_storage(w public.work_orders) TO service_role;
+
+-- ACL: FUNCTION _wo_storage_due(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_storage_due(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_storage_due(w public.work_orders) TO service_role;
+
+-- ACL: FUNCTION _wo_storage_line(w public.work_orders)
+REVOKE ALL ON FUNCTION public._wo_storage_line(w public.work_orders) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_storage_line(w public.work_orders) TO service_role;
 
 -- ACL: FUNCTION _workshop_kinds(p_company uuid)
 REVOKE ALL ON FUNCTION public._workshop_kinds(p_company uuid) FROM PUBLIC;
@@ -4089,10 +4238,10 @@ REVOKE ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO service_role;
 
--- ACL: FUNCTION set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer)
-REVOKE ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) TO authenticated;
-GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer) TO service_role;
+-- ACL: FUNCTION set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric)
+REVOKE ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) TO service_role;
 
 -- ACL: FUNCTION set_order_receipt_no()
 REVOKE ALL ON FUNCTION public.set_order_receipt_no() FROM PUBLIC;
@@ -4144,20 +4293,20 @@ REVOKE ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid,
 GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) TO authenticated;
 GRANT ALL ON FUNCTION public.units_product_setup(p_branch uuid, p_product uuid, p_serialized boolean, p_warranty_days integer) TO service_role;
 
--- ACL: FUNCTION units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric)
-REVOKE ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO authenticated;
-GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric) TO service_role;
+-- ACL: FUNCTION units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text)
+REVOKE ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text) TO authenticated;
+GRANT ALL ON FUNCTION public.units_receive(p_branch uuid, p_product uuid, p_identifiers text[], p_cost numeric, p_condition text, p_color text) TO service_role;
 
 -- ACL: FUNCTION usd_rate(p_currency text)
 REVOKE ALL ON FUNCTION public.usd_rate(p_currency text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.usd_rate(p_currency text) TO authenticated;
 GRANT ALL ON FUNCTION public.usd_rate(p_currency text) TO service_role;
 
--- ACL: FUNCTION used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method)
-REVOKE ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO authenticated;
-GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_att text, p_doc_front text, p_doc_back text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO service_role;
+-- ACL: FUNCTION used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_identifier2 text, p_condition text, p_color text, p_att text, p_doc_front text, p_doc_back text, p_seller_photo text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method)
+REVOKE ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_identifier2 text, p_condition text, p_color text, p_att text, p_doc_front text, p_doc_back text, p_seller_photo text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_identifier2 text, p_condition text, p_color text, p_att text, p_doc_front text, p_doc_back text, p_seller_photo text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO authenticated;
+GRANT ALL ON FUNCTION public.used_purchase(p_branch uuid, p_seller uuid, p_product uuid, p_identifier text, p_identifier2 text, p_condition text, p_color text, p_att text, p_doc_front text, p_doc_back text, p_seller_photo text, p_consent boolean, p_tests jsonb, p_notes text, p_price numeric, p_method public.payment_method) TO service_role;
 
 -- ACL: FUNCTION used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text)
 REVOKE ALL ON FUNCTION public.used_seller(p_branch uuid, p_name text, p_tax_id text, p_phone text) FROM PUBLIC;

@@ -1495,9 +1495,7 @@ begin
   if not can_sell(p_branch) then raise exception 'Sin permiso para vender en esta sucursal'; end if;
   select company_id into v_company from branches where id = p_branch;
   v_wh := default_warehouse(p_branch);
-  -- El precio por mayor solo lo recibe quien puede venderlo
   v_whole := has_perm('sales.wholesale_price', p_branch);
-  -- Con vencimientos: el stock que se ofrece no cuenta los lotes vencidos ni retirados
   if (select c.inv_lots from companies c where c.id = v_company) then v_today := branch_today(p_branch); end if;
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
@@ -1507,7 +1505,8 @@ begin
                            then coalesce((select qty from stock_levels where warehouse_id = v_wh and product_id = p.id), 0) - _lots_unsellable(v_wh, p.id, v_today)
                       end,
              'units', case when p.serialized then
-                        (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'identifier', u.identifier) order by u.received_at), '[]'::jsonb)
+                        (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'identifier', u.identifier, 'identifier2', u.identifier2,
+                                  'condition', u.condition, 'color', u.color) order by u.received_at), '[]'::jsonb)
                            from stock_units u where u.warehouse_id = v_wh and u.product_id = p.id and u.status = 'in_stock')
                       end,
              'warranty_days', case when p.serialized then p.warranty_days end,

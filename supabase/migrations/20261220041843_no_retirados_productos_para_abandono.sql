@@ -1,5 +1,4 @@
--- No retirados: + productos con IMEI de la empresa (solo a quien puede declarar abandonado),
--- para pasar un equipo abandonado al inventario como usado.
+-- No retirados: + productos con IMEI de la empresa (para pasar un equipo abandonado al inventario como usado)
 create or replace function public.wo_unclaimed(p_branch uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare b branches%rowtype; c companies%rowtype; v_now timestamptz := now();
