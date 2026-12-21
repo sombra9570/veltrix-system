@@ -2,7 +2,7 @@
 // Hotel: ficha de una estadía. Check-in con la ficha de cada huésped, anticipo, cuenta de la habitación
 // (consumos, pedidos del restaurante cargados), check-out con su recibo, cobro del saldo, cancelación y no presentado.
 // Cada acción aparece solo si el rol tiene su permiso (la base lo vuelve a revisar).
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -12,6 +12,7 @@ import { Loading } from '../../_nucleo/interfaz/fit';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { PaymentReceiptButtons, ReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import type { Product } from '../../_nucleo/ventas/punto-de-venta/tipos';
+import { useCatalog } from '../../_nucleo/ventas/catalogo';
 import { HotelPay } from './cobro';
 import {
   DOC_TYPES, hotelError, nightsBetween,
@@ -38,7 +39,6 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
   const [qty, setQty] = useState('1');
   const [price, setPrice] = useState('');
   const [productId, setProductId] = useState('');
-  const [catalog, setCatalog] = useState<Product[] | null>(null);
   const [orders, setOrders] = useState<ChargeableOrder[] | null>(null);
 
   const load = useCallback(() => {
@@ -55,12 +55,8 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
   const today = branch.today;
 
   // Productos que se pueden cargar a la habitación (no los que piden receta ni los controlados)
-  useEffect(() => {
-    if (status !== 'in_house' || !canCharge || catalog) return;
-    rpc<Product[]>('pos_catalog', { p_branch: branch.id })
-      .then((list) => setCatalog((list ?? []).filter((x) => (x.type === 'good' || x.type === 'service') && !x.rx && !x.controlled && !x.units?.length)))
-      .catch(() => setCatalog([]));
-  }, [status, canCharge, catalog, branch.id]);
+  const all = useCatalog<Product>(branch.id, status === 'in_house' && canCharge);
+  const catalog = useMemo(() => all.filter((x) => (x.type === 'good' || x.type === 'service') && !x.rx && !x.controlled && !x.units?.length), [all]);
 
   const run = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => {
     setBusy(true);
@@ -305,7 +301,7 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
 
           {status === 'in_house' && p['hotel.charge'] && !soloLectura && (
             <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-              {catalog && catalog.length > 0 && field(t('inv.product'), (
+              {catalog.length > 0 && field(t('inv.product'), (
                 <select value={productId} onChange={(e) => setProductId(e.target.value)} className={ui.input}>
                   <option value="">{t('hotel.freeCharge')}</option>
                   {catalog.map((x) => <option key={x.id} value={x.id}>{x.name} · {fmt(x.price)}</option>)}
