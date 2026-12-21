@@ -11,6 +11,7 @@ export type MbBranch = {
 export type Plan = {
   id: string; name: string; kind: 'period' | 'sessions'; period_days: number; sessions: number | null; price: number;
   enrollment_fee: number; periods: number | null; requires_group: boolean; active: number;
+  trial: boolean; personal: boolean; commission_pct: number;
 };
 export type Group = {
   id: string; name: string; plan_id: string | null; staff_id: string | null; staff: string | null; capacity: number;
@@ -22,6 +23,7 @@ export type State = 'active' | 'cancelled' | 'frozen' | 'pending' | 'expired' | 
 export type MemberRow = {
   id: string; name: string; phone: string | null; doc: string | null; plan: string; plan_kind: Plan['kind']; group: string | null;
   state: State; starts_on: string; ends_on: string; sessions_left: number | null; debt: number;
+  personal: boolean; trial: boolean; trainer: string | null;
 };
 export type Detail = {
   membership: {
@@ -32,7 +34,12 @@ export type Detail = {
   };
   state: State; debt: number;
   customer: { id: string; name: string; phone: string | null; doc: string | null };
-  plan: { id: string; name: string; kind: Plan['kind']; period_days: number; sessions: number | null; periods: number | null; price: number };
+  plan: { id: string; name: string; kind: Plan['kind']; period_days: number; sessions: number | null; periods: number | null; price: number; trial: boolean; personal: boolean };
+  trainer: { id: string; name: string; mine: boolean } | null;
+  training: { id: string; date: string; trainer: string; note: string | null; today: boolean }[];
+  waitlist: { id: string; date: string; group: string; start_time: string; position: number }[];
+  /** Ficha de progreso: null si el rol no tiene el permiso */
+  progress: Progress[] | null;
   group: { id: string; name: string; staff: string | null; mine: boolean } | null;
   dues: { id: string; number: number; period_from: string; period_to: string; total: number; balance: number; status: string; receipt_no: number | null; order_id: string }[];
   checkins: string[];
@@ -43,9 +50,26 @@ export type Detail = {
 };
 export type ScheduleItem = {
   date: string; group_id: string; name: string; course: boolean; start_time: string; end_time: string;
-  staff: string | null; capacity: number; taken: number; marked: boolean; mine: boolean;
+  staff: string | null; capacity: number; taken: number; waiting: number | null; marked: boolean; mine: boolean;
 };
-export type RosterRow = { membership_id: string; name: string; phone: string | null; state: State; booking_id: string | null; present: boolean | null };
+/** En una clase abierta, los de la lista de espera vienen al final con waitlist_id y su posición */
+export type RosterRow = {
+  membership_id: string; name: string; phone: string | null; state: State; booking_id?: string | null; present?: boolean | null;
+  waitlist_id?: string; position?: number;
+};
+export type Progress = {
+  id: string; date: string; weight_kg: number | null; body_fat_pct: number | null; muscle_kg: number | null; waist_cm: number | null;
+  goal: string | null; note: string | null;
+};
+export type AlertKind = 'booked' | 'expiring' | 'expired' | 'inactive' | 'trial';
+export type Alert = {
+  kind: AlertKind; membership_id: string; name: string; phone: string | null; plan: string; date: string | null;
+  sessions_left?: number | null; group?: string; start_time?: string;
+};
+export type Commissions = {
+  trainers: { trainer_id: string; name: string; sessions: number; value: number; commission: number }[];
+  sessions: { id: string; date: string; client: string; plan: string; trainer: string; value: number; commission: number }[];
+};
 export type Certificate = {
   certificate_no: number; final_score: number; certified_at: string; student: string; course: string; group: string | null;
   teacher: string | null; starts_on: string; ends_on: string; company: string; attendance: { present: number; total: number };
@@ -66,6 +90,8 @@ export function isoDow(d: string): number {
   return ((new Date(Date.UTC(y, m - 1, day)).getUTCDay() + 6) % 7) + 1;
 }
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+/** Quienes pueden ser entrenador de un paquete personal (la base lo vuelve a revisar) */
+export const TRAINER_ROLES = ['instructor', 'supervisor', 'manager', 'owner'];
 
 export const stateTone: Record<State, string> = {
   active: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -106,7 +132,23 @@ const MB_ERRORS: ErrorRule[] = [
   { match: 'MB_DOC_TAKEN', key: 'mb.e.docTaken' },
   { match: 'MB_DOC', key: 'mb.e.doc' },
   { match: 'MB_DUPLICATE', key: 'mb.e.duplicate' },
+  { match: 'MB_NOT_FULL', key: 'mb.e.notFull' },
   { match: 'MB_FULL', key: 'mb.e.full' },
+  { match: 'MB_ALREADY_WAITING', key: 'mb.e.alreadyWaiting' },
+  { match: 'MB_WAITLIST_NOT_FOUND', key: 'mb.e.notFound' },
+  { match: 'MB_TRIAL_USED', key: 'mb.e.trialUsed' },
+  { match: 'MB_TRIAL_RENEW', key: 'mb.e.trialRenew' },
+  { match: 'MB_PLAN_PERSONAL', key: 'mb.e.planPersonal' },
+  { match: 'MB_PLAN_FLAGS', key: 'mb.e.planFlags' },
+  { match: 'MB_PLAN_COMMISSION', key: 'mb.e.planCommission' },
+  { match: 'MB_TRAINING_NOT_FOUND', key: 'mb.e.notFound' },
+  { match: 'MB_TRAINING_LOCKED', key: 'mb.e.trainingLocked' },
+  { match: 'MB_TRAINER', key: 'mb.e.trainer' },
+  { match: 'MB_NOT_PERSONAL', key: 'mb.e.notPersonal' },
+  { match: 'MB_NOT_YOUR_CLIENT', key: 'mb.e.notYourClient' },
+  { match: 'MB_PROGRESS_VALUE', key: 'mb.e.progressValue' },
+  { match: 'MB_PROGRESS_EMPTY', key: 'mb.e.progressEmpty' },
+  { match: 'MB_PROGRESS_NOT_FOUND', key: 'mb.e.notFound' },
   { match: 'MB_CANCELLED', key: 'mb.e.cancelled' },
   { match: 'MB_NOT_FROZEN', key: 'mb.e.notFrozen' },
   { match: 'MB_FROZEN', key: 'mb.e.frozen' },

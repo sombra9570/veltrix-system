@@ -1,7 +1,8 @@
 'use client';
 // Gimnasio y academia: pantalla única del módulo de membresías para todos los roles. Cada pestaña aparece solo si el rol
 // tiene su permiso: Ingreso por cédula (gimnasio), Socios o Alumnos (vender, renovar, congelar, dar de baja, ingreso,
-// notas y certificado), Clases o Grupos (horario, reservas y asistencia), Planes y horarios, e Informes y mensualidades.
+// notas y certificado, entrenamiento personal, lista de espera y ficha de progreso), Clases o Grupos (horario, reservas,
+// lista de espera y asistencia), Planes y horarios, e Informes (avisos, comisiones, mensualidades).
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -26,10 +27,12 @@ type Tab = 'kiosk' | 'members' | 'classes' | 'setup' | 'reports';
 const has = (p: Perms, ...keys: string[]) => keys.some((k) => !!p[`members.${k}`]);
 const TABS: { id: Tab; icon: string; label: DictKey | null; show: (p: Perms, b: MbBranch) => boolean }[] = [
   { id: 'kiosk', icon: '🪪', label: 'mb.tab.kiosk', show: (p, b) => b.kind === 'gym' && has(p, 'kiosk') },
-  { id: 'members', icon: '👥', label: null, show: (p, b) => !b.staff_only && has(p, 'sell', 'renew', 'dues', 'freeze', 'cancel', 'checkin', 'certificate', 'grades', 'book') },
+  // El instructor o docente entra a la lista solo para sus clientes de entrenamiento personal y la ficha de progreso
+  { id: 'members', icon: '👥', label: null, show: (p, b) => (b.staff_only ? has(p, 'training', 'progress')
+      : has(p, 'sell', 'trial', 'renew', 'dues', 'freeze', 'cancel', 'checkin', 'certificate', 'grades', 'book', 'waitlist', 'trainer', 'training', 'progress')) },
   { id: 'classes', icon: '📅', label: null, show: (p) => has(p, 'attendance', 'book', 'grades', 'groups') },
   { id: 'setup', icon: '⚙️', label: 'mb.tab.setup', show: (p) => has(p, 'plans', 'groups') },
-  { id: 'reports', icon: '📊', label: 'mb.tab.reports', show: (p) => has(p, 'reports', 'dues') },
+  { id: 'reports', icon: '📊', label: 'mb.tab.reports', show: (p) => has(p, 'reports', 'dues', 'alerts', 'commissions') },
 ];
 
 export function MembresiasScreen() {

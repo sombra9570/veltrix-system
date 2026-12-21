@@ -1,6 +1,8 @@
 'use client';
-// Gimnasio y academia: informe de activos, congelados, vencidos, bajas, altas, ingresos y asistencia (permiso "Informes"),
-// la lista de quienes deben y la emisión de mensualidades (permiso "Emitir mensualidades").
+// Gimnasio y academia: avisos de a quién escribirle hoy por WhatsApp (permiso "Ver avisos"), informe de activos,
+// congelados, vencidos, bajas, altas, ingresos, asistencia, pruebas y lista de espera (permiso "Informes"), comisiones de
+// entrenamiento personal (permiso "Ver comisiones"), la lista de quienes deben y la emisión de mensualidades
+// (permiso "Emitir mensualidades").
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -8,12 +10,16 @@ import { ui } from '../../../site-header';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { whatsappLink } from '../../_nucleo/datos/format';
-import { mbError, plusDays, word, type MbBranch } from './tipos';
+import type { DictKey } from '../../../i18n/es';
+import { mbError, plusDays, word, type Alert, type AlertKind, type Commissions, type MbBranch } from './tipos';
+
+const ALERT_KINDS: AlertKind[] = ['booked', 'expiring', 'expired', 'inactive', 'trial'];
 
 type Report = {
   active: number; frozen: number; expired: number; new: number; cancelled: number; renewed: number; checkins: number;
   attendance: { present: number; total: number }; billed: number; debt: number; debtors: number;
   plans: { name: string; active: number }[]; groups: { name: string; capacity: number; present: number; total: number }[];
+  trials: number; trials_converted: number; training: number; waitlisted: number; waitlist_booked: number;
 };
 type Debtor = { membership_id: string; name: string; phone: string | null; plan: string; number: number; period_from: string; balance: number; days: number };
 
@@ -30,6 +36,9 @@ export function InformeMembresias({ branch, onOpen, onChanged, flash, fmt, soloL
   const key = `${branch.id}|${from}|${to}`;
   const [res, setRes] = useState<{ key: string; data: Report | null; err: string } | null>(null);
   const [debtors, setDebtors] = useState<Debtor[] | null>(null);
+  const [alerts, setAlerts] = useState<Alert[] | null>(null);
+  const [alertKind, setAlertKind] = useState<AlertKind | ''>('');
+  const [comm, setComm] = useState<{ key: string; data: Commissions | null } | null>(null);
 
   const load = useCallback(() => {
     if (!p['members.reports']) return;
@@ -42,6 +51,32 @@ export function InformeMembresias({ branch, onOpen, onChanged, flash, fmt, soloL
     rpc<Debtor[]>('mb_debtors', { p_branch: branch.id }).then((d) => setDebtors(d ?? [])).catch(() => setDebtors([]));
   }, [branch.id]);
   useEffect(() => { loadDebtors(); }, [loadDebtors]);
+  const loadAlerts = useCallback(() => {
+    if (!p['members.alerts']) return;
+    rpc<Alert[]>('mb_alerts', { p_branch: branch.id, p_expiring: 7, p_inactive: 14 }).then((a) => setAlerts(a ?? [])).catch(() => setAlerts([]));
+  }, [branch.id, p]);
+  useEffect(() => { loadAlerts(); }, [loadAlerts]);
+  useEffect(() => {
+    if (!p['members.commissions']) return;
+    rpc<Commissions>('mb_commissions', { p_branch: branch.id, p_from: from, p_to: to })
+      .then((data) => setComm({ key, data })).catch(() => setComm({ key, data: null }));
+  }, [branch.id, from, to, key, p]);
+
+  // Mensaje de WhatsApp listo para cada aviso; al abrirlo queda como atendido
+  const alertText = (a: Alert) => {
+    const first = a.name.trim().split(/\s+/)[0];
+    return t(`mb.al.msg.${a.kind}` as DictKey, { name: first, plan: a.plan, date: a.date ?? '', group: a.group ?? '', time: a.start_time ?? '', company: branch.company });
+  };
+  const alertDone = (a: Alert) => {
+    rpc('mb_alert_done', { p_membership: a.membership_id, p_kind: a.kind })
+      .then(() => setAlerts((list) => (list ?? []).filter((x) => !(x.membership_id === a.membership_id && x.kind === a.kind))))
+      .catch((e) => flash(false, mbError((e as Error).message, t)));
+  };
+  const alertInfo = (a: Alert) => (a.kind === 'booked' ? `${a.group ?? ''} · ${a.date ?? ''} ${a.start_time ?? ''}`
+    : a.kind === 'inactive' ? (a.date ? t('mb.al.lastVisit', { date: a.date }) : t('mb.al.neverCame'))
+    : a.kind === 'expiring' && a.sessions_left != null && a.sessions_left <= 2 ? t('mb.sessionsLeft', { n: a.sessions_left })
+    : t('mb.endsOn', { date: a.date ?? '' }));
+  const shownAlerts = (alerts ?? []).filter((a) => !alertKind || a.kind === alertKind);
 
   const issue = async () => {
     if (!window.confirm(t('mb.issueAsk', { date: until }))) return;
@@ -77,7 +112,39 @@ export function InformeMembresias({ branch, onOpen, onChanged, flash, fmt, soloL
         </Card>
       )}
 
-      {debtors !== null && (
+      {p['members.alerts'] && alerts !== null && (
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className={`text-sm font-bold ${ui.muted}`}>🔔 {t('mb.alerts')} · {alerts.length}</h3>
+            <select value={alertKind} onChange={(e) => setAlertKind(e.target.value as AlertKind | '')} aria-label={t('mb.filter')} className={`${ui.input} !w-auto !py-1 text-sm`}>
+              <option value="">{t('mb.f.all')}</option>
+              {ALERT_KINDS.filter((k) => branch.kind === 'gym' || (k !== 'booked' && k !== 'trial')).map((k) => (
+                <option key={k} value={k}>{t(`mb.al.${k}` as DictKey)} · {alerts.filter((a) => a.kind === k).length}</option>
+              ))}
+            </select>
+          </div>
+          {shownAlerts.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('mb.noAlerts')}</p></Card> : (
+            <Card className="divide-y divide-slate-200 !p-0 dark:divide-slate-800">
+              {shownAlerts.map((a) => (
+                <div key={`${a.kind}|${a.membership_id}`} className="flex items-center justify-between gap-3 p-3">
+                  <button type="button" onClick={() => onOpen(a.membership_id)} className="min-w-0 text-left">
+                    <p className="truncate font-semibold hover:underline">{a.name}</p>
+                    <p className={`text-xs ${ui.muted}`}>{t(`mb.al.${a.kind}` as DictKey)} · {a.plan} · {alertInfo(a)}</p>
+                  </button>
+                  <span className="flex shrink-0 items-center gap-2 text-sm">
+                    {a.phone && !soloLectura && (
+                      <a href={`${whatsappLink(a.phone)}?text=${encodeURIComponent(alertText(a))}`} target="_blank" rel="noreferrer" onClick={() => alertDone(a)} aria-label={t('mb.whatsapp')} className="text-lg">💬</a>
+                    )}
+                    {!soloLectura && <button type="button" onClick={() => alertDone(a)} className={`text-xs ${ui.muted} hover:underline`}>✓ {t('mb.al.done')}</button>}
+                  </span>
+                </div>
+              ))}
+            </Card>
+          )}
+        </div>
+      )}
+
+      {debtors !== null && (p['members.dues'] || p['members.reports'] || p['members.renew']) && (
         <div className="space-y-1">
           <h3 className={`text-sm font-bold ${ui.muted}`}>💳 {t('mb.debtors')} · {new Set(debtors.map((d) => d.membership_id)).size}</h3>
           {debtors.length === 0 ? <Card><p className={`text-sm ${ui.muted}`}>{t('mb.noDebtors')}</p></Card> : (
@@ -99,13 +166,23 @@ export function InformeMembresias({ branch, onOpen, onChanged, flash, fmt, soloL
         </div>
       )}
 
-      {p['members.reports'] && (
+      {(p['members.reports'] || p['members.commissions']) && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <div><label className={ui.label}>{t('sales.from')}</label><input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} className={ui.input} /></div>
             <div><label className={ui.label}>{t('sales.to')}</label><input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} className={ui.input} /></div>
           </div>
-          {res?.key !== key ? <Loading /> : res.err ? <Card><p className="text-sm text-red-600 dark:text-red-400">{res.err}</p></Card> : r && (
+          {p['members.commissions'] && branch.kind === 'gym' && (comm?.key !== key ? <Loading list /> : comm.data && (
+            <Card className="space-y-2 text-sm">
+              <h3 className="font-bold">💰 {t('mb.commissions')}</h3>
+              {comm.data.trainers.length === 0 ? <p className={ui.muted}>{t('mb.noCommissions')}</p> : comm.data.trainers.map((x) => (
+                <p key={x.trainer_id} className="flex justify-between gap-2">
+                  <span>{x.name} · {t('mb.sessionsN', { n: x.sessions })} · {fmt(x.value)}</span><b>{fmt(x.commission)}</b>
+                </p>
+              ))}
+            </Card>
+          ))}
+          {!p['members.reports'] ? null : res?.key !== key ? <Loading /> : res.err ? <Card><p className="text-sm text-red-600 dark:text-red-400">{res.err}</p></Card> : r && (
             <>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {tile(t('mb.r.active'), String(r.active), t('mb.r.frozen', { n: r.frozen }))}
@@ -115,6 +192,9 @@ export function InformeMembresias({ branch, onOpen, onChanged, flash, fmt, soloL
                 {tile(t('mb.r.debt'), fmt(r.debt), t('mb.r.debtors', { n: r.debtors }))}
                 {branch.kind === 'gym' && tile(t('mb.r.checkins'), String(r.checkins))}
                 {tile(t('mb.attendance'), pct(r.attendance), `${r.attendance.present} / ${r.attendance.total}`)}
+                {branch.kind === 'gym' && tile(t('mb.r.trials'), String(r.trials), t('mb.r.trialsConverted', { n: r.trials_converted }))}
+                {branch.kind === 'gym' && tile(t('mb.r.training'), String(r.training))}
+                {branch.kind === 'gym' && tile(t('mb.r.waitlist'), String(r.waitlisted), t('mb.r.waitlistBooked', { n: r.waitlist_booked }))}
               </div>
               {r.plans.length > 0 && (
                 <Card className="space-y-1 text-sm">

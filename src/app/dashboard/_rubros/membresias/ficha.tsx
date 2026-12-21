@@ -1,6 +1,7 @@
 'use client';
 // Gimnasio y academia: ficha de una membresía o inscripción. Ingreso, renovar, congelar y descongelar, dar de baja,
-// reservar clases (gimnasio), cuotas con su saldo (se cobran en caja o con el cobrador), notas y certificado (academia).
+// reservar clases o anotar en la lista de espera (gimnasio), cuotas con su saldo (se cobran en caja o con el cobrador),
+// notas y certificado (academia), sesiones de entrenamiento personal y ficha de progreso.
 // Cada acción aparece solo si el rol tiene su permiso (la base lo vuelve a revisar).
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
@@ -10,9 +11,11 @@ import { ui } from '../../../site-header';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parseAmount } from '../../_nucleo/datos/format';
-import { mbError, plusDays, stateTone, word, type Certificate, type Detail, type MbBranch, type ScheduleItem, type Setup } from './tipos';
+import { mbError, plusDays, stateTone, word, TRAINER_ROLES, type Certificate, type Detail, type MbBranch, type ScheduleItem, type Setup } from './tipos';
 
-export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, soloLectura }: {
+type ProgressForm = { weight: string; fat: string; muscle: string; waist: string; goal: string; note: string };
+
+export function Ficha({ membershipId, branch, setup, onClose, onChanged, flash, fmt, soloLectura }: {
   membershipId: string; branch: MbBranch; setup: Setup; onClose: () => void; onChanged: () => void;
   flash: (ok: boolean, text: string) => void; fmt: (n: number) => string; soloLectura: boolean;
 }) {
@@ -25,6 +28,8 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
   const [grade, setGrade] = useState<{ label: string; score: string; max: string } | null>(null);
   const [finalScore, setFinalScore] = useState<string | null>(null);
   const [classes, setClasses] = useState<ScheduleItem[] | null>(null);
+  const [progress, setProgress] = useState<ProgressForm | null>(null);
+  const [trainerNew, setTrainerNew] = useState<string | null>(null);
 
   const load = useCallback(() => {
     rpc<Detail>('mb_member_detail', { p_membership: membershipId })
@@ -57,6 +62,18 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
   const active = m.status === 'active';
   const frozenNow = !!m.frozen_until && m.frozen_until >= branch.today && !!m.frozen_from;
   const canGrade = branch.kind === 'education' && !!p['members.grades'] && !!d.group?.mine && m.certificate_no == null;
+  const canWait = !!p['members.waitlist'];
+  const trainers = setup.staff.filter((x, i, all) => TRAINER_ROLES.includes(x.role) && all.findIndex((y) => y.id === x.id) === i);
+  const num = (v: string) => (v.trim() ? parseAmount(v) : null);
+  const saveProgress = () => {
+    if (!progress) return;
+    const vals = [num(progress.weight), num(progress.fat), num(progress.muscle), num(progress.waist)];
+    if (vals.some((v) => v !== null && Number.isNaN(v))) return flash(false, t('mb.e.progressValue'));
+    void run(() => rpc('mb_progress_save', {
+      p_membership: m.id, p_weight: vals[0], p_body_fat: vals[1], p_muscle: vals[2], p_waist: vals[3],
+      p_goal: progress.goal.trim() || null, p_note: progress.note.trim() || null,
+    }), t('mb.progressSaved'), () => setProgress(null));
+  };
 
   const printCertificate = async () => {
     try {
@@ -96,6 +113,7 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
         <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
           <p>{word(t, branch.kind, 'plan')}: <b>{d.plan.name}</b></p>
           {d.group && <p>{word(t, branch.kind, 'group')}: <b>{d.group.name}</b>{d.group.staff ? ` · ${d.group.staff}` : ''}</p>}
+          {d.trainer && <p>{t('mb.trainer')}: <b>{d.trainer.name}</b></p>}
           <p>{t('mb.startsOn')}: <b>{m.starts_on}</b></p>
           <p>{t('mb.endsOnLabel')}: <b>{m.ends_on}</b></p>
           {m.sessions_left != null && <p>{t('mb.sessions')}: <b>{m.sessions_left}</b></p>}
@@ -110,7 +128,7 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
             {p['members.checkin'] && branch.kind === 'gym' && (
               <button type="button" disabled={busy || d.state !== 'active' || d.debt > 0} onClick={() => void run(() => rpc('mb_checkin', { p_membership: m.id }), t('mb.checkedIn'))} className={ui.btnPrimary}>🚪 {t('mb.checkin')}</button>
             )}
-            {p['members.renew'] && (
+            {p['members.renew'] && !d.plan.trial && (
               <button type="button" disabled={busy} onClick={() => { if (window.confirm(t('mb.renewAsk', { amount: fmt(m.price) }))) void run(() => rpc('mb_renew', { p_membership: m.id }), t('mb.renewed')); }} className={ui.btnGhost}>🔁 {t('mb.renew')}</button>
             )}
             {p['members.freeze'] && !frozenNow && (
@@ -176,15 +194,30 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
               ))}
             </ul>
           )}
+          {d.waitlist.length > 0 && (
+            <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
+              {d.waitlist.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span>⏳ {w.date} · {w.start_time} · {w.group} · {t('mb.waitPosition', { n: w.position })}</span>
+                  {edit && canWait && <button type="button" disabled={busy} onClick={() => void run(() => rpc('mb_waitlist_leave', { p_entry: w.id }), t('mb.waitLeft'), () => setClasses(null))} className={`text-xs ${ui.muted} hover:underline`}>{t('mb.waitLeave')}</button>}
+                </li>
+              ))}
+            </ul>
+          )}
           {edit && (classes === null ? <Loading list /> : classes.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('mb.noOpenClasses')}</p> : (
             <div className="flex flex-wrap gap-2">
-              {classes.filter((c) => !d.bookings.some((k) => k.date === c.date && k.group === c.name)).slice(0, 20).map((c) => (
-                <button key={`${c.group_id}|${c.date}`} type="button" disabled={busy || c.taken >= c.capacity}
-                  onClick={() => void run(() => rpc('mb_book', { p_group: c.group_id, p_date: c.date, p_membership: m.id }), t('mb.booked'), () => setClasses(null))}
-                  className={`${ui.btnGhost} !py-1.5 text-xs`}>
-                  {c.date.slice(5)} {c.start_time} · {c.name} · {t('mb.taken', { n: c.taken, cap: c.capacity })}
-                </button>
-              ))}
+              {classes.filter((c) => !d.bookings.some((k) => k.date === c.date && k.group === c.name) && !d.waitlist.some((w) => w.date === c.date && w.group === c.name)).slice(0, 20).map((c) => {
+                const full = c.taken >= c.capacity;
+                return (
+                  <button key={`${c.group_id}|${c.date}`} type="button" disabled={busy || (full && !canWait)}
+                    onClick={() => void (full
+                      ? run(() => rpc('mb_waitlist_join', { p_group: c.group_id, p_date: c.date, p_membership: m.id }), t('mb.waitJoined'), () => setClasses(null))
+                      : run(() => rpc('mb_book', { p_group: c.group_id, p_date: c.date, p_membership: m.id }), t('mb.booked'), () => setClasses(null)))}
+                    className={`${ui.btnGhost} !py-1.5 text-xs`}>
+                    {c.date.slice(5)} {c.start_time} · {c.name} · {t('mb.taken', { n: c.taken, cap: c.capacity })}{full && canWait ? ` · ⏳ ${t('mb.waitJoin')}` : ''}
+                  </button>
+                );
+              })}
             </div>
           ))}
         </>
@@ -236,6 +269,84 @@ export function Ficha({ membershipId, branch, onClose, onChanged, flash, fmt, so
               }} className={ui.btnPrimary}>{t('mb.certify')}</button>
               <button type="button" onClick={() => setFinalScore(null)} className={ui.btnGhost}>{t('prod.cancel')}</button>
             </div>
+          ))}
+        </>
+      ))}
+
+      {d.plan.personal && section(`🏋️ ${t('mb.training')}`, (
+        <>
+          <p className="text-sm">{t('mb.sessionsLeft', { n: m.sessions_left ?? 0 })}</p>
+          {edit && active && p['members.training'] && d.trainer?.mine && (
+            <button type="button" disabled={busy || d.state !== 'active' || d.debt > 0}
+              onClick={() => void run(() => rpc('mb_training_log', { p_membership: m.id, p_note: null }), t('mb.trainingLogged'))}
+              className={ui.btnPrimary}>✅ {t('mb.trainingLog')}</button>
+          )}
+          {edit && active && p['members.trainer'] && (trainerNew === null ? (
+            <button type="button" onClick={() => setTrainerNew(d.trainer?.id ?? '')} className={`${ui.btnGhost} !py-1.5 text-sm`}>🔄 {t('mb.trainerChange')}</button>
+          ) : (
+            <div className="flex flex-wrap items-end gap-2">
+              <div><label className={ui.label}>{t('mb.trainer')}</label>
+                <select value={trainerNew} onChange={(e) => setTrainerNew(e.target.value)} className={`${ui.input} !w-auto`}>
+                  <option value="">—</option>
+                  {trainers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </div>
+              <button type="button" disabled={busy || !trainerNew} onClick={() => void run(() => rpc('mb_trainer_set', { p_membership: m.id, p_trainer: trainerNew }), t('mb.trainerChanged'), () => setTrainerNew(null))} className={ui.btnPrimary}>{t('prod.save')}</button>
+              <button type="button" onClick={() => setTrainerNew(null)} className={ui.btnGhost}>{t('prod.cancel')}</button>
+            </div>
+          ))}
+          {d.training.length > 0 && (
+            <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
+              {d.training.map((x) => (
+                <li key={x.id} className="flex items-center justify-between gap-2 py-1.5">
+                  <span>{x.date} · {x.trainer}{x.note ? ` · ${x.note}` : ''}</span>
+                  {edit && x.today && p['members.training'] && d.trainer?.mine && (
+                    <button type="button" disabled={busy} onClick={() => void run(() => rpc('mb_training_undo', { p_training: x.id }), t('mb.trainingUndone'))} className={`text-xs ${ui.muted} hover:underline`}>{t('mb.trainingUndo')}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ))}
+
+      {d.progress !== null && section(`📈 ${t('mb.progress')}`, (
+        <>
+          {d.progress.length === 0 ? <p className={`text-sm ${ui.muted}`}>{t('mb.noProgress')}</p> : (
+            <ul className="divide-y divide-slate-200 text-sm dark:divide-slate-800">
+              {d.progress.map((x) => (
+                <li key={x.id} className="flex items-start justify-between gap-2 py-1.5">
+                  <span className="min-w-0">
+                    <b>{x.date}</b>
+                    {[x.weight_kg != null ? `${t('mb.weight')} ${x.weight_kg} kg` : '', x.body_fat_pct != null ? `${t('mb.bodyFat')} ${x.body_fat_pct} %` : '',
+                      x.muscle_kg != null ? `${t('mb.muscle')} ${x.muscle_kg} kg` : '', x.waist_cm != null ? `${t('mb.waist')} ${x.waist_cm} cm` : ''].filter(Boolean).map((v) => ` · ${v}`).join('')}
+                    {x.goal && <span className={`block text-xs ${ui.muted}`}>🎯 {x.goal}</span>}
+                    {x.note && <span className={`block text-xs ${ui.muted}`}>{x.note}</span>}
+                  </span>
+                  {edit && p['members.progress'] && (
+                    <button type="button" disabled={busy} aria-label={t('pos.removeItem')} onClick={() => { if (window.confirm(t('mb.removeAsk', { name: x.date }))) void run(() => rpc('mb_progress_remove', { p_id: x.id }), t('mb.removed')); }} className={`text-xs ${ui.muted}`}>✕</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {edit && p['members.progress'] && (progress ? (
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div><label className={ui.label}>{t('mb.weight')} (kg)</label><input inputMode="decimal" value={progress.weight} onChange={(e) => setProgress({ ...progress, weight: e.target.value })} className={ui.input} /></div>
+                <div><label className={ui.label}>{t('mb.bodyFat')} (%)</label><input inputMode="decimal" value={progress.fat} onChange={(e) => setProgress({ ...progress, fat: e.target.value })} className={ui.input} /></div>
+                <div><label className={ui.label}>{t('mb.muscle')} (kg)</label><input inputMode="decimal" value={progress.muscle} onChange={(e) => setProgress({ ...progress, muscle: e.target.value })} className={ui.input} /></div>
+                <div><label className={ui.label}>{t('mb.waist')} (cm)</label><input inputMode="decimal" value={progress.waist} onChange={(e) => setProgress({ ...progress, waist: e.target.value })} className={ui.input} /></div>
+                <div className="col-span-2"><label className={ui.label}>{t('mb.goal')}</label><input value={progress.goal} maxLength={120} onChange={(e) => setProgress({ ...progress, goal: e.target.value })} className={ui.input} /></div>
+                <div className="col-span-2"><label className={ui.label}>{t('mb.notes')}</label><input value={progress.note} maxLength={300} onChange={(e) => setProgress({ ...progress, note: e.target.value })} className={ui.input} /></div>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" disabled={busy} onClick={saveProgress} className={`${ui.btnPrimary} flex-1`}>{busy ? t('common.wait') : t('prod.save')}</button>
+                <button type="button" onClick={() => setProgress(null)} className={ui.btnGhost}>{t('prod.cancel')}</button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setProgress({ weight: '', fat: '', muscle: '', waist: '', goal: d.progress?.[0]?.goal ?? '', note: '' })} className={`${ui.btnGhost} !py-1.5 text-sm`}>➕ {t('mb.addProgress')}</button>
           ))}
         </>
       ))}

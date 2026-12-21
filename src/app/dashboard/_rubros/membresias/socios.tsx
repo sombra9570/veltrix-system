@@ -1,6 +1,7 @@
 'use client';
 // Gimnasio y academia: socios o alumnos. Búsqueda por nombre, teléfono o cédula y filtro por estado; vender una
-// membresía o inscribir en un curso (permiso "Vender membresías"). La primera cuota queda para cobrar en caja.
+// membresía o inscribir en un curso (permiso "Vender membresías"); la clase de prueba va con su propio permiso y el
+// paquete de entrenamiento personal, con su entrenador. La primera cuota queda para cobrar en caja.
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -9,7 +10,7 @@ import { ui } from '../../../site-header';
 import { Card } from '../../_nucleo/interfaz/shell';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parseAmount } from '../../_nucleo/datos/format';
-import { mbError, stateTone, word, type MbBranch, type MemberRow, type Setup } from './tipos';
+import { mbError, stateTone, word, TRAINER_ROLES, type MbBranch, type MemberRow, type Plan, type Setup } from './tipos';
 
 const FILTERS = ['', 'active', 'frozen', 'expired', 'debt'] as const;
 
@@ -24,6 +25,9 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
   const [rows, setRows] = useState<{ key: string; list: MemberRow[] | null; err: string } | null>(null);
   const [sell, setSell] = useState(false);
   const key = `${branch.id}|${q.trim()}|${state}`;
+  // Planes que este rol puede vender: la prueba con "Dar clase de prueba"; los demás con "Vender membresías"
+  const sellable = setup.plans.filter((x) => (x.trial ? p['members.trial'] : p['members.sell']));
+  const canSell = !!(p['members.sell'] || p['members.trial']);
 
   const load = useCallback(() => {
     rpc<MemberRow[]>('mb_members', { p_branch: branch.id, p_q: q.trim() || null, p_state: state || null })
@@ -32,7 +36,7 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
   }, [branch.id, q, state, key, t]);
   useEffect(() => { const id = window.setTimeout(load, 250); return () => window.clearTimeout(id); }, [load]);
 
-  if (sell) return <SellForm branch={branch} setup={setup} flash={flash} fmt={fmt} onCancel={() => setSell(false)}
+  if (sell) return <SellForm branch={branch} setup={setup} plans={sellable} flash={flash} fmt={fmt} onCancel={() => setSell(false)}
     onDone={(id) => { setSell(false); onChanged(); onOpen(id); }} />;
 
   return (
@@ -42,11 +46,11 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
         <select value={state} onChange={(e) => setState(e.target.value as (typeof FILTERS)[number])} aria-label={t('mb.filter')} className={`${ui.input} !w-auto`}>
           {FILTERS.map((f) => <option key={f} value={f}>{t(f ? (`mb.f.${f}` as DictKey) : 'mb.f.all')}</option>)}
         </select>
-        {p['members.sell'] && !soloLectura && (
-          <button type="button" disabled={setup.plans.length === 0} onClick={() => setSell(true)} className={ui.btnPrimary}>➕ {word(t, branch.kind, 'sell')}</button>
+        {canSell && !soloLectura && (
+          <button type="button" disabled={sellable.length === 0} onClick={() => setSell(true)} className={ui.btnPrimary}>➕ {word(t, branch.kind, 'sell')}</button>
         )}
       </div>
-      {setup.plans.length === 0 && p['members.sell'] && <p className={`text-sm ${ui.muted}`}>{t('mb.plansFirst')}</p>}
+      {sellable.length === 0 && canSell && <p className={`text-sm ${ui.muted}`}>{t('mb.plansFirst')}</p>}
       {rows?.key !== key ? <Loading list /> : rows.err ? (
         <Card><p className="text-sm text-red-600 dark:text-red-400">{rows.err}</p></Card>
       ) : (rows.list ?? []).length === 0 ? (
@@ -58,7 +62,7 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
               <div className="min-w-0">
                 <p className="truncate font-semibold">{m.name}</p>
                 <p className={`text-xs ${ui.muted}`}>
-                  {m.plan}{m.group ? ` · ${m.group}` : ''} · {t('mb.endsOn', { date: m.ends_on })}
+                  {m.plan}{m.group ? ` · ${m.group}` : ''}{m.trainer ? ` · ${m.trainer}` : ''} · {t('mb.endsOn', { date: m.ends_on })}
                   {m.sessions_left != null && <> · {t('mb.sessionsLeft', { n: m.sessions_left })}</>}
                 </p>
               </div>
@@ -74,13 +78,16 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
   );
 }
 
-function SellForm({ branch, setup, flash, fmt, onCancel, onDone }: {
-  branch: MbBranch; setup: Setup; flash: (ok: boolean, text: string) => void; fmt: (n: number) => string;
+function SellForm({ branch, setup, plans, flash, fmt, onCancel, onDone }: {
+  branch: MbBranch; setup: Setup; plans: Plan[]; flash: (ok: boolean, text: string) => void; fmt: (n: number) => string;
   onCancel: () => void; onDone: (membershipId: string) => void;
 }) {
   const { t } = useT();
-  const [plan, setPlan] = useState(setup.plans[0]?.id ?? '');
-  const pl = setup.plans.find((x) => x.id === plan);
+  const [plan, setPlan] = useState(plans[0]?.id ?? '');
+  const pl = plans.find((x) => x.id === plan);
+  const trainers = setup.staff.filter((x, i, all) => TRAINER_ROLES.includes(x.role) && all.findIndex((y) => y.id === x.id) === i);
+  const [trainer, setTrainer] = useState('');
+  const trainerId = trainers.some((x) => x.id === trainer) ? trainer : '';
   const groups = setup.groups.filter((g) => g.plan_id === plan);
   const [group, setGroup] = useState('');
   const [starts, setStarts] = useState(branch.today);
@@ -102,7 +109,7 @@ function SellForm({ branch, setup, flash, fmt, onCancel, onDone }: {
     try {
       const id = await rpc<string>('mb_sell', {
         p_branch: branch.id, p_plan: pl.id, p_group: groupId || null, p_starts: starts, p_name: name.trim(), p_phone: phone.trim() || null,
-        p_doc: doc.trim(), p_customer: null, p_price: p,
+        p_doc: doc.trim(), p_customer: null, p_price: p, p_trainer: pl.personal ? trainerId || null : null,
       });
       flash(true, t('mb.sold'));
       onDone(id);
@@ -117,9 +124,17 @@ function SellForm({ branch, setup, flash, fmt, onCancel, onDone }: {
       <div className="grid grid-cols-2 gap-2">
         <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{word(t, branch.kind, 'plan')}</label>
           <select value={plan} onChange={(e) => { setPlan(e.target.value); setGroup(''); }} className={ui.input}>
-            {setup.plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {fmt(x.price)}</option>)}
+            {plans.map((x) => <option key={x.id} value={x.id}>{x.name} · {fmt(x.price)}</option>)}
           </select>
         </div>
+        {pl?.personal && (
+          <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.trainer')}</label>
+            <select value={trainerId} onChange={(e) => setTrainer(e.target.value)} className={ui.input}>
+              <option value="">—</option>
+              {trainers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </div>
+        )}
         {(groups.length > 0 || pl?.requires_group) && (
           <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{word(t, branch.kind, 'group')}</label>
             <select value={groupId} onChange={(e) => setGroup(e.target.value)} className={ui.input}>
@@ -137,9 +152,10 @@ function SellForm({ branch, setup, flash, fmt, onCancel, onDone }: {
         )}
       </div>
       <p className={`text-xs ${ui.muted}`}>{t('mb.docHint')}</p>
+      {pl?.trial && <p className={`text-xs ${ui.muted}`}>{t('mb.trialHint')}</p>}
       {pl && <p className="text-sm">{t('mb.firstDue', { amount: fmt(first) })}{Number(pl.enrollment_fee) > 0 && <> · {t('mb.withFee', { amount: fmt(pl.enrollment_fee) })}</>}</p>}
       <div className="flex gap-2">
-        <button type="button" disabled={busy || !pl || !doc.trim() || (pl.requires_group && !groupId)} onClick={() => void save()} className={`${ui.btnPrimary} flex-1`}>
+        <button type="button" disabled={busy || !pl || !doc.trim() || (pl.requires_group && !groupId) || (pl.personal && !trainerId)} onClick={() => void save()} className={`${ui.btnPrimary} flex-1`}>
           {busy ? t('common.wait') : word(t, branch.kind, 'sell')}
         </button>
         <button type="button" onClick={onCancel} className={ui.btnGhost}>{t('prod.cancel')}</button>

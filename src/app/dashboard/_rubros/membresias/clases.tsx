@@ -1,6 +1,7 @@
 'use client';
 // Gimnasio y academia: clases o grupos del día con su cupo; la lista de cada clase y la asistencia
-// (permiso "Tomar asistencia"). El instructor o docente ve y toma lista solo en sus propios grupos.
+// (permiso "Tomar asistencia") y, en una clase abierta llena, quienes esperan en la lista de espera.
+// El instructor o docente ve y toma lista solo en sus propios grupos.
 import { useCallback, useEffect, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -49,6 +50,7 @@ export function Clases({ branch, onOpen, flash, soloLectura }: {
               </div>
               <span className="shrink-0 text-right text-xs">
                 <b>{t('mb.taken', { n: c.taken, cap: c.capacity })}</b>
+                {!!c.waiting && <span className={`block ${ui.muted}`}>⏳ {t('mb.waitingN', { n: c.waiting })}</span>}
                 {c.marked && <span className="block text-emerald-700 dark:text-emerald-300">✓ {t('mb.attendanceTaken')}</span>}
               </span>
             </button>
@@ -64,17 +66,20 @@ function Lista({ cls, branch, onBack, onOpen, flash, soloLectura }: {
   flash: (ok: boolean, text: string) => void; soloLectura: boolean;
 }) {
   const { t } = useT();
-  const [rows, setRows] = useState<RosterRow[] | null>(null);
+  const [all, setAll] = useState<RosterRow[] | null>(null);
   const [marks, setMarks] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     rpc<RosterRow[]>('mb_roster', { p_group: cls.group_id, p_date: cls.date })
-      .then((r) => { setRows(r ?? []); setMarks(Object.fromEntries((r ?? []).map((x) => [x.membership_id, x.present ?? false]))); })
+      .then((r) => { setAll(r ?? []); setMarks(Object.fromEntries((r ?? []).filter((x) => !x.waitlist_id).map((x) => [x.membership_id, x.present ?? false]))); })
       .catch((e) => setErr(mbError((e as Error).message, t)));
   }, [cls.group_id, cls.date, t]);
 
+  // Los de la lista de espera vienen al final: no toman asistencia hasta que entran a la clase
+  const rows = all?.filter((x) => !x.waitlist_id) ?? null;
+  const waiting = all?.filter((x) => !!x.waitlist_id) ?? [];
   const canMark = !soloLectura && !!branch.perms['members.attendance'] && cls.date <= branch.today && cls.date >= plusDays(branch.today, -7);
   const save = async () => {
     if (!rows) return;
@@ -113,6 +118,16 @@ function Lista({ cls, branch, onBack, onOpen, flash, soloLectura }: {
           </Card>
           {canMark && <button type="button" disabled={busy} onClick={() => void save()} className={`${ui.btnPrimary} w-full`}>{busy ? t('common.wait') : t('mb.saveAttendance')}</button>}
         </>
+      )}
+      {waiting.length > 0 && (
+        <Card className="space-y-1">
+          <h3 className="text-sm font-bold">⏳ {t('mb.waitlist')}</h3>
+          {waiting.map((r) => (
+            <button key={r.waitlist_id} type="button" onClick={() => onOpen(r.membership_id)} className="block w-full truncate text-left text-sm hover:underline">
+              {r.position}. {r.name}
+            </button>
+          ))}
+        </Card>
       )}
     </div>
   );

@@ -1,17 +1,19 @@
 'use client';
 // Gimnasio y academia: planes con su precio (permiso "Configurar planes y precios") y clases o grupos con su horario,
 // cupo e instructor o docente (permiso "Configurar clases y grupos"). Un grupo con plan es el grupo de un curso;
-// sin plan, es una clase abierta que se reserva.
+// sin plan, es una clase abierta que se reserva. En gimnasio, un plan puede ser una clase de prueba (una sola vez, a quien
+// todavía no fue socio) o un paquete de entrenamiento personal con la comisión del entrenador por sesión.
 import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { ui } from '../../../site-header';
 import { Card } from '../../_nucleo/interfaz/shell';
-import { parseAmount } from '../../_nucleo/datos/format';
+import { parseAmount, parsePercent } from '../../_nucleo/datos/format';
 import { mbError, word, WEEKDAYS, type Group, type MbBranch, type Plan, type Setup } from './tipos';
 
-type PlanForm = { id: string | null; name: string; kind: Plan['kind']; days: string; sessions: string; price: string; fee: string; periods: string; group: boolean };
+type PlanUse = 'normal' | 'trial' | 'personal';
+type PlanForm = { id: string | null; name: string; kind: Plan['kind']; days: string; sessions: string; price: string; fee: string; periods: string; group: boolean; use: PlanUse; commission: string };
 type GroupForm = { id: string | null; name: string; plan: string; staff: string; capacity: string; weekdays: number[]; start: string; end: string; startsOn: string; endsOn: string };
 
 export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
@@ -39,7 +41,9 @@ export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
     void run(() => rpc('mb_plan_save', {
       p_id: plan.id, p_branch: branch.id, p_name: plan.name.trim(), p_kind: plan.kind, p_period_days: Number(plan.days) || 0,
       p_sessions: plan.kind === 'sessions' ? Number(plan.sessions) || 0 : null, p_price: price, p_enrollment_fee: fee,
-      p_periods: plan.kind === 'period' && plan.periods.trim() ? Number(plan.periods) : null, p_requires_group: plan.group,
+      p_periods: plan.kind === 'period' && plan.periods.trim() ? Number(plan.periods) : null, p_requires_group: plan.use === 'normal' && plan.group,
+      p_trial: plan.use === 'trial', p_personal: plan.use === 'personal',
+      p_commission_pct: plan.use === 'personal' && plan.commission.trim() ? parsePercent(plan.commission) : 0,
     }), t('mb.planSaved'), () => setPlan(null));
   };
   const saveGroup = () => {
@@ -63,6 +67,8 @@ export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
     x.periods ? t('mb.periodsN', { n: x.periods }) : '',
     Number(x.enrollment_fee) > 0 ? t('mb.withFee', { amount: fmt(x.enrollment_fee) }) : '',
     x.requires_group ? word(t, branch.kind, 'group') : '',
+    x.trial ? t('mb.use.trial') : '',
+    x.personal ? `${t('mb.use.personal')}${Number(x.commission_pct) > 0 ? ` · ${t('mb.commissionN', { n: Number(x.commission_pct) })}` : ''}` : '',
   ].filter(Boolean).join(' · ');
   const days = (wd: number[]) => wd.map((d) => t(`mb.wd.${d}` as DictKey)).join(' ');
   const edit = !soloLectura;
@@ -73,14 +79,23 @@ export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
         <Card className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-bold">🏷️ {word(t, branch.kind, 'plans')}</h3>
-            {edit && !plan && <button type="button" onClick={() => setPlan({ id: null, name: '', kind: 'period', days: '30', sessions: '10', price: '', fee: '', periods: '', group: edu })} className={`${ui.btnGhost} !py-1.5 text-sm`}>➕ {t('mb.newPlan')}</button>}
+            {edit && !plan && <button type="button" onClick={() => setPlan({ id: null, name: '', kind: 'period', days: '30', sessions: '10', price: '', fee: '', periods: '', group: edu, use: 'normal', commission: '' })} className={`${ui.btnGhost} !py-1.5 text-sm`}>➕ {t('mb.newPlan')}</button>}
           </div>
           {plan && (
             <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div className="col-span-2"><label className={ui.label}>{t('mb.planName')}</label><input value={plan.name} maxLength={60} onChange={(e) => setPlan({ ...plan, name: e.target.value })} className={ui.input} /></div>
+                {!edu && (
+                  <div className="col-span-2"><label className={ui.label}>{t('mb.planUse')}</label>
+                    <select value={plan.use} onChange={(e) => { const use = e.target.value as PlanUse; setPlan({ ...plan, use, kind: use === 'personal' ? 'sessions' : plan.kind }); }} className={ui.input}>
+                      <option value="normal">{t('mb.use.normal')}</option>
+                      <option value="trial">{t('mb.use.trial')}</option>
+                      <option value="personal">{t('mb.use.personal')}</option>
+                    </select>
+                  </div>
+                )}
                 <div className="col-span-2"><label className={ui.label}>{t('mb.planKind')}</label>
-                  <select value={plan.kind} onChange={(e) => setPlan({ ...plan, kind: e.target.value as Plan['kind'] })} className={ui.input}>
+                  <select value={plan.kind} disabled={plan.use === 'personal'} onChange={(e) => setPlan({ ...plan, kind: e.target.value as Plan['kind'] })} className={ui.input}>
                     <option value="period">{t('mb.kind.period')}</option>
                     <option value="sessions">{t('mb.kind.sessions')}</option>
                   </select>
@@ -91,8 +106,13 @@ export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
                   : <div><label className={ui.label}>{t('mb.periodsCount')}</label><input inputMode="numeric" value={plan.periods} placeholder={t('mb.noLimit')} onChange={(e) => setPlan({ ...plan, periods: e.target.value })} className={ui.input} /></div>}
                 <div><label className={ui.label}>{t('mb.price')}</label><input inputMode="decimal" value={plan.price} onChange={(e) => setPlan({ ...plan, price: e.target.value })} className={ui.input} /></div>
                 <div><label className={ui.label}>{t('mb.enrollmentFee')}</label><input inputMode="decimal" value={plan.fee} placeholder="0" onChange={(e) => setPlan({ ...plan, fee: e.target.value })} className={ui.input} /></div>
+                {plan.use === 'personal' && (
+                  <div><label className={ui.label}>{t('mb.commissionPct')}</label><input inputMode="decimal" value={plan.commission} placeholder="0" onChange={(e) => setPlan({ ...plan, commission: e.target.value })} className={ui.input} /></div>
+                )}
               </div>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={plan.group} onChange={(e) => setPlan({ ...plan, group: e.target.checked })} /> {t('mb.requiresGroup')}</label>
+              {plan.use === 'trial' && <p className={`text-xs ${ui.muted}`}>{t('mb.trialHint')}</p>}
+              {plan.use === 'personal' && <p className={`text-xs ${ui.muted}`}>{t('mb.personalHint')}</p>}
+              {plan.use === 'normal' && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={plan.group} onChange={(e) => setPlan({ ...plan, group: e.target.checked })} /> {t('mb.requiresGroup')}</label>}
               <div className="flex gap-2">
                 <button type="button" disabled={busy || !plan.name.trim()} onClick={savePlan} className={`${ui.btnPrimary} flex-1`}>{busy ? t('common.wait') : t('prod.save')}</button>
                 <button type="button" onClick={() => setPlan(null)} className={ui.btnGhost}>{t('prod.cancel')}</button>
@@ -106,7 +126,7 @@ export function Planes({ branch, setup, onChanged, flash, fmt, soloLectura }: {
                   <span className="min-w-0"><b>{x.name}</b> <span className={ui.muted}>· {planInfo(x)} · {t('mb.activeN', { n: x.active })}</span></span>
                   <span className="flex shrink-0 items-center gap-2">
                     <b>{fmt(x.price)}</b>
-                    {edit && <button type="button" onClick={() => setPlan({ id: x.id, name: x.name, kind: x.kind, days: String(x.period_days), sessions: String(x.sessions ?? 10), price: String(x.price), fee: String(x.enrollment_fee || ''), periods: x.periods ? String(x.periods) : '', group: x.requires_group })} className={`text-xs ${ui.muted} hover:underline`}>✏️</button>}
+                    {edit && <button type="button" onClick={() => setPlan({ id: x.id, name: x.name, kind: x.kind, days: String(x.period_days), sessions: String(x.sessions ?? 10), price: String(x.price), fee: String(x.enrollment_fee || ''), periods: x.periods ? String(x.periods) : '', group: x.requires_group, use: x.trial ? 'trial' : x.personal ? 'personal' : 'normal', commission: Number(x.commission_pct) > 0 ? String(x.commission_pct) : '' })} className={`text-xs ${ui.muted} hover:underline`}>✏️</button>}
                     {edit && x.active === 0 && <button type="button" disabled={busy} onClick={() => removePlan(x)} aria-label={t('pos.removeItem')} className={`text-xs ${ui.muted} hover:underline`}>✕</button>}
                   </span>
                 </li>
