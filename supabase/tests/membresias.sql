@@ -10,6 +10,7 @@ declare
   rec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); dueno uuid := gen_random_uuid(); dueno2 uuid := gen_random_uuid();
   mensual uuid; sesiones uuid; clase uuid; curso uuid; grupo uuid; prueba uuid; personal uuid; dora uuid; bobpt uuid; t uuid;
   ins uuid := gen_random_uuid(); dorapt uuid;
+  yoga uuid; eva uuid; eva_c uuid; fam uuid; fabio uuid; fiona uuid; ag uuid; gina uuid; trimestral uuid; code text;
   ana uuid; bob uuid; ana_c uuid; bob_c uuid; est1 uuid; ord uuid; d jsonb; e text; v_today date; n numeric; k uuid;
   fails text := ''; oks int := 0; nf int := 0;
 begin
@@ -37,7 +38,7 @@ begin
 
   -- Módulo, permisos y roles
   if 'membership' = any(company_modules(co)) and 'membership' = any(company_modules(co2)) then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sin módulo de membresías'; end if;
-  if perm_catalog() @> members_perm_keys() and array_length(members_perm_keys(), 1) = 22 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | catálogo sin permisos de membresías'; end if;
+  if perm_catalog() @> members_perm_keys() and array_length(members_perm_keys(), 1) = 29 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | catálogo sin permisos de membresías'; end if;
   if perm_default('instructor', 'members.attendance') and not perm_default('instructor', 'members.grades')
      and not (role_offered_keys_base('instructor') @> array['members.plans'])
      and perm_default('teacher', 'members.grades') and not perm_default('teacher', 'members.certificate')
@@ -273,6 +274,134 @@ begin
     if (select count(*) from mb_progress where customer_id = (select customer_id from mb_memberships where id = dorapt)) = 1 then oks := oks + 1;
     else nf := nf + 1; fails := fails || ' | el instructor no cargó la ficha'; end if;
   end if;
+
+  -- Opcionales: vienen apagados para todos los roles (el administrador los enciende en Permisos)
+  if not perm_default('reception', 'members.family') and not perm_default('supervisor', 'members.card')
+     and not perm_default('manager', 'members.consent') and perm_default('supervisor', 'members.sell')
+     and role_offered_keys_base('reception') @> array['members.penalty_waive', 'members.consent', 'members.card'] then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | opcionales encendidos por defecto'; end if;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select mb_agreement_save(null, %L, %L, 20)', b, 'Empresa ABC'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción creó un convenio sin permiso: ' || e; end if;
+
+  -- Cancelar tarde o no venir: pierde la sesión y no reserva; perdonar devuelve todo
+  perform pg_temp.as_user(dueno);
+  yoga := mb_group_save(null, b, 'Yoga', null, dueno, 5, array[1,2,3,4,5,6,7]::smallint[], '06:00', '07:00', v_today, null, 72, 3, 50);
+  eva := mb_sell(b, sesiones, null, v_today, 'Eva Rojas', null, '888111');
+  select customer_id into eva_c from mb_memberships where id = eva;
+  perform pg_temp.as_user(caja);
+  perform register_payment(eva_c, 'pos_counter', 'cash', 150, sh, null, null, null, now(), (select order_id from mb_dues where membership_id = eva));
+  perform pg_temp.as_user(rec);
+  k := mb_book(yoga, v_today + 1, eva);
+  perform mb_book_cancel(k);
+  e := pg_temp.try(format('select mb_book(%L, %L, %L)', yoga, v_today + 2, eva));
+  if (select sessions_left from mb_memberships where id = eva) = 9 and e like '%MB_PENALTY%'
+     and exists (select 1 from mb_penalties where membership_id = eva and kind = 'late_cancel' and block_until = v_today + 2) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | penalidad por cancelar tarde: ' || e; end if;
+  e := pg_temp.try(format('select mb_penalty_waive(%L, null)', (select id from mb_penalties where membership_id = eva)));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción perdonó sin permiso: ' || e; end if;
+  perform pg_temp.as_user(dueno);
+  perform mb_penalty_waive((select id from mb_penalties where membership_id = eva), 'Avisó enfermo');
+  k := mb_book(yoga, v_today, eva);
+  if (select sessions_left from mb_memberships where id = eva) = 10 and k is not null then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | perdonar no devolvió la sesión o no dejó reservar'; end if;
+  perform mb_attendance_save(yoga, v_today, jsonb_build_array(jsonb_build_object('membership_id', eva, 'present', false)));
+  if exists (select 1 from mb_penalties where membership_id = eva and kind = 'no_show' and waived_at is null)
+     and (select sessions_left from mb_memberships where id = eva) = 9 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | penalidad por no venir'; end if;
+  perform mb_attendance_save(yoga, v_today, jsonb_build_array(jsonb_build_object('membership_id', eva, 'present', true)));
+  if not exists (select 1 from mb_penalties where membership_id = eva and kind = 'no_show') and (select sessions_left from mb_memberships where id = eva) = 10 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | corregir a presente no quitó la penalidad'; end if;
+  -- Pago al instructor por clase dictada (la lista de Yoga de hoy)
+  d := mb_commissions(b, v_today, v_today);
+  if exists (select 1 from jsonb_array_elements(d->'classes') x where (x->>'staff_id')::uuid = dueno and (x->>'classes')::int = 1 and (x->>'pay')::numeric = 50) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | pago por clase dictada: ' || (d->'classes')::text; end if;
+
+  -- Plan familiar: el titular paga; los beneficiarios entran con su vigencia y si está al día
+  fam := mb_plan_save(null, b, 'Familiar', 'period', 30, null, 500, 0, null, false, false, false, 0, 3);
+  e := pg_temp.try(format('select mb_plan_save(null, %L, %L, %L, 30, 10, 500, 0, null, false, false, false, 0, 3)', b, 'Mal familiar', 'sessions'));
+  if e like '%MB_PLAN_SEATS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | plan familiar por sesiones: ' || e; end if;
+  fabio := mb_sell(b, fam, null, v_today, 'Fabio Paz', null, '777001', null, null, null, null, (v_today - interval '30 years')::date);
+  fiona := mb_family_add(fabio, 'Fiona Paz', null, '777002');
+  perform pg_temp.as_user(rec);
+  d := mb_kiosk(b, '777002');
+  if d->>'reason' = 'MB_DEBT' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | beneficiario entró con el titular sin pagar: ' || d::text; end if;
+  perform pg_temp.as_user(caja);
+  perform register_payment((select customer_id from mb_memberships where id = fabio), 'pos_counter', 'cash', 500, sh, null, null, null, now(),
+                           (select order_id from mb_dues where membership_id = fabio));
+  perform pg_temp.as_user(rec);
+  d := mb_kiosk(b, '777002');
+  if (d->>'ok')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | beneficiario no entró con el titular al día: ' || d::text; end if;
+  perform pg_temp.as_user(dueno);
+  perform mb_family_add(fabio, 'Fede Paz', null, '777003');
+  e := pg_temp.try(format('select mb_family_add(%L, %L, null, %L)', fabio, 'Otro Paz', '777004'));
+  if e like '%MB_FAMILY_FULL%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | pasó los cupos del plan familiar: ' || e; end if;
+  e := pg_temp.try(format('select mb_renew(%L)', fiona));
+  if e like '%MB_FAMILY_MEMBER%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | renovó a un beneficiario: ' || e; end if;
+  d := mb_alerts(b, 7, 14);
+  if exists (select 1 from jsonb_array_elements(d) x where x->>'kind' = 'birthday' and (x->>'membership_id')::uuid = fabio) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aviso de cumpleaños'; end if;
+
+  -- Convenio de empresa: su descuento al vender y al cambiar de plan
+  ag := mb_agreement_save(null, b, 'Empresa ABC', 20);
+  gina := mb_sell(b, mensual, null, v_today, 'Gina Sol', null, '777010', null, null, null, ag);
+  if (select o.total_amount from mb_dues d2 join orders o on o.id = d2.order_id where d2.membership_id = gina) = 160 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | descuento del convenio'; end if;
+  e := pg_temp.try(format('select mb_change_plan(%L, %L)', gina, mensual));
+  trimestral := mb_plan_save(null, b, 'Trimestral', 'period', 90, null, 450, 0, null, false);
+  e := pg_temp.try(format('select mb_change_plan(%L, %L)', gina, trimestral));
+  if e like '%MB_DEBT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cambió de plan debiendo: ' || e; end if;
+  perform pg_temp.as_user(caja);
+  perform register_payment((select customer_id from mb_memberships where id = gina), 'pos_counter', 'cash', 160, sh, null, null, null, now(),
+                           (select order_id from mb_dues where membership_id = gina));
+  perform pg_temp.as_user(dueno);
+  d := mb_change_plan(gina, trimestral);
+  if (d->>'days_added')::int = 10 and (select ends_on from mb_memberships where id = gina) = v_today + 39
+     and (select price from mb_memberships where id = gina) = 360 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | cambio a un plan más barato por día: ' || d::text; end if;
+  d := mb_change_plan(gina, mensual);
+  if (d->>'difference')::numeric > 0 and mb_debt(gina) = (d->>'difference')::numeric then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | cambio a un plan más caro: ' || d::text || ' deuda ' || mb_debt(gina); end if;
+  e := pg_temp.try(format('select mb_change_plan(%L, %L)', fabio, mensual));
+  if e like '%MB_CHANGE_PLAN%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cambió de plan un plan familiar: ' || e; end if;
+
+  -- Carnet: el código entra por la pantalla de ingreso; uno nuevo anula el anterior
+  d := mb_card_issue(fabio, false);
+  code := d->>'code';
+  perform pg_temp.as_user(rec);
+  d := mb_kiosk(b, code);
+  if code ~ '^VX[0-9A-Z]{10}$' and (d->>'ok')::boolean and d->>'first_name' = 'Fabio' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | ingreso con el carnet: ' || coalesce(code, 'sin código') || ' ' || d::text; end if;
+  perform pg_temp.as_user(dueno);
+  perform mb_card_issue(fabio, true);
+  perform pg_temp.as_user(rec);
+  d := mb_kiosk(b, code);
+  if d->>'reason' = 'MB_KIOSK_UNKNOWN' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | el carnet anterior sigue entrando: ' || d::text; end if;
+
+  -- Consentimiento: la sucursal lo pide para entrar; se firma en recepción con la ficha de salud
+  perform pg_temp.as_user(dueno);
+  perform mb_settings_save(b, 'Declaro que entreno bajo mi responsabilidad y acepto el reglamento.', true);
+  perform pg_temp.as_user(rec);
+  d := mb_kiosk(b, '777001');
+  if d->>'reason' = 'MB_CONSENT' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | entró sin consentimiento: ' || d::text; end if;
+  e := pg_temp.try(format('select mb_consent_get(%L)', gina));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción vio la ficha de salud sin permiso: ' || e; end if;
+  perform pg_temp.as_user(dueno);
+  e := pg_temp.try(format('select mb_consent_sign(%L, %L, %L, null, %L)', gina, 'Gina Sol', '{"q1": true}', 'no es una firma'));
+  if e like '%MB_SIGNATURE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | consentimiento sin firma: ' || e; end if;
+  perform mb_consent_sign(gina, 'Gina Sol', '{"q1": true, "q9": true}'::jsonb, 'Hipertensión controlada', 'data:image/png;base64,' || repeat('A', 200));
+  d := mb_consent_get(gina);
+  if (d->>'health_flag')::boolean and d->'health' ? 'q1' and not (d->'health' ? 'q9') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | ficha de salud: ' || (d - 'signature')::text; end if;
+  perform mb_settings_save(b, 'Declaro que entreno bajo mi responsabilidad y acepto el reglamento.', false);
+
+  -- Baja del titular: se dan de baja sus beneficiarios; informe de bajas y permanencia
+  perform mb_cancel(fabio, 'Se mudó');
+  if (select count(*) from mb_memberships where parent_id = fabio and status = 'active') = 0 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | beneficiarios activos con el titular de baja'; end if;
+  d := mb_report(b, v_today, v_today);
+  if d ? 'churn' and (d->>'tenure_days')::int >= 0 and (d->>'penalties')::int = 0 and jsonb_array_length(d->'agreements') = 1 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | informe de bajas: ' || d::text; end if;
 
   -- Academia: curso con matrícula, grupo con cupo, notas y certificado
   perform pg_temp.as_user(dueno2);
