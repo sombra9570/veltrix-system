@@ -943,6 +943,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_hotel_allocate(uuid, uuid, numeric)`
 - function `_hotel_branch(uuid)`
+- function `_hotel_chargeable(public.products, uuid)`
 - function `_hotel_folio_orders(uuid)`
 - function `_hotel_lock_room(uuid, uuid)`
 - function `_hotel_need(uuid, text)`
@@ -1045,6 +1046,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `hotel_branches()`
 - function `hotel_cancel(uuid, boolean, boolean, text)`
 - function `hotel_charge_order(uuid, uuid)`
+- function `hotel_charge_products(uuid)`
 - function `hotel_chargeable_orders(uuid)`
 - function `hotel_checkin(uuid, jsonb)`
 - function `hotel_checkout(uuid)`

@@ -1792,6 +1792,15 @@ begin
   return b;
 end $$;
 
+-- FUNCTION: _hotel_chargeable(public.products, uuid)
+CREATE FUNCTION public._hotel_chargeable(pr public.products, p_company uuid) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select pr.company_id = p_company and pr.is_active and pr.is_sellable and pr.deleted_at is null
+     and not coalesce(pr.rx_required, false) and not coalesce(pr.controlled, false) and pr.product_type in ('good', 'service');
+$$;
+
 -- FUNCTION: _hotel_folio_orders(uuid)
 CREATE FUNCTION public._hotel_folio_orders(p_stay uuid) RETURNS TABLE(order_id uuid, pos integer)
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -3239,8 +3248,7 @@ begin
   if s.status <> 'in_house' then raise exception 'STAY_NOT_IN_HOUSE'; end if;
   if p_qty is null or p_qty <= 0 or p_qty > 1000 then raise exception 'Cantidad inválida'; end if;
   if p_product is not null then
-    select * into pr from products where id = p_product and company_id = s.company_id and is_active and is_sellable and deleted_at is null
-       and not coalesce(rx_required, false) and not coalesce(controlled, false) and product_type in ('good', 'service');
+    select * into pr from products p where p.id = p_product and _hotel_chargeable(p, s.company_id);
     if not found then raise exception 'Producto no disponible'; end if;
     insert into order_items (org_id, order_id, product_id, description, qty, unit_price, tax_rate, item_kind)
     values (s.org_id, s.order_id, pr.id, pr.name, p_qty, pr.unit_price, pr.tax_rate,
@@ -3339,6 +3347,18 @@ begin
   select * into o from orders where id = p_order for update;
   if not found or o.branch_id <> s.branch_id or not _hotel_order_chargeable(o) then raise exception 'ORDER_NOT_CHARGEABLE'; end if;
   insert into hotel_stay_orders (branch_id, stay_id, order_id) values (s.branch_id, s.id, o.id);
+end $$;
+
+-- FUNCTION: hotel_charge_products(uuid)
+CREATE FUNCTION public.hotel_charge_products(p_stay uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare s hotel_stays%rowtype;
+begin
+  s := _hotel_stay(p_stay, 'hotel.charge');
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'price', p.unit_price) order by p.name)
+                     from products p where _hotel_chargeable(p, s.company_id)), '[]'::jsonb);
 end $$;
 
 -- FUNCTION: hotel_chargeable_orders(uuid)
@@ -6457,6 +6477,10 @@ GRANT ALL ON FUNCTION public._hotel_allocate(p_stay uuid, p_payment uuid, p_amou
 REVOKE ALL ON FUNCTION public._hotel_branch(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._hotel_branch(p_branch uuid) TO service_role;
 
+-- ACL: FUNCTION _hotel_chargeable(pr public.products, p_company uuid)
+REVOKE ALL ON FUNCTION public._hotel_chargeable(pr public.products, p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._hotel_chargeable(pr public.products, p_company uuid) TO service_role;
+
 -- ACL: FUNCTION _hotel_folio_orders(p_stay uuid)
 REVOKE ALL ON FUNCTION public._hotel_folio_orders(p_stay uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._hotel_folio_orders(p_stay uuid) TO service_role;
@@ -6905,6 +6929,11 @@ GRANT ALL ON FUNCTION public.hotel_cancel(p_stay uuid, p_no_show boolean, p_keep
 REVOKE ALL ON FUNCTION public.hotel_charge_order(p_stay uuid, p_order uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.hotel_charge_order(p_stay uuid, p_order uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.hotel_charge_order(p_stay uuid, p_order uuid) TO service_role;
+
+-- ACL: FUNCTION hotel_charge_products(p_stay uuid)
+REVOKE ALL ON FUNCTION public.hotel_charge_products(p_stay uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.hotel_charge_products(p_stay uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.hotel_charge_products(p_stay uuid) TO service_role;
 
 -- ACL: FUNCTION hotel_chargeable_orders(p_branch uuid)
 REVOKE ALL ON FUNCTION public.hotel_chargeable_orders(p_branch uuid) FROM PUBLIC;
