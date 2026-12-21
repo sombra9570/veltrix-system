@@ -65,6 +65,76 @@ CREATE TABLE public.hotel_stays (
     CONSTRAINT hotel_stays_status_check CHECK ((status = ANY (ARRAY['reserved'::text, 'in_house'::text, 'checked_out'::text, 'cancelled'::text, 'no_show'::text])))
 );
 
+-- TABLE: mb_memberships
+CREATE TABLE public.mb_memberships (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    plan_id uuid NOT NULL,
+    group_id uuid,
+    trainer_id uuid,
+    parent_id uuid,
+    agreement_id uuid,
+    status text DEFAULT 'active'::text NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date NOT NULL,
+    sessions_left integer,
+    price numeric(12,2) NOT NULL,
+    periods_issued integer DEFAULT 0 NOT NULL,
+    frozen_from date,
+    frozen_until date,
+    freeze_note text,
+    cancelled_at timestamp with time zone,
+    cancelled_by uuid,
+    cancel_reason text,
+    final_score numeric(6,2),
+    certificate_no integer,
+    certified_at timestamp with time zone,
+    certified_by uuid,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_memberships_cancel_reason_check CHECK (((cancel_reason IS NULL) OR (length(cancel_reason) <= 200))),
+    CONSTRAINT mb_memberships_check CHECK ((ends_on >= starts_on)),
+    CONSTRAINT mb_memberships_check1 CHECK (((frozen_until IS NULL) OR (frozen_until >= frozen_from))),
+    CONSTRAINT mb_memberships_freeze_note_check CHECK (((freeze_note IS NULL) OR (length(freeze_note) <= 200))),
+    CONSTRAINT mb_memberships_price_check CHECK ((price >= (0)::numeric)),
+    CONSTRAINT mb_memberships_sessions_left_check CHECK ((sessions_left >= 0)),
+    CONSTRAINT mb_memberships_status_check CHECK ((status = ANY (ARRAY['active'::text, 'cancelled'::text])))
+);
+
+-- TABLE: mb_groups
+CREATE TABLE public.mb_groups (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    name text NOT NULL,
+    plan_id uuid,
+    staff_id uuid,
+    capacity integer NOT NULL,
+    weekdays smallint[] NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date,
+    cancel_hours integer,
+    penalty_days integer DEFAULT 0 NOT NULL,
+    pay_per_class numeric(12,2) DEFAULT 0 NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT mb_groups_cancel_hours_check CHECK (((cancel_hours >= 1) AND (cancel_hours <= 72))),
+    CONSTRAINT mb_groups_capacity_check CHECK (((capacity >= 1) AND (capacity <= 500))),
+    CONSTRAINT mb_groups_check CHECK ((end_time > start_time)),
+    CONSTRAINT mb_groups_check1 CHECK (((ends_on IS NULL) OR (ends_on >= starts_on))),
+    CONSTRAINT mb_groups_name_check CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 60))),
+    CONSTRAINT mb_groups_pay_per_class_check CHECK ((pay_per_class >= (0)::numeric)),
+    CONSTRAINT mb_groups_penalty_days_check CHECK (((penalty_days >= 0) AND (penalty_days <= 30))),
+    CONSTRAINT mb_groups_weekdays_check CHECK ((((array_length(weekdays, 1) >= 1) AND (array_length(weekdays, 1) <= 7)) AND (weekdays <@ ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint, (7)::smallint])))
+);
+
 -- TABLE: workshop_packages
 CREATE TABLE public.workshop_packages (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -223,6 +293,294 @@ CREATE TABLE public.hotel_stay_orders (
     order_id uuid NOT NULL,
     created_by uuid DEFAULT auth.uid(),
     created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: mb_agreements
+CREATE TABLE public.mb_agreements (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    name text NOT NULL,
+    discount_pct numeric(5,2) NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT mb_agreements_discount_pct_check CHECK (((discount_pct > (0)::numeric) AND (discount_pct <= (90)::numeric))),
+    CONSTRAINT mb_agreements_name_check CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 80)))
+);
+
+-- TABLE: mb_attendance
+CREATE TABLE public.mb_attendance (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    session_date date NOT NULL,
+    membership_id uuid NOT NULL,
+    present boolean NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: mb_bookings
+CREATE TABLE public.mb_bookings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    session_date date NOT NULL,
+    membership_id uuid NOT NULL,
+    status text DEFAULT 'booked'::text NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_bookings_status_check CHECK ((status = ANY (ARRAY['booked'::text, 'cancelled'::text])))
+);
+
+-- TABLE: mb_checkins
+CREATE TABLE public.mb_checkins (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    checked_in_on date NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: mb_consents
+CREATE TABLE public.mb_consents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    signer_name text NOT NULL,
+    consent_text text NOT NULL,
+    health jsonb DEFAULT '{}'::jsonb NOT NULL,
+    health_flag boolean DEFAULT false NOT NULL,
+    health_note text,
+    signature text NOT NULL,
+    signed_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    CONSTRAINT mb_consents_health_note_check CHECK (((health_note IS NULL) OR (length(health_note) <= 500))),
+    CONSTRAINT mb_consents_signature_check CHECK (((length(signature) >= 100) AND (length(signature) <= 300000))),
+    CONSTRAINT mb_consents_signer_name_check CHECK (((length(TRIM(BOTH FROM signer_name)) >= 3) AND (length(TRIM(BOTH FROM signer_name)) <= 120)))
+);
+
+-- TABLE: mb_contacts
+CREATE TABLE public.mb_contacts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    kind text NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_contacts_kind_check CHECK ((kind = ANY (ARRAY['expiring'::text, 'expired'::text, 'inactive'::text, 'booked'::text, 'trial'::text, 'birthday'::text, 'milestone'::text, 'dropping'::text])))
+);
+
+-- TABLE: mb_dues
+CREATE TABLE public.mb_dues (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    number integer NOT NULL,
+    period_from date NOT NULL,
+    period_to date NOT NULL,
+    order_id uuid NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: mb_grades
+CREATE TABLE public.mb_grades (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    label text NOT NULL,
+    score numeric(7,2) NOT NULL,
+    max_score numeric(7,2) NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_grades_check CHECK (((score >= (0)::numeric) AND (score <= max_score))),
+    CONSTRAINT mb_grades_label_check CHECK (((length(TRIM(BOTH FROM label)) >= 1) AND (length(TRIM(BOTH FROM label)) <= 60))),
+    CONSTRAINT mb_grades_max_score_check CHECK (((max_score > (0)::numeric) AND (max_score <= (1000)::numeric)))
+);
+
+-- TABLE: mb_penalties
+CREATE TABLE public.mb_penalties (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    session_date date NOT NULL,
+    kind text NOT NULL,
+    block_until date,
+    session_taken boolean DEFAULT false NOT NULL,
+    waived_at timestamp with time zone,
+    waived_by uuid,
+    waive_note text,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_penalties_kind_check CHECK ((kind = ANY (ARRAY['late_cancel'::text, 'no_show'::text]))),
+    CONSTRAINT mb_penalties_waive_note_check CHECK (((waive_note IS NULL) OR (length(waive_note) <= 200)))
+);
+
+-- TABLE: mb_people
+CREATE TABLE public.mb_people (
+    customer_id uuid NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    birth_date date,
+    card_code text,
+    card_issued_at timestamp with time zone,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_people_birth_date_check CHECK (((birth_date >= '1900-01-01'::date) AND (birth_date <= '2100-01-01'::date))),
+    CONSTRAINT mb_people_card_code_check CHECK ((card_code ~ '^VX[0-9A-Z]{10}$'::text))
+);
+
+-- TABLE: mb_plan_changes
+CREATE TABLE public.mb_plan_changes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    from_plan uuid NOT NULL,
+    to_plan uuid NOT NULL,
+    days_left integer NOT NULL,
+    credit numeric(12,2) NOT NULL,
+    charge numeric(12,2) NOT NULL,
+    days_added integer DEFAULT 0 NOT NULL,
+    order_id uuid,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+-- TABLE: mb_plans
+CREATE TABLE public.mb_plans (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    name text NOT NULL,
+    kind text NOT NULL,
+    period_days integer NOT NULL,
+    sessions integer,
+    price numeric(12,2) NOT NULL,
+    enrollment_fee numeric(12,2) DEFAULT 0 NOT NULL,
+    periods integer,
+    requires_group boolean DEFAULT false NOT NULL,
+    trial boolean DEFAULT false NOT NULL,
+    personal boolean DEFAULT false NOT NULL,
+    commission_pct numeric(5,2) DEFAULT 0 NOT NULL,
+    seats integer DEFAULT 1 NOT NULL,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    CONSTRAINT mb_plans_check CHECK (((kind = 'sessions'::text) = (sessions IS NOT NULL))),
+    CONSTRAINT mb_plans_check1 CHECK (((kind = 'period'::text) OR (periods IS NULL))),
+    CONSTRAINT mb_plans_check2 CHECK (((NOT personal) OR (kind = 'sessions'::text))),
+    CONSTRAINT mb_plans_check3 CHECK ((NOT (trial AND personal))),
+    CONSTRAINT mb_plans_check4 CHECK ((NOT (requires_group AND (trial OR personal)))),
+    CONSTRAINT mb_plans_check5 CHECK ((personal OR (commission_pct = (0)::numeric))),
+    CONSTRAINT mb_plans_check6 CHECK (((seats = 1) OR ((kind = 'period'::text) AND (NOT trial) AND (NOT personal) AND (NOT requires_group)))),
+    CONSTRAINT mb_plans_commission_pct_check CHECK (((commission_pct >= (0)::numeric) AND (commission_pct <= (100)::numeric))),
+    CONSTRAINT mb_plans_enrollment_fee_check CHECK ((enrollment_fee >= (0)::numeric)),
+    CONSTRAINT mb_plans_kind_check CHECK ((kind = ANY (ARRAY['period'::text, 'sessions'::text]))),
+    CONSTRAINT mb_plans_name_check CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 60))),
+    CONSTRAINT mb_plans_period_days_check CHECK (((period_days >= 1) AND (period_days <= 366))),
+    CONSTRAINT mb_plans_periods_check CHECK (((periods >= 1) AND (periods <= 60))),
+    CONSTRAINT mb_plans_price_check CHECK ((price >= (0)::numeric)),
+    CONSTRAINT mb_plans_seats_check CHECK (((seats >= 1) AND (seats <= 10))),
+    CONSTRAINT mb_plans_sessions_check CHECK (((sessions >= 1) AND (sessions <= 500)))
+);
+
+-- TABLE: mb_progress
+CREATE TABLE public.mb_progress (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    customer_id uuid NOT NULL,
+    measured_on date NOT NULL,
+    weight_kg numeric(5,1),
+    body_fat_pct numeric(4,1),
+    muscle_kg numeric(5,1),
+    waist_cm numeric(5,1),
+    goal text,
+    note text,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_progress_body_fat_pct_check CHECK (((body_fat_pct >= (1)::numeric) AND (body_fat_pct <= (80)::numeric))),
+    CONSTRAINT mb_progress_check CHECK (((COALESCE(weight_kg, body_fat_pct, muscle_kg, waist_cm) IS NOT NULL) OR (goal IS NOT NULL) OR (note IS NOT NULL))),
+    CONSTRAINT mb_progress_goal_check CHECK (((goal IS NULL) OR (length(goal) <= 120))),
+    CONSTRAINT mb_progress_muscle_kg_check CHECK (((muscle_kg >= (1)::numeric) AND (muscle_kg <= (300)::numeric))),
+    CONSTRAINT mb_progress_note_check CHECK (((note IS NULL) OR (length(note) <= 300))),
+    CONSTRAINT mb_progress_waist_cm_check CHECK (((waist_cm >= (20)::numeric) AND (waist_cm <= (300)::numeric))),
+    CONSTRAINT mb_progress_weight_kg_check CHECK (((weight_kg >= (1)::numeric) AND (weight_kg <= (500)::numeric)))
+);
+
+-- TABLE: mb_settings
+CREATE TABLE public.mb_settings (
+    branch_id uuid NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    consent_text text,
+    consent_required boolean DEFAULT false NOT NULL,
+    updated_by uuid DEFAULT auth.uid(),
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_settings_consent_text_check CHECK (((consent_text IS NULL) OR (length(consent_text) <= 6000)))
+);
+
+-- TABLE: mb_training
+CREATE TABLE public.mb_training (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    membership_id uuid NOT NULL,
+    trainer_id uuid NOT NULL,
+    session_on date NOT NULL,
+    unit_price numeric(12,2) NOT NULL,
+    commission numeric(12,2) NOT NULL,
+    note text,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_training_commission_check CHECK ((commission >= (0)::numeric)),
+    CONSTRAINT mb_training_note_check CHECK (((note IS NULL) OR (length(note) <= 200))),
+    CONSTRAINT mb_training_unit_price_check CHECK ((unit_price >= (0)::numeric))
+);
+
+-- TABLE: mb_waitlist
+CREATE TABLE public.mb_waitlist (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    session_date date NOT NULL,
+    membership_id uuid NOT NULL,
+    status text DEFAULT 'waiting'::text NOT NULL,
+    booking_id uuid,
+    created_by uuid DEFAULT auth.uid(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT mb_waitlist_status_check CHECK ((status = ANY (ARRAY['waiting'::text, 'booked'::text, 'left'::text, 'expired'::text])))
 );
 
 -- TABLE: quote_items
@@ -452,6 +810,102 @@ ALTER TABLE ONLY public.hotel_stays
 ALTER TABLE ONLY public.hotel_stays
     ADD CONSTRAINT hotel_stays_pkey PRIMARY KEY (id);
 
+-- CONSTRAINT: mb_agreements mb_agreements_pkey
+ALTER TABLE ONLY public.mb_agreements
+    ADD CONSTRAINT mb_agreements_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_attendance mb_attendance_group_id_session_date_membership_id_key
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_group_id_session_date_membership_id_key UNIQUE (group_id, session_date, membership_id);
+
+-- CONSTRAINT: mb_attendance mb_attendance_pkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_bookings mb_bookings_pkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_checkins mb_checkins_pkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_consents mb_consents_pkey
+ALTER TABLE ONLY public.mb_consents
+    ADD CONSTRAINT mb_consents_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_contacts mb_contacts_pkey
+ALTER TABLE ONLY public.mb_contacts
+    ADD CONSTRAINT mb_contacts_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_dues mb_dues_membership_id_number_key
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_membership_id_number_key UNIQUE (membership_id, number);
+
+-- CONSTRAINT: mb_dues mb_dues_order_id_key
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_order_id_key UNIQUE (order_id);
+
+-- CONSTRAINT: mb_dues mb_dues_pkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_grades mb_grades_pkey
+ALTER TABLE ONLY public.mb_grades
+    ADD CONSTRAINT mb_grades_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_groups mb_groups_pkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_memberships mb_memberships_pkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_penalties mb_penalties_membership_id_group_id_session_date_key
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_membership_id_group_id_session_date_key UNIQUE (membership_id, group_id, session_date);
+
+-- CONSTRAINT: mb_penalties mb_penalties_pkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_people mb_people_card_code_key
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_card_code_key UNIQUE (card_code);
+
+-- CONSTRAINT: mb_people mb_people_pkey
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_pkey PRIMARY KEY (customer_id);
+
+-- CONSTRAINT: mb_plan_changes mb_plan_changes_pkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_plans mb_plans_pkey
+ALTER TABLE ONLY public.mb_plans
+    ADD CONSTRAINT mb_plans_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_progress mb_progress_customer_id_branch_id_measured_on_key
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_customer_id_branch_id_measured_on_key UNIQUE (customer_id, branch_id, measured_on);
+
+-- CONSTRAINT: mb_progress mb_progress_pkey
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_settings mb_settings_pkey
+ALTER TABLE ONLY public.mb_settings
+    ADD CONSTRAINT mb_settings_pkey PRIMARY KEY (branch_id);
+
+-- CONSTRAINT: mb_training mb_training_pkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: mb_waitlist mb_waitlist_pkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: quote_items quote_items_pkey
 ALTER TABLE ONLY public.quote_items
     ADD CONSTRAINT quote_items_pkey PRIMARY KEY (id);
@@ -542,6 +996,78 @@ CREATE INDEX hotel_stays_branch_idx ON public.hotel_stays USING btree (branch_id
 
 -- INDEX: hotel_stays_room_idx
 CREATE INDEX hotel_stays_room_idx ON public.hotel_stays USING btree (room_id, arrival, departure) WHERE (status = ANY (ARRAY['reserved'::text, 'in_house'::text]));
+
+-- INDEX: mb_agreements_name_uq
+CREATE UNIQUE INDEX mb_agreements_name_uq ON public.mb_agreements USING btree (branch_id, lower(TRIM(BOTH FROM name))) WHERE (deleted_at IS NULL);
+
+-- INDEX: mb_bookings_session_idx
+CREATE INDEX mb_bookings_session_idx ON public.mb_bookings USING btree (group_id, session_date) WHERE (status = 'booked'::text);
+
+-- INDEX: mb_bookings_uq
+CREATE UNIQUE INDEX mb_bookings_uq ON public.mb_bookings USING btree (group_id, session_date, membership_id) WHERE (status = 'booked'::text);
+
+-- INDEX: mb_checkins_branch_idx
+CREATE INDEX mb_checkins_branch_idx ON public.mb_checkins USING btree (branch_id, checked_in_on);
+
+-- INDEX: mb_checkins_day_uq
+CREATE UNIQUE INDEX mb_checkins_day_uq ON public.mb_checkins USING btree (membership_id, checked_in_on);
+
+-- INDEX: mb_consents_customer_idx
+CREATE INDEX mb_consents_customer_idx ON public.mb_consents USING btree (customer_id, signed_at DESC);
+
+-- INDEX: mb_contacts_membership_idx
+CREATE INDEX mb_contacts_membership_idx ON public.mb_contacts USING btree (membership_id, kind, created_at);
+
+-- INDEX: mb_grades_membership_idx
+CREATE INDEX mb_grades_membership_idx ON public.mb_grades USING btree (membership_id);
+
+-- INDEX: mb_groups_name_uq
+CREATE UNIQUE INDEX mb_groups_name_uq ON public.mb_groups USING btree (branch_id, lower(TRIM(BOTH FROM name))) WHERE (deleted_at IS NULL);
+
+-- INDEX: mb_memberships_branch_idx
+CREATE INDEX mb_memberships_branch_idx ON public.mb_memberships USING btree (branch_id, status, ends_on);
+
+-- INDEX: mb_memberships_cert_uq
+CREATE UNIQUE INDEX mb_memberships_cert_uq ON public.mb_memberships USING btree (company_id, certificate_no) WHERE (certificate_no IS NOT NULL);
+
+-- INDEX: mb_memberships_customer_idx
+CREATE INDEX mb_memberships_customer_idx ON public.mb_memberships USING btree (customer_id);
+
+-- INDEX: mb_memberships_group_idx
+CREATE INDEX mb_memberships_group_idx ON public.mb_memberships USING btree (group_id) WHERE (group_id IS NOT NULL);
+
+-- INDEX: mb_memberships_parent_idx
+CREATE INDEX mb_memberships_parent_idx ON public.mb_memberships USING btree (parent_id) WHERE (parent_id IS NOT NULL);
+
+-- INDEX: mb_memberships_trainer_idx
+CREATE INDEX mb_memberships_trainer_idx ON public.mb_memberships USING btree (trainer_id) WHERE (trainer_id IS NOT NULL);
+
+-- INDEX: mb_penalties_membership_idx
+CREATE INDEX mb_penalties_membership_idx ON public.mb_penalties USING btree (membership_id, block_until) WHERE (waived_at IS NULL);
+
+-- INDEX: mb_plans_name_uq
+CREATE UNIQUE INDEX mb_plans_name_uq ON public.mb_plans USING btree (branch_id, lower(TRIM(BOTH FROM name))) WHERE (deleted_at IS NULL);
+
+-- INDEX: mb_progress_customer_idx
+CREATE INDEX mb_progress_customer_idx ON public.mb_progress USING btree (customer_id, measured_on);
+
+-- INDEX: mb_training_branch_idx
+CREATE INDEX mb_training_branch_idx ON public.mb_training USING btree (branch_id, session_on);
+
+-- INDEX: mb_training_membership_idx
+CREATE INDEX mb_training_membership_idx ON public.mb_training USING btree (membership_id);
+
+-- INDEX: mb_training_trainer_idx
+CREATE INDEX mb_training_trainer_idx ON public.mb_training USING btree (trainer_id, session_on);
+
+-- INDEX: mb_waitlist_membership_idx
+CREATE INDEX mb_waitlist_membership_idx ON public.mb_waitlist USING btree (membership_id);
+
+-- INDEX: mb_waitlist_queue_idx
+CREATE INDEX mb_waitlist_queue_idx ON public.mb_waitlist USING btree (group_id, session_date, created_at) WHERE (status = 'waiting'::text);
+
+-- INDEX: mb_waitlist_uq
+CREATE UNIQUE INDEX mb_waitlist_uq ON public.mb_waitlist USING btree (group_id, session_date, membership_id) WHERE (status = 'waiting'::text);
 
 -- INDEX: quote_items_quote_idx
 CREATE INDEX quote_items_quote_idx ON public.quote_items USING btree (quote_id);
@@ -717,6 +1243,350 @@ ALTER TABLE ONLY public.hotel_stays
 -- FK CONSTRAINT: hotel_stays hotel_stays_room_id_fkey
 ALTER TABLE ONLY public.hotel_stays
     ADD CONSTRAINT hotel_stays_room_id_fkey FOREIGN KEY (room_id) REFERENCES public.hotel_rooms(id);
+
+-- FK CONSTRAINT: mb_agreements mb_agreements_branch_id_fkey
+ALTER TABLE ONLY public.mb_agreements
+    ADD CONSTRAINT mb_agreements_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_agreements mb_agreements_company_id_fkey
+ALTER TABLE ONLY public.mb_agreements
+    ADD CONSTRAINT mb_agreements_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_agreements mb_agreements_org_id_fkey
+ALTER TABLE ONLY public.mb_agreements
+    ADD CONSTRAINT mb_agreements_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_attendance mb_attendance_branch_id_fkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_attendance mb_attendance_company_id_fkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_attendance mb_attendance_group_id_fkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.mb_groups(id);
+
+-- FK CONSTRAINT: mb_attendance mb_attendance_membership_id_fkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_attendance mb_attendance_org_id_fkey
+ALTER TABLE ONLY public.mb_attendance
+    ADD CONSTRAINT mb_attendance_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_bookings mb_bookings_branch_id_fkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_bookings mb_bookings_company_id_fkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_bookings mb_bookings_group_id_fkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.mb_groups(id);
+
+-- FK CONSTRAINT: mb_bookings mb_bookings_membership_id_fkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_bookings mb_bookings_org_id_fkey
+ALTER TABLE ONLY public.mb_bookings
+    ADD CONSTRAINT mb_bookings_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_checkins mb_checkins_branch_id_fkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_checkins mb_checkins_company_id_fkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_checkins mb_checkins_customer_id_fkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: mb_checkins mb_checkins_membership_id_fkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_checkins mb_checkins_org_id_fkey
+ALTER TABLE ONLY public.mb_checkins
+    ADD CONSTRAINT mb_checkins_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_consents mb_consents_branch_id_fkey
+ALTER TABLE ONLY public.mb_consents
+    ADD CONSTRAINT mb_consents_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_consents mb_consents_company_id_fkey
+ALTER TABLE ONLY public.mb_consents
+    ADD CONSTRAINT mb_consents_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_consents mb_consents_customer_id_fkey
+ALTER TABLE ONLY public.mb_consents
+    ADD CONSTRAINT mb_consents_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: mb_consents mb_consents_org_id_fkey
+ALTER TABLE ONLY public.mb_consents
+    ADD CONSTRAINT mb_consents_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_contacts mb_contacts_branch_id_fkey
+ALTER TABLE ONLY public.mb_contacts
+    ADD CONSTRAINT mb_contacts_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_contacts mb_contacts_company_id_fkey
+ALTER TABLE ONLY public.mb_contacts
+    ADD CONSTRAINT mb_contacts_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_contacts mb_contacts_membership_id_fkey
+ALTER TABLE ONLY public.mb_contacts
+    ADD CONSTRAINT mb_contacts_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_contacts mb_contacts_org_id_fkey
+ALTER TABLE ONLY public.mb_contacts
+    ADD CONSTRAINT mb_contacts_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_dues mb_dues_branch_id_fkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_dues mb_dues_company_id_fkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_dues mb_dues_membership_id_fkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_dues mb_dues_order_id_fkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
+
+-- FK CONSTRAINT: mb_dues mb_dues_org_id_fkey
+ALTER TABLE ONLY public.mb_dues
+    ADD CONSTRAINT mb_dues_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_grades mb_grades_branch_id_fkey
+ALTER TABLE ONLY public.mb_grades
+    ADD CONSTRAINT mb_grades_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_grades mb_grades_company_id_fkey
+ALTER TABLE ONLY public.mb_grades
+    ADD CONSTRAINT mb_grades_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_grades mb_grades_membership_id_fkey
+ALTER TABLE ONLY public.mb_grades
+    ADD CONSTRAINT mb_grades_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_grades mb_grades_org_id_fkey
+ALTER TABLE ONLY public.mb_grades
+    ADD CONSTRAINT mb_grades_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_groups mb_groups_branch_id_fkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_groups mb_groups_company_id_fkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_groups mb_groups_org_id_fkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_groups mb_groups_plan_id_fkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.mb_plans(id);
+
+-- FK CONSTRAINT: mb_groups mb_groups_staff_id_fkey
+ALTER TABLE ONLY public.mb_groups
+    ADD CONSTRAINT mb_groups_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_agreement_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_agreement_id_fkey FOREIGN KEY (agreement_id) REFERENCES public.mb_agreements(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_branch_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_company_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_customer_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_group_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.mb_groups(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_org_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_parent_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_parent_id_fkey FOREIGN KEY (parent_id) REFERENCES public.mb_memberships(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_plan_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.mb_plans(id);
+
+-- FK CONSTRAINT: mb_memberships mb_memberships_trainer_id_fkey
+ALTER TABLE ONLY public.mb_memberships
+    ADD CONSTRAINT mb_memberships_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: mb_penalties mb_penalties_branch_id_fkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_penalties mb_penalties_company_id_fkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_penalties mb_penalties_group_id_fkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.mb_groups(id);
+
+-- FK CONSTRAINT: mb_penalties mb_penalties_membership_id_fkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_penalties mb_penalties_org_id_fkey
+ALTER TABLE ONLY public.mb_penalties
+    ADD CONSTRAINT mb_penalties_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_people mb_people_branch_id_fkey
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_people mb_people_company_id_fkey
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_people mb_people_customer_id_fkey
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: mb_people mb_people_org_id_fkey
+ALTER TABLE ONLY public.mb_people
+    ADD CONSTRAINT mb_people_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_branch_id_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_company_id_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_from_plan_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_from_plan_fkey FOREIGN KEY (from_plan) REFERENCES public.mb_plans(id);
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_membership_id_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_order_id_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_order_id_fkey FOREIGN KEY (order_id) REFERENCES public.orders(id);
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_org_id_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_plan_changes mb_plan_changes_to_plan_fkey
+ALTER TABLE ONLY public.mb_plan_changes
+    ADD CONSTRAINT mb_plan_changes_to_plan_fkey FOREIGN KEY (to_plan) REFERENCES public.mb_plans(id);
+
+-- FK CONSTRAINT: mb_plans mb_plans_branch_id_fkey
+ALTER TABLE ONLY public.mb_plans
+    ADD CONSTRAINT mb_plans_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_plans mb_plans_company_id_fkey
+ALTER TABLE ONLY public.mb_plans
+    ADD CONSTRAINT mb_plans_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_plans mb_plans_org_id_fkey
+ALTER TABLE ONLY public.mb_plans
+    ADD CONSTRAINT mb_plans_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_progress mb_progress_branch_id_fkey
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_progress mb_progress_company_id_fkey
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_progress mb_progress_customer_id_fkey
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.customers(id);
+
+-- FK CONSTRAINT: mb_progress mb_progress_org_id_fkey
+ALTER TABLE ONLY public.mb_progress
+    ADD CONSTRAINT mb_progress_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_settings mb_settings_branch_id_fkey
+ALTER TABLE ONLY public.mb_settings
+    ADD CONSTRAINT mb_settings_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_settings mb_settings_company_id_fkey
+ALTER TABLE ONLY public.mb_settings
+    ADD CONSTRAINT mb_settings_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_settings mb_settings_org_id_fkey
+ALTER TABLE ONLY public.mb_settings
+    ADD CONSTRAINT mb_settings_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_training mb_training_branch_id_fkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_training mb_training_company_id_fkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_training mb_training_membership_id_fkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_training mb_training_org_id_fkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_training mb_training_trainer_id_fkey
+ALTER TABLE ONLY public.mb_training
+    ADD CONSTRAINT mb_training_trainer_id_fkey FOREIGN KEY (trainer_id) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_booking_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_booking_id_fkey FOREIGN KEY (booking_id) REFERENCES public.mb_bookings(id);
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_branch_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_company_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_group_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_group_id_fkey FOREIGN KEY (group_id) REFERENCES public.mb_groups(id);
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_membership_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_membership_id_fkey FOREIGN KEY (membership_id) REFERENCES public.mb_memberships(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: mb_waitlist mb_waitlist_org_id_fkey
+ALTER TABLE ONLY public.mb_waitlist
+    ADD CONSTRAINT mb_waitlist_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: quote_items quote_items_org_id_fkey
 ALTER TABLE ONLY public.quote_items
@@ -1036,6 +1906,339 @@ CREATE FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date)
   select coalesce(sum(qty_left), 0) from stock_lots
    where warehouse_id = p_wh and product_id = p_product and qty_left > 0
      and (blocked_at is not null or (p_today is not null and expires_on < p_today));
+$$;
+
+-- FUNCTION: _mb_birth(public.branches, uuid, date)
+CREATE FUNCTION public._mb_birth(b public.branches, p_customer uuid, p_birth date) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_birth is null then return; end if;
+  if p_birth < date '1900-01-01' or p_birth > branch_today(b.id) then raise exception 'MB_BIRTH'; end if;
+  insert into mb_people (customer_id, branch_id, birth_date) values (p_customer, b.id, p_birth)
+  on conflict (customer_id) do update set birth_date = excluded.birth_date, updated_at = now();
+end $$;
+
+-- FUNCTION: _mb_branch(uuid)
+CREATE FUNCTION public._mb_branch(p_branch uuid) RETURNS public.branches
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not 'membership' = any(company_modules(b.company_id)) then raise exception 'MEMBERS_OFF'; end if;
+  return b;
+end $$;
+
+-- FUNCTION: _mb_customer(public.branches, uuid, text, text, text)
+CREATE FUNCTION public._mb_customer(b public.branches, p_customer uuid, p_name text, p_phone text, p_doc text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_doc text := _mb_doc(p_doc); v_cust uuid; c customers%rowtype;
+begin
+  if v_doc is not null and length(v_doc) not between 4 and 20 then raise exception 'MB_DOC'; end if;
+  if p_customer is not null then
+    select id into v_cust from customers where id = p_customer and company_id = b.company_id and deleted_at is null and not is_walk_in;
+    if v_cust is null then raise exception 'Cliente inexistente'; end if;
+  elsif v_doc is not null then
+    select id into v_cust from customers where company_id = b.company_id and deleted_at is null and not is_walk_in and _mb_doc(tax_id) = v_doc
+     order by created_at limit 1;
+  end if;
+  if v_cust is null then
+    if v_doc is null then raise exception 'MB_DOC'; end if;
+    if coalesce(trim(p_name), '') = '' then raise exception 'MB_NAME'; end if;
+    if length(coalesce(phone_key(p_phone), '')) >= 7 then
+      v_cust := customer_by_phone(b.id, p_name, p_phone, null);
+    else
+      insert into customers (branch_id, name, tax_id, created_by) values (b.id, left(trim(p_name), 120), v_doc, auth.uid()) returning id into v_cust;
+    end if;
+  end if;
+  select * into c from customers where id = v_cust for update;
+  if c.is_walk_in then raise exception 'MB_NAME'; end if;
+  if v_doc is not null then
+    if _mb_doc(c.tax_id) is not null and _mb_doc(c.tax_id) <> v_doc then raise exception 'MB_DOC_MISMATCH'; end if;
+    if exists (select 1 from customers x where x.company_id = b.company_id and x.id <> c.id and x.deleted_at is null and _mb_doc(x.tax_id) = v_doc) then
+      raise exception 'MB_DOC_TAKEN';
+    end if;
+    if c.tax_id is null then update customers set tax_id = v_doc where id = c.id; end if;
+  elsif _mb_doc(c.tax_id) is null then
+    raise exception 'MB_DOC';
+  end if;
+  return v_cust;
+end $$;
+
+-- FUNCTION: _mb_doc(text)
+CREATE FUNCTION public._mb_doc(p_doc text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select nullif(upper(regexp_replace(coalesce(p_doc, ''), '[^0-9A-Za-z]', '', 'g')), '');
+$$;
+
+-- FUNCTION: _mb_due_balance(uuid)
+CREATE FUNCTION public._mb_due_balance(p_order uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(sum(i.amount - installment_paid(i.id)), 0) from installments i join orders o on o.id = i.order_id
+   where i.order_id = p_order and o.status = 'confirmed';
+$$;
+
+-- FUNCTION: _mb_enter(uuid)
+CREATE FUNCTION public._mb_enter(p_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_today date;
+begin
+  select * into m from mb_memberships where id = p_id for update;
+  v_today := branch_today(m.branch_id);
+  insert into mb_checkins (branch_id, membership_id, customer_id, checked_in_on) values (m.branch_id, m.id, m.customer_id, v_today);
+  if m.sessions_left is not null and not (select personal from mb_plans where id = m.plan_id) then
+    update mb_memberships set sessions_left = sessions_left - 1 where id = m.id returning * into m;
+  end if;
+  return jsonb_build_object('name', (select name from customers where id = m.customer_id),
+                            'plan', (select name from mb_plans where id = m.plan_id),
+                            'ends_on', m.ends_on, 'sessions_left', m.sessions_left);
+end $$;
+
+-- FUNCTION: _mb_entry_block(public.mb_memberships)
+CREATE FUNCTION public._mb_entry_block(m public.mb_memberships) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when mb_state(m, branch_today(m.branch_id)) <> 'active' then _mb_state_error(mb_state(m, branch_today(m.branch_id)))
+              when mb_debt(m.id) > 0.004 then 'MB_DEBT'
+              when coalesce((select s.consent_required from mb_settings s where s.branch_id = m.branch_id), false)
+                   and not exists (select 1 from mb_consents k where k.customer_id = m.customer_id and k.company_id = m.company_id) then 'MB_CONSENT' end;
+$$;
+
+-- FUNCTION: _mb_family_sync(uuid)
+CREATE FUNCTION public._mb_family_sync(p_id uuid) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update mb_memberships c set ends_on = p.ends_on, frozen_from = p.frozen_from, frozen_until = p.frozen_until, freeze_note = p.freeze_note
+    from mb_memberships p where p.id = p_id and c.parent_id = p.id and c.status = 'active';
+$$;
+
+-- FUNCTION: _mb_group_enrolled(uuid, date)
+CREATE FUNCTION public._mb_group_enrolled(p_group uuid, p_day date) RETURNS integer
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select count(*)::int from mb_memberships m where m.group_id = p_group and m.status = 'active' and m.ends_on >= p_day;
+$$;
+
+-- FUNCTION: _mb_group_meets(public.mb_groups, date)
+CREATE FUNCTION public._mb_group_meets(g public.mb_groups, p_day date) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select extract(isodow from p_day)::smallint = any(g.weekdays) and p_day >= g.starts_on and (g.ends_on is null or p_day <= g.ends_on);
+$$;
+
+-- FUNCTION: _mb_issue(public.mb_memberships, date, date, numeric, text)
+CREATE FUNCTION public._mb_issue(p_m public.mb_memberships, p_from date, p_to date, p_fee numeric, p_label text DEFAULT NULL::text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pl mb_plans%rowtype; v_cur char(3); v_order uuid; v_no int;
+begin
+  select * into pl from mb_plans where id = p_m.plan_id;
+  select base_currency into v_cur from companies where id = p_m.company_id;
+  v_no := coalesce((select max(number) from mb_dues where membership_id = p_m.id), 0) + 1;
+  insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes)
+  values (p_m.branch_id, p_m.customer_id, auth.uid(), 'cash', v_cur, 'counter', left(pl.name, 60) || ' · ' || to_char(p_from, 'DD/MM/YYYY'))
+  returning id into v_order;
+  if coalesce(p_fee, 0) > 0 then
+    insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind)
+    values (p_m.org_id, v_order, 'Matrícula · ' || left(pl.name, 60), 1, p_fee, 0, 'service');
+  end if;
+  if p_m.price > 0 then
+    insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind)
+    values (p_m.org_id, v_order, coalesce(p_label, left(pl.name, 60)) || ' · ' || to_char(p_from, 'DD/MM') || '–' || to_char(p_to, 'DD/MM/YYYY'), 1, p_m.price, 0, 'service');
+  end if;
+  if coalesce(p_fee, 0) > 0 or p_m.price > 0 then
+    update orders set status = 'confirmed' where id = v_order;
+  else
+    update orders set status = 'cancelled' where id = v_order;   -- plan sin costo: no queda nada que cobrar
+  end if;
+  insert into mb_dues (branch_id, membership_id, number, period_from, period_to, order_id)
+  values (p_m.branch_id, p_m.id, v_no, p_from, p_to, v_order);
+  return v_order;
+end $$;
+
+-- FUNCTION: _mb_membership(uuid, text)
+CREATE FUNCTION public._mb_membership(p_id uuid, p_key text) RETURNS public.mb_memberships
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  select * into m from mb_memberships where id = p_id for update;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  perform _mb_need(m.branch_id, p_key);
+  return m;
+end $$;
+
+-- FUNCTION: _mb_need(uuid, text)
+CREATE FUNCTION public._mb_need(p_branch uuid, p_key text) RETURNS public.branches
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  b := _mb_branch(p_branch);
+  if not has_perm(p_key, b.id) then raise exception 'PERM_DENIED'; end if;
+  return b;
+end $$;
+
+-- FUNCTION: _mb_next_period(uuid)
+CREATE FUNCTION public._mb_next_period(p_id uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; pl mb_plans%rowtype; v_today date; v_from date; v_to date;
+begin
+  select * into m from mb_memberships where id = p_id for update;
+  select * into pl from mb_plans where id = m.plan_id;
+  if m.status <> 'active' then raise exception 'MB_CANCELLED'; end if;
+  if m.parent_id is not null then raise exception 'MB_FAMILY_MEMBER'; end if;
+  if pl.trial then raise exception 'MB_TRIAL_RENEW'; end if;
+  if pl.periods is not null and m.periods_issued >= pl.periods then raise exception 'MB_COURSE_DONE'; end if;
+  v_today := branch_today(m.branch_id);
+  if pl.kind = 'sessions' then
+    v_from := v_today; v_to := v_today + pl.period_days - 1;
+    update mb_memberships set ends_on = greatest(ends_on, v_to), sessions_left = coalesce(sessions_left, 0) + pl.sessions,
+           periods_issued = periods_issued + 1 where id = m.id returning * into m;
+  else
+    v_from := greatest(m.ends_on + 1, v_today); v_to := v_from + pl.period_days - 1;
+    update mb_memberships set ends_on = v_to, periods_issued = periods_issued + 1 where id = m.id returning * into m;
+    perform _mb_family_sync(m.id);
+  end if;
+  perform _mb_issue(m, v_from, v_to, 0);
+  return m.id;
+end $$;
+
+-- FUNCTION: _mb_own_client(public.mb_memberships)
+CREATE FUNCTION public._mb_own_client(m public.mb_memberships) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select m.trainer_id = auth.uid() or not _mb_staff_only(m.branch_id);
+$$;
+
+-- FUNCTION: _mb_own_group(public.mb_groups)
+CREATE FUNCTION public._mb_own_group(p_group public.mb_groups) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select p_group.staff_id = auth.uid() or not _mb_staff_only(p_group.branch_id);
+$$;
+
+-- FUNCTION: _mb_penalize(public.mb_groups, uuid, date, text)
+CREATE FUNCTION public._mb_penalize(g public.mb_groups, p_membership uuid, p_date date, p_kind text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_take boolean := false;
+begin
+  if g.cancel_hours is null or exists (select 1 from mb_penalties where membership_id = p_membership and group_id = g.id and session_date = p_date) then
+    return;
+  end if;
+  select * into m from mb_memberships where id = p_membership for update;
+  if m.sessions_left is not null and m.sessions_left > 0 and not (select personal from mb_plans where id = m.plan_id) then
+    update mb_memberships set sessions_left = sessions_left - 1 where id = m.id;
+    v_take := true;
+  end if;
+  insert into mb_penalties (branch_id, membership_id, group_id, session_date, kind, block_until, session_taken)
+  values (g.branch_id, m.id, g.id, p_date, p_kind,
+          case when g.penalty_days > 0 then branch_today(g.branch_id) + g.penalty_days - 1 end, v_take);
+end $$;
+
+-- FUNCTION: _mb_penalized(uuid, date)
+CREATE FUNCTION public._mb_penalized(p_membership uuid, p_day date) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from mb_penalties where membership_id = p_membership and waived_at is null and block_until >= p_day);
+$$;
+
+-- FUNCTION: _mb_perms(uuid)
+CREATE FUNCTION public._mb_perms(p_branch uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_object_agg(k, has_perm(k, p_branch)), '{}'::jsonb) from unnest(members_perm_keys()) k;
+$$;
+
+-- FUNCTION: _mb_promote(uuid, date)
+CREATE FUNCTION public._mb_promote(p_group uuid, p_date date) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype; w mb_waitlist%rowtype; m mb_memberships%rowtype; v_booking uuid; n int := 0;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null for update;
+  if not found or g.plan_id is not null or p_date < branch_today(g.branch_id) then return 0; end if;
+  for w in select * from mb_waitlist where group_id = g.id and session_date = p_date and status = 'waiting' order by created_at for update loop
+    exit when (select count(*) from mb_bookings where group_id = g.id and session_date = p_date and status = 'booked') >= g.capacity;
+    select * into m from mb_memberships where id = w.membership_id;
+    if mb_state(m, p_date) <> 'active' or _mb_penalized(m.id, branch_today(g.branch_id))
+       or exists (select 1 from mb_bookings where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'booked') then
+      update mb_waitlist set status = 'expired', updated_at = now() where id = w.id;
+      continue;
+    end if;
+    insert into mb_bookings (branch_id, group_id, session_date, membership_id, created_by)
+    values (g.branch_id, g.id, p_date, m.id, w.created_by) returning id into v_booking;
+    update mb_waitlist set status = 'booked', booking_id = v_booking, updated_at = now() where id = w.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- FUNCTION: _mb_see(uuid)
+CREATE FUNCTION public._mb_see(p_branch uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from unnest(members_perm_keys()) k where has_perm(k, p_branch));
+$$;
+
+-- FUNCTION: _mb_staff_only(uuid)
+CREATE FUNCTION public._mb_staff_only(p_branch uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select not (is_platform_admin() or owner_of_branch(p_branch) or is_branch_manager(p_branch))
+     and exists (select 1 from memberships m join branches b on b.id = p_branch
+                  where m.user_id = auth.uid() and m.is_active and m.deleted_at is null and m.org_id = b.org_id
+                    and m.role::text in ('instructor', 'teacher')
+                    and (m.branch_id = b.id or (m.branch_id is null and (m.company_id is null or m.company_id = b.company_id))));
+$$;
+
+-- FUNCTION: _mb_state_error(text)
+CREATE FUNCTION public._mb_state_error(p_state text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case p_state when 'cancelled' then 'MB_CANCELLED' when 'frozen' then 'MB_FROZEN' when 'pending' then 'MB_NOT_STARTED'
+                      when 'expired' then 'MB_EXPIRED' when 'no_sessions' then 'MB_NO_SESSIONS' else 'MB_INVALID' end;
+$$;
+
+-- FUNCTION: _mb_trainer_ok(uuid, uuid)
+CREATE FUNCTION public._mb_trainer_ok(p_branch uuid, p_user uuid) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from memberships m join branches b on b.id = p_branch
+                  where m.user_id = p_user and m.is_active and m.deleted_at is null and m.org_id = b.org_id
+                    and (m.branch_id = b.id or m.branch_id is null)
+                    and m.role::text in ('instructor', 'supervisor', 'manager', 'owner'));
 $$;
 
 -- FUNCTION: _norm_label(text)
@@ -2715,6 +3918,1362 @@ begin
   if not found then raise exception 'CHARGE_NOT_FOUND'; end if;
 end $$;
 
+-- FUNCTION: mb_agreement_remove(uuid)
+CREATE FUNCTION public.mb_agreement_remove(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare a mb_agreements%rowtype;
+begin
+  select * into a from mb_agreements where id = p_id and deleted_at is null for update;
+  if not found then raise exception 'MB_AGREEMENT'; end if;
+  perform _mb_need(a.branch_id, 'members.agreements');
+  update mb_agreements set deleted_at = now() where id = a.id;   -- las membresías vendidas conservan su precio
+end $$;
+
+-- FUNCTION: mb_agreement_save(uuid, uuid, text, numeric)
+CREATE FUNCTION public.mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_id uuid := p_id; v_name text := nullif(trim(coalesce(p_name, '')), '');
+begin
+  b := _mb_need(p_branch, 'members.agreements');
+  if v_name is null then raise exception 'MB_AGREEMENT_NAME'; end if;
+  if p_discount is null or p_discount <= 0 or p_discount > 90 then raise exception 'MB_AGREEMENT_DISCOUNT'; end if;
+  if exists (select 1 from mb_agreements where branch_id = b.id and deleted_at is null and lower(trim(name)) = lower(v_name) and id is distinct from p_id) then
+    raise exception 'MB_AGREEMENT_EXISTS';
+  end if;
+  if v_id is null then
+    insert into mb_agreements (branch_id, name, discount_pct) values (b.id, left(v_name, 80), round(p_discount, 2)) returning id into v_id;
+  else
+    update mb_agreements set name = left(v_name, 80), discount_pct = round(p_discount, 2) where id = v_id and branch_id = b.id and deleted_at is null;
+    if not found then raise exception 'MB_AGREEMENT'; end if;
+  end if;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_alert_done(uuid, text)
+CREATE FUNCTION public.mb_alert_done(p_membership uuid, p_kind text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  select * into m from mb_memberships where id = p_membership;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  perform _mb_need(m.branch_id, 'members.alerts');
+  if p_kind not in ('expiring', 'expired', 'inactive', 'booked', 'trial', 'birthday', 'milestone', 'dropping') then raise exception 'err.invalidData'; end if;
+  insert into mb_contacts (branch_id, membership_id, kind) values (m.branch_id, m.id, p_kind);
+end $$;
+
+-- FUNCTION: mb_alerts(uuid, integer, integer)
+CREATE FUNCTION public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date; v_exp int := least(greatest(coalesce(p_expiring, 7), 1), 60);
+        v_ina int := least(greatest(coalesce(p_inactive, 14), 3), 90);
+begin
+  b := _mb_need(p_branch, 'members.alerts');
+  v_today := branch_today(b.id);
+  return coalesce((select jsonb_agg(a order by a->>'sort', a->>'date', a->>'name') from (
+    select jsonb_build_object('kind', 'expiring', 'sort', '1', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on, 'sessions_left', m.sessions_left) a
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and m.parent_id is null and mb_state(m, v_today) = 'active' and not pl.trial
+       and (m.ends_on <= v_today + v_exp or (m.sessions_left is not null and m.sessions_left <= 2))
+       and (pl.periods is null or m.periods_issued >= pl.periods)
+       and not exists (select 1 from mb_memberships x where x.customer_id = m.customer_id and x.branch_id = b.id and x.id <> m.id
+                          and x.status = 'active' and x.plan_id = m.plan_id and x.ends_on > m.ends_on)
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expiring' and k.created_at > now() - interval '7 days')
+    union all
+    select jsonb_build_object('kind', 'expired', 'sort', '2', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on, 'sessions_left', m.sessions_left)
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and m.parent_id is null and m.status = 'active' and not pl.trial and mb_state(m, v_today) in ('expired', 'no_sessions')
+       and m.ends_on >= v_today - 30
+       and not exists (select 1 from mb_memberships x where x.customer_id = m.customer_id and x.branch_id = b.id and x.id <> m.id
+                          and mb_state(x, v_today) in ('active', 'frozen', 'pending'))
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expired' and k.created_at > now() - interval '7 days')
+    union all
+    select jsonb_build_object('kind', 'inactive', 'sort', '3', 'membership_id', s.id, 'name', s.name, 'phone', s.phone, 'plan', s.plan,
+                              'date', s.last_visit, 'sessions_left', s.sessions_left)
+      from (select m.id, c.name, c.phone, pl.name plan, m.sessions_left, m.starts_on,
+                   greatest((select max(checked_in_on) from mb_checkins where membership_id = m.id),
+                            (select max(session_date) from mb_attendance where membership_id = m.id and present),
+                            (select max(session_on) from mb_training where membership_id = m.id)) last_visit
+              from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+             where m.branch_id = b.id and mb_state(m, v_today) = 'active' and not pl.trial and m.starts_on <= v_today - v_ina
+               and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'inactive' and k.created_at > now() - interval '7 days')) s
+     where s.last_visit is null or s.last_visit <= v_today - v_ina
+    union all
+    select jsonb_build_object('kind', 'booked', 'sort', '0', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', w.session_date, 'group', g.name, 'start_time', to_char(g.start_time, 'HH24:MI'))
+      from mb_waitlist w join mb_memberships m on m.id = w.membership_id join customers c on c.id = m.customer_id
+      join mb_plans pl on pl.id = m.plan_id join mb_groups g on g.id = w.group_id
+      join mb_bookings k on k.id = w.booking_id and k.status = 'booked'
+     where w.branch_id = b.id and w.status = 'booked' and w.session_date >= v_today
+       and not exists (select 1 from mb_contacts x where x.membership_id = m.id and x.kind = 'booked' and x.created_at >= w.updated_at)
+    union all
+    select jsonb_build_object('kind', 'trial', 'sort', '4', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on)
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and pl.trial and m.status = 'active'
+       and (m.ends_on < v_today or m.sessions_left = 0) and m.ends_on >= v_today - 14
+       and not exists (select 1 from mb_memberships x join mb_plans p2 on p2.id = x.plan_id
+                        where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial)
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'trial' and k.created_at > now() - interval '7 days')
+    union all
+    select jsonb_build_object('kind', 'birthday', 'sort', '5', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', pe.birth_date)
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+      join mb_people pe on pe.customer_id = m.customer_id
+     where m.branch_id = b.id and mb_state(m, v_today) in ('active', 'frozen')
+       and to_char(pe.birth_date, 'MM-DD') = to_char(v_today, 'MM-DD')
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'birthday' and k.created_at > now() - interval '7 days')
+    union all
+    select jsonb_build_object('kind', 'milestone', 'sort', '6', 'membership_id', v.id, 'name', v.name, 'phone', v.phone, 'plan', v.plan,
+                              'date', v.last_visit, 'visits', v.visits)
+      from (select m.id, c.name, c.phone, pl.name plan, max(ci.checked_in_on) last_visit,
+                   (select count(*) from mb_checkins x where x.customer_id = m.customer_id and x.company_id = m.company_id) visits
+              from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+              join mb_checkins ci on ci.membership_id = m.id
+             where m.branch_id = b.id and mb_state(m, v_today) = 'active'
+             group by m.id, c.name, c.phone, pl.name, m.customer_id, m.company_id) v
+     where v.visits in (10, 25, 50, 100, 200, 300, 500) and v.last_visit >= v_today - 6
+       and not exists (select 1 from mb_contacts k where k.membership_id = v.id and k.kind = 'milestone' and k.created_at > now() - interval '7 days')
+    union all
+    select jsonb_build_object('kind', 'dropping', 'sort', '3', 'membership_id', v.id, 'name', v.name, 'phone', v.phone, 'plan', v.plan,
+                              'date', v.last_visit, 'visits', v.recent, 'before', v.before)
+      from (select m.id, c.name, c.phone, pl.name plan,
+                   (select max(checked_in_on) from mb_checkins where membership_id = m.id) last_visit,
+                   (select count(*) from mb_checkins x where x.membership_id = m.id and x.checked_in_on > v_today - 30) recent,
+                   (select count(*) from mb_checkins x where x.membership_id = m.id and x.checked_in_on between v_today - 59 and v_today - 30) before
+              from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+             where m.branch_id = b.id and mb_state(m, v_today) = 'active' and not pl.trial
+               and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'dropping' and k.created_at > now() - interval '7 days')) v
+     where v.before >= 4 and v.recent > 0 and v.recent * 2 < v.before
+    limit 500) t), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: mb_attendance_save(uuid, date, jsonb)
+CREATE FUNCTION public.mb_attendance_save(p_group uuid, p_date date, p_marks jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype; v_today date; x jsonb; v_m uuid; n int := 0;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_need(g.branch_id, 'members.attendance');
+  if not _mb_own_group(g) then raise exception 'MB_GROUP_NOT_YOURS'; end if;
+  v_today := branch_today(g.branch_id);
+  if p_date is null or p_date > v_today or p_date < v_today - 7 or not _mb_group_meets(g, p_date) then raise exception 'MB_NO_CLASS'; end if;
+  if jsonb_typeof(p_marks) <> 'array' then raise exception 'err.invalidData'; end if;
+  for x in select * from jsonb_array_elements(p_marks) loop
+    v_m := (x->>'membership_id')::uuid;
+    if not exists (select 1 from mb_memberships m
+                    where m.id = v_m and m.branch_id = g.branch_id
+                      and ((g.plan_id is not null and m.group_id = g.id)
+                        or (g.plan_id is null and exists (select 1 from mb_bookings k where k.group_id = g.id and k.session_date = p_date
+                                                            and k.membership_id = m.id and k.status = 'booked')))) then
+      raise exception 'MB_NOT_IN_CLASS';
+    end if;
+    insert into mb_attendance (branch_id, group_id, session_date, membership_id, present, created_by)
+    values (g.branch_id, g.id, p_date, v_m, coalesce((x->>'present')::boolean, false), auth.uid())
+    on conflict (group_id, session_date, membership_id) do update set present = excluded.present, created_by = auth.uid(), updated_at = now();
+    if g.plan_id is null and g.cancel_hours is not null then
+      if coalesce((x->>'present')::boolean, false) then
+        update mb_memberships set sessions_left = sessions_left + 1
+         where id = v_m and exists (select 1 from mb_penalties p where p.membership_id = v_m and p.group_id = g.id and p.session_date = p_date
+                                       and p.kind = 'no_show' and p.waived_at is null and p.session_taken);
+        delete from mb_penalties where membership_id = v_m and group_id = g.id and session_date = p_date and kind = 'no_show' and waived_at is null;
+      else
+        perform _mb_penalize(g, v_m, p_date, 'no_show');
+      end if;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- FUNCTION: mb_book(uuid, date, uuid)
+CREATE FUNCTION public.mb_book(p_group uuid, p_date date, p_membership uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype; m mb_memberships%rowtype; v_today date; v_state text; v_id uuid;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null for update;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_need(g.branch_id, 'members.book');
+  if g.plan_id is not null then raise exception 'MB_GROUP_COURSE'; end if;
+  v_today := branch_today(g.branch_id);
+  if p_date is null or p_date < v_today or p_date > v_today + 30 or not _mb_group_meets(g, p_date) then raise exception 'MB_NO_CLASS'; end if;
+  select * into m from mb_memberships where id = p_membership and branch_id = g.branch_id;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  v_state := mb_state(m, p_date);
+  if v_state <> 'active' then raise exception '%', _mb_state_error(v_state); end if;
+  if _mb_penalized(m.id, v_today) then raise exception 'MB_PENALTY'; end if;
+  if exists (select 1 from mb_bookings where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'booked') then
+    raise exception 'MB_ALREADY_BOOKED';
+  end if;
+  if (select count(*) from mb_bookings where group_id = g.id and session_date = p_date and status = 'booked') >= g.capacity then raise exception 'MB_FULL'; end if;
+  insert into mb_bookings (branch_id, group_id, session_date, membership_id) values (g.branch_id, g.id, p_date, m.id) returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_book_cancel(uuid)
+CREATE FUNCTION public.mb_book_cancel(p_booking uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k mb_bookings%rowtype; g mb_groups%rowtype; v_late boolean := false;
+begin
+  select * into k from mb_bookings where id = p_booking and status = 'booked' for update;
+  if not found then raise exception 'MB_BOOKING_NOT_FOUND'; end if;
+  perform _mb_need(k.branch_id, 'members.book');
+  if k.session_date < branch_today(k.branch_id) then raise exception 'MB_NO_CLASS'; end if;
+  select * into g from mb_groups where id = k.group_id;
+  if g.cancel_hours is not null then
+    v_late := now() > ((k.session_date + g.start_time) at time zone (select timezone from branches where id = k.branch_id))
+                      - make_interval(hours => g.cancel_hours);
+  end if;
+  update mb_bookings set status = 'cancelled' where id = k.id;
+  if v_late then perform _mb_penalize(g, k.membership_id, k.session_date, 'late_cancel'); end if;
+  perform _mb_promote(k.group_id, k.session_date);
+end $$;
+
+-- FUNCTION: mb_branches()
+CREATE FUNCTION public.mb_branches() RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'company', c.legal_name, 'today', branch_today(b.id),
+                                               'currency', c.base_currency,
+                                               'kind', case when 'education' = any(c.business_categories) and not ('gym' = any(c.business_categories)) then 'education' else 'gym' end,
+                                               'me', auth.uid(),
+                                               'staff_only', _mb_staff_only(b.id),
+                                               'perms', _mb_perms(b.id)) order by c.legal_name, b.code), '[]'::jsonb)
+    from branches b join companies c on c.id = b.company_id
+   where b.deleted_at is null and b.is_active and c.deleted_at is null
+     and 'membership' = any(company_modules(b.company_id))
+     and _mb_see(b.id);
+$$;
+
+-- FUNCTION: mb_cancel(uuid, text)
+CREATE FUNCTION public.mb_cancel(p_membership uuid, p_reason text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; r record;
+begin
+  m := _mb_membership(p_membership, 'members.cancel');
+  if m.status = 'cancelled' then raise exception 'MB_CANCELLED'; end if;
+  update mb_memberships set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid(),
+         cancel_reason = nullif(left(trim(coalesce(p_reason, '')), 200), '')
+   where (id = m.id or parent_id = m.id) and status = 'active';
+  update mb_waitlist set status = 'left', updated_at = now()
+   where membership_id in (select id from mb_memberships where id = m.id or parent_id = m.id) and status = 'waiting';
+  for r in update mb_bookings set status = 'cancelled'
+            where membership_id in (select id from mb_memberships where id = m.id or parent_id = m.id)
+              and status = 'booked' and session_date >= branch_today(m.branch_id)
+           returning group_id, session_date loop
+    perform _mb_promote(r.group_id, r.session_date);
+  end loop;
+end $$;
+
+-- FUNCTION: mb_card_issue(uuid, boolean)
+CREATE FUNCTION public.mb_card_issue(p_membership uuid, p_new boolean) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; p mb_people%rowtype; v_code text;
+begin
+  m := _mb_membership(p_membership, 'members.card');
+  select * into p from mb_people where customer_id = m.customer_id;
+  v_code := p.card_code;
+  if v_code is null or coalesce(p_new, false) then
+    loop
+      v_code := 'VX' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+      exit when not exists (select 1 from mb_people where card_code = v_code);
+    end loop;
+    insert into mb_people (customer_id, branch_id, card_code, card_issued_at) values (m.customer_id, m.branch_id, v_code, now())
+    on conflict (customer_id) do update set card_code = excluded.card_code, card_issued_at = now(), updated_at = now();
+  end if;
+  return (select jsonb_build_object('code', v_code, 'name', c.name, 'doc', c.tax_id, 'company', co.legal_name,
+                                    'plan', (select name from mb_plans where id = m.plan_id), 'ends_on', m.ends_on)
+            from customers c join companies co on co.id = c.company_id where c.id = m.customer_id);
+end $$;
+
+-- FUNCTION: mb_certificate(uuid)
+CREATE FUNCTION public.mb_certificate(p_membership uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  select * into m from mb_memberships where id = p_membership;
+  if not found or m.certificate_no is null then raise exception 'MB_NOT_CERTIFIED'; end if;
+  if not _mb_see(m.branch_id) then raise exception 'PERM_DENIED'; end if;
+  return jsonb_build_object(
+    'certificate_no', m.certificate_no, 'final_score', m.final_score, 'certified_at', m.certified_at,
+    'student', (select name from customers where id = m.customer_id),
+    'course', (select name from mb_plans where id = m.plan_id),
+    'group', (select name from mb_groups where id = m.group_id),
+    'teacher', (select p.full_name from mb_groups g join profiles p on p.id = g.staff_id where g.id = m.group_id),
+    'starts_on', m.starts_on, 'ends_on', m.ends_on,
+    'company', (select legal_name from companies where id = m.company_id),
+    'attendance', (select jsonb_build_object('present', count(*) filter (where present), 'total', count(*))
+                     from mb_attendance where membership_id = m.id));
+end $$;
+
+-- FUNCTION: mb_certify(uuid, numeric)
+CREATE FUNCTION public.mb_certify(p_membership uuid, p_final numeric) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_no int;
+begin
+  m := _mb_membership(p_membership, 'members.certificate');
+  if m.group_id is null then raise exception 'MB_NO_GROUP'; end if;
+  if m.status <> 'active' then raise exception 'MB_CANCELLED'; end if;
+  if m.certificate_no is not null then raise exception 'MB_CERTIFIED'; end if;
+  if p_final is null or p_final < 0 or p_final > 1000 then raise exception 'MB_GRADE_SCORE'; end if;
+  perform pg_advisory_xact_lock(hashtext('mb_cert:' || m.company_id::text));
+  v_no := coalesce((select max(certificate_no) from mb_memberships where company_id = m.company_id), 0) + 1;
+  update mb_memberships set certificate_no = v_no, final_score = round(p_final, 2), certified_at = now(), certified_by = auth.uid()
+   where id = m.id;
+  return mb_certificate(m.id);
+end $$;
+
+-- FUNCTION: mb_change_plan(uuid, uuid)
+CREATE FUNCTION public.mb_change_plan(p_membership uuid, p_plan uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; old_pl mb_plans%rowtype; pl mb_plans%rowtype; v_today date; v_days int; v_credit numeric; v_charge numeric;
+        v_diff numeric; v_add int := 0; v_order uuid; x mb_memberships%rowtype; v_price numeric;
+begin
+  m := _mb_membership(p_membership, 'members.change_plan');
+  v_today := branch_today(m.branch_id);
+  select * into old_pl from mb_plans where id = m.plan_id;
+  select * into pl from mb_plans where id = p_plan and branch_id = m.branch_id and deleted_at is null;
+  if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  if pl.id = old_pl.id then raise exception 'MB_CHANGE_PLAN'; end if;
+  if m.parent_id is not null or m.group_id is not null
+     or old_pl.kind <> 'period' or pl.kind <> 'period'
+     or old_pl.trial or pl.trial or old_pl.periods is not null or pl.periods is not null or pl.requires_group
+     or old_pl.seats > 1 or pl.seats > 1 then
+    raise exception 'MB_CHANGE_PLAN';
+  end if;
+  if mb_state(m, v_today) not in ('active', 'pending') then raise exception '%', _mb_state_error(mb_state(m, v_today)); end if;
+  if mb_debt(m.id) > 0.004 then raise exception 'MB_DEBT'; end if;
+  v_price := round(pl.price * (1 - coalesce((select discount_pct from mb_agreements where id = m.agreement_id), 0) / 100), 2);
+  v_days := m.ends_on - greatest(v_today, m.starts_on) + 1;
+  v_credit := round(m.price * v_days / old_pl.period_days, 2);
+  v_charge := round(v_price * v_days / pl.period_days, 2);
+  v_diff := v_charge - v_credit;
+  update mb_memberships set plan_id = pl.id, price = v_price where id = m.id returning * into m;
+  if v_diff > 0.004 then
+    x := m; x.price := v_diff;
+    v_order := _mb_issue(x, greatest(v_today, m.starts_on), m.ends_on, 0, left('Cambio de plan · ' || pl.name, 60));
+  elsif v_diff < -0.004 and v_price > 0 then
+    v_add := floor(-v_diff / (v_price / pl.period_days));
+    update mb_memberships set ends_on = ends_on + v_add where id = m.id;
+  end if;
+  insert into mb_plan_changes (branch_id, membership_id, from_plan, to_plan, days_left, credit, charge, days_added, order_id)
+  values (m.branch_id, m.id, old_pl.id, pl.id, v_days, v_credit, v_charge, v_add, v_order);
+  return jsonb_build_object('days_left', v_days, 'credit', v_credit, 'charge', v_charge, 'difference', greatest(v_diff, 0), 'days_added', v_add);
+end $$;
+
+-- FUNCTION: mb_checkin(uuid)
+CREATE FUNCTION public.mb_checkin(p_membership uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_block text;
+begin
+  m := _mb_membership(p_membership, 'members.checkin');
+  v_block := _mb_entry_block(m);
+  if v_block is not null then raise exception '%', v_block; end if;
+  if exists (select 1 from mb_checkins where membership_id = m.id and checked_in_on = branch_today(m.branch_id)) then raise exception 'MB_ALREADY_IN'; end if;
+  return _mb_enter(m.id);
+end $$;
+
+-- FUNCTION: mb_commissions(uuid, date, date)
+CREATE FUNCTION public.mb_commissions(p_branch uuid, p_from date, p_to date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_mine boolean;
+begin
+  b := _mb_need(p_branch, 'members.commissions');
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 366 then raise exception 'Rango de fechas inválido'; end if;
+  v_mine := _mb_staff_only(b.id);
+  return jsonb_build_object(
+    'trainers', coalesce((select jsonb_agg(jsonb_build_object('trainer_id', x.trainer_id, 'name', p.full_name, 'sessions', x.n,
+                                     'value', x.v, 'commission', x.c) order by p.full_name)
+                            from (select trainer_id, count(*) n, sum(unit_price) v, sum(commission) c from mb_training
+                                   where branch_id = b.id and session_on between p_from and p_to and (not v_mine or trainer_id = auth.uid())
+                                   group by trainer_id) x
+                            join profiles p on p.id = x.trainer_id), '[]'::jsonb),
+    'sessions', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'date', t.session_on, 'client', c.name, 'plan', pl.name,
+                                     'trainer', p.full_name, 'value', t.unit_price, 'commission', t.commission)
+                                   order by t.session_on desc, t.created_at desc)
+                            from (select * from mb_training where branch_id = b.id and session_on between p_from and p_to
+                                     and (not v_mine or trainer_id = auth.uid()) order by session_on desc, created_at desc limit 500) t
+                            join mb_memberships m on m.id = t.membership_id join customers c on c.id = m.customer_id
+                            join mb_plans pl on pl.id = m.plan_id join profiles p on p.id = t.trainer_id), '[]'::jsonb),
+    'classes', coalesce((select jsonb_agg(jsonb_build_object('staff_id', x.staff_id, 'name', p.full_name, 'classes', x.n, 'pay', x.pay) order by p.full_name)
+                           from (select g.staff_id, count(*) n, sum(g.pay_per_class) pay
+                                   from (select distinct a.group_id, a.session_date from mb_attendance a
+                                          where a.branch_id = b.id and a.session_date between p_from and p_to) h
+                                   join mb_groups g on g.id = h.group_id
+                                  where g.staff_id is not null and g.pay_per_class > 0 and (not v_mine or g.staff_id = auth.uid())
+                                  group by g.staff_id) x
+                           join profiles p on p.id = x.staff_id), '[]'::jsonb));
+end $$;
+
+-- FUNCTION: mb_consent_get(uuid)
+CREATE FUNCTION public.mb_consent_get(p_membership uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  select * into m from mb_memberships where id = p_membership;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  perform _mb_need(m.branch_id, 'members.consent');
+  return (select jsonb_build_object('id', k.id, 'signer', k.signer_name, 'text', k.consent_text, 'health', k.health, 'health_flag', k.health_flag,
+                                    'health_note', k.health_note, 'signature', k.signature, 'signed_at', k.signed_at,
+                                    'customer', c.name, 'doc', c.tax_id, 'company', co.legal_name)
+            from mb_consents k join customers c on c.id = k.customer_id join companies co on co.id = k.company_id
+           where k.customer_id = m.customer_id and k.company_id = m.company_id order by k.signed_at desc limit 1);
+end $$;
+
+-- FUNCTION: mb_consent_sign(uuid, text, jsonb, text, text, date)
+CREATE FUNCTION public.mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text, p_birth date DEFAULT NULL::date) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare m mb_memberships%rowtype; b branches%rowtype; v_text text; v_signer text := nullif(trim(coalesce(p_signer, '')), ''); v_id uuid;
+        v_health jsonb;
+begin
+  m := _mb_membership(p_membership, 'members.consent');
+  select * into b from branches where id = m.branch_id;
+  select consent_text into v_text from mb_settings where branch_id = m.branch_id;
+  if v_text is null then raise exception 'MB_CONSENT_TEXT'; end if;
+  if v_signer is null or length(v_signer) < 3 then raise exception 'MB_SIGNER'; end if;
+  if p_signature is null or p_signature !~ '^data:image/png;base64,[A-Za-z0-9+/=]+$' or length(p_signature) not between 100 and 300000 then
+    raise exception 'MB_SIGNATURE';
+  end if;
+  select coalesce(jsonb_object_agg(k, coalesce((p_health->>k)::boolean, false)), '{}'::jsonb) into v_health
+    from unnest(array['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']) k;
+  perform _mb_birth(b, m.customer_id, p_birth);
+  insert into mb_consents (branch_id, customer_id, signer_name, consent_text, health, health_flag, health_note, signature)
+  values (m.branch_id, m.customer_id, left(v_signer, 120), v_text, v_health,
+          exists (select 1 from jsonb_each_text(v_health) e where e.value = 'true'),
+          nullif(left(trim(coalesce(p_health_note, '')), 500), ''), p_signature)
+  returning id into v_id;
+  return v_id;
+end $_$;
+
+-- FUNCTION: mb_debt(uuid)
+CREATE FUNCTION public.mb_debt(p_membership uuid) RETURNS numeric
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(sum(_mb_due_balance(d.order_id)), 0) from mb_dues d join mb_memberships m on m.id = d.membership_id
+   where d.membership_id = (select coalesce(x.parent_id, x.id) from mb_memberships x where x.id = p_membership)
+     and d.period_from <= branch_today(m.branch_id);
+$$;
+
+-- FUNCTION: mb_debtors(uuid)
+CREATE FUNCTION public.mb_debtors(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date;
+begin
+  b := _mb_branch(p_branch);
+  if not (has_perm('members.dues', b.id) or has_perm('members.reports', b.id) or has_perm('members.renew', b.id)) then raise exception 'PERM_DENIED'; end if;
+  v_today := branch_today(b.id);
+  return coalesce((select jsonb_agg(jsonb_build_object('membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                                   'number', d.number, 'period_from', d.period_from, 'balance', _mb_due_balance(d.order_id),
+                                   'days', v_today - d.period_from) order by d.period_from, c.name)
+    from mb_dues d join mb_memberships m on m.id = d.membership_id join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+   where d.branch_id = b.id and d.period_from <= v_today and _mb_due_balance(d.order_id) > 0.004), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: mb_family_add(uuid, text, text, text, date)
+CREATE FUNCTION public.mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date DEFAULT NULL::date) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; pl mb_plans%rowtype; b branches%rowtype; v_cust uuid; v_id uuid;
+begin
+  m := _mb_membership(p_membership, 'members.family');
+  select * into pl from mb_plans where id = m.plan_id;
+  if pl.seats < 2 or m.parent_id is not null then raise exception 'MB_NOT_FAMILY'; end if;
+  if m.status <> 'active' or mb_state(m, branch_today(m.branch_id)) in ('expired', 'cancelled') then raise exception '%', _mb_state_error(mb_state(m, branch_today(m.branch_id))); end if;
+  if 1 + (select count(*) from mb_memberships where parent_id = m.id and status = 'active') >= pl.seats then raise exception 'MB_FAMILY_FULL'; end if;
+  select * into b from branches where id = m.branch_id;
+  v_cust := _mb_customer(b, null, p_name, p_phone, p_doc);
+  if v_cust = m.customer_id or exists (select 1 from mb_memberships where parent_id = m.id and customer_id = v_cust and status = 'active') then
+    raise exception 'MB_DUPLICATE';
+  end if;
+  perform _mb_birth(b, v_cust, p_birth);
+  insert into mb_memberships (branch_id, customer_id, plan_id, parent_id, starts_on, ends_on, price, periods_issued, frozen_from, frozen_until, freeze_note)
+  values (m.branch_id, v_cust, m.plan_id, m.id, m.starts_on, m.ends_on, 0, 0, m.frozen_from, m.frozen_until, m.freeze_note)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_family_remove(uuid)
+CREATE FUNCTION public.mb_family_remove(p_membership uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  m := _mb_membership(p_membership, 'members.family');
+  if m.parent_id is null then raise exception 'MB_NOT_FAMILY'; end if;
+  if m.status = 'cancelled' then raise exception 'MB_CANCELLED'; end if;
+  update mb_memberships set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid() where id = m.id;
+  update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date >= branch_today(m.branch_id);
+  update mb_waitlist set status = 'left', updated_at = now() where membership_id = m.id and status = 'waiting';
+end $$;
+
+-- FUNCTION: mb_freeze(uuid, date, text)
+CREATE FUNCTION public.mb_freeze(p_membership uuid, p_until date, p_note text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_today date; v_from date; r record;
+begin
+  m := _mb_membership(p_membership, 'members.freeze');
+  if m.parent_id is not null then raise exception 'MB_FAMILY_MEMBER'; end if;
+  v_today := branch_today(m.branch_id);
+  if mb_state(m, v_today) not in ('active', 'pending') then raise exception '%', _mb_state_error(mb_state(m, v_today)); end if;
+  if m.frozen_until is not null and m.frozen_until >= v_today then raise exception 'MB_FROZEN'; end if;
+  v_from := greatest(v_today, m.starts_on);
+  if p_until is null or p_until < v_from or p_until - v_from > 120 then raise exception 'MB_FREEZE_DATES'; end if;
+  update mb_memberships set frozen_from = v_from, frozen_until = p_until, ends_on = ends_on + (p_until - v_from + 1),
+         freeze_note = nullif(left(trim(coalesce(p_note, '')), 200), '')
+   where id = m.id;
+  perform _mb_family_sync(m.id);
+  update mb_waitlist set status = 'expired', updated_at = now()
+   where membership_id = m.id and status = 'waiting' and session_date between v_from and p_until;
+  for r in update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date between v_from and p_until
+           returning group_id, session_date loop
+    perform _mb_promote(r.group_id, r.session_date);
+  end loop;
+end $$;
+
+-- FUNCTION: mb_grade_remove(uuid)
+CREATE FUNCTION public.mb_grade_remove(p_grade uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_m uuid; m mb_memberships%rowtype; g mb_groups%rowtype;
+begin
+  select membership_id into v_m from mb_grades where id = p_grade;
+  if v_m is null then raise exception 'MB_GRADE_NOT_FOUND'; end if;
+  m := _mb_membership(v_m, 'members.grades');
+  select * into g from mb_groups where id = m.group_id;
+  if not _mb_own_group(g) then raise exception 'MB_GROUP_NOT_YOURS'; end if;
+  if m.certificate_no is not null then raise exception 'MB_CERTIFIED'; end if;
+  delete from mb_grades where id = p_grade;
+end $$;
+
+-- FUNCTION: mb_grade_save(uuid, text, numeric, numeric)
+CREATE FUNCTION public.mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; g mb_groups%rowtype; v_id uuid;
+begin
+  m := _mb_membership(p_membership, 'members.grades');
+  select * into g from mb_groups where id = m.group_id;
+  if not found then raise exception 'MB_NO_GROUP'; end if;
+  if not _mb_own_group(g) then raise exception 'MB_GROUP_NOT_YOURS'; end if;
+  if m.certificate_no is not null then raise exception 'MB_CERTIFIED'; end if;
+  if coalesce(trim(p_label), '') = '' then raise exception 'MB_GRADE_LABEL'; end if;
+  if p_max is null or p_max <= 0 or p_max > 1000 or p_score is null or p_score < 0 or p_score > p_max then raise exception 'MB_GRADE_SCORE'; end if;
+  insert into mb_grades (branch_id, membership_id, label, score, max_score) values (m.branch_id, m.id, left(trim(p_label), 60), p_score, p_max)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_group_remove(uuid)
+CREATE FUNCTION public.mb_group_remove(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype;
+begin
+  select * into g from mb_groups where id = p_id and deleted_at is null for update;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_need(g.branch_id, 'members.groups');
+  if _mb_group_enrolled(g.id, branch_today(g.branch_id)) > 0 then raise exception 'MB_GROUP_IN_USE'; end if;
+  update mb_bookings set status = 'cancelled' where group_id = g.id and status = 'booked' and session_date >= branch_today(g.branch_id);
+  update mb_waitlist set status = 'expired', updated_at = now() where group_id = g.id and status = 'waiting';
+  update mb_groups set deleted_at = now() where id = g.id;
+end $$;
+
+-- FUNCTION: mb_group_save(uuid, uuid, text, uuid, uuid, integer, smallint[], time without time zone, time without time zone, date, date, integer, integer, numeric)
+CREATE FUNCTION public.mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer, p_weekdays smallint[], p_start time without time zone, p_end time without time zone, p_starts_on date, p_ends_on date, p_cancel_hours integer DEFAULT NULL::integer, p_penalty_days integer DEFAULT 0, p_pay_per_class numeric DEFAULT 0) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_id uuid := p_id; v_name text := nullif(trim(coalesce(p_name, '')), ''); v_wd smallint[];
+begin
+  b := _mb_need(p_branch, 'members.groups');
+  if v_name is null then raise exception 'MB_GROUP_NAME'; end if;
+  if p_plan is not null and not exists (select 1 from mb_plans where id = p_plan and branch_id = b.id and deleted_at is null) then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  if p_staff is not null and not exists (select 1 from memberships m where m.user_id = p_staff and m.is_active and m.deleted_at is null
+                                            and m.org_id = b.org_id and (m.branch_id = b.id or m.branch_id is null)) then
+    raise exception 'MB_STAFF';
+  end if;
+  if p_capacity is null or p_capacity < 1 or p_capacity > 500 then raise exception 'MB_GROUP_CAPACITY'; end if;
+  v_wd := array(select distinct d from unnest(coalesce(p_weekdays, '{}')) d order by d);
+  if coalesce(array_length(v_wd, 1), 0) = 0 or not (v_wd <@ array[1,2,3,4,5,6,7]::smallint[]) then raise exception 'MB_GROUP_DAYS'; end if;
+  if p_start is null or p_end is null or p_end <= p_start then raise exception 'MB_GROUP_TIME'; end if;
+  if p_starts_on is null or (p_ends_on is not null and p_ends_on < p_starts_on) then raise exception 'MB_GROUP_DATES'; end if;
+  if (p_cancel_hours is not null and (p_plan is not null or p_cancel_hours < 1 or p_cancel_hours > 72))
+     or coalesce(p_penalty_days, 0) < 0 or coalesce(p_penalty_days, 0) > 30 or (coalesce(p_penalty_days, 0) > 0 and p_cancel_hours is null) then
+    raise exception 'MB_GROUP_PENALTY';
+  end if;
+  if coalesce(p_pay_per_class, 0) < 0 then raise exception 'Precio inválido'; end if;
+  if exists (select 1 from mb_groups where branch_id = b.id and deleted_at is null and lower(trim(name)) = lower(v_name) and id is distinct from p_id) then
+    raise exception 'MB_GROUP_EXISTS';
+  end if;
+  if v_id is null then
+    insert into mb_groups (branch_id, name, plan_id, staff_id, capacity, weekdays, start_time, end_time, starts_on, ends_on,
+                           cancel_hours, penalty_days, pay_per_class)
+    values (b.id, left(v_name, 60), p_plan, p_staff, p_capacity, v_wd, p_start, p_end, p_starts_on, p_ends_on,
+            p_cancel_hours, coalesce(p_penalty_days, 0), round(coalesce(p_pay_per_class, 0), 2))
+    returning id into v_id;
+  else
+    if p_capacity < _mb_group_enrolled(v_id, branch_today(b.id)) then raise exception 'MB_GROUP_CAPACITY'; end if;
+    update mb_groups set name = left(v_name, 60), plan_id = p_plan, staff_id = p_staff, capacity = p_capacity, weekdays = v_wd,
+           start_time = p_start, end_time = p_end, starts_on = p_starts_on, ends_on = p_ends_on,
+           cancel_hours = p_cancel_hours, penalty_days = coalesce(p_penalty_days, 0), pay_per_class = round(coalesce(p_pay_per_class, 0), 2)
+     where id = v_id and branch_id = b.id and deleted_at is null;
+    if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+    perform _mb_promote(v_id, w.session_date)
+       from (select distinct session_date from mb_waitlist where group_id = v_id and status = 'waiting' and session_date >= branch_today(b.id)) w;
+  end if;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_issue_dues(uuid, date)
+CREATE FUNCTION public.mb_issue_dues(p_branch uuid, p_until date) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date; r record; n int := 0;
+begin
+  b := _mb_need(p_branch, 'members.dues');
+  v_today := branch_today(b.id);
+  if p_until is null or p_until < v_today or p_until > v_today + 31 then raise exception 'MB_DUES_DATE'; end if;
+  for r in select m.id from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+            where m.branch_id = b.id and m.status = 'active' and pl.kind = 'period' and not pl.trial and m.parent_id is null
+              and m.ends_on < p_until and m.ends_on >= v_today - 31
+              and (pl.periods is null or m.periods_issued < pl.periods)
+            order by m.ends_on loop
+    loop
+      perform _mb_next_period(r.id);
+      n := n + 1;
+      exit when (select m.ends_on >= p_until or (pl.periods is not null and m.periods_issued >= pl.periods)
+                   from mb_memberships m join mb_plans pl on pl.id = m.plan_id where m.id = r.id);
+    end loop;
+  end loop;
+  return n;
+end $$;
+
+-- FUNCTION: mb_kiosk(uuid, text)
+CREATE FUNCTION public.mb_kiosk(p_branch uuid, p_doc text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_doc text := _mb_doc(p_doc); v_cust uuid; m mb_memberships%rowtype; v_block text; v_first text; r jsonb;
+begin
+  b := _mb_need(p_branch, 'members.kiosk');
+  if v_doc is null or length(v_doc) not between 4 and 20 then return jsonb_build_object('ok', false, 'reason', 'MB_DOC'); end if;
+  select customer_id into v_cust from mb_people where card_code = v_doc and company_id = b.company_id;
+  if v_cust is null then
+    select id into v_cust from customers where company_id = b.company_id and deleted_at is null and not is_walk_in and _mb_doc(tax_id) = v_doc
+     order by created_at limit 1;
+  end if;
+  if v_cust is null then return jsonb_build_object('ok', false, 'reason', 'MB_KIOSK_UNKNOWN'); end if;
+  select * into m from mb_memberships x where x.customer_id = v_cust and x.branch_id = b.id and _mb_entry_block(x) is null
+   order by (select p.personal from mb_plans p where p.id = x.plan_id), x.ends_on desc limit 1 for update;
+  if not found then
+    select * into m from mb_memberships x where x.customer_id = v_cust and x.branch_id = b.id order by x.status = 'active' desc, x.ends_on desc limit 1;
+    if not found then return jsonb_build_object('ok', false, 'reason', 'MB_KIOSK_NO_PLAN'); end if;
+    v_block := _mb_entry_block(m);
+    return jsonb_build_object('ok', false, 'reason', case when v_block in ('MB_CANCELLED', 'MB_NOT_STARTED') then 'MB_KIOSK_NO_PLAN' else v_block end);
+  end if;
+  v_first := split_part(trim((select name from customers where id = v_cust)), ' ', 1);
+  if exists (select 1 from mb_checkins where membership_id = m.id and checked_in_on = branch_today(b.id)) then
+    return jsonb_build_object('ok', true, 'again', true, 'first_name', v_first, 'plan', (select name from mb_plans where id = m.plan_id),
+                              'ends_on', m.ends_on, 'sessions_left', m.sessions_left);
+  end if;
+  r := _mb_enter(m.id);
+  return jsonb_build_object('ok', true, 'again', false, 'first_name', v_first, 'plan', r->>'plan', 'ends_on', r->'ends_on', 'sessions_left', r->'sessions_left');
+end $$;
+
+-- FUNCTION: mb_member_detail(uuid)
+CREATE FUNCTION public.mb_member_detail(p_membership uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_today date;
+begin
+  select * into m from mb_memberships where id = p_membership;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  perform _mb_branch(m.branch_id);
+  if not _mb_see(m.branch_id) then raise exception 'PERM_DENIED'; end if;
+  v_today := branch_today(m.branch_id);
+  return jsonb_build_object(
+    'membership', to_jsonb(m) - 'org_id' - 'company_id',
+    'state', mb_state(m, v_today),
+    'debt', mb_debt(m.id),
+    'customer', (select jsonb_build_object('id', c.id, 'name', c.name, 'phone', c.phone, 'doc', c.tax_id) from customers c where c.id = m.customer_id),
+    'plan', (select jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'period_days', p.period_days, 'sessions', p.sessions,
+                                       'periods', p.periods, 'price', p.price, 'trial', p.trial, 'personal', p.personal)
+               from mb_plans p where p.id = m.plan_id),
+    'trainer', (select jsonb_build_object('id', pr.id, 'name', pr.full_name, 'mine', _mb_own_client(m)) from profiles pr where pr.id = m.trainer_id),
+    'seats', (select seats from mb_plans where id = m.plan_id),
+    'titular', (select jsonb_build_object('id', t.id, 'name', cc.name) from mb_memberships t join customers cc on cc.id = t.customer_id where t.id = m.parent_id),
+    'family', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', cc.name, 'doc', cc.tax_id) order by cc.name)
+                          from mb_memberships f join customers cc on cc.id = f.customer_id where f.parent_id = m.id and f.status = 'active'), '[]'::jsonb),
+    'agreement', (select jsonb_build_object('name', a.name, 'discount_pct', a.discount_pct) from mb_agreements a where a.id = m.agreement_id),
+    'penalties', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'kind', p.kind, 'date', p.session_date, 'group', g.name,
+                                     'block_until', p.block_until, 'session_taken', p.session_taken, 'waived', p.waived_at is not null,
+                                     'active', p.waived_at is null and p.block_until >= v_today)
+                                   order by p.session_date desc)
+                            from mb_penalties p join mb_groups g on g.id = p.group_id
+                           where p.membership_id = m.id and p.session_date >= v_today - 90), '[]'::jsonb),
+    'consent', (select jsonb_build_object('signed_at', k.signed_at, 'signer', k.signer_name,
+                                          'health_flag', case when has_perm('members.consent', m.branch_id) then k.health_flag end)
+                  from mb_consents k where k.customer_id = m.customer_id and k.company_id = m.company_id order by k.signed_at desc limit 1),
+    'consent_required', coalesce((select consent_required from mb_settings where branch_id = m.branch_id), false),
+    'birth_date', (select birth_date from mb_people where customer_id = m.customer_id),
+    'card', case when has_perm('members.card', m.branch_id) then (select card_code from mb_people where customer_id = m.customer_id) end,
+    'plan_changes', coalesce((select jsonb_agg(jsonb_build_object('at', pc.created_at, 'from', p1.name, 'to', p2.name, 'charge', pc.charge - pc.credit,
+                                       'days_added', pc.days_added) order by pc.created_at desc)
+                                from mb_plan_changes pc join mb_plans p1 on p1.id = pc.from_plan join mb_plans p2 on p2.id = pc.to_plan
+                               where pc.membership_id = m.id), '[]'::jsonb),
+    'training', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'date', t.session_on, 'trainer', pr.full_name, 'note', t.note,
+                                     'today', t.session_on = v_today) order by t.session_on desc, t.created_at desc)
+                            from (select * from mb_training where membership_id = m.id order by session_on desc, created_at desc limit 30) t
+                            join profiles pr on pr.id = t.trainer_id), '[]'::jsonb),
+    'waitlist', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'date', w.session_date, 'group', g.name, 'start_time', to_char(g.start_time, 'HH24:MI'),
+                                     'position', (select count(*) from mb_waitlist x where x.group_id = w.group_id and x.session_date = w.session_date
+                                                     and x.status = 'waiting' and x.created_at <= w.created_at))
+                                   order by w.session_date, g.start_time)
+                            from mb_waitlist w join mb_groups g on g.id = w.group_id
+                           where w.membership_id = m.id and w.status = 'waiting' and w.session_date >= v_today), '[]'::jsonb),
+    'progress', case when has_perm('members.progress', m.branch_id) then
+                  coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'date', p.measured_on, 'weight_kg', p.weight_kg, 'body_fat_pct', p.body_fat_pct,
+                                    'muscle_kg', p.muscle_kg, 'waist_cm', p.waist_cm, 'goal', p.goal, 'note', p.note) order by p.measured_on desc)
+                              from (select * from mb_progress where customer_id = m.customer_id and company_id = m.company_id
+                                     order by measured_on desc limit 50) p), '[]'::jsonb) end,
+    'group', (select jsonb_build_object('id', g.id, 'name', g.name, 'staff', (select full_name from profiles where id = g.staff_id),
+                                        'mine', _mb_own_group(g)) from mb_groups g where g.id = m.group_id),
+    'dues', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'number', d.number, 'period_from', d.period_from, 'period_to', d.period_to,
+                                 'total', o.total_amount, 'balance', _mb_due_balance(o.id), 'status', o.status, 'receipt_no', o.receipt_no,
+                                 'order_id', o.id) order by d.number desc)
+                        from mb_dues d join orders o on o.id = d.order_id where d.membership_id = m.id), '[]'::jsonb),
+    'checkins', coalesce((select jsonb_agg(ci.checked_in_on order by ci.checked_in_on desc)
+                            from (select checked_in_on from mb_checkins where membership_id = m.id order by checked_in_on desc limit 30) ci), '[]'::jsonb),
+    'bookings', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'date', k.session_date, 'group', g.name,
+                                     'start_time', to_char(g.start_time, 'HH24:MI')) order by k.session_date, g.start_time)
+                            from mb_bookings k join mb_groups g on g.id = k.group_id
+                           where k.membership_id = m.id and k.status = 'booked' and k.session_date >= v_today), '[]'::jsonb),
+    'grades', coalesce((select jsonb_agg(jsonb_build_object('id', gr.id, 'label', gr.label, 'score', gr.score, 'max_score', gr.max_score,
+                                   'at', gr.created_at) order by gr.created_at)
+                          from mb_grades gr where gr.membership_id = m.id), '[]'::jsonb),
+    'attendance', (select jsonb_build_object('present', count(*) filter (where present), 'total', count(*)) from mb_attendance where membership_id = m.id),
+    'perms', _mb_perms(m.branch_id));
+end $$;
+
+-- FUNCTION: mb_members(uuid, text, text)
+CREATE FUNCTION public.mb_members(p_branch uuid, p_q text, p_state text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date; v_q text := nullif(trim(coalesce(p_q, '')), '');
+begin
+  b := _mb_branch(p_branch);
+  if not _mb_see(b.id) then raise exception 'PERM_DENIED'; end if;
+  v_today := branch_today(b.id);
+  return coalesce((select jsonb_agg(x order by x->>'sort', x->>'name') from (
+    select jsonb_build_object('id', m.id, 'name', c.name, 'phone', c.phone, 'doc', c.tax_id, 'plan', pl.name, 'plan_kind', pl.kind,
+             'personal', pl.personal, 'trial', pl.trial, 'trainer', (select full_name from profiles where id = m.trainer_id),
+             'titular', (select cc.name from mb_memberships t join customers cc on cc.id = t.customer_id where t.id = m.parent_id),
+             'group', (select name from mb_groups where id = m.group_id), 'state', mb_state(m, v_today),
+             'starts_on', m.starts_on, 'ends_on', m.ends_on, 'sessions_left', m.sessions_left, 'debt', mb_debt(m.id),
+             'sort', case mb_state(m, v_today) when 'active' then '1' when 'frozen' then '2' when 'pending' then '3' else '9' end) x
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id
+       and (v_q is null or c.name ilike '%' || v_q || '%' or c.phone ilike '%' || v_q || '%' or _mb_doc(c.tax_id) = _mb_doc(v_q))
+       and (p_state is null or p_state = '' or mb_state(m, v_today) = p_state
+            or (p_state = 'debt' and mb_debt(m.id) > 0.004))
+       and (m.status = 'active' or m.cancelled_at > now() - interval '90 days' or v_q is not null)
+     limit 300) s), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: mb_penalty_waive(uuid, text)
+CREATE FUNCTION public.mb_penalty_waive(p_penalty uuid, p_note text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p mb_penalties%rowtype;
+begin
+  select * into p from mb_penalties where id = p_penalty and waived_at is null for update;
+  if not found then raise exception 'MB_PENALTY_NOT_FOUND'; end if;
+  perform _mb_need(p.branch_id, 'members.penalty_waive');
+  update mb_penalties set waived_at = now(), waived_by = auth.uid(), waive_note = nullif(left(trim(coalesce(p_note, '')), 200), '') where id = p.id;
+  if p.session_taken then update mb_memberships set sessions_left = sessions_left + 1 where id = p.membership_id; end if;
+end $$;
+
+-- FUNCTION: mb_plan_remove(uuid)
+CREATE FUNCTION public.mb_plan_remove(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare pl mb_plans%rowtype;
+begin
+  select * into pl from mb_plans where id = p_id and deleted_at is null for update;
+  if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  perform _mb_need(pl.branch_id, 'members.plans');
+  if exists (select 1 from mb_memberships where plan_id = pl.id and status = 'active' and ends_on >= branch_today(pl.branch_id)) then
+    raise exception 'MB_PLAN_IN_USE';
+  end if;
+  if exists (select 1 from mb_groups where plan_id = pl.id and deleted_at is null) then raise exception 'MB_PLAN_HAS_GROUPS'; end if;
+  update mb_plans set deleted_at = now() where id = pl.id;
+end $$;
+
+-- FUNCTION: mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean, boolean, boolean, numeric, integer)
+CREATE FUNCTION public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer, p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean, p_trial boolean DEFAULT false, p_personal boolean DEFAULT false, p_commission_pct numeric DEFAULT 0, p_seats integer DEFAULT 1) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_id uuid := p_id; v_name text := nullif(trim(coalesce(p_name, '')), '');
+begin
+  b := _mb_need(p_branch, 'members.plans');
+  if v_name is null then raise exception 'MB_PLAN_NAME'; end if;
+  if p_kind not in ('period', 'sessions') then raise exception 'MB_PLAN_KIND'; end if;
+  if p_period_days is null or p_period_days < 1 or p_period_days > 366 then raise exception 'MB_PLAN_DAYS'; end if;
+  if p_kind = 'sessions' and (p_sessions is null or p_sessions < 1 or p_sessions > 500) then raise exception 'MB_PLAN_SESSIONS'; end if;
+  if p_periods is not null and (p_kind <> 'period' or p_periods < 1 or p_periods > 60) then raise exception 'MB_PLAN_PERIODS'; end if;
+  if p_price is null or p_price < 0 or coalesce(p_enrollment_fee, 0) < 0 then raise exception 'Precio inválido'; end if;
+  if coalesce(p_personal, false) and p_kind <> 'sessions' then raise exception 'MB_PLAN_PERSONAL'; end if;
+  if (coalesce(p_trial, false) and coalesce(p_personal, false))
+     or (coalesce(p_requires_group, false) and (coalesce(p_trial, false) or coalesce(p_personal, false))) then
+    raise exception 'MB_PLAN_FLAGS';
+  end if;
+  if coalesce(p_seats, 1) < 1 or coalesce(p_seats, 1) > 10
+     or (coalesce(p_seats, 1) > 1 and (p_kind <> 'period' or coalesce(p_trial, false) or coalesce(p_personal, false) or coalesce(p_requires_group, false))) then
+    raise exception 'MB_PLAN_SEATS';
+  end if;
+  if coalesce(p_commission_pct, 0) < 0 or coalesce(p_commission_pct, 0) > 100 or (coalesce(p_commission_pct, 0) > 0 and not coalesce(p_personal, false)) then
+    raise exception 'MB_PLAN_COMMISSION';
+  end if;
+  if exists (select 1 from mb_plans where branch_id = b.id and deleted_at is null and lower(trim(name)) = lower(v_name) and id is distinct from p_id) then
+    raise exception 'MB_PLAN_EXISTS';
+  end if;
+  if v_id is null then
+    insert into mb_plans (branch_id, name, kind, period_days, sessions, price, enrollment_fee, periods, requires_group, trial, personal, commission_pct, seats)
+    values (b.id, left(v_name, 60), p_kind, p_period_days, case when p_kind = 'sessions' then p_sessions end, round(p_price, 2),
+            round(coalesce(p_enrollment_fee, 0), 2), p_periods, coalesce(p_requires_group, false), coalesce(p_trial, false),
+            coalesce(p_personal, false), round(coalesce(p_commission_pct, 0), 2), coalesce(p_seats, 1))
+    returning id into v_id;
+  else
+    if exists (select 1 from mb_memberships where plan_id = v_id)
+       and exists (select 1 from mb_plans where id = v_id and (kind <> p_kind or trial <> coalesce(p_trial, false) or personal <> coalesce(p_personal, false)
+                                                         or (seats > 1) <> (coalesce(p_seats, 1) > 1))) then
+      raise exception 'MB_PLAN_IN_USE';
+    end if;
+    update mb_plans set name = left(v_name, 60), kind = p_kind, period_days = p_period_days,
+           sessions = case when p_kind = 'sessions' then p_sessions end, price = round(p_price, 2),
+           enrollment_fee = round(coalesce(p_enrollment_fee, 0), 2), periods = p_periods, requires_group = coalesce(p_requires_group, false),
+           trial = coalesce(p_trial, false), personal = coalesce(p_personal, false), commission_pct = round(coalesce(p_commission_pct, 0), 2),
+           seats = coalesce(p_seats, 1)
+     where id = v_id and branch_id = b.id and deleted_at is null;
+    if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  end if;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_progress_remove(uuid)
+CREATE FUNCTION public.mb_progress_remove(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p mb_progress%rowtype;
+begin
+  select * into p from mb_progress where id = p_id for update;
+  if not found then raise exception 'MB_PROGRESS_NOT_FOUND'; end if;
+  perform _mb_need(p.branch_id, 'members.progress');
+  delete from mb_progress where id = p.id;
+end $$;
+
+-- FUNCTION: mb_progress_save(uuid, numeric, numeric, numeric, numeric, text, text)
+CREATE FUNCTION public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric, p_waist numeric, p_goal text, p_note text) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_id uuid; v_goal text := nullif(left(trim(coalesce(p_goal, '')), 120), '');
+        v_note text := nullif(left(trim(coalesce(p_note, '')), 300), '');
+begin
+  m := _mb_membership(p_membership, 'members.progress');
+  if (p_weight is not null and (p_weight < 1 or p_weight > 500)) or (p_body_fat is not null and (p_body_fat < 1 or p_body_fat > 80))
+     or (p_muscle is not null and (p_muscle < 1 or p_muscle > 300)) or (p_waist is not null and (p_waist < 20 or p_waist > 300)) then
+    raise exception 'MB_PROGRESS_VALUE';
+  end if;
+  if coalesce(p_weight, p_body_fat, p_muscle, p_waist) is null and v_goal is null and v_note is null then raise exception 'MB_PROGRESS_EMPTY'; end if;
+  insert into mb_progress (branch_id, customer_id, measured_on, weight_kg, body_fat_pct, muscle_kg, waist_cm, goal, note)
+  values (m.branch_id, m.customer_id, branch_today(m.branch_id), round(p_weight, 1), round(p_body_fat, 1), round(p_muscle, 1), round(p_waist, 1), v_goal, v_note)
+  on conflict (customer_id, branch_id, measured_on) do update
+     set weight_kg = excluded.weight_kg, body_fat_pct = excluded.body_fat_pct, muscle_kg = excluded.muscle_kg, waist_cm = excluded.waist_cm,
+         goal = excluded.goal, note = excluded.note, created_by = auth.uid(), updated_at = now()
+  returning id into v_id;
+  return v_id;
+end $$;
+
+-- FUNCTION: mb_renew(uuid)
+CREATE FUNCTION public.mb_renew(p_membership uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  m := _mb_membership(p_membership, 'members.renew');
+  return _mb_next_period(m.id);
+end $$;
+
+-- FUNCTION: mb_report(uuid, date, date)
+CREATE FUNCTION public.mb_report(p_branch uuid, p_from date, p_to date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date;
+begin
+  b := _mb_need(p_branch, 'members.reports');
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 366 then raise exception 'Rango de fechas inválido'; end if;
+  v_today := branch_today(b.id);
+  return jsonb_build_object(
+    'active', (select count(*) from mb_memberships m where m.branch_id = b.id and mb_state(m, v_today) = 'active'),
+    'frozen', (select count(*) from mb_memberships m where m.branch_id = b.id and mb_state(m, v_today) = 'frozen'),
+    'expired', (select count(*) from mb_memberships m where m.branch_id = b.id and mb_state(m, v_today) in ('expired', 'no_sessions')
+                  and m.ends_on >= v_today - 60),
+    'new', (select count(*) from mb_memberships m where m.branch_id = b.id and m.created_at::date between p_from and p_to),
+    'cancelled', (select count(*) from mb_memberships m where m.branch_id = b.id and m.status = 'cancelled' and m.cancelled_at::date between p_from and p_to),
+    'renewed', (select count(*) from mb_dues d where d.branch_id = b.id and d.number > 1 and d.created_at::date between p_from and p_to
+                  and not exists (select 1 from mb_plan_changes c where c.order_id = d.order_id)),
+    'checkins', (select count(*) from mb_checkins ci where ci.branch_id = b.id and ci.checked_in_on between p_from and p_to),
+    'attendance', (select jsonb_build_object('present', count(*) filter (where present), 'total', count(*))
+                     from mb_attendance a where a.branch_id = b.id and a.session_date between p_from and p_to),
+    'billed', (select coalesce(sum(o.total_amount), 0) from mb_dues d join orders o on o.id = d.order_id
+                where d.branch_id = b.id and o.status = 'confirmed' and d.created_at::date between p_from and p_to),
+    'debt', (select coalesce(sum(_mb_due_balance(d.order_id)), 0) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today),
+    'debtors', (select count(distinct d.membership_id) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today and _mb_due_balance(d.order_id) > 0.004),
+    'trials', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+                where m.branch_id = b.id and pl.trial and m.created_at::date between p_from and p_to),
+    'trials_converted', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+                          where m.branch_id = b.id and pl.trial and m.created_at::date between p_from and p_to
+                            and exists (select 1 from mb_memberships x join mb_plans p2 on p2.id = x.plan_id
+                                         where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial and x.created_at >= m.created_at)),
+    'training', (select count(*) from mb_training t where t.branch_id = b.id and t.session_on between p_from and p_to),
+    'churn', (select jsonb_build_object('base', count(*),
+                       'lost', count(*) filter (where m.status = 'cancelled' and m.cancelled_at::date <= p_to
+                                                   or (m.status = 'active' and m.ends_on < least(p_to, v_today)
+                                                       and not exists (select 1 from mb_memberships x where x.customer_id = m.customer_id
+                                                                          and x.branch_id = b.id and x.id <> m.id and x.created_at::date <= p_to
+                                                                          and x.ends_on >= least(p_to, v_today)))))
+                from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+               where m.branch_id = b.id and m.parent_id is null and not pl.trial
+                 and m.starts_on <= p_from and m.ends_on >= p_from and (m.status = 'active' or m.cancelled_at::date >= p_from)),
+    'tenure_days', (select coalesce(round(avg(v_today - f.first_day)), 0)
+                      from (select m.customer_id, min(m.starts_on) first_day from mb_memberships m
+                             where m.branch_id = b.id and m.customer_id in (select x.customer_id from mb_memberships x
+                                                                            where x.branch_id = b.id and mb_state(x, v_today) = 'active')
+                             group by m.customer_id) f),
+    'family', (select count(*) from mb_memberships m where m.branch_id = b.id and m.parent_id is not null and mb_state(m, v_today) = 'active'),
+    'agreements', coalesce((select jsonb_agg(jsonb_build_object('name', a.name,
+                                     'active', (select count(*) from mb_memberships m where m.agreement_id = a.id and mb_state(m, v_today) = 'active'))
+                                   order by a.name)
+                              from mb_agreements a where a.branch_id = b.id and a.deleted_at is null), '[]'::jsonb),
+    'penalties', (select count(*) from mb_penalties p where p.branch_id = b.id and p.session_date between p_from and p_to and p.waived_at is null),
+    'waitlisted', (select count(*) from mb_waitlist w where w.branch_id = b.id and w.session_date between p_from and p_to),
+    'waitlist_booked', (select count(*) from mb_waitlist w where w.branch_id = b.id and w.status = 'booked' and w.session_date between p_from and p_to),
+    'plans', coalesce((select jsonb_agg(jsonb_build_object('name', pl.name,
+                                  'active', (select count(*) from mb_memberships m where m.plan_id = pl.id and mb_state(m, v_today) = 'active')) order by pl.name)
+                         from mb_plans pl where pl.branch_id = b.id and pl.deleted_at is null), '[]'::jsonb),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('name', g.name, 'capacity', g.capacity,
+                                  'present', (select count(*) filter (where present) from mb_attendance a where a.group_id = g.id and a.session_date between p_from and p_to),
+                                  'total', (select count(*) from mb_attendance a where a.group_id = g.id and a.session_date between p_from and p_to)) order by g.name)
+                          from mb_groups g where g.branch_id = b.id and g.deleted_at is null), '[]'::jsonb));
+end $$;
+
+-- FUNCTION: mb_roster(uuid, date)
+CREATE FUNCTION public.mb_roster(p_group uuid, p_date date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_branch(g.branch_id);
+  if not _mb_see(g.branch_id) then raise exception 'PERM_DENIED'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+           'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'state', mb_state(m, p_date),
+           'booking_id', k.id,
+           'present', (select a.present from mb_attendance a where a.group_id = g.id and a.session_date = p_date and a.membership_id = m.id))
+         order by c.name)
+    from mb_memberships m join customers c on c.id = m.customer_id
+    left join mb_bookings k on k.group_id = g.id and k.session_date = p_date and k.membership_id = m.id and k.status = 'booked'
+   where (g.plan_id is not null and m.group_id = g.id and m.status = 'active' and m.starts_on <= p_date and m.ends_on >= p_date)
+      or (g.plan_id is null and k.id is not null)), '[]'::jsonb)
+      || coalesce((select jsonb_agg(jsonb_build_object('membership_id', m.id, 'name', c.name, 'phone', c.phone, 'state', mb_state(m, p_date),
+                                     'waitlist_id', w.id, 'position', w.pos) order by w.pos)
+                     from (select x.*, row_number() over (order by x.created_at) pos from mb_waitlist x
+                            where x.group_id = g.id and x.session_date = p_date and x.status = 'waiting') w
+                     join mb_memberships m on m.id = w.membership_id join customers c on c.id = m.customer_id), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: mb_schedule(uuid, date, integer)
+CREATE FUNCTION public.mb_schedule(p_branch uuid, p_from date, p_days integer) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_days int;
+begin
+  b := _mb_branch(p_branch);
+  if not _mb_see(b.id) then raise exception 'PERM_DENIED'; end if;
+  v_days := least(greatest(coalesce(p_days, 7), 1), 31);
+  return coalesce((select jsonb_agg(jsonb_build_object(
+           'date', d::date, 'group_id', g.id, 'name', g.name, 'course', g.plan_id is not null,
+           'start_time', to_char(g.start_time, 'HH24:MI'), 'end_time', to_char(g.end_time, 'HH24:MI'),
+           'staff', (select full_name from profiles where id = g.staff_id), 'capacity', g.capacity,
+           'taken', case when g.plan_id is not null then _mb_group_enrolled(g.id, d::date)
+                         else (select count(*) from mb_bookings k where k.group_id = g.id and k.session_date = d::date and k.status = 'booked') end,
+           'waiting', case when g.plan_id is null then (select count(*) from mb_waitlist w where w.group_id = g.id and w.session_date = d::date and w.status = 'waiting') end,
+           'marked', exists (select 1 from mb_attendance a where a.group_id = g.id and a.session_date = d::date),
+           'mine', g.staff_id = auth.uid())
+         order by d, g.start_time, g.name)
+    from generate_series(p_from, p_from + v_days - 1, interval '1 day') d
+    join mb_groups g on g.branch_id = b.id and g.deleted_at is null and _mb_group_meets(g, d::date)
+   where _mb_own_group(g)), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid, uuid, date)
+CREATE FUNCTION public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text, p_doc text, p_customer uuid DEFAULT NULL::uuid, p_price numeric DEFAULT NULL::numeric, p_trainer uuid DEFAULT NULL::uuid, p_agreement uuid DEFAULT NULL::uuid, p_birth date DEFAULT NULL::date) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; pl mb_plans%rowtype; g mb_groups%rowtype; a mb_agreements%rowtype; v_today date; v_cust uuid; v_base numeric;
+        v_price numeric; m mb_memberships%rowtype; v_to date;
+begin
+  b := _mb_branch(p_branch);
+  select * into pl from mb_plans where id = p_plan and branch_id = b.id and deleted_at is null;
+  if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  if not has_perm(case when pl.trial then 'members.trial' else 'members.sell' end, b.id) then raise exception 'PERM_DENIED'; end if;
+  if pl.personal then
+    if p_trainer is null or not _mb_trainer_ok(b.id, p_trainer) then raise exception 'MB_TRAINER'; end if;
+  elsif p_trainer is not null then
+    raise exception 'MB_TRAINER';
+  end if;
+  v_today := branch_today(b.id);
+  if p_starts is null or p_starts < v_today or p_starts > v_today + 90 then raise exception 'MB_START'; end if;
+  if p_group is not null then
+    select * into g from mb_groups where id = p_group and branch_id = b.id and deleted_at is null for update;
+    if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+    if g.plan_id is distinct from pl.id then raise exception 'MB_GROUP_PLAN'; end if;
+    if g.ends_on is not null and g.ends_on < p_starts then raise exception 'MB_GROUP_DATES'; end if;
+    if _mb_group_enrolled(g.id, v_today) >= g.capacity then raise exception 'MB_FULL'; end if;
+  elsif pl.requires_group then
+    raise exception 'MB_GROUP_REQUIRED';
+  end if;
+  v_base := pl.price;
+  if p_agreement is not null then
+    if pl.trial then raise exception 'MB_AGREEMENT'; end if;
+    select * into a from mb_agreements where id = p_agreement and branch_id = b.id and deleted_at is null;
+    if not found then raise exception 'MB_AGREEMENT'; end if;
+    v_base := round(pl.price * (1 - a.discount_pct / 100), 2);
+  end if;
+  v_price := round(coalesce(p_price, v_base), 2);
+  if v_price < 0 then raise exception 'Precio inválido'; end if;
+  if v_price <> v_base and not has_perm('members.price', b.id) then raise exception 'PERM_DENIED'; end if;
+  v_cust := _mb_customer(b, p_customer, p_name, p_phone, p_doc);
+  if exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.plan_id = pl.id and x.status = 'active' and x.ends_on >= v_today) then
+    raise exception 'MB_DUPLICATE';
+  end if;
+  if pl.trial and exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.company_id = b.company_id) then
+    raise exception 'MB_TRIAL_USED';
+  end if;
+  perform _mb_birth(b, v_cust, p_birth);
+  v_to := p_starts + pl.period_days - 1;
+  insert into mb_memberships (branch_id, customer_id, plan_id, group_id, trainer_id, agreement_id, starts_on, ends_on, sessions_left, price, periods_issued)
+  values (b.id, v_cust, pl.id, p_group, p_trainer, a.id, p_starts, v_to, pl.sessions, v_price, 1)
+  returning * into m;
+  perform _mb_issue(m, p_starts, v_to, pl.enrollment_fee);
+  return m.id;
+end $$;
+
+-- FUNCTION: mb_settings_save(uuid, text, boolean)
+CREATE FUNCTION public.mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_text text := nullif(trim(coalesce(p_consent_text, '')), '');
+begin
+  b := _mb_need(p_branch, 'members.consent_setup');
+  if v_text is not null and length(v_text) > 6000 then raise exception 'MB_CONSENT_TEXT'; end if;
+  if coalesce(p_consent_required, false) and v_text is null then raise exception 'MB_CONSENT_TEXT'; end if;
+  insert into mb_settings (branch_id, consent_text, consent_required, updated_by, updated_at)
+  values (b.id, v_text, coalesce(p_consent_required, false), auth.uid(), now())
+  on conflict (branch_id) do update set consent_text = excluded.consent_text, consent_required = excluded.consent_required,
+                                         updated_by = auth.uid(), updated_at = now();
+end $$;
+
+-- FUNCTION: mb_setup(uuid)
+CREATE FUNCTION public.mb_setup(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; v_today date;
+begin
+  b := _mb_branch(p_branch);
+  if not _mb_see(b.id) then raise exception 'PERM_DENIED'; end if;
+  v_today := branch_today(b.id);
+  return jsonb_build_object(
+    'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'period_days', p.period_days,
+                                  'sessions', p.sessions, 'price', p.price, 'enrollment_fee', p.enrollment_fee, 'periods', p.periods,
+                                  'requires_group', p.requires_group, 'trial', p.trial, 'personal', p.personal, 'commission_pct', p.commission_pct,
+                                  'seats', p.seats,
+                                  'active', (select count(*) from mb_memberships m where m.plan_id = p.id and m.status = 'active' and m.ends_on >= v_today))
+                                order by p.name)
+                         from mb_plans p where p.branch_id = b.id and p.deleted_at is null), '[]'::jsonb),
+    'groups', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name, 'plan_id', g.plan_id, 'staff_id', g.staff_id,
+                                  'staff', (select full_name from profiles where id = g.staff_id), 'capacity', g.capacity,
+                                  'weekdays', g.weekdays, 'start_time', to_char(g.start_time, 'HH24:MI'), 'end_time', to_char(g.end_time, 'HH24:MI'),
+                                  'starts_on', g.starts_on, 'ends_on', g.ends_on,
+                                  'cancel_hours', g.cancel_hours, 'penalty_days', g.penalty_days, 'pay_per_class', g.pay_per_class,
+                                  'enrolled', case when g.plan_id is not null then _mb_group_enrolled(g.id, v_today) end)
+                                order by g.start_time, g.name)
+                          from mb_groups g where g.branch_id = b.id and g.deleted_at is null), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(distinct jsonb_build_object('id', p.id, 'name', p.full_name, 'role', m.role))
+                         from memberships m join profiles p on p.id = m.user_id
+                        where m.org_id = b.org_id and m.is_active and m.deleted_at is null and (m.branch_id = b.id or m.branch_id is null)
+                          and m.role::text in ('instructor', 'teacher', 'supervisor', 'manager', 'owner')), '[]'::jsonb),
+    'agreements', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'name', a.name, 'discount_pct', a.discount_pct) order by a.name)
+                              from mb_agreements a where a.branch_id = b.id and a.deleted_at is null), '[]'::jsonb),
+    'settings', (select jsonb_build_object('consent_text', s.consent_text, 'consent_required', s.consent_required) from mb_settings s where s.branch_id = b.id),
+    'perms', _mb_perms(b.id));
+end $$;
+
+-- FUNCTION: mb_state(public.mb_memberships, date)
+CREATE FUNCTION public.mb_state(m public.mb_memberships, p_day date) RETURNS text
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare p mb_memberships%rowtype;
+begin
+  if m.status = 'cancelled' then return 'cancelled'; end if;
+  if m.parent_id is not null then
+    select * into p from mb_memberships where id = m.parent_id;
+    return mb_state(p, p_day);
+  end if;
+  return case
+    when m.frozen_from is not null and p_day between m.frozen_from and m.frozen_until then 'frozen'
+    when p_day < m.starts_on then 'pending'
+    when p_day > m.ends_on then 'expired'
+    when m.sessions_left is not null and m.sessions_left <= 0 then 'no_sessions'
+    else 'active' end;
+end $$;
+
+-- FUNCTION: mb_trainer_set(uuid, uuid)
+CREATE FUNCTION public.mb_trainer_set(p_membership uuid, p_trainer uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype;
+begin
+  m := _mb_membership(p_membership, 'members.trainer');
+  if not (select personal from mb_plans where id = m.plan_id) then raise exception 'MB_NOT_PERSONAL'; end if;
+  if m.status <> 'active' then raise exception 'MB_CANCELLED'; end if;
+  if p_trainer is null or not _mb_trainer_ok(m.branch_id, p_trainer) then raise exception 'MB_TRAINER'; end if;
+  update mb_memberships set trainer_id = p_trainer where id = m.id;
+end $$;
+
+-- FUNCTION: mb_training_log(uuid, text)
+CREATE FUNCTION public.mb_training_log(p_membership uuid, p_note text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; pl mb_plans%rowtype; v_block text; v_unit numeric; v_comm numeric;
+begin
+  m := _mb_membership(p_membership, 'members.training');
+  select * into pl from mb_plans where id = m.plan_id;
+  if not pl.personal then raise exception 'MB_NOT_PERSONAL'; end if;
+  if not _mb_own_client(m) then raise exception 'MB_NOT_YOUR_CLIENT'; end if;
+  v_block := _mb_entry_block(m);
+  if v_block is not null then raise exception '%', v_block; end if;
+  v_unit := round(m.price / pl.sessions, 2);
+  v_comm := round(v_unit * pl.commission_pct / 100, 2);
+  insert into mb_training (branch_id, membership_id, trainer_id, session_on, unit_price, commission, note)
+  values (m.branch_id, m.id, m.trainer_id, branch_today(m.branch_id), v_unit, v_comm, nullif(left(trim(coalesce(p_note, '')), 200), ''));
+  update mb_memberships set sessions_left = sessions_left - 1 where id = m.id returning * into m;
+  return jsonb_build_object('sessions_left', m.sessions_left, 'unit_price', v_unit, 'commission', v_comm);
+end $$;
+
+-- FUNCTION: mb_training_undo(uuid)
+CREATE FUNCTION public.mb_training_undo(p_training uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare t mb_training%rowtype; m mb_memberships%rowtype;
+begin
+  select * into t from mb_training where id = p_training for update;
+  if not found then raise exception 'MB_TRAINING_NOT_FOUND'; end if;
+  m := _mb_membership(t.membership_id, 'members.training');
+  if not _mb_own_client(m) then raise exception 'MB_NOT_YOUR_CLIENT'; end if;
+  if t.session_on <> branch_today(t.branch_id) then raise exception 'MB_TRAINING_LOCKED'; end if;
+  delete from mb_training where id = t.id;
+  update mb_memberships set sessions_left = sessions_left + 1 where id = m.id;
+end $$;
+
+-- FUNCTION: mb_unfreeze(uuid)
+CREATE FUNCTION public.mb_unfreeze(p_membership uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare m mb_memberships%rowtype; v_today date;
+begin
+  m := _mb_membership(p_membership, 'members.freeze');
+  if m.parent_id is not null then raise exception 'MB_FAMILY_MEMBER'; end if;
+  v_today := branch_today(m.branch_id);
+  if m.frozen_until is null or m.frozen_until < v_today then raise exception 'MB_NOT_FROZEN'; end if;
+  if m.frozen_from >= v_today then
+    update mb_memberships set ends_on = ends_on - (frozen_until - frozen_from + 1), frozen_from = null, frozen_until = null, freeze_note = null where id = m.id;
+  else
+    update mb_memberships set ends_on = ends_on - (frozen_until - v_today + 1), frozen_until = v_today - 1 where id = m.id;
+  end if;
+  perform _mb_family_sync(m.id);
+end $$;
+
+-- FUNCTION: mb_waitlist_join(uuid, date, uuid)
+CREATE FUNCTION public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare g mb_groups%rowtype; m mb_memberships%rowtype; v_today date; v_state text;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null for update;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_need(g.branch_id, 'members.waitlist');
+  if g.plan_id is not null then raise exception 'MB_GROUP_COURSE'; end if;
+  v_today := branch_today(g.branch_id);
+  if p_date is null or p_date < v_today or p_date > v_today + 30 or not _mb_group_meets(g, p_date) then raise exception 'MB_NO_CLASS'; end if;
+  select * into m from mb_memberships where id = p_membership and branch_id = g.branch_id;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  v_state := mb_state(m, p_date);
+  if v_state <> 'active' then raise exception '%', _mb_state_error(v_state); end if;
+  if _mb_penalized(m.id, v_today) then raise exception 'MB_PENALTY'; end if;
+  if exists (select 1 from mb_bookings where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'booked') then
+    raise exception 'MB_ALREADY_BOOKED';
+  end if;
+  if exists (select 1 from mb_waitlist where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'waiting') then
+    raise exception 'MB_ALREADY_WAITING';
+  end if;
+  if (select count(*) from mb_bookings where group_id = g.id and session_date = p_date and status = 'booked') < g.capacity then
+    raise exception 'MB_NOT_FULL';
+  end if;
+  insert into mb_waitlist (branch_id, group_id, session_date, membership_id) values (g.branch_id, g.id, p_date, m.id);
+  return (select count(*) from mb_waitlist where group_id = g.id and session_date = p_date and status = 'waiting');
+end $$;
+
+-- FUNCTION: mb_waitlist_leave(uuid)
+CREATE FUNCTION public.mb_waitlist_leave(p_entry uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w mb_waitlist%rowtype;
+begin
+  select * into w from mb_waitlist where id = p_entry and status = 'waiting' for update;
+  if not found then raise exception 'MB_WAITLIST_NOT_FOUND'; end if;
+  perform _mb_need(w.branch_id, 'members.waitlist');
+  update mb_waitlist set status = 'left', updated_at = now() where id = w.id;
+end $$;
+
+-- FUNCTION: members_offered_keys(text)
+CREATE FUNCTION public.members_offered_keys(p_role text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case p_role
+    when 'supervisor' then members_perm_keys()
+    when 'manager' then members_perm_keys()
+    when 'reception' then array['members.sell', 'members.price', 'members.renew', 'members.dues', 'members.freeze', 'members.cancel',
+                                'members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.certificate', 'members.reports',
+                                'members.waitlist', 'members.trial', 'members.trainer', 'members.alerts', 'members.progress',
+                                'members.penalty_waive', 'members.family', 'members.consent', 'members.change_plan', 'members.card']
+    when 'cashier' then array['members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book',
+                              'members.waitlist', 'members.trial', 'members.family', 'members.consent', 'members.change_plan', 'members.card']
+    when 'instructor' then array['members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.reports',
+                                 'members.waitlist', 'members.training', 'members.commissions', 'members.alerts', 'members.progress',
+                                 'members.consent']
+    when 'teacher' then array['members.attendance', 'members.grades', 'members.certificate', 'members.reports', 'members.alerts']
+    when 'accountant' then array['members.reports', 'members.commissions']
+    when 'director' then array['members.reports', 'members.commissions', 'members.alerts']
+    when 'secretary' then array['members.reports', 'members.sell', 'members.dues', 'members.alerts', 'members.consent', 'members.family',
+                                'members.change_plan']
+    else '{}'::text[] end;
+$$;
+
+-- FUNCTION: members_perm_default(text, text)
+CREATE FUNCTION public.members_perm_default(p_role text, p_key text) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case
+    when p_key in ('members.penalty_waive', 'members.family', 'members.agreements', 'members.consent', 'members.consent_setup',
+                   'members.change_plan', 'members.card') then false
+    else case p_role
+    when 'supervisor' then true
+    when 'manager' then true
+    when 'reception' then p_key in ('members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book',
+                                    'members.waitlist', 'members.trial', 'members.alerts')
+    when 'cashier' then p_key in ('members.sell', 'members.renew', 'members.checkin', 'members.waitlist')
+    when 'instructor' then p_key in ('members.checkin', 'members.book', 'members.attendance', 'members.waitlist', 'members.training',
+                                     'members.commissions', 'members.progress')
+    when 'teacher' then p_key in ('members.attendance', 'members.grades')
+    when 'accountant' then p_key in ('members.reports', 'members.commissions')
+    when 'director' then p_key = 'members.reports'
+    when 'secretary' then p_key = 'members.reports'
+    else false end end;
+$$;
+
+-- FUNCTION: members_perm_keys()
+CREATE FUNCTION public.members_perm_keys() RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select array['members.plans', 'members.groups', 'members.sell', 'members.price', 'members.renew', 'members.dues',
+               'members.freeze', 'members.cancel', 'members.checkin', 'members.kiosk', 'members.book', 'members.attendance',
+               'members.grades', 'members.certificate', 'members.reports', 'members.waitlist', 'members.trial', 'members.trainer',
+               'members.training', 'members.commissions', 'members.alerts', 'members.progress', 'members.penalty_waive', 'members.family',
+               'members.agreements', 'members.consent', 'members.consent_setup', 'members.change_plan', 'members.card'];
+$$;
+
 -- FUNCTION: my_open_shift()
 CREATE FUNCTION public.my_open_shift() RETURNS public.register_shifts
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -3579,6 +6138,60 @@ CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.ho
 -- TRIGGER: hotel_stays cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.hotel_stays FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
+-- TRIGGER: mb_agreements cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_agreements FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_attendance cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_attendance FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_bookings cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_bookings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_checkins cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_checkins FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_consents cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_consents FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_contacts cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_contacts FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_dues cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_dues FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_grades cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_grades FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_groups cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_groups FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_memberships cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_memberships FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_penalties cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_penalties FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_people cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_people FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_plan_changes cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_plan_changes FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_plans cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_plans FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_progress cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_progress FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_settings cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_settings FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_training cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_training FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
+-- TRIGGER: mb_waitlist cuenta_solo_lectura
+CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.mb_waitlist FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
+
 -- TRIGGER: quote_items cuenta_solo_lectura
 CREATE TRIGGER cuenta_solo_lectura AFTER INSERT OR DELETE OR UPDATE ON public.quote_items FOR EACH ROW EXECUTE FUNCTION public.org_solo_lectura();
 
@@ -3621,6 +6234,87 @@ CREATE TRIGGER hotel_stays_audit AFTER INSERT OR DELETE OR UPDATE ON public.hote
 -- TRIGGER: hotel_stays hotel_stays_scope
 CREATE TRIGGER hotel_stays_scope BEFORE INSERT OR UPDATE OF branch_id ON public.hotel_stays FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
 
+-- TRIGGER: mb_agreements mb_agreements_audit
+CREATE TRIGGER mb_agreements_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_agreements FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_agreements mb_agreements_scope
+CREATE TRIGGER mb_agreements_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_agreements FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_attendance mb_attendance_scope
+CREATE TRIGGER mb_attendance_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_attendance FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_bookings mb_bookings_scope
+CREATE TRIGGER mb_bookings_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_bookings FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_checkins mb_checkins_scope
+CREATE TRIGGER mb_checkins_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_checkins FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_consents mb_consents_scope
+CREATE TRIGGER mb_consents_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_consents FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_contacts mb_contacts_scope
+CREATE TRIGGER mb_contacts_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_contacts FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_dues mb_dues_scope
+CREATE TRIGGER mb_dues_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_dues FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_grades mb_grades_audit
+CREATE TRIGGER mb_grades_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_grades FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_grades mb_grades_scope
+CREATE TRIGGER mb_grades_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_grades FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_groups mb_groups_audit
+CREATE TRIGGER mb_groups_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_groups FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_groups mb_groups_scope
+CREATE TRIGGER mb_groups_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_groups FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_memberships mb_memberships_audit
+CREATE TRIGGER mb_memberships_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_memberships FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_memberships mb_memberships_scope
+CREATE TRIGGER mb_memberships_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_memberships FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_penalties mb_penalties_audit
+CREATE TRIGGER mb_penalties_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_penalties FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_penalties mb_penalties_scope
+CREATE TRIGGER mb_penalties_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_penalties FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_people mb_people_scope
+CREATE TRIGGER mb_people_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_people FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_plan_changes mb_plan_changes_audit
+CREATE TRIGGER mb_plan_changes_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_plan_changes FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_plan_changes mb_plan_changes_scope
+CREATE TRIGGER mb_plan_changes_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_plan_changes FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_plans mb_plans_audit
+CREATE TRIGGER mb_plans_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_plans FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_plans mb_plans_scope
+CREATE TRIGGER mb_plans_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_plans FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_progress mb_progress_audit
+CREATE TRIGGER mb_progress_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_progress FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_progress mb_progress_scope
+CREATE TRIGGER mb_progress_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_progress FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_settings mb_settings_scope
+CREATE TRIGGER mb_settings_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_settings FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_training mb_training_audit
+CREATE TRIGGER mb_training_audit AFTER INSERT OR DELETE OR UPDATE ON public.mb_training FOR EACH ROW EXECUTE FUNCTION public.audit_row();
+
+-- TRIGGER: mb_training mb_training_scope
+CREATE TRIGGER mb_training_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_training FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
+-- TRIGGER: mb_waitlist mb_waitlist_scope
+CREATE TRIGGER mb_waitlist_scope BEFORE INSERT OR UPDATE OF branch_id ON public.mb_waitlist FOR EACH ROW EXECUTE FUNCTION public.fill_scope_from_branch();
+
 -- TRIGGER: subscription_voids subscription_voids_audit
 CREATE TRIGGER subscription_voids_audit AFTER INSERT OR DELETE OR UPDATE ON public.subscription_voids FOR EACH ROW EXECUTE FUNCTION public.audit_row();
 
@@ -3660,6 +6354,60 @@ ALTER TABLE public.hotel_stay_orders ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: hotel_stays
 ALTER TABLE public.hotel_stays ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_agreements
+ALTER TABLE public.mb_agreements ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_attendance
+ALTER TABLE public.mb_attendance ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_bookings
+ALTER TABLE public.mb_bookings ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_checkins
+ALTER TABLE public.mb_checkins ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_consents
+ALTER TABLE public.mb_consents ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_contacts
+ALTER TABLE public.mb_contacts ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_dues
+ALTER TABLE public.mb_dues ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_grades
+ALTER TABLE public.mb_grades ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_groups
+ALTER TABLE public.mb_groups ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_memberships
+ALTER TABLE public.mb_memberships ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_penalties
+ALTER TABLE public.mb_penalties ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_people
+ALTER TABLE public.mb_people ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_plan_changes
+ALTER TABLE public.mb_plan_changes ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_plans
+ALTER TABLE public.mb_plans ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_progress
+ALTER TABLE public.mb_progress ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_settings
+ALTER TABLE public.mb_settings ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_training
+ALTER TABLE public.mb_training ENABLE ROW LEVEL SECURITY;
+
+-- ROW SECURITY: mb_waitlist
+ALTER TABLE public.mb_waitlist ENABLE ROW LEVEL SECURITY;
 
 -- ROW SECURITY: quote_items
 ALTER TABLE public.quote_items ENABLE ROW LEVEL SECURITY;
@@ -3760,6 +6508,110 @@ GRANT ALL ON FUNCTION public._item_warranty(p_item uuid) TO service_role;
 -- ACL: FUNCTION _lots_unsellable(p_wh uuid, p_product uuid, p_today date)
 REVOKE ALL ON FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._lots_unsellable(p_wh uuid, p_product uuid, p_today date) TO service_role;
+
+-- ACL: FUNCTION _mb_birth(b public.branches, p_customer uuid, p_birth date)
+REVOKE ALL ON FUNCTION public._mb_birth(b public.branches, p_customer uuid, p_birth date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_birth(b public.branches, p_customer uuid, p_birth date) TO service_role;
+
+-- ACL: FUNCTION _mb_branch(p_branch uuid)
+REVOKE ALL ON FUNCTION public._mb_branch(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_branch(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_customer(b public.branches, p_customer uuid, p_name text, p_phone text, p_doc text)
+REVOKE ALL ON FUNCTION public._mb_customer(b public.branches, p_customer uuid, p_name text, p_phone text, p_doc text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_customer(b public.branches, p_customer uuid, p_name text, p_phone text, p_doc text) TO service_role;
+
+-- ACL: FUNCTION _mb_doc(p_doc text)
+REVOKE ALL ON FUNCTION public._mb_doc(p_doc text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_doc(p_doc text) TO service_role;
+
+-- ACL: FUNCTION _mb_due_balance(p_order uuid)
+REVOKE ALL ON FUNCTION public._mb_due_balance(p_order uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_due_balance(p_order uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_enter(p_id uuid)
+REVOKE ALL ON FUNCTION public._mb_enter(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_enter(p_id uuid) TO service_role;
+
+-- ACL: TABLE mb_memberships
+GRANT ALL ON TABLE public.mb_memberships TO authenticated;
+GRANT ALL ON TABLE public.mb_memberships TO service_role;
+
+-- ACL: FUNCTION _mb_entry_block(m public.mb_memberships)
+REVOKE ALL ON FUNCTION public._mb_entry_block(m public.mb_memberships) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_entry_block(m public.mb_memberships) TO service_role;
+
+-- ACL: FUNCTION _mb_family_sync(p_id uuid)
+REVOKE ALL ON FUNCTION public._mb_family_sync(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_family_sync(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_group_enrolled(p_group uuid, p_day date)
+REVOKE ALL ON FUNCTION public._mb_group_enrolled(p_group uuid, p_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_group_enrolled(p_group uuid, p_day date) TO service_role;
+
+-- ACL: TABLE mb_groups
+GRANT ALL ON TABLE public.mb_groups TO authenticated;
+GRANT ALL ON TABLE public.mb_groups TO service_role;
+
+-- ACL: FUNCTION _mb_group_meets(g public.mb_groups, p_day date)
+REVOKE ALL ON FUNCTION public._mb_group_meets(g public.mb_groups, p_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_group_meets(g public.mb_groups, p_day date) TO service_role;
+
+-- ACL: FUNCTION _mb_issue(p_m public.mb_memberships, p_from date, p_to date, p_fee numeric, p_label text)
+REVOKE ALL ON FUNCTION public._mb_issue(p_m public.mb_memberships, p_from date, p_to date, p_fee numeric, p_label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_issue(p_m public.mb_memberships, p_from date, p_to date, p_fee numeric, p_label text) TO service_role;
+
+-- ACL: FUNCTION _mb_membership(p_id uuid, p_key text)
+REVOKE ALL ON FUNCTION public._mb_membership(p_id uuid, p_key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_membership(p_id uuid, p_key text) TO service_role;
+
+-- ACL: FUNCTION _mb_need(p_branch uuid, p_key text)
+REVOKE ALL ON FUNCTION public._mb_need(p_branch uuid, p_key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_need(p_branch uuid, p_key text) TO service_role;
+
+-- ACL: FUNCTION _mb_next_period(p_id uuid)
+REVOKE ALL ON FUNCTION public._mb_next_period(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_next_period(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_own_client(m public.mb_memberships)
+REVOKE ALL ON FUNCTION public._mb_own_client(m public.mb_memberships) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_own_client(m public.mb_memberships) TO service_role;
+
+-- ACL: FUNCTION _mb_own_group(p_group public.mb_groups)
+REVOKE ALL ON FUNCTION public._mb_own_group(p_group public.mb_groups) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_own_group(p_group public.mb_groups) TO service_role;
+
+-- ACL: FUNCTION _mb_penalize(g public.mb_groups, p_membership uuid, p_date date, p_kind text)
+REVOKE ALL ON FUNCTION public._mb_penalize(g public.mb_groups, p_membership uuid, p_date date, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_penalize(g public.mb_groups, p_membership uuid, p_date date, p_kind text) TO service_role;
+
+-- ACL: FUNCTION _mb_penalized(p_membership uuid, p_day date)
+REVOKE ALL ON FUNCTION public._mb_penalized(p_membership uuid, p_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_penalized(p_membership uuid, p_day date) TO service_role;
+
+-- ACL: FUNCTION _mb_perms(p_branch uuid)
+REVOKE ALL ON FUNCTION public._mb_perms(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_perms(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_promote(p_group uuid, p_date date)
+REVOKE ALL ON FUNCTION public._mb_promote(p_group uuid, p_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_promote(p_group uuid, p_date date) TO service_role;
+
+-- ACL: FUNCTION _mb_see(p_branch uuid)
+REVOKE ALL ON FUNCTION public._mb_see(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_see(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_staff_only(p_branch uuid)
+REVOKE ALL ON FUNCTION public._mb_staff_only(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_staff_only(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION _mb_state_error(p_state text)
+REVOKE ALL ON FUNCTION public._mb_state_error(p_state text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_state_error(p_state text) TO service_role;
+
+-- ACL: FUNCTION _mb_trainer_ok(p_branch uuid, p_user uuid)
+REVOKE ALL ON FUNCTION public._mb_trainer_ok(p_branch uuid, p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._mb_trainer_ok(p_branch uuid, p_user uuid) TO service_role;
 
 -- ACL: FUNCTION _norm_label(p text)
 REVOKE ALL ON FUNCTION public._norm_label(p text) FROM PUBLIC;
@@ -4174,6 +7026,261 @@ REVOKE ALL ON FUNCTION public.hotel_uncharge_order(p_stay uuid, p_order uuid) FR
 GRANT ALL ON FUNCTION public.hotel_uncharge_order(p_stay uuid, p_order uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.hotel_uncharge_order(p_stay uuid, p_order uuid) TO service_role;
 
+-- ACL: FUNCTION mb_agreement_remove(p_id uuid)
+REVOKE ALL ON FUNCTION public.mb_agreement_remove(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_agreement_remove(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_agreement_remove(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric)
+REVOKE ALL ON FUNCTION public.mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric) TO service_role;
+
+-- ACL: FUNCTION mb_alert_done(p_membership uuid, p_kind text)
+REVOKE ALL ON FUNCTION public.mb_alert_done(p_membership uuid, p_kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_alert_done(p_membership uuid, p_kind text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_alert_done(p_membership uuid, p_kind text) TO service_role;
+
+-- ACL: FUNCTION mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer)
+REVOKE ALL ON FUNCTION public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer) TO service_role;
+
+-- ACL: FUNCTION mb_attendance_save(p_group uuid, p_date date, p_marks jsonb)
+REVOKE ALL ON FUNCTION public.mb_attendance_save(p_group uuid, p_date date, p_marks jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_attendance_save(p_group uuid, p_date date, p_marks jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_attendance_save(p_group uuid, p_date date, p_marks jsonb) TO service_role;
+
+-- ACL: FUNCTION mb_book(p_group uuid, p_date date, p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_book(p_group uuid, p_date date, p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_book(p_group uuid, p_date date, p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_book(p_group uuid, p_date date, p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_book_cancel(p_booking uuid)
+REVOKE ALL ON FUNCTION public.mb_book_cancel(p_booking uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_book_cancel(p_booking uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_book_cancel(p_booking uuid) TO service_role;
+
+-- ACL: FUNCTION mb_branches()
+REVOKE ALL ON FUNCTION public.mb_branches() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_branches() TO authenticated;
+GRANT ALL ON FUNCTION public.mb_branches() TO service_role;
+
+-- ACL: FUNCTION mb_cancel(p_membership uuid, p_reason text)
+REVOKE ALL ON FUNCTION public.mb_cancel(p_membership uuid, p_reason text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_cancel(p_membership uuid, p_reason text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_cancel(p_membership uuid, p_reason text) TO service_role;
+
+-- ACL: FUNCTION mb_card_issue(p_membership uuid, p_new boolean)
+REVOKE ALL ON FUNCTION public.mb_card_issue(p_membership uuid, p_new boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_card_issue(p_membership uuid, p_new boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_card_issue(p_membership uuid, p_new boolean) TO service_role;
+
+-- ACL: FUNCTION mb_certificate(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_certificate(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_certificate(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_certificate(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_certify(p_membership uuid, p_final numeric)
+REVOKE ALL ON FUNCTION public.mb_certify(p_membership uuid, p_final numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_certify(p_membership uuid, p_final numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_certify(p_membership uuid, p_final numeric) TO service_role;
+
+-- ACL: FUNCTION mb_change_plan(p_membership uuid, p_plan uuid)
+REVOKE ALL ON FUNCTION public.mb_change_plan(p_membership uuid, p_plan uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_change_plan(p_membership uuid, p_plan uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_change_plan(p_membership uuid, p_plan uuid) TO service_role;
+
+-- ACL: FUNCTION mb_checkin(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_checkin(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_checkin(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_checkin(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_commissions(p_branch uuid, p_from date, p_to date)
+REVOKE ALL ON FUNCTION public.mb_commissions(p_branch uuid, p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_commissions(p_branch uuid, p_from date, p_to date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_commissions(p_branch uuid, p_from date, p_to date) TO service_role;
+
+-- ACL: FUNCTION mb_consent_get(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_consent_get(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_consent_get(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_consent_get(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text, p_birth date)
+REVOKE ALL ON FUNCTION public.mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text, p_birth date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text, p_birth date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text, p_birth date) TO service_role;
+
+-- ACL: FUNCTION mb_debt(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_debt(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_debt(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_debtors(p_branch uuid)
+REVOKE ALL ON FUNCTION public.mb_debtors(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_debtors(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_debtors(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date)
+REVOKE ALL ON FUNCTION public.mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date) TO service_role;
+
+-- ACL: FUNCTION mb_family_remove(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_family_remove(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_family_remove(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_family_remove(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_freeze(p_membership uuid, p_until date, p_note text)
+REVOKE ALL ON FUNCTION public.mb_freeze(p_membership uuid, p_until date, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_freeze(p_membership uuid, p_until date, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_freeze(p_membership uuid, p_until date, p_note text) TO service_role;
+
+-- ACL: FUNCTION mb_grade_remove(p_grade uuid)
+REVOKE ALL ON FUNCTION public.mb_grade_remove(p_grade uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_grade_remove(p_grade uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_grade_remove(p_grade uuid) TO service_role;
+
+-- ACL: FUNCTION mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric)
+REVOKE ALL ON FUNCTION public.mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric) TO service_role;
+
+-- ACL: FUNCTION mb_group_remove(p_id uuid)
+REVOKE ALL ON FUNCTION public.mb_group_remove(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_group_remove(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_group_remove(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer, p_weekdays smallint[], p_start time without time zone, p_end time without time zone, p_starts_on date, p_ends_on date, p_cancel_hours integer, p_penalty_days integer, p_pay_per_class numeric)
+REVOKE ALL ON FUNCTION public.mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer, p_weekdays smallint[], p_start time without time zone, p_end time without time zone, p_starts_on date, p_ends_on date, p_cancel_hours integer, p_penalty_days integer, p_pay_per_class numeric) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer, p_weekdays smallint[], p_start time without time zone, p_end time without time zone, p_starts_on date, p_ends_on date, p_cancel_hours integer, p_penalty_days integer, p_pay_per_class numeric) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer, p_weekdays smallint[], p_start time without time zone, p_end time without time zone, p_starts_on date, p_ends_on date, p_cancel_hours integer, p_penalty_days integer, p_pay_per_class numeric) TO service_role;
+
+-- ACL: FUNCTION mb_issue_dues(p_branch uuid, p_until date)
+REVOKE ALL ON FUNCTION public.mb_issue_dues(p_branch uuid, p_until date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_issue_dues(p_branch uuid, p_until date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_issue_dues(p_branch uuid, p_until date) TO service_role;
+
+-- ACL: FUNCTION mb_kiosk(p_branch uuid, p_doc text)
+REVOKE ALL ON FUNCTION public.mb_kiosk(p_branch uuid, p_doc text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_kiosk(p_branch uuid, p_doc text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_kiosk(p_branch uuid, p_doc text) TO service_role;
+
+-- ACL: FUNCTION mb_member_detail(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_member_detail(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_member_detail(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_member_detail(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_members(p_branch uuid, p_q text, p_state text)
+REVOKE ALL ON FUNCTION public.mb_members(p_branch uuid, p_q text, p_state text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_members(p_branch uuid, p_q text, p_state text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_members(p_branch uuid, p_q text, p_state text) TO service_role;
+
+-- ACL: FUNCTION mb_penalty_waive(p_penalty uuid, p_note text)
+REVOKE ALL ON FUNCTION public.mb_penalty_waive(p_penalty uuid, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_penalty_waive(p_penalty uuid, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_penalty_waive(p_penalty uuid, p_note text) TO service_role;
+
+-- ACL: FUNCTION mb_plan_remove(p_id uuid)
+REVOKE ALL ON FUNCTION public.mb_plan_remove(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_plan_remove(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_plan_remove(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer, p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean, p_trial boolean, p_personal boolean, p_commission_pct numeric, p_seats integer)
+REVOKE ALL ON FUNCTION public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer, p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean, p_trial boolean, p_personal boolean, p_commission_pct numeric, p_seats integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer, p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean, p_trial boolean, p_personal boolean, p_commission_pct numeric, p_seats integer) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer, p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean, p_trial boolean, p_personal boolean, p_commission_pct numeric, p_seats integer) TO service_role;
+
+-- ACL: FUNCTION mb_progress_remove(p_id uuid)
+REVOKE ALL ON FUNCTION public.mb_progress_remove(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_progress_remove(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_progress_remove(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric, p_waist numeric, p_goal text, p_note text)
+REVOKE ALL ON FUNCTION public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric, p_waist numeric, p_goal text, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric, p_waist numeric, p_goal text, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric, p_waist numeric, p_goal text, p_note text) TO service_role;
+
+-- ACL: FUNCTION mb_renew(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_renew(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_renew(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_renew(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_report(p_branch uuid, p_from date, p_to date)
+REVOKE ALL ON FUNCTION public.mb_report(p_branch uuid, p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_report(p_branch uuid, p_from date, p_to date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_report(p_branch uuid, p_from date, p_to date) TO service_role;
+
+-- ACL: FUNCTION mb_roster(p_group uuid, p_date date)
+REVOKE ALL ON FUNCTION public.mb_roster(p_group uuid, p_date date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_roster(p_group uuid, p_date date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_roster(p_group uuid, p_date date) TO service_role;
+
+-- ACL: FUNCTION mb_schedule(p_branch uuid, p_from date, p_days integer)
+REVOKE ALL ON FUNCTION public.mb_schedule(p_branch uuid, p_from date, p_days integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_schedule(p_branch uuid, p_from date, p_days integer) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_schedule(p_branch uuid, p_from date, p_days integer) TO service_role;
+
+-- ACL: FUNCTION mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text, p_doc text, p_customer uuid, p_price numeric, p_trainer uuid, p_agreement uuid, p_birth date)
+REVOKE ALL ON FUNCTION public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text, p_doc text, p_customer uuid, p_price numeric, p_trainer uuid, p_agreement uuid, p_birth date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text, p_doc text, p_customer uuid, p_price numeric, p_trainer uuid, p_agreement uuid, p_birth date) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text, p_doc text, p_customer uuid, p_price numeric, p_trainer uuid, p_agreement uuid, p_birth date) TO service_role;
+
+-- ACL: FUNCTION mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean)
+REVOKE ALL ON FUNCTION public.mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean) TO service_role;
+
+-- ACL: FUNCTION mb_setup(p_branch uuid)
+REVOKE ALL ON FUNCTION public.mb_setup(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_setup(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_setup(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION mb_state(m public.mb_memberships, p_day date)
+REVOKE ALL ON FUNCTION public.mb_state(m public.mb_memberships, p_day date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_state(m public.mb_memberships, p_day date) TO service_role;
+
+-- ACL: FUNCTION mb_trainer_set(p_membership uuid, p_trainer uuid)
+REVOKE ALL ON FUNCTION public.mb_trainer_set(p_membership uuid, p_trainer uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_trainer_set(p_membership uuid, p_trainer uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_trainer_set(p_membership uuid, p_trainer uuid) TO service_role;
+
+-- ACL: FUNCTION mb_training_log(p_membership uuid, p_note text)
+REVOKE ALL ON FUNCTION public.mb_training_log(p_membership uuid, p_note text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_training_log(p_membership uuid, p_note text) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_training_log(p_membership uuid, p_note text) TO service_role;
+
+-- ACL: FUNCTION mb_training_undo(p_training uuid)
+REVOKE ALL ON FUNCTION public.mb_training_undo(p_training uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_training_undo(p_training uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_training_undo(p_training uuid) TO service_role;
+
+-- ACL: FUNCTION mb_unfreeze(p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_unfreeze(p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_unfreeze(p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_unfreeze(p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_waitlist_join(p_group uuid, p_date date, p_membership uuid)
+REVOKE ALL ON FUNCTION public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid) TO service_role;
+
+-- ACL: FUNCTION mb_waitlist_leave(p_entry uuid)
+REVOKE ALL ON FUNCTION public.mb_waitlist_leave(p_entry uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.mb_waitlist_leave(p_entry uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.mb_waitlist_leave(p_entry uuid) TO service_role;
+
+-- ACL: FUNCTION members_offered_keys(p_role text)
+REVOKE ALL ON FUNCTION public.members_offered_keys(p_role text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.members_offered_keys(p_role text) TO service_role;
+
+-- ACL: FUNCTION members_perm_default(p_role text, p_key text)
+REVOKE ALL ON FUNCTION public.members_perm_default(p_role text, p_key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.members_perm_default(p_role text, p_key text) TO service_role;
+
+-- ACL: FUNCTION members_perm_keys()
+REVOKE ALL ON FUNCTION public.members_perm_keys() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.members_perm_keys() TO service_role;
+
 -- ACL: FUNCTION my_open_shift()
 REVOKE ALL ON FUNCTION public.my_open_shift() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.my_open_shift() TO authenticated;
@@ -4386,6 +7493,70 @@ GRANT ALL ON TABLE public.hotel_stay_deposits TO service_role;
 -- ACL: TABLE hotel_stay_orders
 GRANT ALL ON TABLE public.hotel_stay_orders TO authenticated;
 GRANT ALL ON TABLE public.hotel_stay_orders TO service_role;
+
+-- ACL: TABLE mb_agreements
+GRANT ALL ON TABLE public.mb_agreements TO authenticated;
+GRANT ALL ON TABLE public.mb_agreements TO service_role;
+
+-- ACL: TABLE mb_attendance
+GRANT ALL ON TABLE public.mb_attendance TO authenticated;
+GRANT ALL ON TABLE public.mb_attendance TO service_role;
+
+-- ACL: TABLE mb_bookings
+GRANT ALL ON TABLE public.mb_bookings TO authenticated;
+GRANT ALL ON TABLE public.mb_bookings TO service_role;
+
+-- ACL: TABLE mb_checkins
+GRANT ALL ON TABLE public.mb_checkins TO authenticated;
+GRANT ALL ON TABLE public.mb_checkins TO service_role;
+
+-- ACL: TABLE mb_consents
+GRANT ALL ON TABLE public.mb_consents TO authenticated;
+GRANT ALL ON TABLE public.mb_consents TO service_role;
+
+-- ACL: TABLE mb_contacts
+GRANT ALL ON TABLE public.mb_contacts TO authenticated;
+GRANT ALL ON TABLE public.mb_contacts TO service_role;
+
+-- ACL: TABLE mb_dues
+GRANT ALL ON TABLE public.mb_dues TO authenticated;
+GRANT ALL ON TABLE public.mb_dues TO service_role;
+
+-- ACL: TABLE mb_grades
+GRANT ALL ON TABLE public.mb_grades TO authenticated;
+GRANT ALL ON TABLE public.mb_grades TO service_role;
+
+-- ACL: TABLE mb_penalties
+GRANT ALL ON TABLE public.mb_penalties TO authenticated;
+GRANT ALL ON TABLE public.mb_penalties TO service_role;
+
+-- ACL: TABLE mb_people
+GRANT ALL ON TABLE public.mb_people TO authenticated;
+GRANT ALL ON TABLE public.mb_people TO service_role;
+
+-- ACL: TABLE mb_plan_changes
+GRANT ALL ON TABLE public.mb_plan_changes TO authenticated;
+GRANT ALL ON TABLE public.mb_plan_changes TO service_role;
+
+-- ACL: TABLE mb_plans
+GRANT ALL ON TABLE public.mb_plans TO authenticated;
+GRANT ALL ON TABLE public.mb_plans TO service_role;
+
+-- ACL: TABLE mb_progress
+GRANT ALL ON TABLE public.mb_progress TO authenticated;
+GRANT ALL ON TABLE public.mb_progress TO service_role;
+
+-- ACL: TABLE mb_settings
+GRANT ALL ON TABLE public.mb_settings TO authenticated;
+GRANT ALL ON TABLE public.mb_settings TO service_role;
+
+-- ACL: TABLE mb_training
+GRANT ALL ON TABLE public.mb_training TO authenticated;
+GRANT ALL ON TABLE public.mb_training TO service_role;
+
+-- ACL: TABLE mb_waitlist
+GRANT ALL ON TABLE public.mb_waitlist TO authenticated;
+GRANT ALL ON TABLE public.mb_waitlist TO service_role;
 
 -- ACL: TABLE quote_items
 GRANT ALL ON TABLE public.quote_items TO authenticated;
