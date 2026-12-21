@@ -130,6 +130,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_invoice(uuid, integer)`
 - function `wo_lookup(uuid, text)`
 - function `wo_my_perms(uuid)`
+- function `wo_note_add(uuid, text)`
 - function `wo_package_remove(uuid, uuid)`
 - function `wo_package_save(uuid, uuid, text, text, text, text, numeric, numeric, jsonb)`
 - function `wo_packages(uuid)`
@@ -168,6 +169,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `work_order_events`
 - table `work_order_files`
 - table `work_order_inspections`
+- table `work_order_notes`
 - table `work_order_part_requests`
 - table `work_order_time`
 - table `work_orders`
@@ -978,6 +980,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_identifier(text, uuid, text)`
 - function `_wo_insert_line(public.work_orders, uuid, text, numeric, numeric, numeric)`
 - function `_wo_inspection_decide(uuid, boolean)`
+- function `_wo_notes_json(uuid)`
 - function `_wo_package_fit(public.workshop_packages, public.assets)`
 - function `_wo_package_json(public.workshop_packages)`
 - function `_wo_pickup_until(public.work_orders)`

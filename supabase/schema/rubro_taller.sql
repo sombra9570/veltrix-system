@@ -138,6 +138,17 @@ CREATE TABLE public.work_order_inspections (
     CONSTRAINT work_order_inspections_status_check CHECK ((status = ANY (ARRAY['green'::text, 'yellow'::text, 'red'::text])))
 );
 
+-- TABLE: work_order_notes
+CREATE TABLE public.work_order_notes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    work_order_id uuid NOT NULL,
+    author_id uuid,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT work_order_notes_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 1000)))
+);
+
 -- TABLE: work_order_part_requests
 CREATE TABLE public.work_order_part_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -199,6 +210,10 @@ ALTER TABLE ONLY public.work_order_inspections
 ALTER TABLE ONLY public.work_order_inspections
     ADD CONSTRAINT work_order_inspections_work_order_id_item_key UNIQUE (work_order_id, item);
 
+-- CONSTRAINT: work_order_notes work_order_notes_pkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: work_order_part_requests work_order_part_requests_pkey
 ALTER TABLE ONLY public.work_order_part_requests
     ADD CONSTRAINT work_order_part_requests_pkey PRIMARY KEY (id);
@@ -235,6 +250,9 @@ CREATE INDEX work_order_events_wo_idx ON public.work_order_events USING btree (w
 
 -- INDEX: work_order_files_wo_idx
 CREATE INDEX work_order_files_wo_idx ON public.work_order_files USING btree (work_order_id, created_at);
+
+-- INDEX: work_order_notes_wo
+CREATE INDEX work_order_notes_wo ON public.work_order_notes USING btree (work_order_id, created_at);
 
 -- INDEX: work_order_part_requests_wo_idx
 CREATE INDEX work_order_part_requests_wo_idx ON public.work_order_part_requests USING btree (work_order_id);
@@ -296,6 +314,18 @@ ALTER TABLE ONLY public.work_order_inspections
 -- FK CONSTRAINT: work_order_inspections work_order_inspections_work_order_id_fkey
 ALTER TABLE ONLY public.work_order_inspections
     ADD CONSTRAINT work_order_inspections_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: work_order_notes work_order_notes_author_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: work_order_notes work_order_notes_org_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: work_order_notes work_order_notes_work_order_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id) ON DELETE CASCADE;
 
 -- FK CONSTRAINT: work_order_part_requests work_order_part_requests_created_by_fkey
 ALTER TABLE ONLY public.work_order_part_requests
@@ -799,7 +829,7 @@ begin
   v_paid := coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0);
   v_cost := has_perm('inv.see_cost', w.branch_id) or is_branch_manager(w.branch_id);
   return jsonb_build_object(
-    'id', w.id, 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
+    'id', w.id, 'notes', _wo_notes_json(w.id), 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
     'received_at', w.received_at, 'promised_at', w.promised_at, 'delivered_at', w.delivered_at,
     'odometer', w.odometer, 'odometer_out', w.odometer_out, 'warranty_days', w.warranty_days,
     'quote_sent_at', w.quote_sent_at, 'approved_at', w.approved_at, 'approval_note', w.approval_note,
@@ -1053,6 +1083,20 @@ CREATE FUNCTION public.wo_my_perms(p_branch uuid) RETURNS jsonb
     AS $$
   select jsonb_object_agg(replace(k, 'workshop.', ''), has_perm(k, p_branch)) from unnest(workshop_perm_keys()) k;
 $$;
+
+-- FUNCTION: wo_note_add(uuid, text)
+CREATE FUNCTION public.wo_note_add(p_wo uuid, p_body text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; v_body text := btrim(coalesce(p_body, ''));
+begin
+  w := _wo_for(p_wo, 'workshop.notes');
+  if length(v_body) = 0 or length(v_body) > 1000 then raise exception 'WO_NOTE'; end if;
+  insert into work_order_notes (org_id, work_order_id, author_id, body) values (w.org_id, w.id, auth.uid(), v_body);
+  update work_orders set updated_at = now() where id = w.id; -- aviso en vivo a quien tenga la orden abierta
+  return _wo_notes_json(w.id);
+end $$;
 
 -- FUNCTION: wo_package_remove(uuid, uuid)
 CREATE FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) RETURNS void
@@ -1748,6 +1792,9 @@ ALTER TABLE public.work_order_files ENABLE ROW LEVEL SECURITY;
 -- ROW SECURITY: work_order_inspections
 ALTER TABLE public.work_order_inspections ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: work_order_notes
+ALTER TABLE public.work_order_notes ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: work_order_part_requests
 ALTER TABLE public.work_order_part_requests ENABLE ROW LEVEL SECURITY;
 
@@ -1894,6 +1941,11 @@ GRANT ALL ON FUNCTION public.wo_lookup(p_branch uuid, p_q text) TO service_role;
 -- ACL: FUNCTION wo_my_perms(p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_my_perms(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_my_perms(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_note_add(p_wo uuid, p_body text)
+REVOKE ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) TO service_role;
 
 -- ACL: FUNCTION wo_package_remove(p_id uuid, p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) FROM PUBLIC;
@@ -2082,6 +2134,9 @@ GRANT ALL ON TABLE public.work_order_files TO service_role;
 -- ACL: TABLE work_order_inspections
 GRANT ALL ON TABLE public.work_order_inspections TO authenticated;
 GRANT ALL ON TABLE public.work_order_inspections TO service_role;
+
+-- ACL: TABLE work_order_notes
+GRANT ALL ON TABLE public.work_order_notes TO service_role;
 
 -- ACL: TABLE work_order_part_requests
 GRANT ALL ON TABLE public.work_order_part_requests TO authenticated;

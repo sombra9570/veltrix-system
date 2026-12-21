@@ -1544,6 +1544,16 @@ begin
    where id = i.id;
 end $$;
 
+-- FUNCTION: _wo_notes_json(uuid)
+CREATE FUNCTION public._wo_notes_json(p_wo uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'body', n.body, 'at', n.created_at,
+           'by', (select full_name from profiles where id = n.author_id)) order by n.created_at), '[]'::jsonb)
+    from work_order_notes n where n.work_order_id = p_wo;
+$$;
+
 -- FUNCTION: _wo_package_fit(public.workshop_packages, public.assets)
 CREATE FUNCTION public._wo_package_fit(k public.workshop_packages, a public.assets) RETURNS integer
     LANGUAGE sql STABLE
@@ -3429,9 +3439,9 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role in ('supervisor', 'manager') then workshop_perm_keys()
     when p_role = 'reception' then array_remove(array_remove(workshop_perm_keys(), 'workshop.advance'), 'workshop.pay_commission')
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
-      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests']
+      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests', 'workshop.notes', 'workshop.label']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
-      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed', 'workshop.storage_waive']
+      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed', 'workshop.storage_waive', 'workshop.notes', 'workshop.label']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
@@ -3447,8 +3457,9 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
       'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests',
-      'workshop.owner_change', 'workshop.units_view', 'workshop.unclaimed')
-    when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests')
+      'workshop.owner_change', 'workshop.units_view', 'workshop.unclaimed', 'workshop.notes', 'workshop.label')
+    when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests',
+      'workshop.notes')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance', 'workshop.units_view')
     when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive')
     else false end;
@@ -3466,7 +3477,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
     'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed',
-    'workshop.abandon', 'workshop.storage_waive'];
+    'workshop.abandon', 'workshop.storage_waive', 'workshop.notes', 'workshop.label'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -3857,6 +3868,10 @@ GRANT ALL ON FUNCTION public._wo_insert_line(w public.work_orders, p_product uui
 -- ACL: FUNCTION _wo_inspection_decide(p_id uuid, p_approve boolean)
 REVOKE ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_inspection_decide(p_id uuid, p_approve boolean) TO service_role;
+
+-- ACL: FUNCTION _wo_notes_json(p_wo uuid)
+REVOKE ALL ON FUNCTION public._wo_notes_json(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_notes_json(p_wo uuid) TO service_role;
 
 -- ACL: TABLE workshop_packages
 GRANT ALL ON TABLE public.workshop_packages TO authenticated;
