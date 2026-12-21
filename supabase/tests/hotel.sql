@@ -1,7 +1,7 @@
 -- ============================================================================================
 -- PRUEBAS DEL HOTEL
 --   habitaciones y tarifas, reservas sin doble ocupación, anticipo en caja, check-in con ficha del huésped,
---   cuenta de la habitación (consumos, pedidos cargados, check-out y cobro del saldo), cancelación con devolución,
+--   cuenta de la habitación (productos que se pueden cargar, consumos, pedidos cargados, check-out y cobro del saldo), cancelación con devolución,
 --   limpieza por estados, informe (ocupación, ADR, RevPAR) y registro de extranjeros.
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el hotel de demostración y crea personas de prueba (recepción, cajero, mesero y dueño) que se borran al final.
@@ -92,6 +92,11 @@ begin
 
   -- ---------- 6. Cuenta de la habitación ----------
   it := hotel_add_charge(st, null, 'Minibar', 2, 25);
+  -- Lista de productos que se pueden cargar a la habitación: la misma regla que valida el cargo
+  d := hotel_charge_products(st);
+  if jsonb_typeof(d) = 'array' and not exists (select 1 from jsonb_array_elements(d) x join products p on p.id = (x->>'id')::uuid
+                                                 where not _hotel_chargeable(p, co)) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | productos para cargar: ' || coalesce(d::text, 'null'); end if;
   perform pg_temp.as_user(dueno);
   insert into orders (org_id, company_id, branch_id, customer_id, vendor_id, payment_condition, currency, order_type, status)
   values (o, co, b, walk_in_customer(b), mesero, 'cash', cur, 'takeaway', 'draft') returning id into ord;

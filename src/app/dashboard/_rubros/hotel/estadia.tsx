@@ -2,7 +2,7 @@
 // Hotel: ficha de una estadía. Check-in con la ficha de cada huésped, anticipo, cuenta de la habitación
 // (consumos, pedidos del restaurante cargados), check-out con su recibo, cobro del saldo, cancelación y no presentado.
 // Cada acción aparece solo si el rol tiene su permiso (la base lo vuelve a revisar).
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
@@ -11,13 +11,14 @@ import { Card } from '../../_nucleo/interfaz/shell';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parseAmount } from '../../_nucleo/datos/format';
 import { PaymentReceiptButtons, ReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
-import type { Product } from '../../_nucleo/ventas/punto-de-venta/tipos';
-import { useCatalog } from '../../_nucleo/ventas/catalogo';
 import { HotelPay } from './cobro';
 import {
   DOC_TYPES, hotelError, nightsBetween,
   type ChargeableOrder, type Guest, type HotelBranch, type Room, type StayDetail,
 } from './tipos';
+
+/** Producto que se puede cargar a la cuenta de la habitación */
+type ChargeProduct = { id: string; name: string; price: number };
 
 const emptyGuest = (name = '', country = ''): Guest => ({ full_name: name, doc_type: 'ci', doc_number: '', nationality: country, birth_date: '', profession: '', origin: '', destination: '' });
 
@@ -54,9 +55,16 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
   const status = s?.status;
   const today = branch.today;
 
-  // Productos que se pueden cargar a la habitación (no los que piden receta ni los controlados)
-  const all = useCatalog<Product>(branch.id, status === 'in_house' && canCharge);
-  const catalog = useMemo(() => all.filter((x) => (x.type === 'good' || x.type === 'service') && !x.rx && !x.controlled && !x.units?.length), [all]);
+  // Productos que se pueden cargar a la habitación: la lista la da la base con la misma regla que valida el cargo (_hotel_chargeable)
+  const [catalog, setCatalog] = useState<ChargeProduct[]>([]);
+  useEffect(() => {
+    if (status !== 'in_house' || !canCharge) return;
+    let alive = true;
+    rpc<ChargeProduct[]>('hotel_charge_products', { p_stay: stayId })
+      .then((list) => { if (alive) setCatalog(list ?? []); })
+      .catch(() => { if (alive) setCatalog([]); });
+    return () => { alive = false; };
+  }, [status, canCharge, stayId]);
 
   const run = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => {
     setBusy(true);
