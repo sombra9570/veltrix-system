@@ -1,7 +1,7 @@
 -- Prueba de gimnasio y academia (membresías, ingreso por cédula, clases y grupos, asistencia, notas y mensualidades;
 -- lista de espera, clase de prueba, entrenamiento personal con comisión, avisos y ficha de progreso).
 -- Corre dentro de una transacción que se deshace: crea un gimnasio y una academia de prueba y no deja nada.
--- El resultado sale en el error final: RESULTADO ok=N fallas=M y el detalle de cada falla.
+-- El resultado sale en la última consulta: RESULTADO ok=N fallas=M y el detalle de cada falla.
 do $test$
 declare
   adm uuid := (select user_id from platform_admins limit 1);
@@ -426,5 +426,6 @@ begin
   e := pg_temp.try(format('select mb_renew(%L)', est1));
   if e like '%MB_COURSE_DONE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | más mensualidades que el curso: ' || e; end if;
 
-  raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
+  perform set_config('prueba.resultado', format('RESULTADO ok=%s fallas=%s%s', oks, nf, fails), true);
 end $test$;
+select current_setting('prueba.resultado', true) as resultado;
