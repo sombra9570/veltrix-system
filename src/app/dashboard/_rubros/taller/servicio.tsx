@@ -89,6 +89,35 @@ export function FunctionTests({ d, perms, busy, call }: { d: Detail; perms: Perm
 
 const MARK: Record<TestResult, string> = { ok: '✅', fail: '❌', na: '➖' };
 
+/** Almacenaje de un equipo no retirado (lo fija la empresa): cuánto corre, cobrarlo en caja si la orden ya se facturó, o perdonarlo.
+ *  Sin facturar, se agrega solo al facturar. Equipo abandonado: a dónde fue. */
+export function StorageBox({ d, perms, busy, fmt, call }: { d: Detail; perms: Perms; busy: boolean; fmt: (n: number) => string; call: Call }) {
+  const { t, lang } = useT();
+  const r = d.repair;
+  if (r.abandoned) {
+    return <p className="rounded-xl bg-slate-100 p-3 text-sm font-semibold dark:bg-slate-800">📦 {t('aband.info', { dest: t(`aband.${r.abandoned.destination}`), date: new Date(r.abandoned.at).toLocaleDateString(lang), by: r.abandoned.by ?? '—' })}</p>;
+  }
+  const s = r.storage;
+  const pendingApart = r.storage_order && r.storage_order.due > 0;
+  if ((!s || s.due <= 0) && !pendingApart) return null;
+  return (
+    <Card className="space-y-2">
+      <h3 className="font-bold">🗄️ {t('stor.title')}</h3>
+      {s && s.due > 0 && <p className="text-sm">{t('stor.running', { days: s.days, fee: fmt(s.fee), amount: fmt(s.due) })}</p>}
+      {s && s.due > 0 && !d.invoiced && <p className={`text-xs ${ui.muted}`}>{t('stor.onInvoice')}</p>}
+      {pendingApart && <p className="text-sm font-semibold">{t('stor.apart', { amount: fmt(r.storage_order!.due) })}</p>}
+      <div className="flex flex-wrap gap-2">
+        {s && s.due > 0 && d.invoiced && perms.invoice && (
+          <button type="button" disabled={busy} onClick={() => call('wo_storage_bill', { p_wo: d.id }, t('stor.billed'))} className={`${ui.btnPrimary} !py-2 text-sm`}>💵 {t('stor.bill')}</button>
+        )}
+        {s && s.due > 0 && perms.storage_waive && (
+          <button type="button" disabled={busy} onClick={() => call('wo_storage_waive', { p_wo: d.id }, t('stor.waived'))} className={`${ui.btnGhost} !py-2 text-sm`}>{t('stor.waive')}</button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /** Lista para marcar la prueba de funciones (orden de servicio y compra de usados): ✅ ❌ ➖ por función */
 export function TestsChecklist({ value, onChange }: {
   value: Record<string, TestResult>; onChange: (next: Record<string, TestResult>) => void;

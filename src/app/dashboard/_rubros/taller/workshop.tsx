@@ -19,12 +19,14 @@ import { WorkshopReports } from './reportes';
 import { PartsPending } from './repuestos';
 import { WorkshopPackages } from './paquetes';
 import { WorkshopUnits } from './equipos';
+import { WorkshopUnclaimed } from './noretirados';
 import { useLive } from '../../_nucleo/datos/live';
+import { useDelNavegador } from '../../../../lib/hooks';
 import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
 import { useWorkshopSetup, usePerfilTaller } from './perfil';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
 
-type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'units' | 'reports';
+type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'units' | 'unclaimed' | 'reports';
 
 type Branch = { id: string; name: string; currency: string };
 
@@ -65,6 +67,17 @@ export function WorkshopScreen() {
     try { setDetail(await rpc<Detail>('wo_detail', { p_wo: id })); setCreating(false); } catch { flash(false, t('err.generic')); }
   };
 
+  // Etiqueta escaneada (QR → /dashboard/ot/<orden> → esta pantalla con ?ot=): abre esa orden en su sucursal y limpia la dirección
+  const scanned = useDelNavegador(() => new URLSearchParams(window.location.search).get('ot'), null);
+  useEffect(() => {
+    if (!scanned || !branches?.length) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    rpc<Detail>('wo_detail', { p_wo: scanned }).then((d) => {
+      if (branches.some((b) => b.id === d.branch_id)) setBranchId(d.branch_id);
+      setTab('orders'); setCreating(false); setDetail(d);
+    }).catch(() => flash(false, t('lbl.notFound')));
+  }, [scanned, branches, flash, t]);
+
   // Otro cambió una orden: se recarga la lista y la orden abierta
   useLive('workshop', () => { void load(); if (detail) void open(detail.id); });
 
@@ -78,7 +91,7 @@ export function WorkshopScreen() {
   const tabs: Tab[] = !p ? [] : ([
     (p.create || p.view_all || p.progress || p.diagnose || p.invoice || p.deliver || p.quote) && 'orders',
     p.appointments && 'appointments', p.reminders && perfil.mantenimiento && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
-    p.packages && 'packages', p.units_view && perfil.equipos && 'units', p.reports && 'reports',
+    p.packages && 'packages', p.units_view && perfil.equipos && 'units', p.unclaimed && perfil.equipos && 'unclaimed', p.reports && 'reports',
   ].filter(Boolean) as Tab[]);
   const current: Tab | null = tab && tabs.includes(tab) ? tab : tabs[0] ?? null;
   useScrollMemory(current !== 'orders' ? current ?? 'list' : !desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
@@ -108,7 +121,7 @@ export function WorkshopScreen() {
 
       {/* Secciones del taller (solo las que la persona puede usar) */}
       {tabs.length > 1 && (
-        <div className={`grid gap-1.5 ${tabs.length === 2 ? 'grid-cols-2' : tabs.length === 4 ? 'grid-cols-4' : 'grid-cols-3'} ${tabs.length > 4 ? 'sm:grid-cols-6' : ''}`}>
+        <div className={`grid gap-1.5 ${tabs.length === 2 ? 'grid-cols-2' : tabs.length === 4 || tabs.length > 6 ? 'grid-cols-4' : 'grid-cols-3'} ${tabs.length > 6 ? 'sm:grid-cols-7' : tabs.length > 4 ? 'sm:grid-cols-6' : ''}`}>
           {tabs.map((k) => (
             <button key={k} type="button" onClick={() => setTab(k)}
               className={`rounded-xl px-1 py-2 text-xs font-bold transition cursor-pointer sm:text-sm ${current === k ? 'bg-blue-600 text-white' : 'border border-slate-300 dark:border-slate-700'}`}>
@@ -129,6 +142,7 @@ export function WorkshopScreen() {
       {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
       {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
       {current === 'packages' && <WorkshopPackages branchId={branchId} perfil={perfil} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'unclaimed' && <WorkshopUnclaimed branchId={branchId} canAbandon={!!p?.abandon} flash={flash} onOpen={(id) => { setTab('orders'); void open(id); }} />}
       {current === 'units' && p && <WorkshopUnits branchId={branchId} perms={p} fmt={(n) => fmt(n)} flash={flash} />}
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}
 
@@ -169,7 +183,7 @@ export function WorkshopScreen() {
                   </div>
                   <p className={`truncate text-xs ${ui.muted}`}>{o.customer} · {o.problem}</p>
                   <div className="mt-1 flex items-center justify-between text-xs">
-                    <span className={ui.muted}>🔧 {o.technician ?? t('shop.unassigned')}</span>
+                    <span className={`min-w-0 truncate ${ui.muted}`}>🔧 {o.technician ?? t('shop.unassigned')}{o.location ? ` · 📍 ${o.location}` : ''}</span>
                     <span className="font-bold">{fmt(o.total)} {o.paid ? '✅' : o.invoiced ? '🧾' : ''}</span>
                   </div>
                 </button>

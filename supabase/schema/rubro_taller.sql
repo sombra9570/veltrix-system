@@ -62,7 +62,21 @@ CREATE TABLE public.work_orders (
     diagnostic_fee numeric(12,2) DEFAULT 0 NOT NULL,
     tests jsonb DEFAULT '{}'::jsonb NOT NULL,
     declined_at timestamp with time zone,
+    unclaimed_notices smallint DEFAULT 0 NOT NULL,
+    unclaimed_notified_at timestamp with time zone,
+    unclaimed_final_at timestamp with time zone,
+    storage_charged numeric(14,2) DEFAULT 0 NOT NULL,
+    storage_order_id uuid,
+    storage_waived_at timestamp with time zone,
+    storage_waived_by uuid,
+    abandoned_at timestamp with time zone,
+    abandoned_by uuid,
+    abandon_destination text,
+    abandon_unit_id uuid,
+    location text,
+    CONSTRAINT work_orders_abandon_destination_check CHECK ((abandon_destination = ANY (ARRAY['stock'::text, 'parts'::text, 'recycle'::text]))),
     CONSTRAINT work_orders_diagnostic_fee_check CHECK ((diagnostic_fee >= (0)::numeric)),
+    CONSTRAINT work_orders_location_check CHECK (((location IS NULL) OR ((length(location) >= 1) AND (length(location) <= 40)))),
     CONSTRAINT work_orders_odometer_check CHECK ((((odometer IS NULL) OR (odometer >= 0)) AND ((odometer_out IS NULL) OR (odometer_out >= 0)))),
     CONSTRAINT work_orders_survey_rating_check CHECK (((survey_rating >= 1) AND (survey_rating <= 5))),
     CONSTRAINT work_orders_warranty_days_check CHECK ((warranty_days >= 0))
@@ -126,6 +140,17 @@ CREATE TABLE public.work_order_inspections (
     CONSTRAINT work_order_inspections_status_check CHECK ((status = ANY (ARRAY['green'::text, 'yellow'::text, 'red'::text])))
 );
 
+-- TABLE: work_order_notes
+CREATE TABLE public.work_order_notes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    work_order_id uuid NOT NULL,
+    author_id uuid,
+    body text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT work_order_notes_body_check CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 1000)))
+);
+
 -- TABLE: work_order_part_requests
 CREATE TABLE public.work_order_part_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -187,6 +212,10 @@ ALTER TABLE ONLY public.work_order_inspections
 ALTER TABLE ONLY public.work_order_inspections
     ADD CONSTRAINT work_order_inspections_work_order_id_item_key UNIQUE (work_order_id, item);
 
+-- CONSTRAINT: work_order_notes work_order_notes_pkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_pkey PRIMARY KEY (id);
+
 -- CONSTRAINT: work_order_part_requests work_order_part_requests_pkey
 ALTER TABLE ONLY public.work_order_part_requests
     ADD CONSTRAINT work_order_part_requests_pkey PRIMARY KEY (id);
@@ -224,6 +253,9 @@ CREATE INDEX work_order_events_wo_idx ON public.work_order_events USING btree (w
 -- INDEX: work_order_files_wo_idx
 CREATE INDEX work_order_files_wo_idx ON public.work_order_files USING btree (work_order_id, created_at);
 
+-- INDEX: work_order_notes_wo
+CREATE INDEX work_order_notes_wo ON public.work_order_notes USING btree (work_order_id, created_at);
+
 -- INDEX: work_order_part_requests_wo_idx
 CREATE INDEX work_order_part_requests_wo_idx ON public.work_order_part_requests USING btree (work_order_id);
 
@@ -232,6 +264,9 @@ CREATE INDEX work_order_time_user_idx ON public.work_order_time USING btree (use
 
 -- INDEX: work_order_time_wo_idx
 CREATE INDEX work_order_time_wo_idx ON public.work_order_time USING btree (work_order_id);
+
+-- INDEX: work_orders_done_idx
+CREATE INDEX work_orders_done_idx ON public.work_orders USING btree (branch_id) WHERE (status = 'done'::public.work_order_status);
 
 -- INDEX: work_orders_next_service_idx
 CREATE INDEX work_orders_next_service_idx ON public.work_orders USING btree (branch_id, next_service_date) WHERE (next_service_date IS NOT NULL);
@@ -282,6 +317,18 @@ ALTER TABLE ONLY public.work_order_inspections
 ALTER TABLE ONLY public.work_order_inspections
     ADD CONSTRAINT work_order_inspections_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id) ON DELETE CASCADE;
 
+-- FK CONSTRAINT: work_order_notes work_order_notes_author_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_author_id_fkey FOREIGN KEY (author_id) REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+-- FK CONSTRAINT: work_order_notes work_order_notes_org_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: work_order_notes work_order_notes_work_order_id_fkey
+ALTER TABLE ONLY public.work_order_notes
+    ADD CONSTRAINT work_order_notes_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id) ON DELETE CASCADE;
+
 -- FK CONSTRAINT: work_order_part_requests work_order_part_requests_created_by_fkey
 ALTER TABLE ONLY public.work_order_part_requests
     ADD CONSTRAINT work_order_part_requests_created_by_fkey FOREIGN KEY (created_by) REFERENCES public.profiles(id);
@@ -310,6 +357,14 @@ ALTER TABLE ONLY public.work_order_time
 ALTER TABLE ONLY public.work_order_time
     ADD CONSTRAINT work_order_time_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id) ON DELETE CASCADE;
 
+-- FK CONSTRAINT: work_orders work_orders_abandon_unit_id_fkey
+ALTER TABLE ONLY public.work_orders
+    ADD CONSTRAINT work_orders_abandon_unit_id_fkey FOREIGN KEY (abandon_unit_id) REFERENCES public.stock_units(id);
+
+-- FK CONSTRAINT: work_orders work_orders_abandoned_by_fkey
+ALTER TABLE ONLY public.work_orders
+    ADD CONSTRAINT work_orders_abandoned_by_fkey FOREIGN KEY (abandoned_by) REFERENCES public.profiles(id);
+
 -- FK CONSTRAINT: work_orders work_orders_approved_by_fkey
 ALTER TABLE ONLY public.work_orders
     ADD CONSTRAINT work_orders_approved_by_fkey FOREIGN KEY (approved_by) REFERENCES public.profiles(id);
@@ -325,6 +380,14 @@ ALTER TABLE ONLY public.work_orders
 -- FK CONSTRAINT: work_orders work_orders_org_id_company_id_branch_id_fkey
 ALTER TABLE ONLY public.work_orders
     ADD CONSTRAINT work_orders_org_id_company_id_branch_id_fkey FOREIGN KEY (org_id, company_id, branch_id) REFERENCES public.branches(org_id, company_id, id);
+
+-- FK CONSTRAINT: work_orders work_orders_storage_order_id_fkey
+ALTER TABLE ONLY public.work_orders
+    ADD CONSTRAINT work_orders_storage_order_id_fkey FOREIGN KEY (storage_order_id) REFERENCES public.orders(id);
+
+-- FK CONSTRAINT: work_orders work_orders_storage_waived_by_fkey
+ALTER TABLE ONLY public.work_orders
+    ADD CONSTRAINT work_orders_storage_waived_by_fkey FOREIGN KEY (storage_waived_by) REFERENCES public.profiles(id);
 
 -- FK CONSTRAINT: work_orders work_orders_technician_id_fkey
 ALTER TABLE ONLY public.work_orders
@@ -375,9 +438,9 @@ begin
     or (w.status = 'in_progress' and p_status in ('waiting_parts', 'done', 'cancelled'))
     or (w.status = 'done' and p_status = 'in_progress' and not v_invoiced and w.declined_at is null)
     or (w.status = 'done' and p_status = 'delivered' and v_invoiced)
+    or (w.status = 'done' and p_status = 'cancelled' and not v_invoiced and current_setting('veltrix.wo_abandon', true) = 'on')
     or (w.declined_at is not null and w.status in ('received', 'diagnosing', 'waiting_approval') and p_status = 'done')
   ) then raise exception 'WO_BAD_STEP'; end if;
-  -- Reparar exige la aprobación del cliente anotada
   if p_status in ('waiting_parts', 'in_progress') and w.approved_at is null then raise exception 'WO_NOT_APPROVED'; end if;
   if p_status = 'cancelled' and v_invoiced then raise exception 'La orden ya fue facturada'; end if;
   update work_orders set status = p_status,
@@ -388,12 +451,46 @@ begin
    where id = w.id;
   insert into work_order_events (org_id, branch_id, work_order_id, from_status, to_status, actor)
   values (w.org_id, w.branch_id, w.id, w.status, p_status, auth.uid());
-  -- Reloj: al salir de "En trabajo" se detiene; si el técnico asignado la pone en trabajo, empieza a correr el suyo
   if w.status = 'in_progress' then perform _wo_clock_stop(w.id, null); end if;
   if p_status = 'in_progress' and auth.uid() is not null and auth.uid() = w.technician_id then
     perform _wo_clock_stop(null, auth.uid());
     insert into work_order_time (org_id, branch_id, work_order_id, user_id) values (w.org_id, w.branch_id, w.id, auth.uid());
   end if;
+end $$;
+
+-- FUNCTION: wo_abandon(uuid, text, uuid, text)
+CREATE FUNCTION public.wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; b branches%rowtype; a assets%rowtype; o orders%rowtype; u stock_units%rowtype; v_cost numeric;
+begin
+  w := _wo_for(p_wo, 'workshop.abandon');
+  select * into b from branches where id = w.branch_id;
+  if _workshop_profile(b.company_id) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
+  if p_destination not in ('stock', 'parts', 'recycle') then raise exception 'WO_ABANDON_DEST'; end if;
+  if not coalesce(_wo_abandon_ready(w), false) then raise exception 'WO_ABANDON_NOT_READY'; end if;
+  select * into o from orders where id = w.order_id for update;
+  if o.status <> 'draft' then raise exception 'WO_ABANDON_INVOICED'; end if;
+  if exists (select 1 from work_order_advances wa join payments p on p.id = wa.payment_id where wa.work_order_id = w.id
+              and not exists (select 1 from payments r where r.reverses_payment_id = p.id)) then
+    raise exception 'WO_ABANDON_ADVANCE';
+  end if;
+  perform apply_order_stock(o.id, o.branch_id, o.warehouse_id, 'work_order', 1);
+  v_cost := coalesce((select round(sum(i.qty * coalesce(p.cost, 0)), 2) from order_items i join products p on p.id = i.product_id
+                       where i.order_id = o.id and p.track_stock), 0);
+  if p_destination = 'stock' then
+    select * into a from assets where id = w.asset_id;
+    if coalesce(a.identifier, '') = '' then raise exception 'USED_IDENT'; end if;
+    if _unit_condition(p_condition) = 'new' then raise exception 'UNIT_CONDITION'; end if;
+    u := _unit_stock_in(b, p_product, a.identifier, null, v_cost, p_condition, a.color, 'work_orders', w.id, 'Equipo abandonado');
+  end if;
+  perform set_config('veltrix.wo_abandon', 'on', true);
+  perform set_work_order_status(w.id, 'cancelled');
+  perform set_config('veltrix.wo_abandon', 'off', true);
+  update orders set status = 'cancelled', notes = concat_ws(E'\n', nullif(notes, ''), 'Equipo abandonado') where id = o.id and status = 'draft';
+  update work_orders set abandoned_at = now(), abandoned_by = auth.uid(), abandon_destination = p_destination, abandon_unit_id = u.id
+   where id = w.id;
 end $$;
 
 -- FUNCTION: wo_add_line(uuid, uuid, text, numeric, numeric)
@@ -705,6 +802,12 @@ begin
     v_due := o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0);
     if v_due > 0.004 and not has_perm('workshop.deliver_unpaid', w.branch_id) then raise exception 'WO_UNPAID'; end if;
   end if;
+  if _wo_storage_due(w) > 0 then raise exception 'WO_STORAGE_DUE'; end if;
+  if w.storage_order_id is not null and not has_perm('workshop.deliver_unpaid', w.branch_id) and exists (
+       select 1 from orders x where x.id = w.storage_order_id and x.status = 'confirmed'
+          and x.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = x.id), 0) > 0.004) then
+    raise exception 'WO_STORAGE_UNPAID';
+  end if;
   if p_odometer_out is not null and (p_odometer_out < 0 or (w.odometer is not null and p_odometer_out < w.odometer)) then raise exception 'Kilometraje inválido'; end if;
   if p_warranty_days is not null and (p_warranty_days < 0 or p_warranty_days > 3650) then raise exception 'Garantía inválida'; end if;
   if p_next_km is not null and (p_next_km < 0 or (coalesce(p_odometer_out, w.odometer) is not null and p_next_km <= coalesce(p_odometer_out, w.odometer))) then raise exception 'Kilometraje inválido'; end if;
@@ -728,7 +831,7 @@ begin
   v_paid := coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0);
   v_cost := has_perm('inv.see_cost', w.branch_id) or is_branch_manager(w.branch_id);
   return jsonb_build_object(
-    'id', w.id, 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
+    'id', w.id, 'location', w.location, 'notes', _wo_notes_json(w.id), 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
     'received_at', w.received_at, 'promised_at', w.promised_at, 'delivered_at', w.delivered_at,
     'odometer', w.odometer, 'odometer_out', w.odometer_out, 'warranty_days', w.warranty_days,
     'quote_sent_at', w.quote_sent_at, 'approved_at', w.approved_at, 'approval_note', w.approval_note,
@@ -747,7 +850,6 @@ begin
                   else coalesce((select sum(line_total) from order_items where order_id = o.id), 0) end,
     'due', case when o.status = 'confirmed' then greatest(o.total_amount - v_paid, 0) end,
     'paid', o.status = 'confirmed' and o.total_amount - v_paid <= 0.004,
-    -- Costo de los repuestos (al costo promedio) y margen: solo para quien ve costos
     'cost', case when v_cost then (select coalesce(round(sum(i.qty * coalesce(p.cost, 0)), 2), 0) from order_items i join products p on p.id = i.product_id where i.order_id = o.id) end,
     'hours', wo_hours(w.id),
     'std_hours', (select sum(std_hours * qty) from order_items where order_id = o.id),
@@ -771,14 +873,12 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
-    -- Trabajos recomendados que el cliente no aprobó en visitas anteriores de este vehículo
     'recommended', (select coalesce(jsonb_agg(jsonb_build_object('item', i.item, 'status', i.status, 'note', i.note, 'estimate', i.estimate,
                 'at', x.received_at) order by x.received_at desc), '[]'::jsonb)
                 from work_order_inspections i join work_orders x on x.id = i.work_order_id
                where x.asset_id = w.asset_id and x.id <> w.id and x.status = 'delivered'
                  and i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined'),
-    -- Servicio técnico: cobro de revisión, prueba de funciones y si el cliente no aprobó la reparación
-    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
+    'repair', _wo_repair_json(w),
     'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.at,
                 'by', (select full_name from profiles where id = e.actor)) order by e.at), '[]'::jsonb)
                 from work_order_events e where e.work_order_id = w.id));
@@ -855,7 +955,7 @@ begin
            'active', s.warranty_until is not null and s.warranty_until >= branch_today(b.id))
     into v_sale
     from stock_units u join sale_units s on s.unit_id = u.id and s.returned_at is null join products p on p.id = u.product_id
-   where u.company_id = b.company_id and u.identifier = v and u.status = 'sold'
+   where u.company_id = b.company_id and (u.identifier = v or u.identifier2 = v) and u.status = 'sold'
    order by s.sold_at desc limit 1;
   return jsonb_build_object(
     'identifier', v,
@@ -917,9 +1017,8 @@ begin
   perform _wo_check_advance(w.id);
   select * into o from orders where id = w.order_id for update;
   if o.status <> 'draft' then raise exception 'La orden ya fue facturada'; end if;
+  perform _wo_storage_line(w);
   if p_credit_days is not null then
-    -- A crédito: cliente con cuenta (no consumidor final), empresa con ventas a crédito y permiso propio.
-    -- Si pasa su límite, queda para aprobación del supervisor (order_lifecycle).
     if not has_perm('workshop.invoice_credit', w.branch_id) then raise exception 'PERM_DENIED'; end if;
     if not org_uses_credit(w.org_id) then raise exception 'CREDIT_OFF'; end if;
     if p_credit_days < 1 or p_credit_days > 120 then raise exception 'Frecuencia inválida'; end if;
@@ -986,6 +1085,20 @@ CREATE FUNCTION public.wo_my_perms(p_branch uuid) RETURNS jsonb
     AS $$
   select jsonb_object_agg(replace(k, 'workshop.', ''), has_perm(k, p_branch)) from unnest(workshop_perm_keys()) k;
 $$;
+
+-- FUNCTION: wo_note_add(uuid, text)
+CREATE FUNCTION public.wo_note_add(p_wo uuid, p_body text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; v_body text := btrim(coalesce(p_body, ''));
+begin
+  w := _wo_for(p_wo, 'workshop.notes');
+  if length(v_body) = 0 or length(v_body) > 1000 then raise exception 'WO_NOTE'; end if;
+  insert into work_order_notes (org_id, work_order_id, author_id, body) values (w.org_id, w.id, auth.uid(), v_body);
+  update work_orders set updated_at = now() where id = w.id; -- aviso en vivo a quien tenga la orden abierta
+  return _wo_notes_json(w.id);
+end $$;
 
 -- FUNCTION: wo_package_remove(uuid, uuid)
 CREATE FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) RETURNS void
@@ -1209,7 +1322,7 @@ begin
     'inspection', (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
                 'estimate', i.estimate, 'photo', i.photo_path is not null, 'decision', i.decision) order by i.item), '[]'::jsonb)
                 from work_order_inspections i where i.work_order_id = w.id),
-    'repair', jsonb_build_object('fee', w.diagnostic_fee, 'tests', w.tests, 'declined', w.declined_at is not null),
+    'repair', _wo_repair_json(w),
     'lines', (select coalesce(jsonb_agg(jsonb_build_object('kind', i.item_kind, 'description', i.description, 'qty', i.qty,
                 'price', i.unit_price, 'total', i.line_total) order by i.created_at), '[]'::jsonb)
                 from order_items i where i.order_id = o.id));
@@ -1408,6 +1521,19 @@ begin
   perform _wo_check_advance(w.id);
 end $$;
 
+-- FUNCTION: wo_set_location(uuid, text)
+CREATE FUNCTION public.wo_set_location(p_wo uuid, p_location text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; v text := nullif(btrim(regexp_replace(coalesce(p_location, ''), '\s+', ' ', 'g')), '');
+begin
+  w := _wo_for(p_wo, 'workshop.location');
+  if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
+  if length(v) > 40 then raise exception 'WO_LOCATION'; end if;
+  update work_orders set location = v, updated_at = now() where id = w.id;
+end $$;
+
 -- FUNCTION: wo_set_status(uuid, public.work_order_status)
 CREATE FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order_status) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1449,6 +1575,47 @@ begin
    where id = w.id;
 end $$;
 
+-- FUNCTION: wo_storage_bill(uuid)
+CREATE FUNCTION public.wo_storage_bill(p_wo uuid) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; o orders%rowtype; v_due numeric; s jsonb; v_order uuid;
+begin
+  w := _wo_for(p_wo, 'workshop.invoice');
+  if w.status <> 'done' then raise exception 'WO_NOT_DONE'; end if;
+  select * into o from orders where id = w.order_id;
+  if o.status <> 'confirmed' then raise exception 'WO_STORAGE_DRAFT'; end if;
+  v_due := _wo_storage_due(w);
+  if v_due <= 0 then raise exception 'WO_STORAGE_NONE'; end if;
+  if w.storage_order_id is not null and exists (
+       select 1 from orders x where x.id = w.storage_order_id and x.status = 'confirmed'
+          and x.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = x.id), 0) > 0.004) then
+    raise exception 'WO_STORAGE_PENDING';
+  end if;
+  s := _wo_storage(w);
+  insert into orders (branch_id, customer_id, vendor_id, payment_condition, currency, order_type, notes)
+  values (w.branch_id, o.customer_id, auth.uid(), 'cash', o.currency, 'counter', 'Almacenaje · orden ' || upper(left(w.id::text, 8)))
+  returning id into v_order;
+  insert into order_items (org_id, order_id, description, qty, unit_price, tax_rate, item_kind)
+  values (w.org_id, v_order, 'Almacenaje · ' || (s->>'days') || ' días · orden ' || upper(left(w.id::text, 8)), 1, v_due, 0, 'service');
+  update orders set status = 'confirmed' where id = v_order;
+  update work_orders set storage_charged = storage_charged + v_due, storage_order_id = v_order, updated_at = now() where id = w.id;
+  return v_order;
+end $$;
+
+-- FUNCTION: wo_storage_waive(uuid)
+CREATE FUNCTION public.wo_storage_waive(p_wo uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.storage_waive');
+  if w.status <> 'done' then raise exception 'WO_NOT_DONE'; end if;
+  update work_orders set storage_waived_at = now(), storage_waived_by = auth.uid(), updated_at = now() where id = w.id;
+end $$;
+
 -- FUNCTION: wo_suppliers(uuid)
 CREATE FUNCTION public.wo_suppliers(p_branch uuid) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1486,6 +1653,61 @@ begin
   return v_pay;
 end $$;
 
+-- FUNCTION: wo_unclaimed(uuid)
+CREATE FUNCTION public.wo_unclaimed(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype; c companies%rowtype; v_now timestamptz := now();
+begin
+  b := _units_branch(p_branch, 'workshop.unclaimed');
+  select * into c from companies where id = b.company_id;
+  return jsonb_build_object(
+    'notice_days', c.unclaimed_notice_days, 'limit_days', c.unclaimed_limit_days, 'final_days', c.unclaimed_final_days,
+    'storage_fee', c.unclaimed_storage_fee,
+    'products', case when has_perm('workshop.abandon', b.id) then (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name), '[]'::jsonb)
+                  from products p where p.company_id = b.company_id and p.serialized and p.is_active and p.deleted_at is null) else '[]'::jsonb end,
+    'list', (select coalesce(jsonb_agg(x.j order by x.overdue desc, x.ready_at), '[]'::jsonb) from (
+      select r.ready_at, coalesce(r.until < branch_today(b.id), false) as overdue, jsonb_build_object(
+          'id', w.id, 'no', upper(left(w.id::text, 8)), 'token', w.public_token,
+          'customer', cu.name, 'phone', cu.phone,
+          'asset', (select trim(concat_ws(' ', a.brand, a.model)) from assets a where a.id = w.asset_id),
+          'identifier', (select a.identifier from assets a where a.id = w.asset_id),
+          'ready_at', r.ready_at, 'days', (branch_today(b.id) - (r.ready_at at time zone b.timezone)::date),
+          'until', r.until, 'overdue', coalesce(r.until < branch_today(b.id), false),
+          'notice_due', w.unclaimed_notified_at is null
+                        or (c.unclaimed_notice_days is not null and w.unclaimed_notified_at <= v_now - make_interval(days => c.unclaimed_notice_days))
+                        or (coalesce(r.until < branch_today(b.id), false) and w.unclaimed_final_at is null),
+          'notices', w.unclaimed_notices, 'notified_at', w.unclaimed_notified_at, 'final_at', w.unclaimed_final_at,
+          'abandon_ready', coalesce(_wo_abandon_ready(w), false),
+          'storage', _wo_storage(w),
+          'currency', o.currency, 'invoiced', o.status = 'confirmed',
+          'total', case when o.status = 'confirmed' then o.total_amount
+                        else coalesce((select sum(line_total) from order_items where order_id = o.id), 0) end,
+          'due', case when o.status = 'confirmed'
+                      then greatest(o.total_amount - coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0), 0) end) j
+        from work_orders w
+        join orders o on o.id = w.order_id
+        join customers cu on cu.id = o.customer_id
+        cross join lateral (select _wo_ready_at(w) as ready_at, _wo_pickup_until(w) as until) r
+       where w.branch_id = b.id and w.status = 'done' and wo_visible(w)) x));
+end $$;
+
+-- FUNCTION: wo_unclaimed_notice(uuid)
+CREATE FUNCTION public.wo_unclaimed_notice(p_wo uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype;
+begin
+  w := _wo_for(p_wo, 'workshop.unclaimed');
+  if _workshop_profile((select company_id from branches where id = w.branch_id)) <> 'devices' then raise exception 'UNITS_PROFILE'; end if;
+  if w.status <> 'done' then raise exception 'WO_BAD_STEP'; end if;
+  update work_orders set unclaimed_notices = least(unclaimed_notices + 1, 999), unclaimed_notified_at = now(),
+         unclaimed_final_at = coalesce(unclaimed_final_at, case when coalesce(_wo_pickup_until(w) < branch_today(w.branch_id), false) then now() end)
+   where id = w.id;
+end $$;
+
 -- FUNCTION: wo_visible(public.work_orders)
 CREATE FUNCTION public.wo_visible(w public.work_orders) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -1514,7 +1736,7 @@ begin
     'clock', (select jsonb_build_object('work_order_id', t.work_order_id, 'since', t.started_at) from work_order_time t
                where t.user_id = auth.uid() and t.ended_at is null limit 1),
     'orders', (select coalesce(jsonb_agg(jsonb_build_object(
-                 'id', w.id, 'status', w.status, 'problem', w.problem_reported, 'received_at', w.received_at,
+                 'id', w.id, 'location', w.location, 'status', w.status, 'problem', w.problem_reported, 'received_at', w.received_at,
                  'promised_at', w.promised_at, 'customer', c.name, 'phone', c.phone,
                  'asset', trim(concat_ws(' ', a.brand, a.model)), 'plate', a.identifier, 'kind', a.kind,
                  'technician', (select full_name from profiles where id = w.technician_id),
@@ -1585,6 +1807,9 @@ ALTER TABLE public.work_order_files ENABLE ROW LEVEL SECURITY;
 -- ROW SECURITY: work_order_inspections
 ALTER TABLE public.work_order_inspections ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: work_order_notes
+ALTER TABLE public.work_order_notes ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: work_order_part_requests
 ALTER TABLE public.work_order_part_requests ENABLE ROW LEVEL SECURITY;
 
@@ -1614,6 +1839,11 @@ GRANT ALL ON FUNCTION public.can_work_shop(p_branch uuid) TO service_role;
 -- ACL: FUNCTION set_work_order_status(p_wo uuid, p_status public.work_order_status)
 REVOKE ALL ON FUNCTION public.set_work_order_status(p_wo uuid, p_status public.work_order_status) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_work_order_status(p_wo uuid, p_status public.work_order_status) TO service_role;
+
+-- ACL: FUNCTION wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text)
+REVOKE ALL ON FUNCTION public.wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_abandon(p_wo uuid, p_destination text, p_product uuid, p_condition text) TO service_role;
 
 -- ACL: FUNCTION wo_add_line(p_wo uuid, p_product uuid, p_description text, p_qty numeric, p_price numeric)
 REVOKE ALL ON FUNCTION public.wo_add_line(p_wo uuid, p_product uuid, p_description text, p_qty numeric, p_price numeric) FROM PUBLIC;
@@ -1726,6 +1956,11 @@ GRANT ALL ON FUNCTION public.wo_lookup(p_branch uuid, p_q text) TO service_role;
 -- ACL: FUNCTION wo_my_perms(p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_my_perms(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_my_perms(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_note_add(p_wo uuid, p_body text)
+REVOKE ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_note_add(p_wo uuid, p_body text) TO service_role;
 
 -- ACL: FUNCTION wo_package_remove(p_id uuid, p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_package_remove(p_id uuid, p_branch uuid) FROM PUBLIC;
@@ -1845,6 +2080,11 @@ REVOKE ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) FR
 GRANT ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) TO service_role;
 
+-- ACL: FUNCTION wo_set_location(p_wo uuid, p_location text)
+REVOKE ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) TO service_role;
+
 -- ACL: FUNCTION wo_set_status(p_wo uuid, p_status public.work_order_status)
 REVOKE ALL ON FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order_status) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order_status) TO authenticated;
@@ -1860,6 +2100,16 @@ REVOKE ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests json
 GRANT ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_set_tests(p_wo uuid, p_stage text, p_tests jsonb) TO service_role;
 
+-- ACL: FUNCTION wo_storage_bill(p_wo uuid)
+REVOKE ALL ON FUNCTION public.wo_storage_bill(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_storage_bill(p_wo uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_storage_bill(p_wo uuid) TO service_role;
+
+-- ACL: FUNCTION wo_storage_waive(p_wo uuid)
+REVOKE ALL ON FUNCTION public.wo_storage_waive(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_storage_waive(p_wo uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_storage_waive(p_wo uuid) TO service_role;
+
 -- ACL: FUNCTION wo_suppliers(p_branch uuid)
 REVOKE ALL ON FUNCTION public.wo_suppliers(p_branch uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_suppliers(p_branch uuid) TO authenticated;
@@ -1869,6 +2119,16 @@ GRANT ALL ON FUNCTION public.wo_suppliers(p_branch uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_take_advance(p_wo uuid, p_method public.payment_method, p_amount numeric) TO service_role;
+
+-- ACL: FUNCTION wo_unclaimed(p_branch uuid)
+REVOKE ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_unclaimed(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_unclaimed_notice(p_wo uuid)
+REVOKE ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_unclaimed_notice(p_wo uuid) TO service_role;
 
 -- ACL: FUNCTION wo_visible(w public.work_orders)
 REVOKE ALL ON FUNCTION public.wo_visible(w public.work_orders) FROM PUBLIC;
@@ -1894,6 +2154,9 @@ GRANT ALL ON TABLE public.work_order_files TO service_role;
 -- ACL: TABLE work_order_inspections
 GRANT ALL ON TABLE public.work_order_inspections TO authenticated;
 GRANT ALL ON TABLE public.work_order_inspections TO service_role;
+
+-- ACL: TABLE work_order_notes
+GRANT ALL ON TABLE public.work_order_notes TO service_role;
 
 -- ACL: TABLE work_order_part_requests
 GRANT ALL ON TABLE public.work_order_part_requests TO authenticated;

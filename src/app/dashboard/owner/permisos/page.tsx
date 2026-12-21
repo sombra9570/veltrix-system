@@ -7,13 +7,14 @@ import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { useOwner } from '../owner-context';
 import { usePerfilTaller } from '../../_rubros/taller/perfil';
+import { woError } from '../../_rubros/taller/tipos';
 import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-credit';
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
 import { CustomRoles } from './custom-roles';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../_nucleo/interfaz/fit';
-import { parsePercent } from '../../_nucleo/datos/format';
+import { parseAmount, parsePercent } from '../../_nucleo/datos/format';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 import { IconChevronDown, IconChevronUp, EN_LINEA } from '../../../icons';
@@ -37,6 +38,9 @@ function roleKeys(role: string, modules: string[], offered?: Record<string, stri
   if (role !== 'collector' || modules.length === 0 || modules.includes('finance')) return base;
   return [...base.filter((k) => !MERCH_COLLECTOR_OUT.includes(k)), 'sales.credit'];
 }
+
+// Equipos no retirados: textos de cada número del panel
+const UNC_LABEL: Record<'notice_days' | 'limit_days' | 'final_days', DictKey> = { notice_days: 'unc.noticeDays', limit_days: 'unc.limitDays', final_days: 'unc.finalDays' };
 
 function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -142,6 +146,26 @@ export default function PermissionsPage() {
     catch (e) { setErr(friendlyError((e as Error).message, t)); }
     finally { setBusy(false); }
   };
+  // Servicio técnico: equipos no retirados, por empresa: cada cuántos días avisar, plazo de retiro, días de gracia tras el aviso final
+  // y almacenaje por día (vacío = sin aviso / sin plazo / sin gracia / sin almacenaje)
+  type UncField = 'notice_days' | 'limit_days' | 'final_days' | 'storage_fee';
+  type Unclaimed = { id: string; name: string; currency: string } & Record<UncField, number | null>;
+  const [unclaimed, setUnclaimed] = useState<Unclaimed[] | null>(null);
+  useEffect(() => {
+    if (orgId && !manager && perfilT.equipos) rpc<Unclaimed[]>('company_unclaimed', { p_org: orgId }).then((r) => setUnclaimed(r ?? [])).catch(() => setUnclaimed(null));
+  }, [orgId, manager, perfilT.equipos]);
+  const saveUnclaimed = async (c: Unclaimed, field: UncField, v: string) => {
+    const n = v.trim() === '' ? null : field === 'storage_fee' ? parseAmount(v) : Number(v);
+    if (n === c[field] || Number.isNaN(n)) return;
+    const next = { ...c, [field]: n };
+    setBusy(true); setErr('');
+    try {
+      setUnclaimed(await rpc<Unclaimed[]>('set_company_unclaimed', { p_company: c.id, p_notice_days: next.notice_days, p_limit_days: next.limit_days,
+        p_final_days: next.final_days, p_storage_fee: next.storage_fee }));
+    }
+    catch (e) { setErr(woError((e as Error).message, t)); }
+    finally { setBusy(false); }
+  };
   const saveLimit = async (role: string, v: string) => {
     const n = parsePercent(v);
     setBusy(true); setErr('');
@@ -193,6 +217,33 @@ export default function PermissionsPage() {
                 <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 truncate text-sm font-semibold">{c.name}</span>
                   <Toggle on={c.on} disabled={busy} label={`${t('svc.invoicing')} · ${c.name}`} onChange={(v) => setCompanyInvoicing(c.id, v)} />
+                </li>
+              ))}
+            </ul>
+          </Card>}
+
+          {/* Servicio técnico: equipos no retirados (aviso y plazo de retiro de cada empresa) */}
+          {!manager && unclaimed && unclaimed.length > 0 && <Card className="space-y-3">
+            <div>
+              <h2 className="font-bold">📦 {t('unc.title')}</h2>
+              <p className={`text-xs ${ui.muted}`}>{t('unc.hint')}</p>
+            </div>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {unclaimed.map((c) => (
+                <li key={c.id} className="space-y-2 py-2.5">
+                  {unclaimed.length > 1 && <p className="truncate text-sm font-semibold">{c.name}</p>}
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['notice_days', 'limit_days', 'final_days', 'storage_fee'] as const).map((f) => (
+                      <label key={f} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                        <span className="text-xs font-semibold">{f === 'storage_fee' ? t('unc.storageFee', { currency: c.currency }) : t(UNC_LABEL[f])}</span>
+                        <input key={`${c.id}-${f}-${c[f] ?? ''}`} inputMode={f === 'storage_fee' ? 'decimal' : 'numeric'} maxLength={f === 'storage_fee' ? 8 : 3}
+                          defaultValue={c[f] ?? ''} disabled={busy}
+                          onChange={(e) => { if (f !== 'storage_fee') e.target.value = e.target.value.replace(/\D/g, ''); }}
+                          onBlur={(e) => saveUnclaimed(c, f, e.target.value)}
+                          className={`${ui.input} !w-20 text-right`} aria-label={f === 'storage_fee' ? t('unc.storageFee', { currency: c.currency }) : t(UNC_LABEL[f])} />
+                      </label>
+                    ))}
+                  </div>
                 </li>
               ))}
             </ul>

@@ -18,7 +18,7 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   if (modules.length === 0) return true;
   if (key === 'workshop.tests') return modules.includes('workshop') && (taller?.pruebas ?? true);
   if (key === 'workshop.owner_change') return modules.includes('workshop') && (taller?.imei ?? true);
-  if (/^workshop\.(units|used)_/.test(key)) return modules.includes('workshop') && (taller?.equipos ?? true);
+  if (/^workshop\.(units_|used_|unclaimed$|abandon$|storage_waive$)/.test(key)) return modules.includes('workshop') && (taller?.equipos ?? true);
   if (/^(loans|routes|collector|payments\.record)/.test(key)) return modules.includes('field_collection');
   // Retiros de caja: solo en rubros con caja (en microfinanzas y cobranza en calle todo egreso es un gasto)
   if (key === 'cash.withdraw') return conPuntoDeVenta(modules);

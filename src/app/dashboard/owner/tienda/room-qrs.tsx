@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { downloadQr } from '../../_nucleo/interfaz/qr-image';
+import { escHtml as esc, openPrintWindow, writePrintWindow } from '../../_nucleo/interfaz/imprimir';
 import { enlaceHabitacion } from '../../../tienda/habitacion';
 
 /** "101-110, 205" → ['101', …, '110', '205'] (hasta 200 habitaciones) */
@@ -28,20 +29,20 @@ export function RoomQrs({ link, storeName }: { link: string; storeName: string }
   const url = (n: string) => enlaceHabitacion(link, n);
 
   const print = async () => {
-    const w = window.open('', '_blank', 'width=800,height=900');
+    const w = openPrintWindow(800, 900);
     if (!w || rooms.length === 0) return;
     const Q = await import('qrcode');
-    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
     const cards = await Promise.all(rooms.map(async (n) => {
       const src = await Q.toDataURL(url(n), { width: 400, margin: 2, errorCorrectionLevel: 'M' });
       return `<div class="c"><img src="${src}" alt="QR"><b>${esc(t('rs.roomLabel'))} ${esc(n)}</b></div>`;
     }));
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(storeName)}</title>
-<style>body{font-family:system-ui,sans-serif;margin:16px}h1{font-size:18px;margin:0 0 12px}
+    writePrintWindow(w, {
+      title: storeName,
+      css: `body{font-family:system-ui,sans-serif;margin:16px}h1{font-size:18px;margin:0 0 12px}
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.c{border:1px dashed #94a3b8;border-radius:12px;padding:10px;text-align:center;break-inside:avoid}
-.c img{width:100%;max-width:200px}.c b{display:block;font-size:18px;margin-top:4px}@media print{h1{display:none}}</style></head><body>
-<h1>${esc(storeName)}</h1><div class="g">${cards.join('')}</div><script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
-    w.document.close();
+.c img{width:100%;max-width:200px}.c b{display:block;font-size:18px;margin-top:4px}@media print{h1{display:none}}`,
+      body: `<h1>${esc(storeName)}</h1><div class="g">${cards.join('')}</div>`,
+    });
   };
 
   return (

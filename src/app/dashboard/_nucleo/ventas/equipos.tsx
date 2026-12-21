@@ -7,9 +7,15 @@ import { ui } from '../../../site-header';
 import { useT } from '../../../i18n';
 import { Sheet } from '../interfaz/sheet';
 import type { ErrorRule } from '../datos/errores';
+import type { DictKey } from '../../../i18n/es';
 
-/** Equipo disponible para vender (pos_catalog → units) */
-export type Unit = { id: string; identifier: string };
+/** Estado de un equipo: nuevo, reacondicionado o usado con grado A/B/C (la base valida lo mismo: _unit_condition) */
+export const CONDITIONS = ['new', 'refurbished', 'used_a', 'used_b', 'used_c'] as const;
+export type Condition = typeof CONDITIONS[number];
+export const conditionKey = (c: string) => `unit.cond.${c}` as DictKey;
+
+/** Equipo disponible para vender (pos_catalog → units): IMEI (y segundo IMEI), estado y color */
+export type Unit = { id: string; identifier: string; identifier2?: string | null; condition?: Condition; color?: string | null };
 
 /** Errores de equipos con IMEI, en palabras */
 export const UNITS_ERRORS: ErrorRule[] = [
@@ -25,6 +31,7 @@ export const UNITS_ERRORS: ErrorRule[] = [
   { match: 'UNITS_IN_STOCK', key: 'units.e.inStock' },
   { match: 'UNITS_GOOD', key: 'units.e.good' },
   { match: 'UNITS_WARRANTY', key: 'units.e.warranty' },
+  { match: 'UNIT_CONDITION', key: 'units.e.condition' },
 ];
 
 /** Al vender: elegir cuál equipo sale (los que ya están en el pedido no se ofrecen) */
@@ -36,7 +43,7 @@ export function UnitPicker({ name, units, taken, warrantyDays, onPick, onClose }
   const [q, setQ] = useState('');
   const free = useMemo(() => {
     const clean = q.replace(/[\s\-./]/g, '').toUpperCase();
-    return units.filter((u) => !taken.includes(u.id) && (!clean || u.identifier.includes(clean)));
+    return units.filter((u) => !taken.includes(u.id) && (!clean || u.identifier.includes(clean) || !!u.identifier2?.includes(clean)));
   }, [units, taken, q]);
   return (
     <Sheet onClose={onClose} label={t('pos.close')}>
@@ -52,8 +59,10 @@ export function UnitPicker({ name, units, taken, warrantyDays, onPick, onClose }
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {free.map((u) => (
             <button key={u.id} type="button" onClick={() => onPick(u)}
-              className="rounded-xl border border-slate-300 px-3 py-2.5 text-left font-mono text-sm font-semibold text-blue-700 cursor-pointer transition hover:border-blue-500 dark:border-slate-700 dark:text-blue-300">
-              {u.identifier}
+              className="rounded-xl border border-slate-300 px-3 py-2.5 text-left cursor-pointer transition hover:border-blue-500 dark:border-slate-700">
+              <span className="block font-mono text-sm font-semibold text-blue-700 dark:text-blue-300">{u.identifier}</span>
+              {u.identifier2 && <span className="block font-mono text-xs text-blue-700/80 dark:text-blue-300/80">{u.identifier2}</span>}
+              <span className={`block text-xs ${ui.muted}`}>{[u.condition && t(conditionKey(u.condition)), u.color].filter(Boolean).join(' · ')}</span>
             </button>
           ))}
         </div>

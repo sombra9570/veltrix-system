@@ -8,7 +8,7 @@ import { useLive } from '../../datos/live';
 import { useT } from '../../../../i18n';
 import { money, parseAmount, parsePercent } from '../../datos/format';
 import { useOrgCredit } from '../../organizacion/org-credit';
-import { ModsPicker, pickedKey, type Picked } from '../../../_rubros/restaurante/mods';
+import { ModsPicker, type Picked } from '../../../_rubros/restaurante/mods';
 import { useSoloLectura, useVeltrixAuth } from '../../../../auth-system';
 import { cacheBranches, cacheCatalog, isNetworkError, loadPending, minusPending, readBranches, readCatalog, saleArgs, type PendingSale } from '../../datos/offline-sales';
 import { Loading } from '../../interfaz/fit';
@@ -27,7 +27,7 @@ import { CartLines, CreditForm, CustomerPick, OpenShiftHere, PayHere, SaleKind, 
 import { useMyModules } from '../../organizacion/my-modules';
 import { OfflineSalesPanels, useOfflineSales } from './sin-conexion';
 import { NoticeBox } from '../../interfaz/aviso';
-import { useLoadOnOpen } from '../../../../../lib/hooks';
+import { useDelNavegador, useLoadOnOpen } from '../../../../../lib/hooks';
 import { IconClose } from '../../../../icons';
 import { UnitPicker, type Unit } from '../equipos';
 import { conPuntoDeVenta } from '../../organizacion/rubro-modulos';
@@ -94,8 +94,7 @@ function VentaScreen({ switcher }: { switcher?: ReactNode }) {
   const [rxFor, setRxFor] = useState<string | null>(null);
   // Lector de códigos con la cámara: solo si el navegador lo trae
   const [scanning, setScanning] = useState(false);
-  const [scanOk, setScanOk] = useState(false);
-  useEffect(() => { setScanOk(canScan()); }, []);
+  const scanOk = useDelNavegador(canScan, false);
   // Para mesa: número de mesa (opcional); sin mesa, el pedido lleva su N.º de ticket
   const [posTables, setPosTables] = useState<{ id: string; name: string }[]>([]);
   const [serveTable, setServeTable] = useState('');

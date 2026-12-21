@@ -49,17 +49,18 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
   useEffect(() => { load(); }, [load]);
 
   const p = d?.perms ?? {};
+  const canCharge = !!p['hotel.charge'];
   const s = d?.stay;
   const status = s?.status;
   const today = branch.today;
 
   // Productos que se pueden cargar a la habitación (no los que piden receta ni los controlados)
   useEffect(() => {
-    if (status !== 'in_house' || !p['hotel.charge'] || catalog) return;
+    if (status !== 'in_house' || !canCharge || catalog) return;
     rpc<Product[]>('pos_catalog', { p_branch: branch.id })
       .then((list) => setCatalog((list ?? []).filter((x) => (x.type === 'good' || x.type === 'service') && !x.rx && !x.controlled && !x.units?.length)))
       .catch(() => setCatalog([]));
-  }, [status, p, catalog, branch.id]);
+  }, [status, canCharge, catalog, branch.id]);
 
   const run = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => {
     setBusy(true);

@@ -17,13 +17,14 @@ export const canScan = () => detectorCtor() !== null;
 export function BarcodeScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const { t } = useT();
   const video = useRef<HTMLVideoElement>(null);
-  const [error, setError] = useState(false);
+  // Sin lector en este navegador: se avisa desde el primer dibujo (se abre solo al tocar, siempre en el navegador)
+  const [error, setError] = useState(() => !detectorCtor());
   const got = useRef(onCode);
   useEffect(() => { got.current = onCode; }, [onCode]);
 
   useEffect(() => {
     const Ctor = detectorCtor();
-    if (!Ctor) { setError(true); return; }
+    if (!Ctor) return;
     const detector = new Ctor({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
     let stream: MediaStream | null = null;
     let timer: ReturnType<typeof setTimeout> | null = null;

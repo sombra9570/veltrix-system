@@ -3,7 +3,9 @@
 --   perfil y tipos del rubro, recepción con IMEI y clave, cobro de revisión, prueba de funciones,
 --   cierre sin reparar (cobra solo la revisión o se anula), reparación aprobada, garantía por IMEI y permisos.
 --   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
---   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT.
+--   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT;
+--   equipos no retirados (aviso y plazo de retiro por empresa); IMEI2, estado y color, foto del vendedor, aviso final,
+--   almacenaje y abandono; notas internas del técnico y ubicación del equipo (no llegan al cliente).
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -18,6 +20,7 @@ declare
   fails text := ''; oks int := 0; nf int := 0;
   v_phone uuid; v_acc uuid; v_wh uuid; v_sale uuid; u1 uuid; u2 uuid; n int;
   v_seller uuid; v_doc text; reg2 uuid; sh2 uuid; v_used uuid;
+  own uuid := gen_random_uuid(); w9 uuid; v_dual uuid; wa uuid; wb uuid;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
     $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true) $$ $f$;
@@ -229,17 +232,17 @@ begin
   -- Gerente: marca el producto (90 días de garantía) e ingresa 3 equipos
   perform pg_temp.as_user(ger);
   perform units_product_setup(b, v_phone, true, 90);
-  n := units_receive(b, v_phone, array['4901 5420 3237 518', '490154203237526', '49-0154-2032-3753-4'], 1000);
+  n := units_receive(b, v_phone, array['4901 5420 3237 518', '490154203237526', '49-0154-2032-3753-4'], 1000, 'new', null);
   set constraints stock_movements_units immediate;
   set constraints stock_movements_units deferred;
   if n = 3 and (select qty from stock_levels where warehouse_id = v_wh and product_id = v_phone) = 3
      and (select count(*) from stock_units where product_id = v_phone and status = 'in_stock') = 3 then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | ingreso de equipos: ' || n; end if;
-  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000)', b, v_phone, '490154203237519'));
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000, %L, null)', b, v_phone, '490154203237519', 'new'));
   if e like '%UNIT_IMEI%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó un IMEI inválido: ' || e; end if;
-  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000)', b, v_phone, '490154203237518'));
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 1000, %L, null)', b, v_phone, '490154203237518', 'new'));
   if e like '%UNIT_EXISTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó un IMEI repetido: ' || e; end if;
-  e := pg_temp.try(format('select units_receive(%L, %L, array[%L, %L], 1000)', b, v_phone, '490154203237542', '490154203237542'));
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L, %L], 1000, %L, null)', b, v_phone, '490154203237542', '490154203237542', 'new'));
   if e like '%UNIT_DUP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ingresó dos veces el mismo IMEI: ' || e; end if;
   -- Regla del stock: un ajuste suelto (sin IMEI) no puede descuadrar el inventario de equipos
   begin
@@ -309,21 +312,21 @@ begin
   if (used_seller(b, null, '1234567lp', null)->>'id')::uuid = v_seller then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | el vendedor se duplicó con el mismo carnet'; end if;
   v_doc := o || '/' || v_seller || '/used-doc-1.webp';
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', v_doc, '{}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, null, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', v_doc, '{}', 'qr_transfer'));
   if e like '%USED_ATT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | compra sin verificar en ATT: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'reported', v_doc, '{}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'reported', v_doc, '{}', 'qr_transfer'));
   if e like '%USED_ATT_REPORTED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se compró un equipo reportado: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, false, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, false, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'qr_transfer'));
   if e like '%USED_CONSENT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | compra sin autorización del vendedor: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', o || '/' || v_seller || '/doc-1.webp', '{}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', o || '/' || v_seller || '/doc-1.webp', '{}', 'qr_transfer'));
   if e like '%USED_DOC%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | foto del carnet en otra ruta: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'cash'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{}', 'cash'));
   if e like '%USED_NO_SHIFT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | pago en efectivo sin caja abierta: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237526', 'clear', v_doc, '{}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237526', 'clear', v_doc, '{}', 'qr_transfer'));
   if e like '%UNIT_EXISTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | se compró un equipo que ya está en inventario: ' || e; end if;
-  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, %L, %L, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{"touch":"roto"}', 'qr_transfer'));
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, ''used_a'', null, %L, %L, null, null, true, %L::jsonb, null, 700, %L)', b, v_seller, v_phone, '490154203237542', 'clear', v_doc, '{"touch":"roto"}', 'qr_transfer'));
   if e like '%WO_TESTS%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | prueba de funciones inválida: ' || e; end if;
-  v_used := used_purchase(b, v_seller, v_phone, '490154203237542', 'clear', v_doc, null, true, '{"touch":"ok","camera":"fail"}'::jsonb, 'Pantalla rayada', 700, 'qr_transfer');
+  v_used := used_purchase(b, v_seller, v_phone, '490154203237542', null, 'used_a', null, 'clear', v_doc, null, null, true, '{"touch":"ok","camera":"fail"}'::jsonb, 'Pantalla rayada', 700, 'qr_transfer');
   set constraints stock_movements_units immediate;
   set constraints stock_movements_units deferred;
   if (select status from stock_units where company_id = co and identifier = '490154203237542') = 'in_stock'
@@ -346,7 +349,7 @@ begin
   perform pg_temp.as_user(ger);
   insert into cash_registers (org_id, company_id, branch_id, name) values (o, co, b, 'Caja prueba 2') returning id into reg2;
   sh2 := open_shift(reg2, 1000);
-  v_used := used_purchase(b, v_seller, v_phone, '4901 5420 3237 526', 'clear', v_doc, null, true, '{}'::jsonb, null, 500, 'cash');
+  v_used := used_purchase(b, v_seller, v_phone, '4901 5420 3237 526', null, 'used_a', null, 'clear', v_doc, null, null, true, '{}'::jsonb, null, 500, 'cash');
   set constraints stock_movements_units immediate;
   set constraints stock_movements_units deferred;
   d := units_list(b, '3237526');
@@ -355,6 +358,179 @@ begin
      and _shift_expected_cash(sh2) = 500
      and d->'units'->0->'sale' = 'null'::jsonb and d->'units'->0->'used'->>'seller' = 'Vendedor Prueba' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | recompra del equipo vendido en efectivo: ' || coalesce(_shift_expected_cash(sh2)::text, 'null') || ' ' || (d->'units')::text; end if;
+
+  -- ---------- 13. Equipos no retirados: aviso y plazo de retiro por empresa ----------
+  insert into auth.users (id, email) values (own, own || '@prueba.test');
+  insert into profiles (id, org_id, full_name) values (own, o, 'Dueño prueba') on conflict (id) do update set org_id = excluded.org_id;
+  insert into memberships (org_id, user_id, company_id, branch_id, role) values (o, own, null, null, 'owner');
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select set_company_unclaimed(%L, 3, 30, null, null)', co));
+  if e like '%Sin permiso%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción fijó el plazo de retiro: ' || e; end if;
+  perform pg_temp.as_user(own);
+  e := pg_temp.try(format('select set_company_unclaimed(%L, 0, 30, null, null)', co));
+  if e like '%UNCLAIMED_NOTICE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | aviso cada 0 días: ' || e; end if;
+  d := set_company_unclaimed(co, 3, 30, null, null);
+  if exists (select 1 from jsonb_array_elements(d) x where x->>'id' = co::text and (x->>'notice_days')::int = 3 and (x->>'limit_days')::int = 30) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | plazo de retiro guardado: ' || d::text; end if;
+  -- Un equipo reparado queda Terminado y nadie lo retira
+  perform pg_temp.as_user(rec);
+  w9 := wo_create(b, null, 'Eva Prueba', '70000999', null, 'device', 'Xiaomi', 'Redmi 12', null, null, null, null, 'No carga', tec, null);
+  perform wo_add_line(w9, null, 'Cambio de pin de carga', 1, 80);
+  perform wo_approve(w9, null, 'Aprobó en mostrador', false);
+  e := pg_temp.try(format('select wo_unclaimed_notice(%L)', w9));
+  if e like '%WO_BAD_STEP%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | aviso de no retirado antes de terminar: ' || e; end if;
+  perform pg_temp.as_user(tec);
+  perform wo_set_status(w9, 'done');
+  e := pg_temp.try(format('select wo_unclaimed(%L)', b));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico ve no retirados por defecto: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  if (d->>'until')::date = branch_today(b) + 30 and not (d->>'overdue')::boolean and (d->>'notice_due')::boolean and (d->>'days')::int = 0
+     and (wo_detail(w9)->'repair'->>'pickup_until')::date = branch_today(b) + 30 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | equipo listo en no retirados: ' || coalesce(d::text, 'null'); end if;
+  perform wo_unclaimed_notice(w9);
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  if (d->>'notices')::int = 1 and not (d->>'notice_due')::boolean then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aviso registrado: ' || d::text; end if;
+  -- 40 días después y 4 días desde el último aviso: plazo vencido y toca volver a avisar
+  update work_order_events set at = now() - interval '40 days' where work_order_id = w9 and to_status = 'done';
+  update work_orders set unclaimed_notified_at = now() - interval '4 days' where id = w9;
+  select x into d from jsonb_array_elements(wo_unclaimed(b)->'list') x where x->>'id' = w9::text;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  if (d->>'overdue')::boolean and (d->>'notice_due')::boolean and (d->>'days')::int = 40
+     and (wo_public((select public_token from work_orders where id = w9))->'repair'->>'pickup_until')::date = branch_today(b) - 10 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | plazo vencido: ' || d::text; end if;
+
+  -- ---------- 14. Mejoras: IMEI2, estado y color; foto del vendedor; aviso final, almacenaje y abandono ----------
+  perform pg_temp.as_user(own);
+  perform set_company_unclaimed(co, 3, 30, 3, 5);
+  insert into products (org_id, company_id, sku, name, unit_price, currency, product_type, track_stock, cost)
+  values (o, co, 'PRB-CEL-2', 'Celular de prueba Dual', 1200, (select base_currency from companies where id = co), 'good', true, 800)
+  returning id into v_dual;
+  perform pg_temp.as_user(ger);
+  perform units_product_setup(b, v_dual, true, 30);
+  n := units_receive(b, v_dual, array['352099001761481 / 352099001761499'], 800, 'refurbished', 'Azul');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 800, %L, null)', b, v_dual, '352099001761507 / 352099001761499', 'new'));
+  if n = 1 and e like '%UNIT_EXISTS:352099001761499%'
+     and (select identifier2 || condition || color from stock_units where company_id = co and identifier = '352099001761481') = '352099001761499refurbishedAzul' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | ingreso con IMEI2, estado y color: ' || e; end if;
+  e := pg_temp.try(format('select units_receive(%L, %L, array[%L], 800, %L, null)', b, v_dual, '352099001761507', 'nuevo'));
+  if e like '%UNIT_CONDITION%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | estado inválido: ' || e; end if;
+  select id into u1 from stock_units where company_id = co and identifier = '352099001761481';
+  perform pg_temp.as_user(caja);
+  select x into d from jsonb_array_elements(pos_catalog(b)) x where x->>'id' = v_dual::text;
+  v_sale := create_sale(b, jsonb_build_array(jsonb_build_object('product_id', v_dual, 'qty', 1, 'units', jsonb_build_array(u1))), null);
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  perform pg_temp.as_user(rec);
+  if d->'units'->0->>'identifier2' = '352099001761499' and d->'units'->0->>'condition' = 'refurbished'
+     and (select description from order_items where order_id = v_sale) like '%IMEI 352099001761481 / 352099001761499%'
+     and (wo_identifier_check(b, '352099001761499', 'device', null)->'sale'->>'active')::boolean then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | venta y búsqueda por el IMEI2: ' || coalesce(d::text, 'null'); end if;
+  -- Compra de usado: nunca como nuevo; foto del vendedor
+  perform pg_temp.as_user(ger);
+  v_seller := (used_seller(b, 'Vendedor Dos', '7654321 SC', null)->>'id')::uuid;
+  v_doc := o || '/' || v_seller || '/used-doc-1.webp';
+  e := pg_temp.try(format('select used_purchase(%L, %L, %L, %L, null, %L, null, %L, %L, null, null, true, %L::jsonb, null, 500, %L)',
+                          b, v_seller, v_dual, '352099001761515', 'new', 'clear', v_doc, '{}', 'qr_transfer'));
+  if e like '%UNIT_CONDITION%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | usado comprado como nuevo: ' || e; end if;
+  v_used := used_purchase(b, v_seller, v_dual, '352099001761515', '352099001761523', 'used_b', 'Negro', 'clear', v_doc, null,
+                          o || '/' || v_seller || '/used-face-1.webp', true, '{}'::jsonb, null, 500, 'qr_transfer');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  d := units_list(b, '1761523');
+  if d->'units'->0->>'condition' = 'used_b' and d->'units'->0->'used'->>'seller_photo' like '%used-face-1.webp' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | usado con foto del vendedor: ' || (d->'units')::text; end if;
+  -- Almacenaje: orden sin facturar, 40 días lista (plazo 30, 5 por día) → al facturar se agrega 50
+  perform pg_temp.as_user(rec);
+  wa := wo_create(b, null, 'Gabi Prueba', '70000111', null, 'device', 'Moto', 'G54', null, null, null, null, 'No carga', tec, null);
+  perform wo_add_line(wa, null, 'Limpieza', 1, 40);
+  perform wo_approve(wa, null, 'Aprobó', false);
+  wb := wo_create(b, null, 'Hugo Prueba', '70000222', null, 'device', 'Samsung', 'A15', '352099001761531', null, 'Gris', null, 'Pantalla', tec, null);
+  perform wo_add_line(wb, null, 'Revisión de pantalla', 1, 60);
+  perform wo_approve(wb, null, 'Aprobó', false);
+  perform pg_temp.as_user(tec);
+  perform wo_set_status(wa, 'done');
+  perform wo_set_status(wb, 'done');
+  update work_order_events set at = now() - interval '40 days' where work_order_id in (wa, wb) and to_status = 'done';
+  perform pg_temp.as_user(rec);
+  d := wo_detail(wa)->'repair';
+  if (d->>'pickup_days')::int = 30 and (d->>'storage_fee')::numeric = 5 and (d->'storage'->>'days')::int = 10 and (d->'storage'->>'due')::numeric = 50 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | almacenaje calculado: ' || d::text; end if;
+  perform pg_temp.as_user(caja);
+  perform wo_invoice(wa);
+  if (select total_amount from orders where id = (select order_id from work_orders where id = wa)) = 90
+     and (select storage_charged from work_orders where id = wa) = 50 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | almacenaje en la factura'; end if;
+  -- Ya facturada antes: el almacenaje se cobra aparte y sin pagarlo no se entrega
+  update work_orders set storage_charged = 0 where id = wa;
+  perform wo_storage_bill(wa);
+  e := pg_temp.try(format('select wo_deliver(%L, null, 0)', wa));
+  perform register_payment(p_customer => (select customer_id from orders where id = (select order_id from work_orders where id = wa)), p_origin => 'pos_counter',
+    p_method => 'cash', p_amount => 40 + 50, p_shift => sh, p_offline_uuid => gen_random_uuid(), p_order => (select order_id from work_orders where id = wa));
+  if e like '%WO_STORAGE_UNPAID%' or e like '%WO_UNPAID%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | entregó sin pagar el almacenaje: ' || e; end if;
+  perform register_payment(p_customer => (select customer_id from orders where id = (select order_id from work_orders where id = wa)), p_origin => 'pos_counter',
+    p_method => 'cash', p_amount => 50, p_shift => sh, p_offline_uuid => gen_random_uuid(), p_order => (select storage_order_id from work_orders where id = wa));
+  perform wo_deliver(wa, null, 0);
+  if (select status from work_orders where id = wa) = 'delivered' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | entrega con almacenaje pagado'; end if;
+  -- Abandono: sin aviso final no; con aviso final y los días de gracia, al inventario como usado
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_abandon(%L, %L, %L, %L)', wb, 'stock', v_dual, 'used_c'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción declaró abandonado sin permiso: ' || e; end if;
+  perform pg_temp.as_user(ger);
+  e := pg_temp.try(format('select wo_abandon(%L, %L, %L, %L)', wb, 'stock', v_dual, 'used_c'));
+  if e like '%WO_ABANDON_NOT_READY%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | abandonado sin aviso final: ' || e; end if;
+  perform wo_unclaimed_notice(wb);
+  e := pg_temp.try(format('select wo_abandon(%L, %L, %L, %L)', wb, 'stock', v_dual, 'used_c'));
+  if e like '%WO_ABANDON_NOT_READY%' and (select unclaimed_final_at from work_orders where id = wb) is not null then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | abandonado antes de los días de gracia: ' || e; end if;
+  update work_orders set unclaimed_final_at = now() - interval '4 days' where id = wb;
+  perform wo_abandon(wb, 'stock', v_dual, 'used_c');
+  set constraints stock_movements_units immediate;
+  set constraints stock_movements_units deferred;
+  if (select status from work_orders where id = wb) = 'cancelled' and (select abandon_destination from work_orders where id = wb) = 'stock'
+     and (select status || condition from stock_units where company_id = co and identifier = '352099001761531') = 'in_stockused_c'
+     and (select status from orders where id = (select order_id from work_orders where id = wb)) = 'cancelled' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | equipo abandonado al inventario'; end if;
+
+
+  -- 15. Notas internas del técnico (punto 6): las agrega quien tiene permiso, no se aceptan vacías,
+  --     el personal las ve en la orden y el cliente nunca (wo_public)
+  perform pg_temp.as_user(tec); p := wo_my_perms(b);
+  if (p->>'notes')::boolean and not (p->>'label')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico permisos de notas: ' || p::text; end if;
+  perform pg_temp.as_user(rec); p := wo_my_perms(b);
+  if (p->>'notes')::boolean and (p->>'label')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción permisos de notas y etiqueta'; end if;
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select wo_note_add(%L, %L)', w1, 'pantalla con pegamento viejo'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero agregó nota sin permiso: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_note_add(%L, %L)', w1, '   '));
+  if e like '%WO_NOTE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | nota vacía: ' || e; end if;
+  perform wo_note_add(w1, 'Cliente pide no borrar fotos');
+  perform pg_temp.as_user(ger);
+  d := wo_detail(w1);
+  if jsonb_array_length(d->'notes') = 1 and d->'notes'->0->>'by' = 'Recepción prueba' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | nota en la orden: ' || coalesce(d->>'notes', 'null'); end if;
+  if not (wo_public((select public_token from work_orders where id = w1))::text like '%Cliente pide no borrar%') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | la nota interna llega al cliente'; end if;
+
+
+  -- 16. Ubicación del equipo en el local: permiso aparte, hasta 40 caracteres, en la orden y la lista, nunca al cliente
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select wo_set_location(%L, %L)', w1, 'Estante B'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero cambió ubicación: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_set_location(%L, %L)', w1, repeat('x', 41)));
+  if e like '%WO_LOCATION%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ubicación larga: ' || e; end if;
+  perform wo_set_location(w1, '  Estante   B · caja 3 ');
+  perform pg_temp.as_user(ger);
+  if wo_detail(w1)->>'location' = 'Estante B · caja 3' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ubicación en la orden'; end if;
+  if (select bool_or(x->>'location' = 'Estante B · caja 3') from jsonb_array_elements(workshop_board(b)->'orders') x) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | lista sin ubicación'; end if;
+  if not (wo_public((select public_token from work_orders where id = w1))::text like '%Estante B%') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | la ubicación llega al cliente'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

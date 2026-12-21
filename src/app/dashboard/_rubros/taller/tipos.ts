@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label' | 'location', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -74,6 +74,8 @@ export type WO = {
   id: string; status: Status; problem: string; received_at: string; promised_at: string | null;
   customer: string; phone: string | null; asset: string; plate: string | null; kind: string | null; technician: string | null;
   total: number; invoiced: boolean; paid: boolean; warranty: boolean;
+  /** Dónde está guardado el equipo en el local (interno) */
+  location: string | null;
 };
 export type Board = { perms: Perms; manager: boolean; technicians: Tech[]; orders: WO[]; clock: { work_order_id: string; since: string } | null };
 export type Line = { id: string; kind: string; description: string; qty: number; price: number; total: number };
@@ -81,7 +83,15 @@ export type Line = { id: string; kind: string; description: string; qty: number;
 export type TestResult = 'ok' | 'fail' | 'na';
 export type Tests = { before?: Record<string, TestResult>; after?: Record<string, TestResult> };
 export const TESTS = ['touch', 'display', 'charge', 'battery', 'camera', 'speaker', 'mic', 'wifi', 'signal', 'biometric', 'buttons'] as const;
-export type Repair = { fee: number; tests: Tests; declined: boolean };
+/** Servicio técnico: pickup_until = plazo de retiro (AAAA-MM-DD) de un equipo Terminado; pickup_days y storage_fee = regla
+ *  de retiro de la empresa (sale en la orden desde la recepción); storage = almacenaje que corre; storage_order = cobrado aparte */
+export type Repair = {
+  fee: number; tests: Tests; declined: boolean; pickup_until?: string | null;
+  pickup_days?: number | null; storage_fee?: number | null;
+  storage?: { days: number; fee: number; due: number } | null;
+  storage_order?: { total: number; due: number } | null;
+  abandoned?: { at: string; destination: 'stock' | 'parts' | 'recycle'; by: string | null } | null;
+};
 export type Detail = {
   id: string; branch_id: string; status: Status; problem: string; diagnosis: string | null; received_at: string; promised_at: string | null;
   delivered_at: string | null; odometer: number | null; odometer_out: number | null; warranty_days: number;
@@ -91,6 +101,10 @@ export type Detail = {
   asset: { id: string; kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null; visits: number } | null;
   lines: Line[];
   public_token: string; checklist: Checklist; accessories: string | null; unlock_code: string | null;
+  /** Notas internas del personal (nunca le llegan al cliente) */
+  notes: { id: string; body: string; at: string; by: string | null }[];
+  /** Dónde está guardado el equipo en el local (estante, caja); interno, no le llega al cliente */
+  location: string | null;
   warranty_of: string | null; warranty_of_at: string | null;
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   advance: number;
@@ -154,6 +168,21 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: 'USED_PRICE', key: 'used.e.price' },
   { match: 'USED_METHOD', key: 'used.e.method' },
   { match: 'USED_NO_SHIFT', key: 'used.e.noShift' },
+  { match: 'UNCLAIMED_NOTICE', key: 'unc.e.notice' },
+  { match: 'UNCLAIMED_LIMIT', key: 'unc.e.limit' },
+  { match: 'UNCLAIMED_FINAL', key: 'unc.e.final' },
+  { match: 'WO_NOTE', key: 'note.e.body' },
+  { match: 'WO_LOCATION', key: 'loc.e.long' },
+  { match: 'UNCLAIMED_FEE', key: 'unc.e.fee' },
+  { match: 'WO_STORAGE_DUE', key: 'stor.e.due' },
+  { match: 'WO_STORAGE_UNPAID', key: 'stor.e.unpaid' },
+  { match: 'WO_STORAGE_PENDING', key: 'stor.e.unpaid' },
+  { match: 'WO_STORAGE_DRAFT', key: 'stor.e.draft' },
+  { match: 'WO_STORAGE_NONE', key: 'stor.e.none' },
+  { match: 'WO_ABANDON_NOT_READY', key: 'aband.e.notReady' },
+  { match: 'WO_ABANDON_INVOICED', key: 'aband.e.invoiced' },
+  { match: 'WO_ABANDON_ADVANCE', key: 'aband.e.advance' },
+  { match: 'WO_ABANDON_DEST', key: 'aband.e.dest' },
   { match: /Kilometraje inválido/, key: 'shop.e.km' },
   { match: /WO_ADVANCE_EXCEEDS/, key: 'shop.e.advance' },
   { match: /WO_NO_WARRANTY/, key: 'shop.e.noWarranty' },

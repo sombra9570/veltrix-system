@@ -9,7 +9,7 @@ import { supabase } from '../../../lib/supabase';
 import { useT } from '../../i18n';
 import type { DictKey } from '../../i18n/es';
 import { ui } from '../../site-header';
-import { money } from '../../dashboard/_nucleo/datos/format';
+import { dayLabel, money } from '../../dashboard/_nucleo/datos/format';
 import { orgLogoUrl } from '../../dashboard/_nucleo/organizacion/branding';
 import { ChecklistSummary } from '../../dashboard/_rubros/taller/checklist';
 import { light, type Checklist, type Inspection, type Repair, type Status } from '../../dashboard/_rubros/taller/tipos';
@@ -140,6 +140,7 @@ export function OrdenCliente({ token }: { token: string }) {
             </ol>
           )}
           {o.status === 'done' && <p className="mt-3 text-center font-bold text-emerald-600 dark:text-emerald-400">✅ {t('shop.waReady')}</p>}
+          {o.status === 'done' && o.repair.pickup_until && <p className="mt-1 text-center text-sm font-semibold">📦 {t('unc.until', { date: dayLabel(o.repair.pickup_until, lang) })}</p>}
           {o.promised_at && !['done', 'delivered', 'cancelled'].includes(o.status) && <p className={`mt-3 text-center text-sm ${ui.muted}`}>📅 {t('shop.promisedAt', { date: dt(o.promised_at) })}</p>}
         </section>
 
@@ -240,6 +241,14 @@ export function OrdenCliente({ token }: { token: string }) {
               </div>
             )}
             {o.approved_at && <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 print:text-black">✅ {t('shop.pub.approvedAt', { date: dt(o.approved_at) })}</p>}
+          </section>
+        )}
+
+        {/* Servicio técnico: regla de retiro de la empresa (sale desde la recepción) y almacenaje que corre */}
+        {o.repair.pickup_days && !['delivered', 'cancelled'].includes(o.status) && (
+          <section className={`space-y-1 rounded-2xl p-4 text-xs print:border print:border-slate-300 ${ui.card}`}>
+            <p>📦 {t('unc.rule', { n: o.repair.pickup_days })}{o.repair.storage_fee ? ` ${t('unc.ruleStorage', { amount: fmt(o.repair.storage_fee) })}` : ''}</p>
+            {o.repair.storage && o.repair.storage.due > 0 && <p className="font-semibold">🗄️ {t('unc.storageDue', { amount: fmt(o.repair.storage.due), days: o.repair.storage.days })}</p>}
           </section>
         )}
 
