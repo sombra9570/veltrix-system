@@ -3439,9 +3439,9 @@ CREATE FUNCTION public.workshop_offered_keys(p_role text) RETURNS text[]
     when p_role in ('supervisor', 'manager') then workshop_perm_keys()
     when p_role = 'reception' then array_remove(array_remove(workshop_perm_keys(), 'workshop.advance'), 'workshop.pay_commission')
     when p_role = 'technician' then array['workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress',
-      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests', 'workshop.notes', 'workshop.label']
+      'workshop.view_all', 'workshop.remove_line', 'workshop.parts_order', 'workshop.tests', 'workshop.notes', 'workshop.label', 'workshop.location']
     when p_role = 'cashier' then array['workshop.invoice', 'workshop.deliver', 'workshop.deliver_unpaid', 'workshop.advance', 'workshop.invoice_credit',
-      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed', 'workshop.storage_waive', 'workshop.notes', 'workshop.label']
+      'workshop.units_view', 'workshop.used_buy', 'workshop.unclaimed', 'workshop.storage_waive', 'workshop.notes', 'workshop.label', 'workshop.location']
     when p_role = 'storekeeper' then array['workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive']
     else '{}'::text[] end;
 $$;
@@ -3457,9 +3457,9 @@ CREATE FUNCTION public.workshop_perm_default(p_role text, p_key text) RETURNS bo
       'workshop.add_labor', 'workshop.quote', 'workshop.progress', 'workshop.view_all', 'workshop.remove_line',
       'workshop.invoice', 'workshop.deliver', 'workshop.parts_order', 'workshop.warranty',
       'workshop.appointments', 'workshop.reminders', 'workshop.diag_fee', 'workshop.decline', 'workshop.tests',
-      'workshop.owner_change', 'workshop.units_view', 'workshop.unclaimed', 'workshop.notes', 'workshop.label')
+      'workshop.owner_change', 'workshop.units_view', 'workshop.unclaimed', 'workshop.notes', 'workshop.label', 'workshop.location')
     when p_role = 'technician' then p_key in ('workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor', 'workshop.progress', 'workshop.tests',
-      'workshop.notes')
+      'workshop.notes', 'workshop.location')
     when p_role = 'cashier' then p_key in ('workshop.invoice', 'workshop.deliver', 'workshop.advance', 'workshop.units_view')
     when p_role = 'storekeeper' then p_key in ('workshop.parts_order', 'workshop.parts_receive', 'workshop.units_view', 'workshop.units_receive')
     else false end;
@@ -3477,7 +3477,7 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
     'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed',
-    'workshop.abandon', 'workshop.storage_waive', 'workshop.notes', 'workshop.label'];
+    'workshop.abandon', 'workshop.storage_waive', 'workshop.notes', 'workshop.label', 'workshop.location'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)

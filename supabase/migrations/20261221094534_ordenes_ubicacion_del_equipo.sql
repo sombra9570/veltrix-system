@@ -32,7 +32,6 @@ begin
   end if;
 end $m$;
 
--- Permisos: una acción cada uno
 create or replace function public.workshop_perm_keys()
  returns text[] language sql immutable set search_path to 'public' as $function$
   select array['workshop.create', 'workshop.assign', 'workshop.diagnose', 'workshop.add_parts', 'workshop.add_labor',

@@ -154,6 +154,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_set_diagnosis(uuid, text)`
 - function `wo_set_fee(uuid, numeric)`
 - function `wo_set_line_price(uuid, numeric)`
+- function `wo_set_location(uuid, text)`
 - function `wo_set_status(uuid, public.work_order_status)`
 - function `wo_set_technician(uuid, uuid)`
 - function `wo_set_tests(uuid, text, jsonb)`

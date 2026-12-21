@@ -73,8 +73,10 @@ CREATE TABLE public.work_orders (
     abandoned_by uuid,
     abandon_destination text,
     abandon_unit_id uuid,
+    location text,
     CONSTRAINT work_orders_abandon_destination_check CHECK ((abandon_destination = ANY (ARRAY['stock'::text, 'parts'::text, 'recycle'::text]))),
     CONSTRAINT work_orders_diagnostic_fee_check CHECK ((diagnostic_fee >= (0)::numeric)),
+    CONSTRAINT work_orders_location_check CHECK (((location IS NULL) OR ((length(location) >= 1) AND (length(location) <= 40)))),
     CONSTRAINT work_orders_odometer_check CHECK ((((odometer IS NULL) OR (odometer >= 0)) AND ((odometer_out IS NULL) OR (odometer_out >= 0)))),
     CONSTRAINT work_orders_survey_rating_check CHECK (((survey_rating >= 1) AND (survey_rating <= 5))),
     CONSTRAINT work_orders_warranty_days_check CHECK ((warranty_days >= 0))
@@ -829,7 +831,7 @@ begin
   v_paid := coalesce((select sum(installment_paid(i.id)) from installments i where i.order_id = o.id), 0);
   v_cost := has_perm('inv.see_cost', w.branch_id) or is_branch_manager(w.branch_id);
   return jsonb_build_object(
-    'id', w.id, 'notes', _wo_notes_json(w.id), 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
+    'id', w.id, 'location', w.location, 'notes', _wo_notes_json(w.id), 'branch_id', w.branch_id, 'status', w.status, 'problem', w.problem_reported, 'diagnosis', w.diagnosis,
     'received_at', w.received_at, 'promised_at', w.promised_at, 'delivered_at', w.delivered_at,
     'odometer', w.odometer, 'odometer_out', w.odometer_out, 'warranty_days', w.warranty_days,
     'quote_sent_at', w.quote_sent_at, 'approved_at', w.approved_at, 'approval_note', w.approval_note,
@@ -1519,6 +1521,19 @@ begin
   perform _wo_check_advance(w.id);
 end $$;
 
+-- FUNCTION: wo_set_location(uuid, text)
+CREATE FUNCTION public.wo_set_location(p_wo uuid, p_location text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare w work_orders%rowtype; v text := nullif(btrim(regexp_replace(coalesce(p_location, ''), '\s+', ' ', 'g')), '');
+begin
+  w := _wo_for(p_wo, 'workshop.location');
+  if w.status in ('delivered', 'cancelled') then raise exception 'WO_CLOSED'; end if;
+  if length(v) > 40 then raise exception 'WO_LOCATION'; end if;
+  update work_orders set location = v, updated_at = now() where id = w.id;
+end $$;
+
 -- FUNCTION: wo_set_status(uuid, public.work_order_status)
 CREATE FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order_status) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -1721,7 +1736,7 @@ begin
     'clock', (select jsonb_build_object('work_order_id', t.work_order_id, 'since', t.started_at) from work_order_time t
                where t.user_id = auth.uid() and t.ended_at is null limit 1),
     'orders', (select coalesce(jsonb_agg(jsonb_build_object(
-                 'id', w.id, 'status', w.status, 'problem', w.problem_reported, 'received_at', w.received_at,
+                 'id', w.id, 'location', w.location, 'status', w.status, 'problem', w.problem_reported, 'received_at', w.received_at,
                  'promised_at', w.promised_at, 'customer', c.name, 'phone', c.phone,
                  'asset', trim(concat_ws(' ', a.brand, a.model)), 'plate', a.identifier, 'kind', a.kind,
                  'technician', (select full_name from profiles where id = w.technician_id),
@@ -2064,6 +2079,11 @@ GRANT ALL ON FUNCTION public.wo_set_fee(p_wo uuid, p_fee numeric) TO service_rol
 REVOKE ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_set_line_price(p_item uuid, p_price numeric) TO service_role;
+
+-- ACL: FUNCTION wo_set_location(p_wo uuid, p_location text)
+REVOKE ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_set_location(p_wo uuid, p_location text) TO service_role;
 
 -- ACL: FUNCTION wo_set_status(p_wo uuid, p_status public.work_order_status)
 REVOKE ALL ON FUNCTION public.wo_set_status(p_wo uuid, p_status public.work_order_status) FROM PUBLIC;
