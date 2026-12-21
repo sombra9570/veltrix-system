@@ -12,6 +12,7 @@ import { useOrgServices } from '../../../_nucleo/organizacion/org-services';
 import { IconClose, IconCheck, EN_LINEA } from '../../../../icons';
 import { Sheet } from '../../../_nucleo/interfaz/sheet';
 import { Customer, Line, Order, Product, Table, restError, statusPill } from './comun';
+import { useCatalog } from '../../../_nucleo/ventas/catalogo';
 import { useAlCambiar } from '../../../../../lib/hooks';
 
 /** Pedido de una mesa: agregar platos, enviar a cocina, cobrar, dividir, unir y cliente de la mesa. */
@@ -24,7 +25,9 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
   flash: (ok: boolean, text: string) => void;
 }) {
   const { t } = useT();
-  const [catalog, setCatalog] = useState<Product[]>([]);
+  // Carta de la sucursal; `reread` la vuelve a pedir si un plato se agotó mientras se pedía
+  const [reread, setReread] = useState(0);
+  const catalog = useCatalog<Product>(branchId, true, reread);
   const [adding, setAdding] = useState<Line[]>([]);
   const [q, setQ] = useState('');
   const [tip, setTip] = useState('');
@@ -55,9 +58,6 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
   // Cliente de la mesa (clientes frecuentes)
   const [custOpen, setCustOpen] = useState(false);
 
-  useEffect(() => {
-    rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => setCatalog([]));
-  }, [branchId]);
   // Otro pedido: se cierran las preguntas y acciones abiertas del anterior
   useAlCambiar([order.id], () => { setVoidAsk(null); setMoving(false); setSplitting(false); setPicked([]); setReleaseAsk(false); });
 
@@ -103,7 +103,7 @@ export function OrderPanel({ order, branchId, fmt, perms, readOnly, owner, freeT
       const m = (e as Error).message;
       flash(false, restError(m, t));
       // Si un plato se agotó mientras se pedía, la carta se vuelve a leer
-      if (m.includes('SOLD_OUT') || m.includes('OPTIONS_')) { sendKey.current = null; rpc<Product[]>('pos_catalog', { p_branch: branchId }).then((c) => setCatalog(c ?? [])).catch(() => undefined); }
+      if (m.includes('SOLD_OUT') || m.includes('OPTIONS_')) { sendKey.current = null; setReread((n) => n + 1); }
     } finally { setBusy(false); }
   };
   const act = async (fn: string, args: Record<string, unknown>) => {
