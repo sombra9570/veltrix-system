@@ -15,7 +15,7 @@ import { COUNTRIES, CountryCode, TaxRegimeId, BusinessSectorId } from './languag
 import { recargarEn } from '../lib/hooks';
 
 export type UserRole = 'superadmin' | 'owner' | 'cashier' | 'vendor' | 'collector' | 'supervisor' | 'manager' | 'waiter' | 'kitchen' | 'technician'
-  | 'storekeeper' | 'accountant' | 'director' | 'secretary' | 'reception' | 'delivery' | 'housekeeping' | 'instructor' | 'teacher' | 'support' | 'none'; // none: sin acceso activo (usuario desactivado o empresa sin terminar)
+  | 'storekeeper' | 'accountant' | 'director' | 'secretary' | 'reception' | 'delivery' | 'housekeeping' | 'instructor' | 'teacher' | 'professional' | 'support' | 'none'; // none: sin acceso activo (usuario desactivado o empresa sin terminar)
 
 // Panel de inicio de cada rol (un solo botón "Ingresar" para todos).
 // El administrador que ancló uno de sus perfiles propios entra directo a ese panel (con su userId).
@@ -35,6 +35,7 @@ export function homeForRole(role: UserRole, userId?: string): string {
     case 'housekeeping': return '/dashboard/housekeeping';
     case 'instructor': return '/dashboard/instructor';
     case 'teacher': return '/dashboard/teacher';
+    case 'professional': return '/dashboard/professional';
     case 'storekeeper': return '/dashboard/storekeeper';
     case 'accountant': return '/dashboard/accountant';
     case 'support': return '/dashboard/admin/soporte';

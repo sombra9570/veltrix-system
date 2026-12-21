@@ -13,7 +13,7 @@ import { parseAmount } from '../../_nucleo/datos/format';
 import { PaymentReceiptButtons, ReceiptButtons } from '../../_nucleo/ventas/receipt-buttons';
 import type { Product } from '../../_nucleo/ventas/punto-de-venta/tipos';
 import { useCatalog } from '../../_nucleo/ventas/catalogo';
-import { HotelPay } from './cobro';
+import { CobroEnCaja } from '../../_nucleo/ventas/cobro-en-caja';
 import {
   DOC_TYPES, hotelError, nightsBetween,
   type ChargeableOrder, type Guest, type HotelBranch, type Room, type StayDetail,
@@ -263,7 +263,7 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
             </div>
           ))}
           {open && p['hotel.deposit'] && !soloLectura && (
-            <HotelPay suggested={0} disabled={busy} fmt={fmt} flash={flash} onDone={() => { load(); onChanged(); }}
+            <CobroEnCaja errorText={hotelError} suggested={0} disabled={busy} fmt={fmt} flash={flash} onDone={() => { load(); onChanged(); }}
               onPay={(method, amount, uuid) => rpc('hotel_deposit', { p_stay: s.id, p_method: method, p_amount: amount, p_uuid: uuid })} />
           )}
         </div>
@@ -341,7 +341,7 @@ export function StayPanel({ stayId, branch, rooms, onClose, onChanged, flash, fm
             <button type="button" disabled={busy} onClick={checkout} className={`${ui.btnPrimary} w-full py-3 text-base`}>{busy ? t('common.wait') : `🧳 ${t('hotel.checkout')}`}</button>
           )}
           {status === 'checked_out' && (d.balance ?? 0) > 0 && p['hotel.checkout'] && !soloLectura && (
-            <HotelPay max={d.balance ?? 0} suggested={d.balance ?? 0} disabled={busy} fmt={fmt} flash={flash} onDone={() => { load(); onChanged(); }}
+            <CobroEnCaja errorText={hotelError} max={d.balance ?? 0} suggested={d.balance ?? 0} disabled={busy} fmt={fmt} flash={flash} onDone={() => { load(); onChanged(); }}
               onPay={(method, amount, uuid) => rpc('hotel_folio_pay', { p_stay: s.id, p_method: method, p_amount: amount, p_uuid: uuid })} />
           )}
           {d.order_status === 'confirmed' && <ReceiptButtons orderId={s.order_id} />}

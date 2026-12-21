@@ -241,6 +241,22 @@ begin
   if (d->>'deposit')::numeric = 20 and (d->>'balance')::numeric = 40 and (select status from sl_deposits where appointment_id = a8) = 'applied' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | seña aplicada al cobro: ' || d::text; end if;
 
+  -- Cobrar la cuenta de la cita ahí mismo: hace falta un turno propio, no más que el saldo y el permiso de la cuenta
+  ord := (d->>'order_id')::uuid;
+  e := pg_temp.try(format('select sl_pay(%L, %L, 40, null)', ord, 'cash'));
+  if e like '%turno de caja%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cobró sin turno propio: ' || e; end if;
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select sl_pay(%L, %L, 41, null)', ord, 'cash'));
+  if e like '%excede%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cobró más que el saldo: ' || e; end if;
+  k := gen_random_uuid();
+  perform sl_pay(ord, 'cash', 40, k);
+  perform sl_pay(ord, 'cash', 40, k);
+  if _sl_balance(ord) = 0 and (select count(*) from payments where offline_uuid = k) = 1 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | cobro de la cita: saldo ' || _sl_balance(ord); end if;
+  e := pg_temp.try(format('select sl_pay(%L, %L, 1, null)', (select o.id from orders o where o.branch_id = b and o.id <> ord order by o.created_at limit 1), 'cash'));
+  if e like '%SL_NOT_FOUND%' or e like '%excede%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cobró otra cuenta: ' || e; end if;
+  perform pg_temp.as_user(rec);
+
   -- Paquete: se paga en la caja y cada cita usa una sesión
   perform pg_temp.as_user(dueno);
   pack := sl_package_save(null, b, '5 cortes', corte, 5, 300, 180);

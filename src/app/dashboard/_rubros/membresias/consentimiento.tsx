@@ -1,77 +1,17 @@
 'use client';
 // Gimnasio y academia: el cliente firma el consentimiento de la empresa (y, en gimnasio, la ficha de salud) en el equipo
 // de recepción, con su nombre y su firma dibujada; también la impresión del consentimiento firmado y del carnet con QR.
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
 import type { DictKey } from '../../../i18n/es';
 import { ui } from '../../../site-header';
 import type { Translate } from '../../_nucleo/datos/errores';
+import { SignaturePad } from '../../_nucleo/interfaz/firma';
 import { mbError, HEALTH_QUESTIONS, type Consent, type Kind } from './tipos';
 
 const esc = (s: string | number | null | undefined) =>
   String(s ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] as string));
-
-/** Firma dibujada con el dedo o el mouse; devuelve la imagen PNG (o null si está vacía) */
-function SignaturePad({ onChange, label }: { onChange: (png: string | null) => void; label: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
-  const dirty = useRef(false);
-  const { t } = useT();
-
-  useEffect(() => {
-    const c = ref.current;
-    const g = c?.getContext('2d');
-    if (!c || !g) return;
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
-    g.strokeStyle = '#0f172a'; g.lineWidth = 2.5; g.lineCap = 'round'; g.lineJoin = 'round';
-  }, []);
-
-  const point = (e: PointerEvent<HTMLCanvasElement>) => {
-    const c = ref.current as HTMLCanvasElement;
-    const r = c.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) * c.width) / r.width, y: ((e.clientY - r.top) * c.height) / r.height };
-  };
-  const down = (e: PointerEvent<HTMLCanvasElement>) => {
-    const g = ref.current?.getContext('2d');
-    if (!g) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drawing.current = true;
-    const p = point(e);
-    g.beginPath(); g.moveTo(p.x, p.y);
-  };
-  const move = (e: PointerEvent<HTMLCanvasElement>) => {
-    const g = ref.current?.getContext('2d');
-    if (!g || !drawing.current) return;
-    const p = point(e);
-    g.lineTo(p.x, p.y); g.stroke();
-    dirty.current = true;
-  };
-  const up = () => {
-    if (!drawing.current) return;
-    drawing.current = false;
-    onChange(dirty.current ? (ref.current as HTMLCanvasElement).toDataURL('image/png') : null);
-  };
-  const clear = () => {
-    const c = ref.current;
-    const g = c?.getContext('2d');
-    if (!c || !g) return;
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
-    dirty.current = false;
-    onChange(null);
-  };
-
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between">
-        <span className={ui.label}>{label}</span>
-        <button type="button" onClick={clear} className={`text-xs ${ui.muted} hover:underline`}>{t('mb.signatureClear')}</button>
-      </div>
-      <canvas ref={ref} width={600} height={200} aria-label={label} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
-        className="h-40 w-full touch-none rounded-xl border border-slate-300 bg-white dark:border-slate-700" />
-    </div>
-  );
-}
 
 export function ConsentForm({ membershipId, kind, text, defaultName, birthDate, onDone, onCancel, flash }: {
   membershipId: string; kind: Kind; text: string; defaultName: string; birthDate: string | null;
@@ -119,7 +59,7 @@ export function ConsentForm({ membershipId, kind, text, defaultName, birthDate, 
         <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.signerName')}</label><input value={signer} maxLength={120} onChange={(e) => setSigner(e.target.value)} className={ui.input} /></div>
         <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.birthDate')}</label><input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={ui.input} /></div>
       </div>
-      <SignaturePad label={t('mb.signature')} onChange={setSignature} />
+      <SignaturePad label={t('mb.signature')} clearLabel={t('mb.signatureClear')} onChange={setSignature} />
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5" checked={accept} onChange={(e) => setAccept(e.target.checked)} /> {t('mb.consentAccept')}</label>
       <div className="flex gap-2">
         <button type="button" disabled={busy || !accept || !signature || signer.trim().length < 3} onClick={() => void save()} className={`${ui.btnPrimary} flex-1`}>

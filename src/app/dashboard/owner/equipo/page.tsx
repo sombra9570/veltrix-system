@@ -15,9 +15,9 @@ import { NoticeBox } from '../../_nucleo/interfaz/aviso';
 import { friendlyError } from '../../_nucleo/datos/errores';
 import { useLoadOnOpen } from '../../_nucleo/datos/sync';
 
-const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery', 'housekeeping', 'instructor', 'teacher'] as const;
+const ROLES = ['supervisor', 'manager', 'cashier', 'vendor', 'collector', 'waiter', 'kitchen', 'technician', 'storekeeper', 'accountant', 'secretary', 'director', 'reception', 'delivery', 'housekeeping', 'instructor', 'teacher', 'professional'] as const;
 // Roles que solo tienen sentido si el módulo de su rubro está activo
-const ROLE_MODULE: Partial<Record<(typeof ROLES)[number], string>> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', storekeeper: 'inventory', housekeeping: 'lodging', instructor: 'membership', teacher: 'membership' };
+const ROLE_MODULE: Partial<Record<(typeof ROLES)[number], string>> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', storekeeper: 'inventory', housekeeping: 'lodging', instructor: 'membership', teacher: 'membership', professional: 'salon' };
 // Delivery necesita tienda, restaurante o cobranza en ruta (se valida también en el servidor)
 const DELIVERY_MODULES = ['retail', 'restaurant', 'distribution', 'transport'];
 
@@ -59,7 +59,7 @@ export default function TeamPage() {
   const [limitHit, setLimitHit] = useState(false); // el aviso de límite sale solo al intentar agregar
   const [roleLimit, setRoleLimit] = useState<{ role: string; max: number | null; used: string[] | null } | null>(null); // el plan no deja otro tipo de trabajador
 
-  const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician', rooms: 'housekeeping', coach: 'instructor', teach: 'teacher' };
+  const TASK_ROLE: Record<string, string> = { sell: 'vendor', cash: 'cashier', stock: 'storekeeper', reception: 'reception', deliver: 'delivery', books: 'accountant', field: 'collector', supervise: 'supervisor', tables: 'waiter', kitchen: 'kitchen', repair: 'technician', rooms: 'housekeeping', coach: 'instructor', teach: 'teacher', style: 'professional' };
   const rubroRoles: string[] = niches.length ? [...suggestedRoles(niches), 'accountant'] : [];
   const tasks = Object.keys(TASK_ROLE).filter((k) => rubroRoles.includes(TASK_ROLE[k]) && (k !== 'deliver' || deliveryOn));
   const wanted: string[] = Array.from(new Set<string>(picked.map((k) => TASK_ROLE[k])));

@@ -103,16 +103,7 @@ export type Certificate = {
 export const word = (t: Translate, kind: Kind, k: 'title' | 'member' | 'members' | 'group' | 'groups' | 'sell' | 'staff' | 'plan' | 'plans') =>
   t(`mb.w.${kind === 'education' ? 'edu' : 'gym'}.${k}` as DictKey);
 
-/** Suma días a una fecha AAAA-MM-DD sin pasar por la zona horaria del equipo */
-export function plusDays(d: string, n: number): string {
-  const [y, m, day] = d.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, day + n)).toISOString().slice(0, 10);
-}
-/** Día de la semana ISO (1 = lunes … 7 = domingo) de una fecha AAAA-MM-DD */
-export function isoDow(d: string): number {
-  const [y, m, day] = d.split('-').map(Number);
-  return ((new Date(Date.UTC(y, m - 1, day)).getUTCDay() + 6) % 7) + 1;
-}
+export { plusDays, isoDow } from '../../_nucleo/datos/fechas';
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 /** Quienes pueden ser entrenador de un paquete personal (la base lo vuelve a revisar) */
 export const TRAINER_ROLES = ['instructor', 'supervisor', 'manager', 'owner'];

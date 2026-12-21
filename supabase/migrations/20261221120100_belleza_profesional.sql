@@ -1635,7 +1635,8 @@ end $function$;
 revoke all on function public._sl_consume(uuid, uuid, numeric, uuid) from public, anon, authenticated;
 
 -- Cobrar la cita: arma la cuenta con sus servicios, los productos vendidos y la propina; descuenta la sesión del paquete,
--- el saldo de la tarjeta de regalo y la seña; deja las comisiones de cada profesional. La cuenta se cobra en la caja.
+-- el saldo de la tarjeta de regalo y la seña; deja las comisiones de cada profesional. La cuenta se cobra ahí mismo (sl_pay)
+-- o en la caja.
 --   p_items: [{id, price, client_package_id}] (sin precio: el de la cita; cambiarlo es un permiso aparte)
 --   p_products: [{product_id, qty, staff_id}]
 create or replace function public.sl_checkout(p_appointment uuid, p_items jsonb, p_products jsonb, p_tip numeric, p_tip_staff uuid,
@@ -1783,6 +1784,42 @@ begin
 end $function$;
 revoke all on function public.sl_checkout(uuid, jsonb, jsonb, numeric, uuid, text, numeric) from public, anon;
 grant execute on function public.sl_checkout(uuid, jsonb, jsonb, numeric, uuid, text, numeric) to authenticated;
+
+-- Cobrar en la caja propia, desde la agenda, una cuenta de belleza: la de una cita (permiso "Cobrar la cita"), la de un
+-- paquete (permiso "Vender paquetes") o la de una tarjeta de regalo (permiso "Vender tarjetas de regalo"). Lo que no se
+-- cobre aquí queda para cobrar en la caja.
+create or replace function public.sl_pay(p_order uuid, p_method payment_method, p_amount numeric, p_uuid uuid)
+ returns uuid
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare o orders%rowtype; v_branch uuid; v_perm text; sh register_shifts%rowtype; v_pay uuid;
+begin
+  if p_uuid is not null then
+    select id into v_pay from payments where offline_uuid = p_uuid;
+    if v_pay is not null then return v_pay; end if;
+  end if;
+  select * into o from orders where id = p_order for update;
+  if not found or o.status <> 'confirmed' then raise exception 'SL_NOT_FOUND'; end if;
+  select branch_id, 'salon.checkout' into v_branch, v_perm from sl_appointments where order_id = o.id;
+  if v_branch is null then select branch_id, 'salon.packages' into v_branch, v_perm from sl_client_packages where order_id = o.id; end if;
+  if v_branch is null then select branch_id, 'salon.gift_cards' into v_branch, v_perm from sl_gift_cards where order_id = o.id; end if;
+  if v_branch is null then raise exception 'SL_NOT_FOUND'; end if;
+  perform _sl_need(v_branch, v_perm);
+  if p_amount is null or p_amount <= 0 then raise exception 'Monto inválido'; end if;
+  if round(p_amount, 2) > _sl_balance(o.id) + 0.004 then raise exception 'El monto excede la deuda pendiente'; end if;
+  sh := my_open_shift();
+  if sh.id is null or sh.branch_id <> v_branch then raise exception 'Necesita un turno de caja abierto propio en esta sucursal'; end if;
+  insert into payments (branch_id, customer_id, origin_type, shift_id, collected_by, method, amount, currency, custody_status, offline_uuid, collected_at)
+  values (v_branch, o.customer_id, 'pos_counter', sh.id, auth.uid(), p_method, round(p_amount, 2), o.currency,
+          (case when p_method <> 'cash' then 'direct_to_account' else 'in_register' end)::custody_status, p_uuid, now())
+  returning id into v_pay;
+  if _sl_allocate(o.id, v_pay, round(p_amount, 2)) > 0.004 then raise exception 'El monto excede la deuda pendiente'; end if;
+  return v_pay;
+end $function$;
+revoke all on function public.sl_pay(uuid, payment_method, numeric, uuid) from public, anon;
+grant execute on function public.sl_pay(uuid, payment_method, numeric, uuid) to authenticated;
 
 -- 8. Lista de espera, paquetes, tarjetas de regalo y consentimiento (opcionales)
 create or replace function public.sl_waitlist_add(p_branch uuid, p_customer uuid, p_name text, p_phone text, p_product uuid, p_staff uuid,
@@ -2339,7 +2376,7 @@ begin
           'deposit', _sl_deposit_total(a.id),
           'needs_consent', exists (select 1 from sl_items i join sl_services s on s.product_id = i.product_id where i.appointment_id = a.id and s.consent_required)
                            and not _sl_has_consent(a.customer_id),
-          'balance', case when a.order_id is not null then _sl_balance(a.order_id) end,
+          'order_id', a.order_id, 'balance', case when a.order_id is not null then _sl_balance(a.order_id) end,
           'items', (select jsonb_agg(jsonb_build_object('id', i.id, 'product_id', i.product_id, 'service', p.name, 'staff_id', i.staff_id,
                                      'staff', pr.full_name, 'resource', (select r.name from sl_resources r where r.id = i.resource_id),
                                      'starts_at', i.starts_at, 'ends_at', i.ends_at, 'proc_from', i.proc_from, 'proc_to', i.proc_to, 'price', i.price)
@@ -2469,7 +2506,7 @@ begin
                             from sl_photos ph where ph.customer_id = cu.id and ph.company_id = b.company_id), '[]'::jsonb) end,
     'packages', coalesce((select jsonb_agg(jsonb_build_object('id', k.id, 'name', pk.name, 'product_id', k.product_id, 'service', p.name,
                                   'sessions_left', k.sessions_left, 'sessions_total', k.sessions_total, 'expires_on', k.expires_on,
-                                  'paid', _sl_balance(k.order_id) <= 0.004) order by k.expires_on)
+                                  'order_id', k.order_id, 'balance', _sl_balance(k.order_id)) order by k.expires_on)
                            from sl_client_packages k join sl_packages pk on pk.id = k.package_id join products p on p.id = k.product_id
                           where k.customer_id = cu.id and k.company_id = b.company_id and k.sessions_left > 0 and k.expires_on >= branch_today(b.id)), '[]'::jsonb),
     'consent', (select jsonb_build_object('signed_at', k.signed_at, 'signer', k.signer_name,
@@ -2491,7 +2528,7 @@ declare b branches%rowtype;
 begin
   b := _sl_need(p_branch, 'salon.gift_cards');
   return coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'code', g.code, 'amount', g.amount, 'balance', g.balance, 'to_name', g.to_name,
-                                   'buyer', c.name, 'expires_on', g.expires_on, 'paid', _sl_balance(g.order_id) <= 0.004, 'created_at', g.created_at)
+                                   'buyer', c.name, 'expires_on', g.expires_on, 'order_id', g.order_id, 'balance_due', _sl_balance(g.order_id), 'created_at', g.created_at)
                                  order by g.created_at desc)
                     from (select * from sl_gift_cards where company_id = b.company_id order by created_at desc limit 200) g
                     join customers c on c.id = g.buyer_id), '[]'::jsonb);
