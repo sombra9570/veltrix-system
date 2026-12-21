@@ -3684,6 +3684,12 @@ const ko: Record<DictKey, string> = {
   "perm.workshop.notes.d": "직원이 알아야 할 내용을 주문에 기록(고객에게는 보이지 않음).",
   "perm.workshop.label": "라벨 인쇄",
   "perm.workshop.label.d": "주문 번호와 주문을 여는 QR이 있는 기기 라벨 인쇄.",
+  "loc.title": "보관 위치",
+  "loc.ph": "선반, 상자 또는 서랍",
+  "loc.saved": "위치를 저장했습니다.",
+  "loc.e.long": "위치는 최대 40자입니다.",
+  "perm.workshop.location": "기기 보관 위치 변경",
+  "perm.workshop.location.d": "기기를 보관한 선반이나 상자를 기록(목록과 라벨에 표시).",
 };
 
 export default ko;

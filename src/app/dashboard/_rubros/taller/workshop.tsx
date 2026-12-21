@@ -183,7 +183,7 @@ export function WorkshopScreen() {
                   </div>
                   <p className={`truncate text-xs ${ui.muted}`}>{o.customer} · {o.problem}</p>
                   <div className="mt-1 flex items-center justify-between text-xs">
-                    <span className={ui.muted}>🔧 {o.technician ?? t('shop.unassigned')}</span>
+                    <span className={`min-w-0 truncate ${ui.muted}`}>🔧 {o.technician ?? t('shop.unassigned')}{o.location ? ` · 📍 ${o.location}` : ''}</span>
                     <span className="font-bold">{fmt(o.total)} {o.paid ? '✅' : o.invoiced ? '🧾' : ''}</span>
                   </div>
                 </button>

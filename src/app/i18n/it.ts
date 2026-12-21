@@ -3684,6 +3684,12 @@ const it: Record<DictKey, string> = {
   "perm.workshop.notes.d": "Annotare nell'ordine ciò che il personale deve sapere; il cliente non le vede.",
   "perm.workshop.label": "Stampare etichetta",
   "perm.workshop.label.d": "Stampare l'etichetta del dispositivo con il n. ordine e il QR che apre l'ordine.",
+  "loc.title": "Posizione",
+  "loc.ph": "Scaffale, scatola o cassetto",
+  "loc.saved": "Posizione salvata.",
+  "loc.e.long": "La posizione può avere fino a 40 caratteri.",
+  "perm.workshop.location": "Cambiare posizione del dispositivo",
+  "perm.workshop.location.d": "Annotare su quale scaffale o in quale scatola è riposto il dispositivo; appare nell'elenco e sull'etichetta.",
 };
 
 export default it;

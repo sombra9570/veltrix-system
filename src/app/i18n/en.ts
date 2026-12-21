@@ -3684,6 +3684,12 @@ const en: Record<DictKey, string> = {
   "perm.workshop.notes.d": "Write in the order what staff need to know; the customer does not see them.",
   "perm.workshop.label": "Print label",
   "perm.workshop.label.d": "Print the device label with the order number and the QR that opens the order.",
+  "loc.title": "Location",
+  "loc.ph": "Shelf, box or drawer",
+  "loc.saved": "Location saved.",
+  "loc.e.long": "Location can be up to 40 characters.",
+  "perm.workshop.location": "Change device location",
+  "perm.workshop.location.d": "Note which shelf or box in the shop holds the device; it shows on the list and the label.",
 };
 
 export default en;

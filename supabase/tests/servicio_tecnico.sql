@@ -5,7 +5,7 @@
 --   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
 --   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT;
 --   equipos no retirados (aviso y plazo de retiro por empresa); IMEI2, estado y color, foto del vendedor, aviso final,
---   almacenaje y abandono; notas internas del técnico (no llegan al cliente).
+--   almacenaje y abandono; notas internas del técnico y ubicación del equipo (no llegan al cliente).
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -515,6 +515,22 @@ begin
   else nf := nf + 1; fails := fails || ' | nota en la orden: ' || coalesce(d->>'notes', 'null'); end if;
   if not (wo_public((select public_token from work_orders where id = w1))::text like '%Cliente pide no borrar%') then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | la nota interna llega al cliente'; end if;
+
+
+  -- 16. Ubicación del equipo en el local: permiso aparte, hasta 40 caracteres, en la orden y la lista, nunca al cliente
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select wo_set_location(%L, %L)', w1, 'Estante B'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero cambió ubicación: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_set_location(%L, %L)', w1, repeat('x', 41)));
+  if e like '%WO_LOCATION%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ubicación larga: ' || e; end if;
+  perform wo_set_location(w1, '  Estante   B · caja 3 ');
+  perform pg_temp.as_user(ger);
+  if wo_detail(w1)->>'location' = 'Estante B · caja 3' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | ubicación en la orden'; end if;
+  if (select bool_or(x->>'location' = 'Estante B · caja 3') from jsonb_array_elements(workshop_board(b)->'orders') x) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | lista sin ubicación'; end if;
+  if not (wo_public((select public_token from work_orders where id = w1))::text like '%Estante B%') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | la ubicación llega al cliente'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

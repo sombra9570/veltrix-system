@@ -3684,6 +3684,12 @@ const zh: Record<DictKey, string> = {
   "perm.workshop.notes.d": "在工单中记录员工需要知道的信息；客户看不到。",
   "perm.workshop.label": "打印标签",
   "perm.workshop.label.d": "打印带工单号和可打开工单的二维码的设备标签。",
+  "loc.title": "存放位置",
+  "loc.ph": "货架、盒子或抽屉",
+  "loc.saved": "位置已保存。",
+  "loc.e.long": "位置最多 40 个字符。",
+  "perm.workshop.location": "更改设备存放位置",
+  "perm.workshop.location.d": "记录设备存放在店内哪个货架或盒子；显示在列表和标签上。",
 };
 
 export default zh;

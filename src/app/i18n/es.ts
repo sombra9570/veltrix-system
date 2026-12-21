@@ -3694,6 +3694,12 @@ const es = {
   "perm.workshop.notes.d": "Anotar en la orden lo que el personal necesita saber; el cliente no las ve.",
   "perm.workshop.label": "Imprimir etiqueta",
   "perm.workshop.label.d": "Imprimir la etiqueta del equipo con el N.º de orden y el QR que abre la orden.",
+  "loc.title": "Ubicación",
+  "loc.ph": "Estante, caja o cajón",
+  "loc.saved": "Ubicación guardada.",
+  "loc.e.long": "La ubicación puede tener hasta 40 caracteres.",
+  "perm.workshop.location": "Cambiar ubicación del equipo",
+  "perm.workshop.location.d": "Anotar en qué estante o caja del local está guardado el equipo; sale en la lista y en la etiqueta.",
 };
 
 export default es;

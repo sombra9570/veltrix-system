@@ -3684,6 +3684,12 @@ const fr: Record<DictKey, string> = {
   "perm.workshop.notes.d": "Noter dans l'ordre ce que le personnel doit savoir ; le client ne les voit pas.",
   "perm.workshop.label": "Imprimer l'étiquette",
   "perm.workshop.label.d": "Imprimer l'étiquette de l'appareil avec le n° d'ordre et le QR qui ouvre l'ordre.",
+  "loc.title": "Emplacement",
+  "loc.ph": "Étagère, boîte ou tiroir",
+  "loc.saved": "Emplacement enregistré.",
+  "loc.e.long": "L'emplacement peut contenir 40 caractères max.",
+  "perm.workshop.location": "Modifier l'emplacement de l'appareil",
+  "perm.workshop.location.d": "Noter sur quelle étagère ou dans quelle boîte l'appareil est rangé ; visible dans la liste et sur l'étiquette.",
 };
 
 export default fr;

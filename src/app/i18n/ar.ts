@@ -3684,6 +3684,12 @@ const ar: Record<DictKey, string> = {
   "perm.workshop.notes.d": "تدوين ما يحتاج الموظفون معرفته في الطلب؛ لا يراها العميل.",
   "perm.workshop.label": "طباعة الملصق",
   "perm.workshop.label.d": "طباعة ملصق الجهاز برقم الطلب ورمز QR الذي يفتح الطلب.",
+  "loc.title": "مكان الحفظ",
+  "loc.ph": "رف أو صندوق أو درج",
+  "loc.saved": "تم حفظ المكان.",
+  "loc.e.long": "يمكن أن يصل المكان إلى 40 حرفًا.",
+  "perm.workshop.location": "تغيير مكان حفظ الجهاز",
+  "perm.workshop.location.d": "تدوين الرف أو الصندوق الذي يُحفظ فيه الجهاز؛ يظهر في القائمة وعلى الملصق.",
 };
 
 export default ar;

@@ -3684,6 +3684,12 @@ const de: Record<DictKey, string> = {
   "perm.workshop.notes.d": "Im Auftrag notieren, was das Personal wissen muss; der Kunde sieht sie nicht.",
   "perm.workshop.label": "Etikett drucken",
   "perm.workshop.label.d": "Das Geräteetikett mit Auftragsnummer und dem QR drucken, der den Auftrag öffnet.",
+  "loc.title": "Lagerort",
+  "loc.ph": "Regal, Kiste oder Schublade",
+  "loc.saved": "Lagerort gespeichert.",
+  "loc.e.long": "Der Lagerort darf bis zu 40 Zeichen haben.",
+  "perm.workshop.location": "Lagerort des Geräts ändern",
+  "perm.workshop.location.d": "Notieren, in welchem Regal oder welcher Kiste das Gerät liegt; erscheint in der Liste und auf dem Etikett.",
 };
 
 export default de;

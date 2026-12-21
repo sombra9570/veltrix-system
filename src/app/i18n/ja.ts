@@ -3684,6 +3684,12 @@ const ja: Record<DictKey, string> = {
   "perm.workshop.notes.d": "スタッフが知るべきことを注文に記録する（お客様には見えません）。",
   "perm.workshop.label": "ラベルの印刷",
   "perm.workshop.label.d": "注文番号と注文を開く QR 付きの端末ラベルを印刷する。",
+  "loc.title": "保管場所",
+  "loc.ph": "棚・箱・引き出し",
+  "loc.saved": "保管場所を保存しました。",
+  "loc.e.long": "保管場所は 40 文字までです。",
+  "perm.workshop.location": "端末の保管場所の変更",
+  "perm.workshop.location.d": "端末を保管している棚や箱を記録する（一覧とラベルに表示）。",
 };
 
 export default ja;

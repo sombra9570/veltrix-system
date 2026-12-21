@@ -3684,6 +3684,12 @@ const pt: Record<DictKey, string> = {
   "perm.workshop.notes.d": "Anotar na ordem o que a equipe precisa saber; o cliente não as vê.",
   "perm.workshop.label": "Imprimir etiqueta",
   "perm.workshop.label.d": "Imprimir a etiqueta do aparelho com o n.º da ordem e o QR que abre a ordem.",
+  "loc.title": "Localização",
+  "loc.ph": "Prateleira, caixa ou gaveta",
+  "loc.saved": "Localização salva.",
+  "loc.e.long": "A localização pode ter até 40 caracteres.",
+  "perm.workshop.location": "Alterar localização do aparelho",
+  "perm.workshop.location.d": "Anotar em qual prateleira ou caixa da loja o aparelho está guardado; aparece na lista e na etiqueta.",
 };
 
 export default pt;

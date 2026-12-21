@@ -3684,6 +3684,12 @@ const hi: Record<DictKey, string> = {
   "perm.workshop.notes.d": "ऑर्डर में वह लिखना जो स्टाफ़ को जानना चाहिए; ग्राहक नहीं देखता।",
   "perm.workshop.label": "लेबल छापना",
   "perm.workshop.label.d": "ऑर्डर नंबर और ऑर्डर खोलने वाले QR के साथ डिवाइस का लेबल छापना।",
+  "loc.title": "रखने की जगह",
+  "loc.ph": "शेल्फ़, डिब्बा या दराज़",
+  "loc.saved": "जगह सहेजी गई।",
+  "loc.e.long": "जगह 40 अक्षरों तक हो सकती है।",
+  "perm.workshop.location": "डिवाइस की जगह बदलना",
+  "perm.workshop.location.d": "लिखना कि डिवाइस किस शेल्फ़ या डिब्बे में रखा है; सूची और लेबल पर दिखता है।",
 };
 
 export default hi;

@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label' | 'location', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -74,6 +74,8 @@ export type WO = {
   id: string; status: Status; problem: string; received_at: string; promised_at: string | null;
   customer: string; phone: string | null; asset: string; plate: string | null; kind: string | null; technician: string | null;
   total: number; invoiced: boolean; paid: boolean; warranty: boolean;
+  /** Dónde está guardado el equipo en el local (interno) */
+  location: string | null;
 };
 export type Board = { perms: Perms; manager: boolean; technicians: Tech[]; orders: WO[]; clock: { work_order_id: string; since: string } | null };
 export type Line = { id: string; kind: string; description: string; qty: number; price: number; total: number };
@@ -101,6 +103,8 @@ export type Detail = {
   public_token: string; checklist: Checklist; accessories: string | null; unlock_code: string | null;
   /** Notas internas del personal (nunca le llegan al cliente) */
   notes: { id: string; body: string; at: string; by: string | null }[];
+  /** Dónde está guardado el equipo en el local (estante, caja); interno, no le llega al cliente */
+  location: string | null;
   warranty_of: string | null; warranty_of_at: string | null;
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   advance: number;
@@ -168,6 +172,7 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: 'UNCLAIMED_LIMIT', key: 'unc.e.limit' },
   { match: 'UNCLAIMED_FINAL', key: 'unc.e.final' },
   { match: 'WO_NOTE', key: 'note.e.body' },
+  { match: 'WO_LOCATION', key: 'loc.e.long' },
   { match: 'UNCLAIMED_FEE', key: 'unc.e.fee' },
   { match: 'WO_STORAGE_DUE', key: 'stor.e.due' },
   { match: 'WO_STORAGE_UNPAID', key: 'stor.e.unpaid' },
