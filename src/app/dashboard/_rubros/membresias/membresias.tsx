@@ -29,9 +29,10 @@ const TABS: { id: Tab; icon: string; label: DictKey | null; show: (p: Perms, b: 
   { id: 'kiosk', icon: '🪪', label: 'mb.tab.kiosk', show: (p, b) => b.kind === 'gym' && has(p, 'kiosk') },
   // El instructor o docente entra a la lista solo para sus clientes de entrenamiento personal y la ficha de progreso
   { id: 'members', icon: '👥', label: null, show: (p, b) => (b.staff_only ? has(p, 'training', 'progress')
-      : has(p, 'sell', 'trial', 'renew', 'dues', 'freeze', 'cancel', 'checkin', 'certificate', 'grades', 'book', 'waitlist', 'trainer', 'training', 'progress')) },
+      : has(p, 'sell', 'trial', 'renew', 'dues', 'freeze', 'cancel', 'checkin', 'certificate', 'grades', 'book', 'waitlist', 'trainer', 'training', 'progress',
+            'penalty_waive', 'family', 'consent', 'change_plan', 'card')) },
   { id: 'classes', icon: '📅', label: null, show: (p) => has(p, 'attendance', 'book', 'grades', 'groups') },
-  { id: 'setup', icon: '⚙️', label: 'mb.tab.setup', show: (p) => has(p, 'plans', 'groups') },
+  { id: 'setup', icon: '⚙️', label: 'mb.tab.setup', show: (p) => has(p, 'plans', 'groups', 'agreements', 'consent_setup') },
   { id: 'reports', icon: '📊', label: 'mb.tab.reports', show: (p) => has(p, 'reports', 'dues', 'alerts', 'commissions') },
 ];
 

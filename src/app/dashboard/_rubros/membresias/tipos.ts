@@ -11,19 +11,24 @@ export type MbBranch = {
 export type Plan = {
   id: string; name: string; kind: 'period' | 'sessions'; period_days: number; sessions: number | null; price: number;
   enrollment_fee: number; periods: number | null; requires_group: boolean; active: number;
-  trial: boolean; personal: boolean; commission_pct: number;
+  trial: boolean; personal: boolean; commission_pct: number; seats: number;
 };
 export type Group = {
   id: string; name: string; plan_id: string | null; staff_id: string | null; staff: string | null; capacity: number;
   weekdays: number[]; start_time: string; end_time: string; starts_on: string; ends_on: string | null; enrolled: number | null;
+  cancel_hours: number | null; penalty_days: number; pay_per_class: number;
 };
+export type Agreement = { id: string; name: string; discount_pct: number };
 export type Staff = { id: string; name: string; role: string };
-export type Setup = { plans: Plan[]; groups: Group[]; staff: Staff[]; perms: Perms };
+export type Setup = {
+  plans: Plan[]; groups: Group[]; staff: Staff[]; agreements: Agreement[];
+  settings: { consent_text: string | null; consent_required: boolean } | null; perms: Perms;
+};
 export type State = 'active' | 'cancelled' | 'frozen' | 'pending' | 'expired' | 'no_sessions';
 export type MemberRow = {
   id: string; name: string; phone: string | null; doc: string | null; plan: string; plan_kind: Plan['kind']; group: string | null;
   state: State; starts_on: string; ends_on: string; sessions_left: number | null; debt: number;
-  personal: boolean; trial: boolean; trainer: string | null;
+  personal: boolean; trial: boolean; trainer: string | null; titular: string | null;
 };
 export type Detail = {
   membership: {
@@ -40,6 +45,18 @@ export type Detail = {
   waitlist: { id: string; date: string; group: string; start_time: string; position: number }[];
   /** Ficha de progreso: null si el rol no tiene el permiso */
   progress: Progress[] | null;
+  seats: number;
+  titular: { id: string; name: string } | null;
+  family: { id: string; name: string; doc: string | null }[];
+  agreement: { name: string; discount_pct: number } | null;
+  penalties: { id: string; kind: 'late_cancel' | 'no_show'; date: string; group: string; block_until: string | null; session_taken: boolean; waived: boolean; active: boolean }[];
+  /** health_flag: null si el rol no tiene el permiso del consentimiento */
+  consent: { signed_at: string; signer: string; health_flag: boolean | null } | null;
+  consent_required: boolean;
+  birth_date: string | null;
+  /** Código del carnet: null si no tiene o si el rol no tiene el permiso */
+  card: string | null;
+  plan_changes: { at: string; from: string; to: string; charge: number; days_added: number }[];
   group: { id: string; name: string; staff: string | null; mine: boolean } | null;
   dues: { id: string; number: number; period_from: string; period_to: string; total: number; balance: number; status: string; receipt_no: number | null; order_id: string }[];
   checkins: string[];
@@ -61,13 +78,20 @@ export type Progress = {
   id: string; date: string; weight_kg: number | null; body_fat_pct: number | null; muscle_kg: number | null; waist_cm: number | null;
   goal: string | null; note: string | null;
 };
-export type AlertKind = 'booked' | 'expiring' | 'expired' | 'inactive' | 'trial';
+export type AlertKind = 'booked' | 'expiring' | 'expired' | 'inactive' | 'dropping' | 'trial' | 'birthday' | 'milestone';
 export type Alert = {
   kind: AlertKind; membership_id: string; name: string; phone: string | null; plan: string; date: string | null;
-  sessions_left?: number | null; group?: string; start_time?: string;
+  sessions_left?: number | null; group?: string; start_time?: string; visits?: number; before?: number;
+};
+/** Las 7 preguntas del cuestionario de salud (sí/no) */
+export const HEALTH_QUESTIONS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7'] as const;
+export type Consent = {
+  id: string; signer: string; text: string; health: Record<string, boolean>; health_flag: boolean; health_note: string | null;
+  signature: string; signed_at: string; customer: string; doc: string | null; company: string;
 };
 export type Commissions = {
   trainers: { trainer_id: string; name: string; sessions: number; value: number; commission: number }[];
+  classes: { staff_id: string; name: string; classes: number; pay: number }[];
   sessions: { id: string; date: string; client: string; plan: string; trainer: string; value: number; commission: number }[];
 };
 export type Certificate = {
@@ -149,6 +173,23 @@ const MB_ERRORS: ErrorRule[] = [
   { match: 'MB_PROGRESS_VALUE', key: 'mb.e.progressValue' },
   { match: 'MB_PROGRESS_EMPTY', key: 'mb.e.progressEmpty' },
   { match: 'MB_PROGRESS_NOT_FOUND', key: 'mb.e.notFound' },
+  { match: 'MB_PENALTY_NOT_FOUND', key: 'mb.e.notFound' },
+  { match: 'MB_PENALTY', key: 'mb.e.penalty' },
+  { match: 'MB_GROUP_PENALTY', key: 'mb.e.groupPenalty' },
+  { match: 'MB_PLAN_SEATS', key: 'mb.e.planSeats' },
+  { match: 'MB_NOT_FAMILY', key: 'mb.e.notFamily' },
+  { match: 'MB_FAMILY_FULL', key: 'mb.e.familyFull' },
+  { match: 'MB_FAMILY_MEMBER', key: 'mb.e.familyMember' },
+  { match: 'MB_AGREEMENT_NAME', key: 'mb.e.agreementName' },
+  { match: 'MB_AGREEMENT_DISCOUNT', key: 'mb.e.agreementDiscount' },
+  { match: 'MB_AGREEMENT_EXISTS', key: 'mb.e.agreementExists' },
+  { match: 'MB_AGREEMENT', key: 'mb.e.agreement' },
+  { match: 'MB_CONSENT_TEXT', key: 'mb.e.consentText' },
+  { match: 'MB_CONSENT', key: 'mb.e.consent' },
+  { match: 'MB_SIGNER', key: 'mb.e.signer' },
+  { match: 'MB_SIGNATURE', key: 'mb.e.signature' },
+  { match: 'MB_CHANGE_PLAN', key: 'mb.e.changePlan' },
+  { match: 'MB_BIRTH', key: 'mb.e.birth' },
   { match: 'MB_CANCELLED', key: 'mb.e.cancelled' },
   { match: 'MB_NOT_FROZEN', key: 'mb.e.notFrozen' },
   { match: 'MB_FROZEN', key: 'mb.e.frozen' },

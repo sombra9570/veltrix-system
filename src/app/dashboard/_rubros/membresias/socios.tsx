@@ -62,7 +62,7 @@ export function Socios({ branch, setup, onOpen, onChanged, flash, fmt, soloLectu
               <div className="min-w-0">
                 <p className="truncate font-semibold">{m.name}</p>
                 <p className={`text-xs ${ui.muted}`}>
-                  {m.plan}{m.group ? ` · ${m.group}` : ''}{m.trainer ? ` · ${m.trainer}` : ''} · {t('mb.endsOn', { date: m.ends_on })}
+                  {m.plan}{m.group ? ` · ${m.group}` : ''}{m.trainer ? ` · ${m.trainer}` : ''}{m.titular ? ` · ${t('mb.titularOf', { name: m.titular })}` : ''} · {t('mb.endsOn', { date: m.ends_on })}
                   {m.sessions_left != null && <> · {t('mb.sessionsLeft', { n: m.sessions_left })}</>}
                 </p>
               </div>
@@ -87,6 +87,9 @@ function SellForm({ branch, setup, plans, flash, fmt, onCancel, onDone }: {
   const pl = plans.find((x) => x.id === plan);
   const trainers = setup.staff.filter((x, i, all) => TRAINER_ROLES.includes(x.role) && all.findIndex((y) => y.id === x.id) === i);
   const [trainer, setTrainer] = useState('');
+  const [agreement, setAgreement] = useState('');
+  const [birth, setBirth] = useState('');
+  const ag = setup.agreements.find((x) => x.id === agreement);
   const trainerId = trainers.some((x) => x.id === trainer) ? trainer : '';
   const groups = setup.groups.filter((g) => g.plan_id === plan);
   const [group, setGroup] = useState('');
@@ -110,6 +113,7 @@ function SellForm({ branch, setup, plans, flash, fmt, onCancel, onDone }: {
       const id = await rpc<string>('mb_sell', {
         p_branch: branch.id, p_plan: pl.id, p_group: groupId || null, p_starts: starts, p_name: name.trim(), p_phone: phone.trim() || null,
         p_doc: doc.trim(), p_customer: null, p_price: p, p_trainer: pl.personal ? trainerId || null : null,
+        p_agreement: !pl.trial && ag ? ag.id : null, p_birth: birth || null,
       });
       flash(true, t('mb.sold'));
       onDone(id);
@@ -117,7 +121,8 @@ function SellForm({ branch, setup, plans, flash, fmt, onCancel, onDone }: {
     finally { setBusy(false); }
   };
 
-  const first = pl ? Number(price.trim() ? parseAmount(price) || 0 : pl.price) + Number(pl.enrollment_fee) : 0;
+  const base = pl ? (ag && !pl.trial ? Math.round(pl.price * (100 - Number(ag.discount_pct))) / 100 : Number(pl.price)) : 0;
+  const first = pl ? Number(price.trim() ? parseAmount(price) || 0 : base) + Number(pl.enrollment_fee) : 0;
   return (
     <Card className="space-y-3">
       <h3 className="font-bold">➕ {word(t, branch.kind, 'sell')}</h3>
@@ -147,8 +152,17 @@ function SellForm({ branch, setup, plans, flash, fmt, onCancel, onDone }: {
         <div><label className={ui.label}>{t('mb.doc')}</label><input value={doc} maxLength={24} onChange={(e) => setDoc(e.target.value)} className={ui.input} /></div>
         <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.name')}</label><input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} className={ui.input} /></div>
         <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.phone')}</label><input inputMode="tel" value={phone} maxLength={30} onChange={(e) => setPhone(e.target.value)} className={ui.input} /></div>
+        {setup.agreements.length > 0 && !pl?.trial && (
+          <div className="col-span-2 sm:col-span-1"><label className={ui.label}>{t('mb.agreement')}</label>
+            <select value={agreement} onChange={(e) => setAgreement(e.target.value)} className={ui.input}>
+              <option value="">—</option>
+              {setup.agreements.map((x) => <option key={x.id} value={x.id}>{x.name} · {t('mb.discountN', { n: Number(x.discount_pct) })}</option>)}
+            </select>
+          </div>
+        )}
+        <div><label className={ui.label}>{t('mb.birthDate')}</label><input type="date" value={birth} max={branch.today} onChange={(e) => setBirth(e.target.value)} className={ui.input} /></div>
         {branch.perms['members.price'] && (
-          <div><label className={ui.label}>{t('mb.pricePeriod')}</label><input inputMode="decimal" value={price} placeholder={pl ? String(pl.price) : ''} onChange={(e) => setPrice(e.target.value)} className={ui.input} /></div>
+          <div><label className={ui.label}>{t('mb.pricePeriod')}</label><input inputMode="decimal" value={price} placeholder={pl ? String(base) : ''} onChange={(e) => setPrice(e.target.value)} className={ui.input} /></div>
         )}
       </div>
       <p className={`text-xs ${ui.muted}`}>{t('mb.docHint')}</p>

@@ -40,6 +40,7 @@ export function Ingreso({ branchId, soloLectura }: { branchId: string; soloLectu
         <p className="text-4xl">🪪</p>
         <h2 className="text-xl font-extrabold">{t('mb.kiosk.title')}</h2>
         <p className={`text-sm ${ui.muted}`}>{t('mb.kiosk.hint')}</p>
+        <p className={`text-xs ${ui.muted}`}>{t('mb.kiosk.cardHint')}</p>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="space-y-3">
         <input ref={input} autoFocus inputMode="text" autoComplete="off" value={doc} maxLength={24} disabled={soloLectura}

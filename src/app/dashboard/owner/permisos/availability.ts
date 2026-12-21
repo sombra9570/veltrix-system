@@ -31,9 +31,10 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   // Hotel: habitaciones, reservas, cuenta de la habitación y limpieza
   if (/^hotel\./.test(key)) return modules.includes('lodging');
   // Gimnasio y academia: notas y certificado solo en academia; ingreso por cédula, reservas, lista de espera, clase de
-  // prueba, entrenamiento personal, comisiones y ficha de progreso solo en gimnasio
+  // prueba, entrenamiento personal, comisiones, ficha de progreso, penalidades de clase y carnet solo en gimnasio
   if (key === 'members.grades' || key === 'members.certificate') return modules.includes('membership') && (categories.length === 0 || categories.includes('education'));
-  if (['members.kiosk', 'members.book', 'members.waitlist', 'members.trial', 'members.trainer', 'members.training', 'members.commissions', 'members.progress'].includes(key)) {
+  if (['members.kiosk', 'members.book', 'members.waitlist', 'members.trial', 'members.trainer', 'members.training', 'members.commissions', 'members.progress',
+       'members.penalty_waive', 'members.card'].includes(key)) {
     return modules.includes('membership') && (categories.length === 0 || categories.includes('gym'));
   }
   if (/^members\./.test(key)) return modules.includes('membership');
