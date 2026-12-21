@@ -1,4 +1,5 @@
--- Prueba de gimnasio y academia (membresías, ingreso por cédula, clases y grupos, asistencia, notas y mensualidades).
+-- Prueba de gimnasio y academia (membresías, ingreso por cédula, clases y grupos, asistencia, notas y mensualidades;
+-- lista de espera, clase de prueba, entrenamiento personal con comisión, avisos y ficha de progreso).
 -- Corre dentro de una transacción que se deshace: crea un gimnasio y una academia de prueba y no deja nada.
 -- El resultado sale en el error final: RESULTADO ok=N fallas=M y el detalle de cada falla.
 do $test$
@@ -7,12 +8,13 @@ declare
   o uuid; co uuid; b uuid; cur char(3); reg uuid; sh uuid;
   o2 uuid; co2 uuid; b2 uuid;
   rec uuid := gen_random_uuid(); caja uuid := gen_random_uuid(); dueno uuid := gen_random_uuid(); dueno2 uuid := gen_random_uuid();
-  mensual uuid; sesiones uuid; clase uuid; curso uuid; grupo uuid;
+  mensual uuid; sesiones uuid; clase uuid; curso uuid; grupo uuid; prueba uuid; personal uuid; dora uuid; bobpt uuid; t uuid;
+  ins uuid := gen_random_uuid(); dorapt uuid;
   ana uuid; bob uuid; ana_c uuid; bob_c uuid; est1 uuid; ord uuid; d jsonb; e text; v_today date; n numeric; k uuid;
   fails text := ''; oks int := 0; nf int := 0;
 begin
   execute $f$ create or replace function pg_temp.as_user(u uuid) returns void language sql as
-    $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true) $$ $f$;
+    $$ select set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true) $$ $f$;
   execute $f$ create or replace function pg_temp.try(q text) returns text language plpgsql as
     $$ begin execute q; return ''; exception when others then return sqlerrm; end $$ $f$;
 
@@ -35,13 +37,17 @@ begin
 
   -- Módulo, permisos y roles
   if 'membership' = any(company_modules(co)) and 'membership' = any(company_modules(co2)) then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sin módulo de membresías'; end if;
-  if perm_catalog() @> members_perm_keys() and array_length(members_perm_keys(), 1) = 15 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | catálogo sin permisos de membresías'; end if;
+  if perm_catalog() @> members_perm_keys() and array_length(members_perm_keys(), 1) = 22 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | catálogo sin permisos de membresías'; end if;
   if perm_default('instructor', 'members.attendance') and not perm_default('instructor', 'members.grades')
      and not (role_offered_keys_base('instructor') @> array['members.plans'])
      and perm_default('teacher', 'members.grades') and not perm_default('teacher', 'members.certificate')
      and role_offered_keys_base('teacher') @> array['members.certificate']
      and perm_default('reception', 'members.kiosk') and not perm_default('reception', 'members.freeze')
-     and perm_default('cashier', 'members.sell') and not perm_default('cashier', 'members.price') then oks := oks + 1;
+     and perm_default('cashier', 'members.sell') and not perm_default('cashier', 'members.price')
+     and perm_default('instructor', 'members.training') and perm_default('instructor', 'members.progress')
+     and not (role_offered_keys_base('reception') @> array['members.training'])
+     and perm_default('reception', 'members.trial') and not perm_default('cashier', 'members.trial')
+     and role_offered_keys_base('cashier') @> array['members.trial'] and not perm_default('reception', 'members.progress') then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | permisos por defecto de los roles'; end if;
   if exists (select 1 from rubro_roles where category = 'gym' and role = 'instructor') and exists (select 1 from rubro_roles where category = 'education' and role = 'teacher')
      and not exists (select 1 from rubro_roles where category in ('gym', 'education') and role = 'technician') then oks := oks + 1;
@@ -142,6 +148,88 @@ begin
   d := mb_debtors(b);
   if jsonb_array_length(d) = 0 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | deudores con todo pagado: ' || d::text; end if;
 
+  -- Lista de espera: con la clase llena queda en espera y entra solo al liberarse el cupo
+  perform pg_temp.as_user(rec);
+  k := mb_book(clase, v_today, ana);
+  e := pg_temp.try(format('select mb_waitlist_join(%L, %L, %L)', clase, v_today, ana));
+  if e like '%MB_ALREADY_BOOKED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | espera de quien ya reservó: ' || e; end if;
+  if mb_waitlist_join(clase, v_today, bob) = 1 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | posición en la lista de espera'; end if;
+  e := pg_temp.try(format('select mb_waitlist_join(%L, %L, %L)', clase, v_today, bob));
+  if e like '%MB_ALREADY_WAITING%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | dos veces en la lista de espera: ' || e; end if;
+  d := mb_roster(clase, v_today);
+  if jsonb_array_length(d) = 2 and d->1->>'waitlist_id' is not null and (d->1->>'position')::int = 1 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | lista de la clase con la espera: ' || d::text; end if;
+  perform mb_book_cancel(k);
+  if exists (select 1 from mb_bookings where group_id = clase and session_date = v_today and membership_id = bob and status = 'booked')
+     and exists (select 1 from mb_waitlist where membership_id = bob and status = 'booked') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | no entró el primero de la lista de espera'; end if;
+  d := mb_alerts(b, 7, 14);
+  if exists (select 1 from jsonb_array_elements(d) x where x->>'kind' = 'booked' and (x->>'membership_id')::uuid = bob) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aviso de quien entró de la lista de espera: ' || d::text; end if;
+  perform mb_alert_done(bob, 'booked');
+  d := mb_alerts(b, 7, 14);
+  if not exists (select 1 from jsonb_array_elements(d) x where x->>'kind' = 'booked') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | el aviso atendido sigue en la lista'; end if;
+
+  -- Clase de prueba: con su permiso, una sola vez y a quien no fue socio
+  perform pg_temp.as_user(dueno);
+  prueba := mb_plan_save(null, b, 'Clase de prueba', 'sessions', 1, 1, 0, 0, null, false, true, false, 0);
+  e := pg_temp.try(format('select mb_plan_save(null, %L, %L, %L, 30, null, 100, 0, null, false, false, true, 10)', b, 'Mal', 'period'));
+  if e like '%MB_PLAN_PERSONAL%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | entrenamiento personal por período: ' || e; end if;
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select mb_sell(%L, %L, null, %L, %L, null, %L)', b, prueba, v_today, 'Dora Lima', '321321'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | el cajero dio una prueba sin el permiso: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  dora := mb_sell(b, prueba, null, v_today, 'Dora Lima', null, '321321');
+  d := mb_kiosk(b, '321321');
+  if (d->>'ok')::boolean and (select sessions_left from mb_memberships where id = dora) = 0 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | la prueba gratis no dejó pasar: ' || d::text; end if;
+  e := pg_temp.try(format('select mb_sell(%L, %L, null, %L, null, null, %L)', b, prueba, v_today, '1234567LP'));
+  if e like '%MB_TRIAL_USED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | prueba a quien ya es socio: ' || e; end if;
+  e := pg_temp.try(format('select mb_renew(%L)', dora));
+  if e like '%MB_TRIAL_RENEW%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | renovó una prueba: ' || e; end if;
+  d := mb_alerts(b, 7, 14);
+  if exists (select 1 from jsonb_array_elements(d) x where x->>'kind' = 'trial' and (x->>'membership_id')::uuid = dora) then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | aviso de la prueba sin compra: ' || d::text; end if;
+
+  -- Entrenamiento personal: con su entrenador, sesión registrada y comisión
+  perform pg_temp.as_user(dueno);
+  personal := mb_plan_save(null, b, 'Personal 8', 'sessions', 60, 8, 800, 0, null, false, false, true, 20);
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select mb_sell(%L, %L, null, %L, null, null, %L)', b, personal, v_today, '555444'));
+  if e like '%MB_TRAINER%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | paquete personal sin entrenador: ' || e; end if;
+  bobpt := mb_sell(b, personal, null, v_today, null, null, '555444', null, null, dueno);
+  perform pg_temp.as_user(caja);
+  perform register_payment(bob_c, 'pos_counter', 'cash', 800, sh, null, null, null, now(), (select order_id from mb_dues where membership_id = bobpt));
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select mb_training_log(%L, null)', bobpt));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción registró una sesión personal: ' || e; end if;
+  perform pg_temp.as_user(dueno);
+  d := mb_training_log(bobpt, 'Pierna');
+  if (d->>'sessions_left')::int = 7 and (d->>'unit_price')::numeric = 100 and (d->>'commission')::numeric = 20 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | sesión personal: ' || d::text; end if;
+  select id into t from mb_training where membership_id = bobpt;
+  perform mb_training_undo(t);
+  if (select sessions_left from mb_memberships where id = bobpt) = 8 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | deshacer la sesión personal'; end if;
+  perform mb_training_log(bobpt, null);
+  d := mb_commissions(b, v_today, v_today);
+  if jsonb_array_length(d->'trainers') = 1 and (d->'trainers'->0->>'commission')::numeric = 20 and (d->'trainers'->0->>'sessions')::int = 1 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | comisiones: ' || d::text; end if;
+
+  -- Ficha de progreso: solo con su permiso
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select mb_progress_save(%L, 72.5, 24, null, 80, %L, null)', ana, 'Bajar 5 kg'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción cargó la ficha sin permiso: ' || e; end if;
+  perform pg_temp.as_user(dueno);
+  perform mb_progress_save(ana, 72.5, 24, null, 80, 'Bajar 5 kg', null);
+  e := pg_temp.try(format('select mb_progress_save(%L, 900, null, null, null, null, null)', ana));
+  d := mb_member_detail(ana);
+  if e like '%MB_PROGRESS_VALUE%' and jsonb_array_length(d->'progress') = 1 and (d->'progress'->0->>'weight_kg')::numeric = 72.5 then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | ficha de progreso: ' || e || ' ' || coalesce(d->>'progress', 'null'); end if;
+  perform pg_temp.as_user(rec);
+  d := mb_member_detail(ana);
+  if d->'progress' = 'null'::jsonb or d->'progress' is null then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción ve la ficha sin permiso'; end if;
+
   -- Baja: ya no pasa
   perform pg_temp.as_user(dueno);
   perform mb_cancel(ana, 'Se mudó');
@@ -150,11 +238,41 @@ begin
   if d->>'reason' = 'MB_KIOSK_NO_PLAN' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | entró con la membresía dada de baja: ' || d::text; end if;
   perform pg_temp.as_user(dueno);
   d := mb_report(b, v_today, v_today);
-  if (d->>'active')::int = 1 and (d->>'cancelled')::int = 1 and (d->>'checkins')::int = 2 and (d->>'new')::int = 2 then oks := oks + 1;
+  if (d->>'active')::int = 2 and (d->>'cancelled')::int = 1 and (d->>'checkins')::int = 3 and (d->>'new')::int = 4
+     and (d->>'trials')::int = 1 and (d->>'trials_converted')::int = 0 and (d->>'training')::int = 1
+     and (d->>'waitlisted')::int = 1 and (d->>'waitlist_booked')::int = 1 then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | informe: ' || d::text; end if;
   perform pg_temp.as_user(rec);
   d := mb_branches();
   if jsonb_array_length(d) >= 1 and d->0->>'kind' = 'gym' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sucursales: ' || d::text; end if;
+
+  -- Instructor: solo con sus clientes y sus comisiones (corre cuando el rol ya existe en la base)
+  if exists (select 1 from pg_enum e join pg_type ty on ty.oid = e.enumtypid where ty.typname = 'app_role' and e.enumlabel = 'instructor') then
+    perform pg_temp.as_user(adm);
+    insert into auth.users (id, email) values (ins, ins || '@prueba.test');
+    insert into profiles (id, org_id, full_name) values (ins, o, 'Instructor prueba') on conflict (id) do update set org_id = excluded.org_id;
+    execute format('insert into memberships (org_id, user_id, company_id, branch_id, role) values (%L, %L, %L, %L, %L)', o, ins, co, b, 'instructor');
+    perform pg_temp.as_user(rec);
+    dorapt := mb_sell(b, personal, null, v_today, null, null, '321321', null, null, ins);
+    perform pg_temp.as_user(caja);
+    perform register_payment((select customer_id from mb_memberships where id = dorapt), 'pos_counter', 'cash', 800, sh, null, null, null, now(),
+                             (select order_id from mb_dues where membership_id = dorapt));
+    perform pg_temp.as_user(ins);
+    e := pg_temp.try(format('select mb_training_log(%L, null)', bobpt));
+    if e like '%MB_NOT_YOUR_CLIENT%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | el instructor registró la sesión de otro entrenador: ' || e; end if;
+    d := mb_training_log(dorapt, null);
+    if (d->>'sessions_left')::int = 7 then oks := oks + 1; else nf := nf + 1; fails := fails || ' | sesión del instructor con su cliente: ' || d::text; end if;
+    d := mb_commissions(b, v_today, v_today);
+    if jsonb_array_length(d->'trainers') = 1 and (d->'trainers'->0->>'trainer_id')::uuid = ins and jsonb_array_length(d->'sessions') = 1 then oks := oks + 1;
+    else nf := nf + 1; fails := fails || ' | el instructor ve comisiones ajenas: ' || d::text; end if;
+    d := mb_branches();
+    e := pg_temp.try(format('select mb_alerts(%L, 7, 14)', b));
+    if (d->0->>'staff_only')::boolean and e like '%PERM_DENIED%' then oks := oks + 1;
+    else nf := nf + 1; fails := fails || ' | permisos del instructor: ' || d::text || ' ' || e; end if;
+    perform mb_progress_save(dorapt, 60, null, null, null, null, 'Primera medición');
+    if (select count(*) from mb_progress where customer_id = (select customer_id from mb_memberships where id = dorapt)) = 1 then oks := oks + 1;
+    else nf := nf + 1; fails := fails || ' | el instructor no cargó la ficha'; end if;
+  end if;
 
   -- Academia: curso con matrícula, grupo con cupo, notas y certificado
   perform pg_temp.as_user(dueno2);

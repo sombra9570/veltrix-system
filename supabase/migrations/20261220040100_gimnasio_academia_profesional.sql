@@ -10,6 +10,15 @@
 --      certificado de aprobación.
 --   5. Mensualidades e informes: cada período es una cuota (un pedido al contado) que se cobra en la caja o con el
 --      cobrador de la ruta del cliente; lista de quienes deben e informe de activos, vencidos, bajas y asistencia.
+--   6. Lista de espera: con la clase llena, el socio queda en espera y entra solo, por orden, apenas se libera un cupo.
+--   7. Clase de prueba o pase gratis: un plan marcado de prueba se da una sola vez a quien todavía no fue socio, con
+--      su propio permiso; el informe cuenta cuántas pruebas terminaron en una venta. El pase de un día es un plan
+--      de 1 sesión que vale 1 día.
+--   8. Entrenamiento personal: un paquete de sesiones con su entrenador; cada sesión la registra el entrenador y le
+--      deja su comisión (el porcentaje del plan sobre el valor de la sesión). Ver comisiones es un permiso aparte.
+--   9. Avisos: por vencer, vencidos sin renovar, quienes dejaron de venir, quienes entraron de la lista de espera y las
+--      pruebas que no compraron, con su teléfono para escribirles por WhatsApp; quien ya fue contactado sale de la lista.
+--  10. Ficha de progreso: peso, grasa, músculo, cintura, objetivo y notas por fecha; solo la ve quien tiene el permiso.
 -- Roles nuevos: Instructor (gimnasio) y Docente (academia), en lugar del Técnico que estos rubros no usaban.
 
 -- 1. Módulo propio de membresías
@@ -187,7 +196,8 @@ create or replace function public.members_perm_keys()
 as $function$
   select array['members.plans', 'members.groups', 'members.sell', 'members.price', 'members.renew', 'members.dues',
                'members.freeze', 'members.cancel', 'members.checkin', 'members.kiosk', 'members.book', 'members.attendance',
-               'members.grades', 'members.certificate', 'members.reports'];
+               'members.grades', 'members.certificate', 'members.reports', 'members.waitlist', 'members.trial', 'members.trainer',
+               'members.training', 'members.commissions', 'members.alerts', 'members.progress'];
 $function$;
 revoke all on function public.members_perm_keys() from public, anon, authenticated;
 
@@ -201,13 +211,16 @@ as $function$
     when 'supervisor' then members_perm_keys()
     when 'manager' then members_perm_keys()
     when 'reception' then array['members.sell', 'members.price', 'members.renew', 'members.dues', 'members.freeze', 'members.cancel',
-                                'members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.certificate', 'members.reports']
-    when 'cashier' then array['members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book']
-    when 'instructor' then array['members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.reports']
-    when 'teacher' then array['members.attendance', 'members.grades', 'members.certificate', 'members.reports']
-    when 'accountant' then array['members.reports']
-    when 'director' then array['members.reports']
-    when 'secretary' then array['members.reports', 'members.sell', 'members.dues']
+                                'members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.certificate', 'members.reports',
+                                'members.waitlist', 'members.trial', 'members.trainer', 'members.alerts', 'members.progress']
+    when 'cashier' then array['members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book',
+                              'members.waitlist', 'members.trial']
+    when 'instructor' then array['members.checkin', 'members.kiosk', 'members.book', 'members.attendance', 'members.reports',
+                                 'members.waitlist', 'members.training', 'members.commissions', 'members.alerts', 'members.progress']
+    when 'teacher' then array['members.attendance', 'members.grades', 'members.certificate', 'members.reports', 'members.alerts']
+    when 'accountant' then array['members.reports', 'members.commissions']
+    when 'director' then array['members.reports', 'members.commissions', 'members.alerts']
+    when 'secretary' then array['members.reports', 'members.sell', 'members.dues', 'members.alerts']
     else '{}'::text[] end;
 $function$;
 revoke all on function public.members_offered_keys(text) from public, anon, authenticated;
@@ -222,11 +235,14 @@ as $function$
   select case p_role
     when 'supervisor' then true
     when 'manager' then true
-    when 'reception' then p_key in ('members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book')
-    when 'cashier' then p_key in ('members.sell', 'members.renew', 'members.checkin')
-    when 'instructor' then p_key in ('members.checkin', 'members.book', 'members.attendance')
+    when 'reception' then p_key in ('members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book',
+                                    'members.waitlist', 'members.trial', 'members.alerts')
+    when 'cashier' then p_key in ('members.sell', 'members.renew', 'members.checkin', 'members.waitlist')
+    -- El instructor ve solo sus propias comisiones y registra solo las sesiones de sus clientes
+    when 'instructor' then p_key in ('members.checkin', 'members.book', 'members.attendance', 'members.waitlist', 'members.training',
+                                     'members.commissions', 'members.progress')
     when 'teacher' then p_key in ('members.attendance', 'members.grades')
-    when 'accountant' then p_key = 'members.reports'
+    when 'accountant' then p_key in ('members.reports', 'members.commissions')
     when 'director' then p_key = 'members.reports'
     when 'secretary' then p_key = 'members.reports'
     else false end;
@@ -345,11 +361,18 @@ create table public.mb_plans (
   enrollment_fee numeric(12,2) not null default 0 check (enrollment_fee >= 0),
   periods integer check (periods between 1 and 60),   -- curso: cantidad de mensualidades; sin dato: sin fin
   requires_group boolean not null default false,       -- curso: el alumno se inscribe en un grupo
+  trial boolean not null default false,                -- clase de prueba o pase gratis: una sola vez, a quien todavía no fue socio
+  personal boolean not null default false,             -- entrenamiento personal: paquete de sesiones con su entrenador
+  commission_pct numeric(5,2) not null default 0 check (commission_pct between 0 and 100),  -- del entrenador, por sesión dada
   created_by uuid default auth.uid(),
   created_at timestamptz not null default now(),
   deleted_at timestamptz,
   check ((kind = 'sessions') = (sessions is not null)),
-  check (kind = 'period' or periods is null)
+  check (kind = 'period' or periods is null),
+  check (not personal or kind = 'sessions'),
+  check (not (trial and personal)),
+  check (not (requires_group and (trial or personal))),
+  check (personal or commission_pct = 0)
 );
 create unique index mb_plans_name_uq on public.mb_plans (branch_id, lower(trim(name))) where deleted_at is null;
 
@@ -383,6 +406,7 @@ create table public.mb_memberships (
   customer_id uuid not null references public.customers(id),
   plan_id uuid not null references public.mb_plans(id),
   group_id uuid references public.mb_groups(id),
+  trainer_id uuid references public.profiles(id),      -- entrenador del paquete personal
   status text not null default 'active' check (status in ('active', 'cancelled')),
   starts_on date not null,
   ends_on date not null,                                 -- vence: corre con cada cuota emitida y con el congelamiento
@@ -405,6 +429,7 @@ create table public.mb_memberships (
 create index mb_memberships_branch_idx on public.mb_memberships (branch_id, status, ends_on);
 create index mb_memberships_customer_idx on public.mb_memberships (customer_id);
 create index mb_memberships_group_idx on public.mb_memberships (group_id) where group_id is not null;
+create index mb_memberships_trainer_idx on public.mb_memberships (trainer_id) where trainer_id is not null;
 create unique index mb_memberships_cert_uq on public.mb_memberships (company_id, certificate_no) where certificate_no is not null;
 
 -- Cada período cobrado (la primera con la matrícula): un pedido al contado que cobra la caja o el cobrador
@@ -481,15 +506,90 @@ create table public.mb_grades (
 );
 create index mb_grades_membership_idx on public.mb_grades (membership_id);
 
+-- Lista de espera de una clase abierta llena: entra por orden de llegada cuando se libera un cupo
+create table public.mb_waitlist (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  company_id uuid not null references public.companies(id) on delete cascade,
+  branch_id uuid not null references public.branches(id),
+  group_id uuid not null references public.mb_groups(id),
+  session_date date not null,
+  membership_id uuid not null references public.mb_memberships(id) on delete cascade,
+  -- waiting: en espera; booked: entró a la clase; left: salió de la lista; expired: ya no podía entrar (vencida, congelada, de baja)
+  status text not null default 'waiting' check (status in ('waiting', 'booked', 'left', 'expired')),
+  booking_id uuid references public.mb_bookings(id),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index mb_waitlist_uq on public.mb_waitlist (group_id, session_date, membership_id) where status = 'waiting';
+create index mb_waitlist_queue_idx on public.mb_waitlist (group_id, session_date, created_at) where status = 'waiting';
+create index mb_waitlist_membership_idx on public.mb_waitlist (membership_id);
+
+-- Sesiones de entrenamiento personal: cada una con el valor de la sesión y la comisión del entrenador en ese momento
+create table public.mb_training (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  company_id uuid not null references public.companies(id) on delete cascade,
+  branch_id uuid not null references public.branches(id),
+  membership_id uuid not null references public.mb_memberships(id) on delete cascade,
+  trainer_id uuid not null references public.profiles(id),
+  session_on date not null,
+  unit_price numeric(12,2) not null check (unit_price >= 0),
+  commission numeric(12,2) not null check (commission >= 0),
+  note text check (note is null or length(note) <= 200),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index mb_training_branch_idx on public.mb_training (branch_id, session_on);
+create index mb_training_trainer_idx on public.mb_training (trainer_id, session_on);
+create index mb_training_membership_idx on public.mb_training (membership_id);
+
+-- Ficha de progreso del cliente: una medición por día y sucursal
+create table public.mb_progress (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  company_id uuid not null references public.companies(id) on delete cascade,
+  branch_id uuid not null references public.branches(id),
+  customer_id uuid not null references public.customers(id),
+  measured_on date not null,
+  weight_kg numeric(5,1) check (weight_kg between 1 and 500),
+  body_fat_pct numeric(4,1) check (body_fat_pct between 1 and 80),
+  muscle_kg numeric(5,1) check (muscle_kg between 1 and 300),
+  waist_cm numeric(5,1) check (waist_cm between 20 and 300),
+  goal text check (goal is null or length(goal) <= 120),
+  note text check (note is null or length(note) <= 300),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (customer_id, branch_id, measured_on),
+  check (coalesce(weight_kg, body_fat_pct, muscle_kg, waist_cm) is not null or goal is not null or note is not null)
+);
+create index mb_progress_customer_idx on public.mb_progress (customer_id, measured_on);
+
+-- Avisos ya atendidos: a quién se le escribió y por qué (sale de la lista de avisos por 7 días)
+create table public.mb_contacts (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references public.organizations(id) on delete cascade,
+  company_id uuid not null references public.companies(id) on delete cascade,
+  branch_id uuid not null references public.branches(id),
+  membership_id uuid not null references public.mb_memberships(id) on delete cascade,
+  kind text not null check (kind in ('expiring', 'expired', 'inactive', 'booked', 'trial')),
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+create index mb_contacts_membership_idx on public.mb_contacts (membership_id, kind, created_at);
+
 do $t$
 declare t text;
 begin
-  foreach t in array array['mb_plans', 'mb_groups', 'mb_memberships', 'mb_dues', 'mb_checkins', 'mb_bookings', 'mb_attendance', 'mb_grades'] loop
+  foreach t in array array['mb_plans', 'mb_groups', 'mb_memberships', 'mb_dues', 'mb_checkins', 'mb_bookings', 'mb_attendance', 'mb_grades',
+                           'mb_waitlist', 'mb_training', 'mb_progress', 'mb_contacts'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create trigger %I before insert or update of branch_id on public.%I for each row execute function public.fill_scope_from_branch()', t || '_scope', t);
     execute format('create trigger cuenta_solo_lectura after insert or delete or update on public.%I for each row execute function public.org_solo_lectura()', t);
   end loop;
-  foreach t in array array['mb_plans', 'mb_groups', 'mb_memberships', 'mb_grades'] loop
+  foreach t in array array['mb_plans', 'mb_groups', 'mb_memberships', 'mb_grades', 'mb_training', 'mb_progress'] loop
     execute format('create trigger %I after insert or delete or update on public.%I for each row execute function public.audit_row()', t || '_audit', t);
   end loop;
 end $t$;
@@ -559,19 +659,55 @@ begin
 end $function$;
 revoke all on function public._mb_membership(uuid, text) from public, anon, authenticated;
 
--- Un instructor o docente trabaja con sus propios grupos; recepción, supervisión y el administrador, con todos
+-- Quien entra a la sucursal como instructor o docente (y no la administra) trabaja solo con lo suyo: sus grupos,
+-- sus clientes de entrenamiento personal y sus comisiones; recepción, supervisión y el administrador, con todo
+create or replace function public._mb_staff_only(p_branch uuid)
+ returns boolean
+ language sql
+ stable security definer
+ set search_path to 'public'
+as $function$
+  select not (is_platform_admin() or owner_of_branch(p_branch) or is_branch_manager(p_branch))
+     and exists (select 1 from memberships m join branches b on b.id = p_branch
+                  where m.user_id = auth.uid() and m.is_active and m.deleted_at is null and m.org_id = b.org_id
+                    and m.role::text in ('instructor', 'teacher')
+                    and (m.branch_id = b.id or (m.branch_id is null and (m.company_id is null or m.company_id = b.company_id))));
+$function$;
+revoke all on function public._mb_staff_only(uuid) from public, anon, authenticated;
+
 create or replace function public._mb_own_group(p_group public.mb_groups)
  returns boolean
  language sql
  stable security definer
  set search_path to 'public'
 as $function$
-  select p_group.staff_id = auth.uid() or is_platform_admin() or owner_of_branch(p_group.branch_id) or is_branch_manager(p_group.branch_id)
-      or not exists (select 1 from memberships m where m.user_id = auth.uid() and m.is_active and m.deleted_at is null
-                        and m.role::text in ('instructor', 'teacher')
-                        and (m.branch_id = p_group.branch_id or (m.branch_id is null and m.company_id = p_group.company_id)));
+  select p_group.staff_id = auth.uid() or not _mb_staff_only(p_group.branch_id);
 $function$;
 revoke all on function public._mb_own_group(public.mb_groups) from public, anon, authenticated;
+
+create or replace function public._mb_own_client(m public.mb_memberships)
+ returns boolean
+ language sql
+ stable security definer
+ set search_path to 'public'
+as $function$
+  select m.trainer_id = auth.uid() or not _mb_staff_only(m.branch_id);
+$function$;
+revoke all on function public._mb_own_client(public.mb_memberships) from public, anon, authenticated;
+
+-- Entrenador de un paquete personal: instructor, supervisor o administrador activo en la sucursal
+create or replace function public._mb_trainer_ok(p_branch uuid, p_user uuid)
+ returns boolean
+ language sql
+ stable security definer
+ set search_path to 'public'
+as $function$
+  select exists (select 1 from memberships m join branches b on b.id = p_branch
+                  where m.user_id = p_user and m.is_active and m.deleted_at is null and m.org_id = b.org_id
+                    and (m.branch_id = b.id or m.branch_id is null)
+                    and m.role::text in ('instructor', 'supervisor', 'manager', 'owner'));
+$function$;
+revoke all on function public._mb_trainer_ok(uuid, uuid) from public, anon, authenticated;
 
 -- Saldo de las cuotas que ya empezaron (lo que el socio o alumno debe hoy)
 create or replace function public._mb_due_balance(p_order uuid)
@@ -703,6 +839,7 @@ begin
   select * into m from mb_memberships where id = p_id for update;
   select * into pl from mb_plans where id = m.plan_id;
   if m.status <> 'active' then raise exception 'MB_CANCELLED'; end if;
+  if pl.trial then raise exception 'MB_TRIAL_RENEW'; end if;
   if pl.periods is not null and m.periods_issued >= pl.periods then raise exception 'MB_COURSE_DONE'; end if;
   v_today := branch_today(m.branch_id);
   if pl.kind = 'sessions' then
@@ -718,9 +855,38 @@ begin
 end $function$;
 revoke all on function public._mb_next_period(uuid) from public, anon, authenticated;
 
+-- Lista de espera: mientras la clase tenga cupo, entra el primero que espera y todavía puede ir ese día
+create or replace function public._mb_promote(p_group uuid, p_date date)
+ returns integer
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare g mb_groups%rowtype; w mb_waitlist%rowtype; m mb_memberships%rowtype; v_booking uuid; n int := 0;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null for update;
+  if not found or g.plan_id is not null or p_date < branch_today(g.branch_id) then return 0; end if;
+  for w in select * from mb_waitlist where group_id = g.id and session_date = p_date and status = 'waiting' order by created_at for update loop
+    exit when (select count(*) from mb_bookings where group_id = g.id and session_date = p_date and status = 'booked') >= g.capacity;
+    select * into m from mb_memberships where id = w.membership_id;
+    if mb_state(m, p_date) <> 'active'
+       or exists (select 1 from mb_bookings where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'booked') then
+      update mb_waitlist set status = 'expired', updated_at = now() where id = w.id;
+      continue;
+    end if;
+    insert into mb_bookings (branch_id, group_id, session_date, membership_id, created_by)
+    values (g.branch_id, g.id, p_date, m.id, w.created_by) returning id into v_booking;
+    update mb_waitlist set status = 'booked', booking_id = v_booking, updated_at = now() where id = w.id;
+    n := n + 1;
+  end loop;
+  return n;
+end $function$;
+revoke all on function public._mb_promote(uuid, date) from public, anon, authenticated;
+
 -- 6. Planes (permiso "Configurar planes y precios")
 create or replace function public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer,
-  p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean)
+  p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean,
+  p_trial boolean default false, p_personal boolean default false, p_commission_pct numeric default 0)
  returns uuid
  language plpgsql
  security definer
@@ -735,29 +901,41 @@ begin
   if p_kind = 'sessions' and (p_sessions is null or p_sessions < 1 or p_sessions > 500) then raise exception 'MB_PLAN_SESSIONS'; end if;
   if p_periods is not null and (p_kind <> 'period' or p_periods < 1 or p_periods > 60) then raise exception 'MB_PLAN_PERIODS'; end if;
   if p_price is null or p_price < 0 or coalesce(p_enrollment_fee, 0) < 0 then raise exception 'Precio inválido'; end if;
+  -- Prueba, entrenamiento personal y curso con grupo son tipos de plan distintos; la comisión es del entrenamiento personal
+  if coalesce(p_personal, false) and p_kind <> 'sessions' then raise exception 'MB_PLAN_PERSONAL'; end if;
+  if (coalesce(p_trial, false) and coalesce(p_personal, false))
+     or (coalesce(p_requires_group, false) and (coalesce(p_trial, false) or coalesce(p_personal, false))) then
+    raise exception 'MB_PLAN_FLAGS';
+  end if;
+  if coalesce(p_commission_pct, 0) < 0 or coalesce(p_commission_pct, 0) > 100 or (coalesce(p_commission_pct, 0) > 0 and not coalesce(p_personal, false)) then
+    raise exception 'MB_PLAN_COMMISSION';
+  end if;
   if exists (select 1 from mb_plans where branch_id = b.id and deleted_at is null and lower(trim(name)) = lower(v_name) and id is distinct from p_id) then
     raise exception 'MB_PLAN_EXISTS';
   end if;
   if v_id is null then
-    insert into mb_plans (branch_id, name, kind, period_days, sessions, price, enrollment_fee, periods, requires_group)
+    insert into mb_plans (branch_id, name, kind, period_days, sessions, price, enrollment_fee, periods, requires_group, trial, personal, commission_pct)
     values (b.id, left(v_name, 60), p_kind, p_period_days, case when p_kind = 'sessions' then p_sessions end, round(p_price, 2),
-            round(coalesce(p_enrollment_fee, 0), 2), p_periods, coalesce(p_requires_group, false))
+            round(coalesce(p_enrollment_fee, 0), 2), p_periods, coalesce(p_requires_group, false), coalesce(p_trial, false),
+            coalesce(p_personal, false), round(coalesce(p_commission_pct, 0), 2))
     returning id into v_id;
   else
-    -- El tipo de plan no cambia si ya tiene membresías (cambiaría cómo se cuentan sus sesiones y vencimientos)
-    if exists (select 1 from mb_memberships where plan_id = v_id) and exists (select 1 from mb_plans where id = v_id and kind <> p_kind) then
+    -- El tipo de plan no cambia si ya tiene membresías (cambiaría cómo se cuentan sus sesiones, vencimientos y comisiones)
+    if exists (select 1 from mb_memberships where plan_id = v_id)
+       and exists (select 1 from mb_plans where id = v_id and (kind <> p_kind or trial <> coalesce(p_trial, false) or personal <> coalesce(p_personal, false))) then
       raise exception 'MB_PLAN_IN_USE';
     end if;
     update mb_plans set name = left(v_name, 60), kind = p_kind, period_days = p_period_days,
            sessions = case when p_kind = 'sessions' then p_sessions end, price = round(p_price, 2),
-           enrollment_fee = round(coalesce(p_enrollment_fee, 0), 2), periods = p_periods, requires_group = coalesce(p_requires_group, false)
+           enrollment_fee = round(coalesce(p_enrollment_fee, 0), 2), periods = p_periods, requires_group = coalesce(p_requires_group, false),
+           trial = coalesce(p_trial, false), personal = coalesce(p_personal, false), commission_pct = round(coalesce(p_commission_pct, 0), 2)
      where id = v_id and branch_id = b.id and deleted_at is null;
     if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
   end if;
   return v_id;
 end $function$;
-revoke all on function public.mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean) from public, anon;
-grant execute on function public.mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean) to authenticated;
+revoke all on function public.mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean, boolean, boolean, numeric) from public, anon;
+grant execute on function public.mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean, boolean, boolean, numeric) to authenticated;
 
 create or replace function public.mb_plan_remove(p_id uuid)
  returns void
@@ -815,6 +993,9 @@ begin
            start_time = p_start, end_time = p_end, starts_on = p_starts_on, ends_on = p_ends_on
      where id = v_id and branch_id = b.id and deleted_at is null;
     if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+    -- Con más cupo, entran los que esperaban
+    perform _mb_promote(v_id, w.session_date)
+       from (select distinct session_date from mb_waitlist where group_id = v_id and status = 'waiting' and session_date >= branch_today(b.id)) w;
   end if;
   return v_id;
 end $function$;
@@ -834,6 +1015,7 @@ begin
   perform _mb_need(g.branch_id, 'members.groups');
   if _mb_group_enrolled(g.id, branch_today(g.branch_id)) > 0 then raise exception 'MB_GROUP_IN_USE'; end if;
   update mb_bookings set status = 'cancelled' where group_id = g.id and status = 'booked' and session_date >= branch_today(g.branch_id);
+  update mb_waitlist set status = 'expired', updated_at = now() where group_id = g.id and status = 'waiting';
   update mb_groups set deleted_at = now() where id = g.id;
 end $function$;
 revoke all on function public.mb_group_remove(uuid) from public, anon;
@@ -844,7 +1026,7 @@ grant execute on function public.mb_group_remove(uuid) to authenticated;
 --    si no, se busca por su cédula, luego por su teléfono, y si no está se registra. La cédula queda en la ficha del
 --    cliente: con ella entra por la pantalla de ingreso. La primera cuota (con la matrícula) queda para cobrar en caja.
 create or replace function public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text,
-  p_doc text, p_customer uuid default null, p_price numeric default null)
+  p_doc text, p_customer uuid default null, p_price numeric default null, p_trainer uuid default null)
  returns uuid
  language plpgsql
  security definer
@@ -853,9 +1035,17 @@ as $function$
 declare b branches%rowtype; pl mb_plans%rowtype; g mb_groups%rowtype; v_today date; v_cust uuid; v_price numeric; m mb_memberships%rowtype; v_to date;
         v_doc text := _mb_doc(p_doc); c customers%rowtype;
 begin
-  b := _mb_need(p_branch, 'members.sell');
+  b := _mb_branch(p_branch);
   select * into pl from mb_plans where id = p_plan and branch_id = b.id and deleted_at is null;
   if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
+  -- La clase de prueba se da con su propio permiso; lo demás se vende con "Vender membresías"
+  if not has_perm(case when pl.trial then 'members.trial' else 'members.sell' end, b.id) then raise exception 'PERM_DENIED'; end if;
+  -- El paquete personal va con su entrenador; los demás planes no llevan entrenador
+  if pl.personal then
+    if p_trainer is null or not _mb_trainer_ok(b.id, p_trainer) then raise exception 'MB_TRAINER'; end if;
+  elsif p_trainer is not null then
+    raise exception 'MB_TRAINER';
+  end if;
   v_today := branch_today(b.id);
   if p_starts is null or p_starts < v_today or p_starts > v_today + 90 then raise exception 'MB_START'; end if;
   if p_group is not null then
@@ -902,15 +1092,37 @@ begin
   if exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.plan_id = pl.id and x.status = 'active' and x.ends_on >= v_today) then
     raise exception 'MB_DUPLICATE';
   end if;
+  -- La prueba es para quien todavía no fue socio ni alumno de la empresa, y una sola vez
+  if pl.trial and exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.company_id = b.company_id) then
+    raise exception 'MB_TRIAL_USED';
+  end if;
   v_to := p_starts + pl.period_days - 1;
-  insert into mb_memberships (branch_id, customer_id, plan_id, group_id, starts_on, ends_on, sessions_left, price, periods_issued)
-  values (b.id, v_cust, pl.id, p_group, p_starts, v_to, pl.sessions, v_price, 1)
+  insert into mb_memberships (branch_id, customer_id, plan_id, group_id, trainer_id, starts_on, ends_on, sessions_left, price, periods_issued)
+  values (b.id, v_cust, pl.id, p_group, p_trainer, p_starts, v_to, pl.sessions, v_price, 1)
   returning * into m;
   perform _mb_issue(m, p_starts, v_to, pl.enrollment_fee);
   return m.id;
 end $function$;
-revoke all on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric) from public, anon;
-grant execute on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric) to authenticated;
+revoke all on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid) from public, anon;
+grant execute on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid) to authenticated;
+
+-- Cambiar el entrenador de un paquete personal (permiso aparte): las sesiones que quedan las da el nuevo
+create or replace function public.mb_trainer_set(p_membership uuid, p_trainer uuid)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare m mb_memberships%rowtype;
+begin
+  m := _mb_membership(p_membership, 'members.trainer');
+  if not (select personal from mb_plans where id = m.plan_id) then raise exception 'MB_NOT_PERSONAL'; end if;
+  if m.status <> 'active' then raise exception 'MB_CANCELLED'; end if;
+  if p_trainer is null or not _mb_trainer_ok(m.branch_id, p_trainer) then raise exception 'MB_TRAINER'; end if;
+  update mb_memberships set trainer_id = p_trainer where id = m.id;
+end $function$;
+revoke all on function public.mb_trainer_set(uuid, uuid) from public, anon;
+grant execute on function public.mb_trainer_set(uuid, uuid) to authenticated;
 
 -- Renovar una membresía: el siguiente período (o un paquete nuevo de sesiones) y su cuota
 create or replace function public.mb_renew(p_membership uuid)
@@ -940,7 +1152,7 @@ begin
   v_today := branch_today(b.id);
   if p_until is null or p_until < v_today or p_until > v_today + 31 then raise exception 'MB_DUES_DATE'; end if;
   for r in select m.id from mb_memberships m join mb_plans pl on pl.id = m.plan_id
-            where m.branch_id = b.id and m.status = 'active' and pl.kind = 'period'
+            where m.branch_id = b.id and m.status = 'active' and pl.kind = 'period' and not pl.trial
               and m.ends_on < p_until and m.ends_on >= v_today - 31
               and (pl.periods is null or m.periods_issued < pl.periods)
             order by m.ends_on loop
@@ -964,7 +1176,7 @@ create or replace function public.mb_freeze(p_membership uuid, p_until date, p_n
  security definer
  set search_path to 'public'
 as $function$
-declare m mb_memberships%rowtype; v_today date; v_from date;
+declare m mb_memberships%rowtype; v_today date; v_from date; r record;
 begin
   m := _mb_membership(p_membership, 'members.freeze');
   v_today := branch_today(m.branch_id);
@@ -975,8 +1187,13 @@ begin
   update mb_memberships set frozen_from = v_from, frozen_until = p_until, ends_on = ends_on + (p_until - v_from + 1),
          freeze_note = nullif(left(trim(coalesce(p_note, '')), 200), '')
    where id = m.id;
-  -- Las reservas de esos días se liberan
-  update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date between v_from and p_until;
+  -- Las reservas de esos días se liberan (entra el primero de la lista de espera) y sale de las listas de espera de esos días
+  update mb_waitlist set status = 'expired', updated_at = now()
+   where membership_id = m.id and status = 'waiting' and session_date between v_from and p_until;
+  for r in update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date between v_from and p_until
+           returning group_id, session_date loop
+    perform _mb_promote(r.group_id, r.session_date);
+  end loop;
 end $function$;
 revoke all on function public.mb_freeze(uuid, date, text) from public, anon;
 grant execute on function public.mb_freeze(uuid, date, text) to authenticated;
@@ -1009,13 +1226,17 @@ create or replace function public.mb_cancel(p_membership uuid, p_reason text)
  security definer
  set search_path to 'public'
 as $function$
-declare m mb_memberships%rowtype;
+declare m mb_memberships%rowtype; r record;
 begin
   m := _mb_membership(p_membership, 'members.cancel');
   if m.status = 'cancelled' then raise exception 'MB_CANCELLED'; end if;
   update mb_memberships set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid(),
          cancel_reason = nullif(left(trim(coalesce(p_reason, '')), 200), '') where id = m.id;
-  update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date >= branch_today(m.branch_id);
+  update mb_waitlist set status = 'left', updated_at = now() where membership_id = m.id and status = 'waiting';
+  for r in update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date >= branch_today(m.branch_id)
+           returning group_id, session_date loop
+    perform _mb_promote(r.group_id, r.session_date);
+  end loop;
 end $function$;
 revoke all on function public.mb_cancel(uuid, text) from public, anon;
 grant execute on function public.mb_cancel(uuid, text) to authenticated;
@@ -1045,7 +1266,8 @@ begin
   select * into m from mb_memberships where id = p_id for update;
   v_today := branch_today(m.branch_id);
   insert into mb_checkins (branch_id, membership_id, customer_id, checked_in_on) values (m.branch_id, m.id, m.customer_id, v_today);
-  if m.sessions_left is not null then
+  -- En el entrenamiento personal la sesión la descuenta el entrenador al registrarla, no la entrada
+  if m.sessions_left is not null and not (select personal from mb_plans where id = m.plan_id) then
     update mb_memberships set sessions_left = sessions_left - 1 where id = m.id returning * into m;
   end if;
   return jsonb_build_object('name', (select name from customers where id = m.customer_id),
@@ -1089,7 +1311,7 @@ begin
   if v_cust is null then return jsonb_build_object('ok', false, 'reason', 'MB_KIOSK_UNKNOWN'); end if;
   -- La membresía de esta sucursal que deja pasar; si ninguna, la más reciente para decir el motivo
   select * into m from mb_memberships x where x.customer_id = v_cust and x.branch_id = b.id and _mb_entry_block(x) is null
-   order by x.ends_on desc limit 1 for update;
+   order by (select p.personal from mb_plans p where p.id = x.plan_id), x.ends_on desc limit 1 for update;
   if not found then
     select * into m from mb_memberships x where x.customer_id = v_cust and x.branch_id = b.id order by x.status = 'active' desc, x.ends_on desc limit 1;
     if not found then return jsonb_build_object('ok', false, 'reason', 'MB_KIOSK_NO_PLAN'); end if;
@@ -1149,9 +1371,60 @@ begin
   perform _mb_need(k.branch_id, 'members.book');
   if k.session_date < branch_today(k.branch_id) then raise exception 'MB_NO_CLASS'; end if;
   update mb_bookings set status = 'cancelled' where id = k.id;
+  perform _mb_promote(k.group_id, k.session_date);
 end $function$;
 revoke all on function public.mb_book_cancel(uuid) from public, anon;
 grant execute on function public.mb_book_cancel(uuid) to authenticated;
+
+-- Lista de espera (permiso "Anotar en lista de espera"): solo con la clase llena; al liberarse un cupo entra el primero
+create or replace function public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid)
+ returns integer
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare g mb_groups%rowtype; m mb_memberships%rowtype; v_today date; v_state text;
+begin
+  select * into g from mb_groups where id = p_group and deleted_at is null for update;
+  if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
+  perform _mb_need(g.branch_id, 'members.waitlist');
+  if g.plan_id is not null then raise exception 'MB_GROUP_COURSE'; end if;
+  v_today := branch_today(g.branch_id);
+  if p_date is null or p_date < v_today or p_date > v_today + 30 or not _mb_group_meets(g, p_date) then raise exception 'MB_NO_CLASS'; end if;
+  select * into m from mb_memberships where id = p_membership and branch_id = g.branch_id;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  v_state := mb_state(m, p_date);
+  if v_state <> 'active' then raise exception '%', _mb_state_error(v_state); end if;
+  if exists (select 1 from mb_bookings where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'booked') then
+    raise exception 'MB_ALREADY_BOOKED';
+  end if;
+  if exists (select 1 from mb_waitlist where group_id = g.id and session_date = p_date and membership_id = m.id and status = 'waiting') then
+    raise exception 'MB_ALREADY_WAITING';
+  end if;
+  if (select count(*) from mb_bookings where group_id = g.id and session_date = p_date and status = 'booked') < g.capacity then
+    raise exception 'MB_NOT_FULL';
+  end if;
+  insert into mb_waitlist (branch_id, group_id, session_date, membership_id) values (g.branch_id, g.id, p_date, m.id);
+  return (select count(*) from mb_waitlist where group_id = g.id and session_date = p_date and status = 'waiting');
+end $function$;
+revoke all on function public.mb_waitlist_join(uuid, date, uuid) from public, anon;
+grant execute on function public.mb_waitlist_join(uuid, date, uuid) to authenticated;
+
+create or replace function public.mb_waitlist_leave(p_entry uuid)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare w mb_waitlist%rowtype;
+begin
+  select * into w from mb_waitlist where id = p_entry and status = 'waiting' for update;
+  if not found then raise exception 'MB_WAITLIST_NOT_FOUND'; end if;
+  perform _mb_need(w.branch_id, 'members.waitlist');
+  update mb_waitlist set status = 'left', updated_at = now() where id = w.id;
+end $function$;
+revoke all on function public.mb_waitlist_leave(uuid) from public, anon;
+grant execute on function public.mb_waitlist_leave(uuid) to authenticated;
 
 -- 11. Lista de una clase: en un grupo de curso, sus inscritos; en una clase abierta, quienes reservaron ese día
 create or replace function public.mb_roster(p_group uuid, p_date date)
@@ -1166,6 +1439,7 @@ begin
   if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
   perform _mb_branch(g.branch_id);
   if not _mb_see(g.branch_id) then raise exception 'PERM_DENIED'; end if;
+  -- Al final, en una clase abierta, los que están en lista de espera por orden (waitlist_id; no toman asistencia)
   return coalesce((select jsonb_agg(jsonb_build_object(
            'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'state', mb_state(m, p_date),
            'booking_id', k.id,
@@ -1174,7 +1448,12 @@ begin
     from mb_memberships m join customers c on c.id = m.customer_id
     left join mb_bookings k on k.group_id = g.id and k.session_date = p_date and k.membership_id = m.id and k.status = 'booked'
    where (g.plan_id is not null and m.group_id = g.id and m.status = 'active' and m.starts_on <= p_date and m.ends_on >= p_date)
-      or (g.plan_id is null and k.id is not null)), '[]'::jsonb);
+      or (g.plan_id is null and k.id is not null)), '[]'::jsonb)
+      || coalesce((select jsonb_agg(jsonb_build_object('membership_id', m.id, 'name', c.name, 'phone', c.phone, 'state', mb_state(m, p_date),
+                                     'waitlist_id', w.id, 'position', w.pos) order by w.pos)
+                     from (select x.*, row_number() over (order by x.created_at) pos from mb_waitlist x
+                            where x.group_id = g.id and x.session_date = p_date and x.status = 'waiting') w
+                     join mb_memberships m on m.id = w.membership_id join customers c on c.id = m.customer_id), '[]'::jsonb);
 end $function$;
 revoke all on function public.mb_roster(uuid, date) from public, anon;
 grant execute on function public.mb_roster(uuid, date) to authenticated;
@@ -1306,6 +1585,217 @@ end $function$;
 revoke all on function public.mb_certificate(uuid) from public, anon;
 grant execute on function public.mb_certificate(uuid) to authenticated;
 
+-- 12b. Entrenamiento personal: el entrenador registra cada sesión que da (permiso "Registrar sesión de entrenamiento
+--      personal"); descuenta una sesión del paquete y le deja la comisión del plan sobre el valor de la sesión.
+--      El instructor registra solo las de sus clientes.
+create or replace function public.mb_training_log(p_membership uuid, p_note text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare m mb_memberships%rowtype; pl mb_plans%rowtype; v_block text; v_unit numeric; v_comm numeric;
+begin
+  m := _mb_membership(p_membership, 'members.training');
+  select * into pl from mb_plans where id = m.plan_id;
+  if not pl.personal then raise exception 'MB_NOT_PERSONAL'; end if;
+  if not _mb_own_client(m) then raise exception 'MB_NOT_YOUR_CLIENT'; end if;
+  v_block := _mb_entry_block(m);
+  if v_block is not null then raise exception '%', v_block; end if;
+  v_unit := round(m.price / pl.sessions, 2);
+  v_comm := round(v_unit * pl.commission_pct / 100, 2);
+  insert into mb_training (branch_id, membership_id, trainer_id, session_on, unit_price, commission, note)
+  values (m.branch_id, m.id, m.trainer_id, branch_today(m.branch_id), v_unit, v_comm, nullif(left(trim(coalesce(p_note, '')), 200), ''));
+  update mb_memberships set sessions_left = sessions_left - 1 where id = m.id returning * into m;
+  return jsonb_build_object('sessions_left', m.sessions_left, 'unit_price', v_unit, 'commission', v_comm);
+end $function$;
+revoke all on function public.mb_training_log(uuid, text) from public, anon;
+grant execute on function public.mb_training_log(uuid, text) to authenticated;
+
+-- Deshacer una sesión registrada por error (solo el mismo día): devuelve la sesión al paquete
+create or replace function public.mb_training_undo(p_training uuid)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare t mb_training%rowtype; m mb_memberships%rowtype;
+begin
+  select * into t from mb_training where id = p_training for update;
+  if not found then raise exception 'MB_TRAINING_NOT_FOUND'; end if;
+  m := _mb_membership(t.membership_id, 'members.training');
+  if not _mb_own_client(m) then raise exception 'MB_NOT_YOUR_CLIENT'; end if;
+  if t.session_on <> branch_today(t.branch_id) then raise exception 'MB_TRAINING_LOCKED'; end if;
+  delete from mb_training where id = t.id;
+  update mb_memberships set sessions_left = sessions_left + 1 where id = m.id;
+end $function$;
+revoke all on function public.mb_training_undo(uuid) from public, anon;
+grant execute on function public.mb_training_undo(uuid) to authenticated;
+
+-- Comisiones de entrenamiento personal en un rango (permiso "Ver comisiones"); el instructor ve solo las suyas
+create or replace function public.mb_commissions(p_branch uuid, p_from date, p_to date)
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path to 'public'
+as $function$
+declare b branches%rowtype; v_mine boolean;
+begin
+  b := _mb_need(p_branch, 'members.commissions');
+  if p_from is null or p_to is null or p_to < p_from or p_to - p_from > 366 then raise exception 'Rango de fechas inválido'; end if;
+  v_mine := _mb_staff_only(b.id);
+  return jsonb_build_object(
+    'trainers', coalesce((select jsonb_agg(jsonb_build_object('trainer_id', x.trainer_id, 'name', p.full_name, 'sessions', x.n,
+                                     'value', x.v, 'commission', x.c) order by p.full_name)
+                            from (select trainer_id, count(*) n, sum(unit_price) v, sum(commission) c from mb_training
+                                   where branch_id = b.id and session_on between p_from and p_to and (not v_mine or trainer_id = auth.uid())
+                                   group by trainer_id) x
+                            join profiles p on p.id = x.trainer_id), '[]'::jsonb),
+    'sessions', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'date', t.session_on, 'client', c.name, 'plan', pl.name,
+                                     'trainer', p.full_name, 'value', t.unit_price, 'commission', t.commission)
+                                   order by t.session_on desc, t.created_at desc)
+                            from (select * from mb_training where branch_id = b.id and session_on between p_from and p_to
+                                     and (not v_mine or trainer_id = auth.uid()) order by session_on desc, created_at desc limit 500) t
+                            join mb_memberships m on m.id = t.membership_id join customers c on c.id = m.customer_id
+                            join mb_plans pl on pl.id = m.plan_id join profiles p on p.id = t.trainer_id), '[]'::jsonb));
+end $function$;
+revoke all on function public.mb_commissions(uuid, date, date) from public, anon;
+grant execute on function public.mb_commissions(uuid, date, date) to authenticated;
+
+-- 12c. Avisos (permiso "Ver avisos"): a quién escribirle hoy, con su teléfono.
+--      expiring: vence en p_expiring días o le quedan 2 sesiones o menos; expired: venció hace 30 días o menos y no
+--      renovó; inactive: vigente y sin venir hace p_inactive días; booked: entró a una clase desde la lista de espera;
+--      trial: terminó su prueba hace 14 días o menos y no compró. Quien ya fue contactado por ese motivo sale por 7 días.
+create or replace function public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer)
+ returns jsonb
+ language plpgsql
+ stable security definer
+ set search_path to 'public'
+as $function$
+declare b branches%rowtype; v_today date; v_exp int := least(greatest(coalesce(p_expiring, 7), 1), 60);
+        v_ina int := least(greatest(coalesce(p_inactive, 14), 3), 90);
+begin
+  b := _mb_need(p_branch, 'members.alerts');
+  v_today := branch_today(b.id);
+  return coalesce((select jsonb_agg(a order by a->>'sort', a->>'date', a->>'name') from (
+    -- Por vencer
+    select jsonb_build_object('kind', 'expiring', 'sort', '1', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on, 'sessions_left', m.sessions_left) a
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and mb_state(m, v_today) = 'active' and not pl.trial
+       and (m.ends_on <= v_today + v_exp or (m.sessions_left is not null and m.sessions_left <= 2))
+       and (pl.periods is null or m.periods_issued >= pl.periods)
+       and not exists (select 1 from mb_memberships x where x.customer_id = m.customer_id and x.branch_id = b.id and x.id <> m.id
+                          and x.status = 'active' and x.plan_id = m.plan_id and x.ends_on > m.ends_on)
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expiring' and k.created_at > now() - interval '7 days')
+    union all
+    -- Vencidos que no renovaron
+    select jsonb_build_object('kind', 'expired', 'sort', '2', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on, 'sessions_left', m.sessions_left)
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and m.status = 'active' and not pl.trial and mb_state(m, v_today) in ('expired', 'no_sessions')
+       and m.ends_on >= v_today - 30
+       and not exists (select 1 from mb_memberships x where x.customer_id = m.customer_id and x.branch_id = b.id and x.id <> m.id
+                          and mb_state(x, v_today) in ('active', 'frozen', 'pending'))
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expired' and k.created_at > now() - interval '7 days')
+    union all
+    -- Dejaron de venir (última entrada, asistencia o sesión de entrenamiento)
+    select jsonb_build_object('kind', 'inactive', 'sort', '3', 'membership_id', s.id, 'name', s.name, 'phone', s.phone, 'plan', s.plan,
+                              'date', s.last_visit, 'sessions_left', s.sessions_left)
+      from (select m.id, c.name, c.phone, pl.name plan, m.sessions_left, m.starts_on,
+                   greatest((select max(checked_in_on) from mb_checkins where membership_id = m.id),
+                            (select max(session_date) from mb_attendance where membership_id = m.id and present),
+                            (select max(session_on) from mb_training where membership_id = m.id)) last_visit
+              from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+             where m.branch_id = b.id and mb_state(m, v_today) = 'active' and not pl.trial and m.starts_on <= v_today - v_ina
+               and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'inactive' and k.created_at > now() - interval '7 days')) s
+     where s.last_visit is null or s.last_visit <= v_today - v_ina
+    union all
+    -- Entraron a la clase desde la lista de espera
+    select jsonb_build_object('kind', 'booked', 'sort', '0', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', w.session_date, 'group', g.name, 'start_time', to_char(g.start_time, 'HH24:MI'))
+      from mb_waitlist w join mb_memberships m on m.id = w.membership_id join customers c on c.id = m.customer_id
+      join mb_plans pl on pl.id = m.plan_id join mb_groups g on g.id = w.group_id
+      join mb_bookings k on k.id = w.booking_id and k.status = 'booked'
+     where w.branch_id = b.id and w.status = 'booked' and w.session_date >= v_today
+       and not exists (select 1 from mb_contacts x where x.membership_id = m.id and x.kind = 'booked' and x.created_at >= w.updated_at)
+    union all
+    -- Pruebas que terminaron sin compra
+    select jsonb_build_object('kind', 'trial', 'sort', '4', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
+                              'date', m.ends_on)
+      from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
+     where m.branch_id = b.id and pl.trial and m.status = 'active'
+       and (m.ends_on < v_today or m.sessions_left = 0) and m.ends_on >= v_today - 14
+       and not exists (select 1 from mb_memberships x join mb_plans p2 on p2.id = x.plan_id
+                        where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial)
+       and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'trial' and k.created_at > now() - interval '7 days')
+    limit 500) t), '[]'::jsonb);
+end $function$;
+revoke all on function public.mb_alerts(uuid, integer, integer) from public, anon;
+grant execute on function public.mb_alerts(uuid, integer, integer) to authenticated;
+
+-- Marcar un aviso como atendido (al escribirle por WhatsApp o al llamarlo)
+create or replace function public.mb_alert_done(p_membership uuid, p_kind text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare m mb_memberships%rowtype;
+begin
+  select * into m from mb_memberships where id = p_membership;
+  if not found then raise exception 'MB_NOT_FOUND'; end if;
+  perform _mb_need(m.branch_id, 'members.alerts');
+  if p_kind not in ('expiring', 'expired', 'inactive', 'booked', 'trial') then raise exception 'err.invalidData'; end if;
+  insert into mb_contacts (branch_id, membership_id, kind) values (m.branch_id, m.id, p_kind);
+end $function$;
+revoke all on function public.mb_alert_done(uuid, text) from public, anon;
+grant execute on function public.mb_alert_done(uuid, text) to authenticated;
+
+-- 12d. Ficha de progreso (permiso "Cargar ficha de progreso"): una medición por día; solo la ve quien tiene el permiso
+create or replace function public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric,
+  p_waist numeric, p_goal text, p_note text)
+ returns uuid
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare m mb_memberships%rowtype; v_id uuid; v_goal text := nullif(left(trim(coalesce(p_goal, '')), 120), '');
+        v_note text := nullif(left(trim(coalesce(p_note, '')), 300), '');
+begin
+  m := _mb_membership(p_membership, 'members.progress');
+  if (p_weight is not null and (p_weight < 1 or p_weight > 500)) or (p_body_fat is not null and (p_body_fat < 1 or p_body_fat > 80))
+     or (p_muscle is not null and (p_muscle < 1 or p_muscle > 300)) or (p_waist is not null and (p_waist < 20 or p_waist > 300)) then
+    raise exception 'MB_PROGRESS_VALUE';
+  end if;
+  if coalesce(p_weight, p_body_fat, p_muscle, p_waist) is null and v_goal is null and v_note is null then raise exception 'MB_PROGRESS_EMPTY'; end if;
+  insert into mb_progress (branch_id, customer_id, measured_on, weight_kg, body_fat_pct, muscle_kg, waist_cm, goal, note)
+  values (m.branch_id, m.customer_id, branch_today(m.branch_id), round(p_weight, 1), round(p_body_fat, 1), round(p_muscle, 1), round(p_waist, 1), v_goal, v_note)
+  on conflict (customer_id, branch_id, measured_on) do update
+     set weight_kg = excluded.weight_kg, body_fat_pct = excluded.body_fat_pct, muscle_kg = excluded.muscle_kg, waist_cm = excluded.waist_cm,
+         goal = excluded.goal, note = excluded.note, created_by = auth.uid(), updated_at = now()
+  returning id into v_id;
+  return v_id;
+end $function$;
+revoke all on function public.mb_progress_save(uuid, numeric, numeric, numeric, numeric, text, text) from public, anon;
+grant execute on function public.mb_progress_save(uuid, numeric, numeric, numeric, numeric, text, text) to authenticated;
+
+create or replace function public.mb_progress_remove(p_id uuid)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare p mb_progress%rowtype;
+begin
+  select * into p from mb_progress where id = p_id for update;
+  if not found then raise exception 'MB_PROGRESS_NOT_FOUND'; end if;
+  perform _mb_need(p.branch_id, 'members.progress');
+  delete from mb_progress where id = p.id;
+end $function$;
+revoke all on function public.mb_progress_remove(uuid) from public, anon;
+grant execute on function public.mb_progress_remove(uuid) to authenticated;
+
 -- 13. Lecturas para la pantalla
 create or replace function public.mb_branches()
  returns jsonb
@@ -1317,9 +1807,7 @@ as $function$
                                                'currency', c.base_currency,
                                                'kind', case when 'education' = any(c.business_categories) and not ('gym' = any(c.business_categories)) then 'education' else 'gym' end,
                                                'me', auth.uid(),
-                                               'staff_only', exists (select 1 from memberships m where m.user_id = auth.uid() and m.is_active and m.deleted_at is null
-                                                                        and m.role::text in ('instructor', 'teacher') and (m.branch_id = b.id or m.branch_id is null) and m.org_id = b.org_id)
-                                                             and not (owner_of_branch(b.id) or is_branch_manager(b.id)),
+                                               'staff_only', _mb_staff_only(b.id),
                                                'perms', _mb_perms(b.id)) order by c.legal_name, b.code), '[]'::jsonb)
     from branches b join companies c on c.id = b.company_id
    where b.deleted_at is null and b.is_active and c.deleted_at is null
@@ -1343,7 +1831,7 @@ begin
   return jsonb_build_object(
     'plans', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'period_days', p.period_days,
                                   'sessions', p.sessions, 'price', p.price, 'enrollment_fee', p.enrollment_fee, 'periods', p.periods,
-                                  'requires_group', p.requires_group,
+                                  'requires_group', p.requires_group, 'trial', p.trial, 'personal', p.personal, 'commission_pct', p.commission_pct,
                                   'active', (select count(*) from mb_memberships m where m.plan_id = p.id and m.status = 'active' and m.ends_on >= v_today))
                                 order by p.name)
                          from mb_plans p where p.branch_id = b.id and p.deleted_at is null), '[]'::jsonb),
@@ -1377,6 +1865,7 @@ begin
   v_today := branch_today(b.id);
   return coalesce((select jsonb_agg(x order by x->>'sort', x->>'name') from (
     select jsonb_build_object('id', m.id, 'name', c.name, 'phone', c.phone, 'doc', c.tax_id, 'plan', pl.name, 'plan_kind', pl.kind,
+             'personal', pl.personal, 'trial', pl.trial, 'trainer', (select full_name from profiles where id = m.trainer_id),
              'group', (select name from mb_groups where id = m.group_id), 'state', mb_state(m, v_today),
              'starts_on', m.starts_on, 'ends_on', m.ends_on, 'sessions_left', m.sessions_left, 'debt', mb_debt(m.id),
              'sort', case mb_state(m, v_today) when 'active' then '1' when 'frozen' then '2' when 'pending' then '3' else '9' end) x
@@ -1410,7 +1899,25 @@ begin
     'debt', mb_debt(m.id),
     'customer', (select jsonb_build_object('id', c.id, 'name', c.name, 'phone', c.phone, 'doc', c.tax_id) from customers c where c.id = m.customer_id),
     'plan', (select jsonb_build_object('id', p.id, 'name', p.name, 'kind', p.kind, 'period_days', p.period_days, 'sessions', p.sessions,
-                                       'periods', p.periods, 'price', p.price) from mb_plans p where p.id = m.plan_id),
+                                       'periods', p.periods, 'price', p.price, 'trial', p.trial, 'personal', p.personal)
+               from mb_plans p where p.id = m.plan_id),
+    'trainer', (select jsonb_build_object('id', pr.id, 'name', pr.full_name, 'mine', _mb_own_client(m)) from profiles pr where pr.id = m.trainer_id),
+    'training', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'date', t.session_on, 'trainer', pr.full_name, 'note', t.note,
+                                     'today', t.session_on = v_today) order by t.session_on desc, t.created_at desc)
+                            from (select * from mb_training where membership_id = m.id order by session_on desc, created_at desc limit 30) t
+                            join profiles pr on pr.id = t.trainer_id), '[]'::jsonb),
+    'waitlist', coalesce((select jsonb_agg(jsonb_build_object('id', w.id, 'date', w.session_date, 'group', g.name, 'start_time', to_char(g.start_time, 'HH24:MI'),
+                                     'position', (select count(*) from mb_waitlist x where x.group_id = w.group_id and x.session_date = w.session_date
+                                                     and x.status = 'waiting' and x.created_at <= w.created_at))
+                                   order by w.session_date, g.start_time)
+                            from mb_waitlist w join mb_groups g on g.id = w.group_id
+                           where w.membership_id = m.id and w.status = 'waiting' and w.session_date >= v_today), '[]'::jsonb),
+    -- La ficha de progreso es del cliente (en todas sus membresías de la empresa) y solo la ve quien tiene el permiso
+    'progress', case when has_perm('members.progress', m.branch_id) then
+                  coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'date', p.measured_on, 'weight_kg', p.weight_kg, 'body_fat_pct', p.body_fat_pct,
+                                    'muscle_kg', p.muscle_kg, 'waist_cm', p.waist_cm, 'goal', p.goal, 'note', p.note) order by p.measured_on desc)
+                              from (select * from mb_progress where customer_id = m.customer_id and company_id = m.company_id
+                                     order by measured_on desc limit 50) p), '[]'::jsonb) end,
     'group', (select jsonb_build_object('id', g.id, 'name', g.name, 'staff', (select full_name from profiles where id = g.staff_id),
                                         'mine', _mb_own_group(g)) from mb_groups g where g.id = m.group_id),
     'dues', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'number', d.number, 'period_from', d.period_from, 'period_to', d.period_to,
@@ -1450,6 +1957,7 @@ begin
            'staff', (select full_name from profiles where id = g.staff_id), 'capacity', g.capacity,
            'taken', case when g.plan_id is not null then _mb_group_enrolled(g.id, d::date)
                          else (select count(*) from mb_bookings k where k.group_id = g.id and k.session_date = d::date and k.status = 'booked') end,
+           'waiting', case when g.plan_id is null then (select count(*) from mb_waitlist w where w.group_id = g.id and w.session_date = d::date and w.status = 'waiting') end,
            'marked', exists (select 1 from mb_attendance a where a.group_id = g.id and a.session_date = d::date),
            'mine', g.staff_id = auth.uid())
          order by d, g.start_time, g.name)
@@ -1508,6 +2016,16 @@ begin
                 where d.branch_id = b.id and o.status = 'confirmed' and d.created_at::date between p_from and p_to),
     'debt', (select coalesce(sum(_mb_due_balance(d.order_id)), 0) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today),
     'debtors', (select count(distinct d.membership_id) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today and _mb_due_balance(d.order_id) > 0.004),
+    -- Pruebas dadas en el rango y cuántas terminaron en una compra
+    'trials', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+                where m.branch_id = b.id and pl.trial and m.created_at::date between p_from and p_to),
+    'trials_converted', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
+                          where m.branch_id = b.id and pl.trial and m.created_at::date between p_from and p_to
+                            and exists (select 1 from mb_memberships x join mb_plans p2 on p2.id = x.plan_id
+                                         where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial and x.created_at >= m.created_at)),
+    'training', (select count(*) from mb_training t where t.branch_id = b.id and t.session_on between p_from and p_to),
+    'waitlisted', (select count(*) from mb_waitlist w where w.branch_id = b.id and w.session_date between p_from and p_to),
+    'waitlist_booked', (select count(*) from mb_waitlist w where w.branch_id = b.id and w.status = 'booked' and w.session_date between p_from and p_to),
     'plans', coalesce((select jsonb_agg(jsonb_build_object('name', pl.name,
                                   'active', (select count(*) from mb_memberships m where m.plan_id = pl.id and mb_state(m, v_today) = 'active')) order by pl.name)
                          from mb_plans pl where pl.branch_id = b.id and pl.deleted_at is null), '[]'::jsonb),
