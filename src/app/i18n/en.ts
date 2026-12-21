@@ -3667,6 +3667,23 @@ const en: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "Declare an unclaimed device abandoned after the final notice and choose its destination (inventory as used, parts or recycling).",
   "perm.workshop.storage_waive": "Waive storage",
   "perm.workshop.storage_waive.d": "Remove the running storage fee of an unclaimed device.",
+  "note.title": "Internal notes",
+  "note.hint": "Only staff can see them; they are not shown on the customer link or the printed order.",
+  "note.ph": "What was tested, what is missing, what the customer asked…",
+  "note.add": "Add note",
+  "note.added": "Note added.",
+  "note.e.body": "Write the note (up to 1000 characters).",
+  "lbl.title": "Label",
+  "lbl.print": "Print label",
+  "lbl.problem": "Issue",
+  "lbl.in": "Received",
+  "lbl.due": "Due",
+  "lbl.acc": "Accessories",
+  "lbl.notFound": "The order was not found or you do not have access to it.",
+  "perm.workshop.notes": "Add internal notes",
+  "perm.workshop.notes.d": "Write in the order what staff need to know; the customer does not see them.",
+  "perm.workshop.label": "Print label",
+  "perm.workshop.label.d": "Print the device label with the order number and the QR that opens the order.",
 };
 
 export default en;

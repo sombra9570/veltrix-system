@@ -5,7 +5,7 @@
 --   Fase 2: catálogo de reparaciones por marca y modelo; IMEI válido y aviso de IMEI ya registrado u otro dueño;
 --   inventario por IMEI de los equipos que se venden, con garantía de venta; compra de usados con verificación ATT;
 --   equipos no retirados (aviso y plazo de retiro por empresa); IMEI2, estado y color, foto del vendedor, aviso final,
---   almacenaje y abandono.
+--   almacenaje y abandono; notas internas del técnico (no llegan al cliente).
 -- Corre todo dentro de una transacción (begin … rollback): no deja datos.
 -- Usa el demo "tech_repair" y crea personas de prueba (recepción, técnico, cajero) que se borran al final.
 -- Resultado: una fila "RESULTADO ok=N fallas=M" con la lista de fallas.
@@ -494,6 +494,27 @@ begin
      and (select status || condition from stock_units where company_id = co and identifier = '352099001761531') = 'in_stockused_c'
      and (select status from orders where id = (select order_id from work_orders where id = wb)) = 'cancelled' then oks := oks + 1;
   else nf := nf + 1; fails := fails || ' | equipo abandonado al inventario'; end if;
+
+
+  -- 15. Notas internas del técnico (punto 6): las agrega quien tiene permiso, no se aceptan vacías,
+  --     el personal las ve en la orden y el cliente nunca (wo_public)
+  perform pg_temp.as_user(tec); p := wo_my_perms(b);
+  if (p->>'notes')::boolean and not (p->>'label')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | técnico permisos de notas: ' || p::text; end if;
+  perform pg_temp.as_user(rec); p := wo_my_perms(b);
+  if (p->>'notes')::boolean and (p->>'label')::boolean then oks := oks + 1; else nf := nf + 1; fails := fails || ' | recepción permisos de notas y etiqueta'; end if;
+  perform pg_temp.as_user(caja);
+  e := pg_temp.try(format('select wo_note_add(%L, %L)', w1, 'pantalla con pegamento viejo'));
+  if e like '%PERM_DENIED%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | cajero agregó nota sin permiso: ' || e; end if;
+  perform pg_temp.as_user(rec);
+  e := pg_temp.try(format('select wo_note_add(%L, %L)', w1, '   '));
+  if e like '%WO_NOTE%' then oks := oks + 1; else nf := nf + 1; fails := fails || ' | nota vacía: ' || e; end if;
+  perform wo_note_add(w1, 'Cliente pide no borrar fotos');
+  perform pg_temp.as_user(ger);
+  d := wo_detail(w1);
+  if jsonb_array_length(d->'notes') = 1 and d->'notes'->0->>'by' = 'Recepción prueba' then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | nota en la orden: ' || coalesce(d->>'notes', 'null'); end if;
+  if not (wo_public((select public_token from work_orders where id = w1))::text like '%Cliente pide no borrar%') then oks := oks + 1;
+  else nf := nf + 1; fails := fails || ' | la nota interna llega al cliente'; end if;
 
   raise exception 'RESULTADO ok=% fallas=% %', oks, nf, fails;
 end $test$;

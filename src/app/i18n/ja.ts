@@ -3667,6 +3667,23 @@ const ja: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "最終通知後、未引取の端末を放棄と宣言し行き先（中古在庫、部品、リサイクル）を選ぶ。",
   "perm.workshop.storage_waive": "保管料の免除",
   "perm.workshop.storage_waive.d": "未引取端末の発生中の保管料を取り消す。",
+  "note.title": "社内メモ",
+  "note.hint": "スタッフのみ閲覧できます。お客様用リンクや印刷した注文には表示されません。",
+  "note.ph": "テストした内容、不足しているもの、お客様の要望…",
+  "note.add": "メモを追加",
+  "note.added": "メモを追加しました。",
+  "note.e.body": "メモを入力してください（1000 文字まで）。",
+  "lbl.title": "ラベル",
+  "lbl.print": "ラベルを印刷",
+  "lbl.problem": "故障内容",
+  "lbl.in": "受付",
+  "lbl.due": "引渡し",
+  "lbl.acc": "付属品",
+  "lbl.notFound": "注文が見つからないか、アクセス権がありません。",
+  "perm.workshop.notes": "社内メモの追加",
+  "perm.workshop.notes.d": "スタッフが知るべきことを注文に記録する（お客様には見えません）。",
+  "perm.workshop.label": "ラベルの印刷",
+  "perm.workshop.label.d": "注文番号と注文を開く QR 付きの端末ラベルを印刷する。",
 };
 
 export default ja;

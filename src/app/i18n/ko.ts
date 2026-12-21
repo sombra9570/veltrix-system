@@ -3667,6 +3667,23 @@ const ko: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "최종 안내 후 찾아가지 않은 기기를 방치 처리하고 처리 방향(중고 재고, 부품, 재활용)을 선택.",
   "perm.workshop.storage_waive": "보관료 면제",
   "perm.workshop.storage_waive.d": "찾아가지 않은 기기에 쌓이는 보관료를 면제.",
+  "note.title": "내부 메모",
+  "note.hint": "직원만 볼 수 있으며, 고객 링크나 인쇄된 주문서에는 표시되지 않습니다.",
+  "note.ph": "테스트한 내용, 부족한 것, 고객 요청…",
+  "note.add": "메모 추가",
+  "note.added": "메모를 추가했습니다.",
+  "note.e.body": "메모를 입력하세요(최대 1000자).",
+  "lbl.title": "라벨",
+  "lbl.print": "라벨 인쇄",
+  "lbl.problem": "고장 내용",
+  "lbl.in": "접수",
+  "lbl.due": "인도",
+  "lbl.acc": "액세서리",
+  "lbl.notFound": "주문을 찾을 수 없거나 접근 권한이 없습니다.",
+  "perm.workshop.notes": "내부 메모 추가",
+  "perm.workshop.notes.d": "직원이 알아야 할 내용을 주문에 기록(고객에게는 보이지 않음).",
+  "perm.workshop.label": "라벨 인쇄",
+  "perm.workshop.label.d": "주문 번호와 주문을 여는 QR이 있는 기기 라벨 인쇄.",
 };
 
 export default ko;

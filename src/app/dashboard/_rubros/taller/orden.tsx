@@ -15,6 +15,8 @@ import { isoDay } from '../../_nucleo/interfaz/sheet';
 import { hasKm, openWa, pill, publicLink, statusLabel, woError, type Call, type Detail, type Perms, type Status, type Tech } from './tipos';
 import { PartsOrder } from './repuestos';
 import { RepairFee, FunctionTests, StorageBox } from './servicio';
+import { InternalNotes } from './notas';
+import { printLabel } from './etiqueta';
 import type { PerfilTaller } from './perfil';
 import { useCatalog } from './catalogo';
 import { InspectionCard } from './inspeccion';
@@ -90,6 +92,7 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
           <div className="flex shrink-0 gap-2">
             {d.customer.phone && <a href={`tel:${d.customer.phone}`} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>📞</a>}
             {phone && <button type="button" onClick={() => wa(statusText())} title={t('shop.waSend')} aria-label={t('shop.waSend')} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>💬</button>}
+            {perms.label && <button type="button" onClick={() => void printLabel(d, t, lang)} title={t('lbl.print')} aria-label={t('lbl.print')} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🏷️</button>}
             <a href={`${link}?imprimir=1`} target="_blank" rel="noopener" title={t('shop.print')} aria-label={t('shop.print')} className={`${ui.btnGhost} !px-3 !py-1.5 text-xs`}>🖨️</a>
             <button type="button" onClick={onClose} aria-label={t('pos.close')} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-300 cursor-pointer dark:border-slate-700"><IconClose /></button>
           </div>
@@ -124,6 +127,9 @@ export function OrderDetail({ d, perfil, technicians, perms, branchId, fmt, onCl
 
       {/* Servicio técnico: prueba de funciones antes y después de reparar */}
       {perfil.pruebas && <FunctionTests d={d} perms={perms} busy={busy} call={call} />}
+
+      {/* Notas internas del personal */}
+      <InternalNotes d={d} perms={perms} busy={busy} call={call} />
 
       {/* Técnico y diagnóstico */}
       {(perms.assign || perms.diagnose || d.diagnosis) && (

@@ -1,5 +1,6 @@
 'use client';
 import { copyText, publicUrl } from '../../../copy';
+import { escHtml as esc, openPrintWindow, writePrintWindow } from '../../_nucleo/interfaz/imprimir';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase, rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -139,20 +140,20 @@ export default function StoreAdminPage() {
   };
   // Hoja imprimible: logo, nombre, QR grande y llamado a escanear (para mesas, mostrador o vitrina)
   const printCard = (qrSrc: string) => {
-    const w = window.open('', '_blank', 'width=600,height=800');
+    const w = openPrintWindow(600, 800);
     if (!w || !form) return;
     const logo = data?.store.logo_path ? storeImageUrl(data.store.logo_path) : '';
-    const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(form.name)}</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh}
+    writePrintWindow(w, {
+      title: form.name, delay: 400,
+      css: `body{font-family:system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh}
 .c{text-align:center;padding:32px;border:2px solid #e2e8f0;border-radius:24px;width:340px}
 img.l{max-height:80px;max-width:200px;object-fit:contain}h1{margin:12px 0 4px;font-size:26px}
 p{margin:4px 0;color:#475569}img.q{width:260px;height:260px;margin:16px auto;display:block}
-small{color:#94a3b8}@media print{.c{border:none}}</style></head><body><div class="c">
+small{color:#94a3b8}@media print{.c{border:none}}`,
+      body: `<div class="c">
 ${logo ? `<img class="l" src="${logo}" alt="">` : ''}<h1>${esc(form.name)}</h1><p>${esc(t('store.scanToSee'))}</p>
-<img class="q" src="${qrSrc}" alt="QR"><small>${esc(link)}</small></div>
-<script>window.onload=()=>setTimeout(()=>window.print(),400)</script></body></html>`);
-    w.document.close();
+<img class="q" src="${qrSrc}" alt="QR"><small>${esc(link)}</small></div>`,
+    });
   };
 
   const setLogo = async (file: File | undefined) => {

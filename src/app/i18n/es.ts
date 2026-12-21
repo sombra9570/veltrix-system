@@ -3677,6 +3677,23 @@ const es = {
   "perm.workshop.abandon.d": "Declarar abandonado un equipo no retirado, pasado el aviso final, y elegir su destino (inventario como usado, repuestos o reciclaje).",
   "perm.workshop.storage_waive": "Perdonar almacenaje",
   "perm.workshop.storage_waive.d": "Quitar el almacenaje que corre de un equipo no retirado.",
+  "note.title": "Notas internas",
+  "note.hint": "Solo las ve el personal; no salen en el enlace del cliente ni en la orden impresa.",
+  "note.ph": "Qué se probó, qué falta, qué pidió el cliente…",
+  "note.add": "Agregar nota",
+  "note.added": "Nota agregada.",
+  "note.e.body": "Escriba la nota (hasta 1000 caracteres).",
+  "lbl.title": "Etiqueta",
+  "lbl.print": "Imprimir etiqueta",
+  "lbl.problem": "Falla",
+  "lbl.in": "Ingreso",
+  "lbl.due": "Entrega",
+  "lbl.acc": "Accesorios",
+  "lbl.notFound": "No se encontró la orden o no tiene acceso a ella.",
+  "perm.workshop.notes": "Agregar notas internas",
+  "perm.workshop.notes.d": "Anotar en la orden lo que el personal necesita saber; el cliente no las ve.",
+  "perm.workshop.label": "Imprimir etiqueta",
+  "perm.workshop.label.d": "Imprimir la etiqueta del equipo con el N.º de orden y el QR que abre la orden.",
 };
 
 export default es;

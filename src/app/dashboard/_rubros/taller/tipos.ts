@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -99,6 +99,8 @@ export type Detail = {
   asset: { id: string; kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null; visits: number } | null;
   lines: Line[];
   public_token: string; checklist: Checklist; accessories: string | null; unlock_code: string | null;
+  /** Notas internas del personal (nunca le llegan al cliente) */
+  notes: { id: string; body: string; at: string; by: string | null }[];
   warranty_of: string | null; warranty_of_at: string | null;
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   advance: number;
@@ -165,6 +167,7 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: 'UNCLAIMED_NOTICE', key: 'unc.e.notice' },
   { match: 'UNCLAIMED_LIMIT', key: 'unc.e.limit' },
   { match: 'UNCLAIMED_FINAL', key: 'unc.e.final' },
+  { match: 'WO_NOTE', key: 'note.e.body' },
   { match: 'UNCLAIMED_FEE', key: 'unc.e.fee' },
   { match: 'WO_STORAGE_DUE', key: 'stor.e.due' },
   { match: 'WO_STORAGE_UNPAID', key: 'stor.e.unpaid' },

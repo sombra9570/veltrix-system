@@ -3667,6 +3667,23 @@ const pt: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "Declarar abandonado um aparelho não retirado, após o aviso final, e escolher seu destino (estoque como usado, peças ou reciclagem).",
   "perm.workshop.storage_waive": "Perdoar armazenagem",
   "perm.workshop.storage_waive.d": "Retirar a armazenagem em curso de um aparelho não retirado.",
+  "note.title": "Notas internas",
+  "note.hint": "Só a equipe as vê; não aparecem no link do cliente nem na ordem impressa.",
+  "note.ph": "O que foi testado, o que falta, o que o cliente pediu…",
+  "note.add": "Adicionar nota",
+  "note.added": "Nota adicionada.",
+  "note.e.body": "Escreva a nota (até 1000 caracteres).",
+  "lbl.title": "Etiqueta",
+  "lbl.print": "Imprimir etiqueta",
+  "lbl.problem": "Defeito",
+  "lbl.in": "Entrada",
+  "lbl.due": "Entrega",
+  "lbl.acc": "Acessórios",
+  "lbl.notFound": "A ordem não foi encontrada ou você não tem acesso a ela.",
+  "perm.workshop.notes": "Adicionar notas internas",
+  "perm.workshop.notes.d": "Anotar na ordem o que a equipe precisa saber; o cliente não as vê.",
+  "perm.workshop.label": "Imprimir etiqueta",
+  "perm.workshop.label.d": "Imprimir a etiqueta do aparelho com o n.º da ordem e o QR que abre a ordem.",
 };
 
 export default pt;

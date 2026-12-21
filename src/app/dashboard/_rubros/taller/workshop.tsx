@@ -21,6 +21,7 @@ import { WorkshopPackages } from './paquetes';
 import { WorkshopUnits } from './equipos';
 import { WorkshopUnclaimed } from './noretirados';
 import { useLive } from '../../_nucleo/datos/live';
+import { useDelNavegador } from '../../../../lib/hooks';
 import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
 import { useWorkshopSetup, usePerfilTaller } from './perfil';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
@@ -65,6 +66,17 @@ export function WorkshopScreen() {
   const open = async (id: string) => {
     try { setDetail(await rpc<Detail>('wo_detail', { p_wo: id })); setCreating(false); } catch { flash(false, t('err.generic')); }
   };
+
+  // Etiqueta escaneada (QR → /dashboard/ot/<orden> → esta pantalla con ?ot=): abre esa orden en su sucursal y limpia la dirección
+  const scanned = useDelNavegador(() => new URLSearchParams(window.location.search).get('ot'), null);
+  useEffect(() => {
+    if (!scanned || !branches?.length) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    rpc<Detail>('wo_detail', { p_wo: scanned }).then((d) => {
+      if (branches.some((b) => b.id === d.branch_id)) setBranchId(d.branch_id);
+      setTab('orders'); setCreating(false); setDetail(d);
+    }).catch(() => flash(false, t('lbl.notFound')));
+  }, [scanned, branches, flash, t]);
 
   // Otro cambió una orden: se recarga la lista y la orden abierta
   useLive('workshop', () => { void load(); if (detail) void open(detail.id); });

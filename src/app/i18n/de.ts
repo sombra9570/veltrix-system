@@ -3667,6 +3667,23 @@ const de: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "Ein nicht abgeholtes Gerät nach der letzten Mahnung als aufgegeben erklären und das Ziel wählen (Lager als gebraucht, Ersatzteile oder Recycling).",
   "perm.workshop.storage_waive": "Lagergebühr erlassen",
   "perm.workshop.storage_waive.d": "Die laufende Lagergebühr eines nicht abgeholten Geräts streichen.",
+  "note.title": "Interne Notizen",
+  "note.hint": "Nur das Personal sieht sie; sie erscheinen nicht im Kundenlink und nicht im gedruckten Auftrag.",
+  "note.ph": "Was getestet wurde, was fehlt, was der Kunde wünscht…",
+  "note.add": "Notiz hinzufügen",
+  "note.added": "Notiz hinzugefügt.",
+  "note.e.body": "Schreiben Sie die Notiz (bis 1000 Zeichen).",
+  "lbl.title": "Etikett",
+  "lbl.print": "Etikett drucken",
+  "lbl.problem": "Fehler",
+  "lbl.in": "Eingang",
+  "lbl.due": "Abholung",
+  "lbl.acc": "Zubehör",
+  "lbl.notFound": "Auftrag nicht gefunden oder kein Zugriff.",
+  "perm.workshop.notes": "Interne Notizen hinzufügen",
+  "perm.workshop.notes.d": "Im Auftrag notieren, was das Personal wissen muss; der Kunde sieht sie nicht.",
+  "perm.workshop.label": "Etikett drucken",
+  "perm.workshop.label.d": "Das Geräteetikett mit Auftragsnummer und dem QR drucken, der den Auftrag öffnet.",
 };
 
 export default de;

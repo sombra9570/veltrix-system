@@ -3667,6 +3667,23 @@ const zh: Record<DictKey, string> = {
   "perm.workshop.abandon.d": "最终通知后宣告未取设备弃置并选择去向（二手入库、配件或回收）。",
   "perm.workshop.storage_waive": "免除保管费",
   "perm.workshop.storage_waive.d": "免除未取设备正在累计的保管费。",
+  "note.title": "内部备注",
+  "note.hint": "仅员工可见；不会出现在客户链接或打印的工单中。",
+  "note.ph": "测试了什么、还缺什么、客户要求了什么…",
+  "note.add": "添加备注",
+  "note.added": "已添加备注。",
+  "note.e.body": "请填写备注（最多 1000 字）。",
+  "lbl.title": "标签",
+  "lbl.print": "打印标签",
+  "lbl.problem": "故障",
+  "lbl.in": "收件",
+  "lbl.due": "交付",
+  "lbl.acc": "配件",
+  "lbl.notFound": "未找到工单或无权访问。",
+  "perm.workshop.notes": "添加内部备注",
+  "perm.workshop.notes.d": "在工单中记录员工需要知道的信息；客户看不到。",
+  "perm.workshop.label": "打印标签",
+  "perm.workshop.label.d": "打印带工单号和可打开工单的二维码的设备标签。",
 };
 
 export default zh;
