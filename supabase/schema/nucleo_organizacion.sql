@@ -124,7 +124,7 @@ CREATE TABLE public.org_modules (
     module text NOT NULL,
     enabled boolean DEFAULT true NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT org_modules_module_check CHECK ((module = ANY (ARRAY['inventory'::text, 'purchasing'::text, 'finance'::text, 'retail'::text, 'restaurant'::text, 'workshop'::text, 'field_collection'::text, 'distribution'::text, 'transport'::text, 'lodging'::text, 'hr'::text])))
+    CONSTRAINT org_modules_module_check CHECK ((module = ANY (ARRAY['inventory'::text, 'purchasing'::text, 'finance'::text, 'retail'::text, 'restaurant'::text, 'workshop'::text, 'field_collection'::text, 'distribution'::text, 'transport'::text, 'lodging'::text, 'membership'::text, 'hr'::text])))
 );
 
 -- TABLE: organizations
@@ -423,9 +423,8 @@ begin
   select * into c from companies where id = p_company;
   if not found or not is_org_owner(c.org_id) then raise exception 'Sin permiso'; end if;
 
-  -- Solo los módulos del nicho del negocio (y que permita el plan); sin lista: todos los que permita el plan
   for m in select unnest(array['inventory','purchasing','finance','retail','restaurant',
-                               'workshop','field_collection','distribution','transport','lodging','hr']) loop
+                               'workshop','field_collection','distribution','transport','lodging','membership','hr']) loop
     continue when p_modules is not null and not (m = any(p_modules));
     begin
       insert into org_modules (org_id, module) values (c.org_id, m) on conflict do nothing;

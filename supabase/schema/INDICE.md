@@ -943,6 +943,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 - function `_hotel_allocate(uuid, uuid, numeric)`
 - function `_hotel_branch(uuid)`
+- function `_hotel_chargeable(public.products, uuid)`
 - function `_hotel_folio_orders(uuid)`
 - function `_hotel_lock_room(uuid, uuid)`
 - function `_hotel_need(uuid, text)`
@@ -954,6 +955,30 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_imei_valid(text)`
 - function `_item_warranty(uuid)`
 - function `_lots_unsellable(uuid, uuid, date)`
+- function `_mb_birth(public.branches, uuid, date)`
+- function `_mb_branch(uuid)`
+- function `_mb_customer(public.branches, uuid, text, text, text)`
+- function `_mb_doc(text)`
+- function `_mb_due_balance(uuid)`
+- function `_mb_enter(uuid)`
+- function `_mb_entry_block(public.mb_memberships)`
+- function `_mb_family_sync(uuid)`
+- function `_mb_group_enrolled(uuid, date)`
+- function `_mb_group_meets(public.mb_groups, date)`
+- function `_mb_issue(public.mb_memberships, date, date, numeric, text)`
+- function `_mb_membership(uuid, text)`
+- function `_mb_need(uuid, text)`
+- function `_mb_next_period(uuid)`
+- function `_mb_own_client(public.mb_memberships)`
+- function `_mb_own_group(public.mb_groups)`
+- function `_mb_penalize(public.mb_groups, uuid, date, text)`
+- function `_mb_penalized(uuid, date)`
+- function `_mb_perms(uuid)`
+- function `_mb_promote(uuid, date)`
+- function `_mb_see(uuid)`
+- function `_mb_staff_only(uuid)`
+- function `_mb_state_error(text)`
+- function `_mb_trainer_ok(uuid, uuid)`
 - function `_norm_label(text)`
 - function `_quotes_convert(uuid, jsonb)`
 - function `_receive_purchase(uuid)`
@@ -1021,6 +1046,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `hotel_branches()`
 - function `hotel_cancel(uuid, boolean, boolean, text)`
 - function `hotel_charge_order(uuid, uuid)`
+- function `hotel_charge_products(uuid)`
 - function `hotel_chargeable_orders(uuid)`
 - function `hotel_checkin(uuid, jsonb)`
 - function `hotel_checkout(uuid)`
@@ -1046,6 +1072,58 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `hotel_stay_update(uuid, uuid, date, date, integer, integer, text)`
 - function `hotel_today(uuid)`
 - function `hotel_uncharge_order(uuid, uuid)`
+- function `mb_agreement_remove(uuid)`
+- function `mb_agreement_save(uuid, uuid, text, numeric)`
+- function `mb_alert_done(uuid, text)`
+- function `mb_alerts(uuid, integer, integer)`
+- function `mb_attendance_save(uuid, date, jsonb)`
+- function `mb_book(uuid, date, uuid)`
+- function `mb_book_cancel(uuid)`
+- function `mb_branches()`
+- function `mb_cancel(uuid, text)`
+- function `mb_card_issue(uuid, boolean)`
+- function `mb_certificate(uuid)`
+- function `mb_certify(uuid, numeric)`
+- function `mb_change_plan(uuid, uuid)`
+- function `mb_checkin(uuid)`
+- function `mb_commissions(uuid, date, date)`
+- function `mb_consent_get(uuid)`
+- function `mb_consent_sign(uuid, text, jsonb, text, text, date)`
+- function `mb_debt(uuid)`
+- function `mb_debtors(uuid)`
+- function `mb_family_add(uuid, text, text, text, date)`
+- function `mb_family_remove(uuid)`
+- function `mb_freeze(uuid, date, text)`
+- function `mb_grade_remove(uuid)`
+- function `mb_grade_save(uuid, text, numeric, numeric)`
+- function `mb_group_remove(uuid)`
+- function `mb_group_save(uuid, uuid, text, uuid, uuid, integer, smallint[], time without time zone, time without time zone, date, date, integer, integer, numeric)`
+- function `mb_issue_dues(uuid, date)`
+- function `mb_kiosk(uuid, text)`
+- function `mb_member_detail(uuid)`
+- function `mb_members(uuid, text, text)`
+- function `mb_penalty_waive(uuid, text)`
+- function `mb_plan_remove(uuid)`
+- function `mb_plan_save(uuid, uuid, text, text, integer, integer, numeric, numeric, integer, boolean, boolean, boolean, numeric, integer)`
+- function `mb_progress_remove(uuid)`
+- function `mb_progress_save(uuid, numeric, numeric, numeric, numeric, text, text)`
+- function `mb_renew(uuid)`
+- function `mb_report(uuid, date, date)`
+- function `mb_roster(uuid, date)`
+- function `mb_schedule(uuid, date, integer)`
+- function `mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid, uuid, date)`
+- function `mb_settings_save(uuid, text, boolean)`
+- function `mb_setup(uuid)`
+- function `mb_state(public.mb_memberships, date)`
+- function `mb_trainer_set(uuid, uuid)`
+- function `mb_training_log(uuid, text)`
+- function `mb_training_undo(uuid)`
+- function `mb_unfreeze(uuid)`
+- function `mb_waitlist_join(uuid, date, uuid)`
+- function `mb_waitlist_leave(uuid)`
+- function `members_offered_keys(text)`
+- function `members_perm_default(text, text)`
+- function `members_perm_keys()`
 - function `my_open_shift()`
 - function `my_platform_notices()`
 - function `my_platform_notices_read()`
@@ -1095,6 +1173,24 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `hotel_stay_deposits`
 - table `hotel_stay_orders`
 - table `hotel_stays`
+- table `mb_agreements`
+- table `mb_attendance`
+- table `mb_bookings`
+- table `mb_checkins`
+- table `mb_consents`
+- table `mb_contacts`
+- table `mb_dues`
+- table `mb_grades`
+- table `mb_groups`
+- table `mb_memberships`
+- table `mb_penalties`
+- table `mb_people`
+- table `mb_plan_changes`
+- table `mb_plans`
+- table `mb_progress`
+- table `mb_settings`
+- table `mb_training`
+- table `mb_waitlist`
 - table `quote_items`
 - table `quotes`
 - table `receipt_counters`

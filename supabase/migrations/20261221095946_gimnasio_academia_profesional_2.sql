@@ -1,7 +1,3 @@
--- Gimnasio y academia profesional, segunda parte (se aplicó en dos migraciones por su tamaño; la primera es
--- 20261221095547_gimnasio_academia_profesional.sql, con la descripción completa).
-
--- Quitar un beneficiario del plan familiar (libera su cupo)
 create or replace function public.mb_family_remove(p_membership uuid)
  returns void
  language plpgsql
@@ -20,7 +16,6 @@ end $function$;
 revoke all on function public.mb_family_remove(uuid) from public, anon;
 grant execute on function public.mb_family_remove(uuid) to authenticated;
 
--- Convenios de empresa (permiso "Configurar convenios de empresa")
 create or replace function public.mb_agreement_save(p_id uuid, p_branch uuid, p_name text, p_discount numeric)
  returns uuid
  language plpgsql
@@ -62,9 +57,6 @@ end $function$;
 revoke all on function public.mb_agreement_remove(uuid) from public, anon;
 grant execute on function public.mb_agreement_remove(uuid) to authenticated;
 
--- Cambio de plan (permiso "Cambiar de plan"): el nuevo plan corre desde hoy hasta el mismo vencimiento. Se acredita lo que
--- quedaba del plan anterior y se cobra lo del nuevo por esos días: si da más, la diferencia queda como cuota para cobrar en
--- caja; si da menos, se suman días al vencimiento. Solo entre planes por período (no cursos, prueba, personal ni familiar).
 create or replace function public.mb_change_plan(p_membership uuid, p_plan uuid)
  returns jsonb
  language plpgsql
@@ -88,7 +80,6 @@ begin
   end if;
   if mb_state(m, v_today) not in ('active', 'pending') then raise exception '%', _mb_state_error(mb_state(m, v_today)); end if;
   if mb_debt(m.id) > 0.004 then raise exception 'MB_DEBT'; end if;
-  -- El convenio de empresa sigue dando su descuento en el nuevo plan
   v_price := round(pl.price * (1 - coalesce((select discount_pct from mb_agreements where id = m.agreement_id), 0) / 100), 2);
   v_days := m.ends_on - greatest(v_today, m.starts_on) + 1;
   v_credit := round(m.price * v_days / old_pl.period_days, 2);
@@ -99,7 +90,6 @@ begin
     x := m; x.price := v_diff;
     v_order := _mb_issue(x, greatest(v_today, m.starts_on), m.ends_on, 0, left('Cambio de plan · ' || pl.name, 60));
   elsif v_diff < -0.004 and v_price > 0 then
-    -- El saldo a favor se convierte en días del nuevo plan
     v_add := floor(-v_diff / (v_price / pl.period_days));
     update mb_memberships set ends_on = ends_on + v_add where id = m.id;
   end if;
@@ -110,7 +100,6 @@ end $function$;
 revoke all on function public.mb_change_plan(uuid, uuid) from public, anon;
 grant execute on function public.mb_change_plan(uuid, uuid) to authenticated;
 
--- Cambiar el entrenador de un paquete personal (permiso aparte): las sesiones que quedan las da el nuevo
 create or replace function public.mb_trainer_set(p_membership uuid, p_trainer uuid)
  returns void
  language plpgsql
@@ -128,7 +117,6 @@ end $function$;
 revoke all on function public.mb_trainer_set(uuid, uuid) from public, anon;
 grant execute on function public.mb_trainer_set(uuid, uuid) to authenticated;
 
--- Renovar una membresía: el siguiente período (o un paquete nuevo de sesiones) y su cuota
 create or replace function public.mb_renew(p_membership uuid)
  returns uuid
  language plpgsql
@@ -143,7 +131,6 @@ end $function$;
 revoke all on function public.mb_renew(uuid) from public, anon;
 grant execute on function public.mb_renew(uuid) to authenticated;
 
--- Emitir las mensualidades: el siguiente período de cada membresía por período que vence antes de p_until
 create or replace function public.mb_issue_dues(p_branch uuid, p_until date)
  returns integer
  language plpgsql
@@ -160,7 +147,6 @@ begin
               and m.ends_on < p_until and m.ends_on >= v_today - 31
               and (pl.periods is null or m.periods_issued < pl.periods)
             order by m.ends_on loop
-    -- Puede hacer falta más de un período para llegar a la fecha (p. ej., un plan semanal)
     loop
       perform _mb_next_period(r.id);
       n := n + 1;
@@ -173,7 +159,6 @@ end $function$;
 revoke all on function public.mb_issue_dues(uuid, date) from public, anon;
 grant execute on function public.mb_issue_dues(uuid, date) to authenticated;
 
--- Congelar: no deja pasar mientras dura y corre el vencimiento esos días (permiso aparte)
 create or replace function public.mb_freeze(p_membership uuid, p_until date, p_note text)
  returns void
  language plpgsql
@@ -193,7 +178,6 @@ begin
          freeze_note = nullif(left(trim(coalesce(p_note, '')), 200), '')
    where id = m.id;
   perform _mb_family_sync(m.id);
-  -- Las reservas de esos días se liberan (entra el primero de la lista de espera) y sale de las listas de espera de esos días
   update mb_waitlist set status = 'expired', updated_at = now()
    where membership_id = m.id and status = 'waiting' and session_date between v_from and p_until;
   for r in update mb_bookings set status = 'cancelled' where membership_id = m.id and status = 'booked' and session_date between v_from and p_until
@@ -204,7 +188,6 @@ end $function$;
 revoke all on function public.mb_freeze(uuid, date, text) from public, anon;
 grant execute on function public.mb_freeze(uuid, date, text) to authenticated;
 
--- Descongelar antes de tiempo: devuelve al vencimiento los días que no se usaron
 create or replace function public.mb_unfreeze(p_membership uuid)
  returns void
  language plpgsql
@@ -227,7 +210,6 @@ end $function$;
 revoke all on function public.mb_unfreeze(uuid) from public, anon;
 grant execute on function public.mb_unfreeze(uuid) to authenticated;
 
--- Dar de baja: no deja pasar ni reservar; lo ya emitido queda como deuda
 create or replace function public.mb_cancel(p_membership uuid, p_reason text)
  returns void
  language plpgsql
@@ -238,7 +220,6 @@ declare m mb_memberships%rowtype; r record;
 begin
   m := _mb_membership(p_membership, 'members.cancel');
   if m.status = 'cancelled' then raise exception 'MB_CANCELLED'; end if;
-  -- Con el titular de un plan familiar se dan de baja sus beneficiarios
   update mb_memberships set status = 'cancelled', cancelled_at = now(), cancelled_by = auth.uid(),
          cancel_reason = nullif(left(trim(coalesce(p_reason, '')), 200), '')
    where (id = m.id or parent_id = m.id) and status = 'active';
@@ -254,9 +235,6 @@ end $function$;
 revoke all on function public.mb_cancel(uuid, text) from public, anon;
 grant execute on function public.mb_cancel(uuid, text) to authenticated;
 
--- 9. Control de ingreso: una entrada por día; descuenta una sesión en los paquetes.
---    Solo pasa con la membresía vigente (no vencida, congelada, sin sesiones ni de baja) y sin cuotas impagas.
---    Devuelve null si puede pasar y, si no, el motivo.
 create or replace function public._mb_entry_block(m public.mb_memberships)
  returns text
  language sql
@@ -265,7 +243,6 @@ create or replace function public._mb_entry_block(m public.mb_memberships)
 as $function$
   select case when mb_state(m, branch_today(m.branch_id)) <> 'active' then _mb_state_error(mb_state(m, branch_today(m.branch_id)))
               when mb_debt(m.id) > 0.004 then 'MB_DEBT'
-              -- La sucursal puede pedir el consentimiento firmado para entrar
               when coalesce((select s.consent_required from mb_settings s where s.branch_id = m.branch_id), false)
                    and not exists (select 1 from mb_consents k where k.customer_id = m.customer_id and k.company_id = m.company_id) then 'MB_CONSENT' end;
 $function$;
@@ -282,7 +259,6 @@ begin
   select * into m from mb_memberships where id = p_id for update;
   v_today := branch_today(m.branch_id);
   insert into mb_checkins (branch_id, membership_id, customer_id, checked_in_on) values (m.branch_id, m.id, m.customer_id, v_today);
-  -- En el entrenamiento personal la sesión la descuenta el entrenador al registrarla, no la entrada
   if m.sessions_left is not null and not (select personal from mb_plans where id = m.plan_id) then
     update mb_memberships set sessions_left = sessions_left - 1 where id = m.id returning * into m;
   end if;
@@ -309,9 +285,6 @@ end $function$;
 revoke all on function public.mb_checkin(uuid) from public, anon;
 grant execute on function public.mb_checkin(uuid) to authenticated;
 
--- Pantalla de ingreso por cédula (permiso "Pantalla de ingreso por cédula"): el cliente escribe su número en el
--- equipo de la entrada. Pasa solo si está registrado y tiene un plan activo y pagado; si ya entró hoy, vuelve a pasar
--- sin descontar otra sesión. A quien no pasa no se le muestra ningún dato del cliente, solo el motivo.
 create or replace function public.mb_kiosk(p_branch uuid, p_doc text)
  returns jsonb
  language plpgsql
@@ -322,14 +295,12 @@ declare b branches%rowtype; v_doc text := _mb_doc(p_doc); v_cust uuid; m mb_memb
 begin
   b := _mb_need(p_branch, 'members.kiosk');
   if v_doc is null or length(v_doc) not between 4 and 20 then return jsonb_build_object('ok', false, 'reason', 'MB_DOC'); end if;
-  -- El código del carnet (lo lee el lector de QR o se escribe) o la cédula
   select customer_id into v_cust from mb_people where card_code = v_doc and company_id = b.company_id;
   if v_cust is null then
     select id into v_cust from customers where company_id = b.company_id and deleted_at is null and not is_walk_in and _mb_doc(tax_id) = v_doc
      order by created_at limit 1;
   end if;
   if v_cust is null then return jsonb_build_object('ok', false, 'reason', 'MB_KIOSK_UNKNOWN'); end if;
-  -- La membresía de esta sucursal que deja pasar; si ninguna, la más reciente para decir el motivo
   select * into m from mb_memberships x where x.customer_id = v_cust and x.branch_id = b.id and _mb_entry_block(x) is null
    order by (select p.personal from mb_plans p where p.id = x.plan_id), x.ends_on desc limit 1 for update;
   if not found then
@@ -349,7 +320,6 @@ end $function$;
 revoke all on function public.mb_kiosk(uuid, text) from public, anon;
 grant execute on function public.mb_kiosk(uuid, text) to authenticated;
 
--- 10. Reservar una clase abierta (gimnasio): el día que se dicta, sin pasar el cupo
 create or replace function public.mb_book(p_group uuid, p_date date, p_membership uuid)
  returns uuid
  language plpgsql
@@ -392,7 +362,6 @@ begin
   perform _mb_need(k.branch_id, 'members.book');
   if k.session_date < branch_today(k.branch_id) then raise exception 'MB_NO_CLASS'; end if;
   select * into g from mb_groups where id = k.group_id;
-  -- Cancelar después del plazo de la clase deja la penalidad (perdonarla es un permiso aparte)
   if g.cancel_hours is not null then
     v_late := now() > ((k.session_date + g.start_time) at time zone (select timezone from branches where id = k.branch_id))
                       - make_interval(hours => g.cancel_hours);
@@ -404,7 +373,6 @@ end $function$;
 revoke all on function public.mb_book_cancel(uuid) from public, anon;
 grant execute on function public.mb_book_cancel(uuid) to authenticated;
 
--- Lista de espera (permiso "Anotar en lista de espera"): solo con la clase llena; al liberarse un cupo entra el primero
 create or replace function public.mb_waitlist_join(p_group uuid, p_date date, p_membership uuid)
  returns integer
  language plpgsql
@@ -455,7 +423,6 @@ end $function$;
 revoke all on function public.mb_waitlist_leave(uuid) from public, anon;
 grant execute on function public.mb_waitlist_leave(uuid) to authenticated;
 
--- 11. Lista de una clase: en un grupo de curso, sus inscritos; en una clase abierta, quienes reservaron ese día
 create or replace function public.mb_roster(p_group uuid, p_date date)
  returns jsonb
  language plpgsql
@@ -468,7 +435,6 @@ begin
   if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
   perform _mb_branch(g.branch_id);
   if not _mb_see(g.branch_id) then raise exception 'PERM_DENIED'; end if;
-  -- Al final, en una clase abierta, los que están en lista de espera por orden (waitlist_id; no toman asistencia)
   return coalesce((select jsonb_agg(jsonb_build_object(
            'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'state', mb_state(m, p_date),
            'booking_id', k.id,
@@ -487,8 +453,6 @@ end $function$;
 revoke all on function public.mb_roster(uuid, date) from public, anon;
 grant execute on function public.mb_roster(uuid, date) to authenticated;
 
--- Tomar asistencia de una clase (hoy o hasta 7 días atrás); el instructor o docente, solo en sus grupos.
--- p_marks: [{membership_id, present}]
 create or replace function public.mb_attendance_save(p_group uuid, p_date date, p_marks jsonb)
  returns integer
  language plpgsql
@@ -516,7 +480,6 @@ begin
     insert into mb_attendance (branch_id, group_id, session_date, membership_id, present, created_by)
     values (g.branch_id, g.id, p_date, v_m, coalesce((x->>'present')::boolean, false), auth.uid())
     on conflict (group_id, session_date, membership_id) do update set present = excluded.present, created_by = auth.uid(), updated_at = now();
-    -- Clase abierta con plazo: quien reservó y no vino queda con la penalidad; si se corrige a presente, se quita
     if g.plan_id is null and g.cancel_hours is not null then
       if coalesce((x->>'present')::boolean, false) then
         update mb_memberships set sessions_left = sessions_left + 1
@@ -534,7 +497,6 @@ end $function$;
 revoke all on function public.mb_attendance_save(uuid, date, jsonb) from public, anon;
 grant execute on function public.mb_attendance_save(uuid, date, jsonb) to authenticated;
 
--- Perdonar una penalidad (permiso aparte): vuelve a poder reservar y, si se descontó, recupera la sesión
 create or replace function public.mb_penalty_waive(p_penalty uuid, p_note text)
  returns void
  language plpgsql
@@ -552,7 +514,6 @@ end $function$;
 revoke all on function public.mb_penalty_waive(uuid, text) from public, anon;
 grant execute on function public.mb_penalty_waive(uuid, text) to authenticated;
 
--- 12. Notas y certificado (academia): de un alumno inscrito en un grupo; el docente, solo en sus grupos
 create or replace function public.mb_grade_save(p_membership uuid, p_label text, p_score numeric, p_max numeric)
  returns uuid
  language plpgsql
@@ -594,7 +555,6 @@ end $function$;
 revoke all on function public.mb_grade_remove(uuid) from public, anon;
 grant execute on function public.mb_grade_remove(uuid) to authenticated;
 
--- Certificado de aprobación: número correlativo por empresa; con la nota final, al alumno de un grupo
 create or replace function public.mb_certify(p_membership uuid, p_final numeric)
  returns jsonb
  language plpgsql
@@ -617,7 +577,6 @@ end $function$;
 revoke all on function public.mb_certify(uuid, numeric) from public, anon;
 grant execute on function public.mb_certify(uuid, numeric) to authenticated;
 
--- Datos para imprimir el certificado
 create or replace function public.mb_certificate(p_membership uuid)
  returns jsonb
  language plpgsql
@@ -643,9 +602,6 @@ end $function$;
 revoke all on function public.mb_certificate(uuid) from public, anon;
 grant execute on function public.mb_certificate(uuid) to authenticated;
 
--- 12a. Consentimiento y ficha de salud. El texto lo pone la sucursal (permiso "Configurar el consentimiento") y decide si
---      sin consentimiento firmado no se entra. El cliente lo firma en el equipo de recepción (permiso "Registrar
---      consentimiento y ficha de salud"): su nombre, sus respuestas de salud y su firma dibujada, con la fecha.
 create or replace function public.mb_settings_save(p_branch uuid, p_consent_text text, p_consent_required boolean)
  returns void
  language plpgsql
@@ -665,7 +621,6 @@ end $function$;
 revoke all on function public.mb_settings_save(uuid, text, boolean) from public, anon;
 grant execute on function public.mb_settings_save(uuid, text, boolean) to authenticated;
 
--- p_health: {"q1": true|false, … "q7": …} del cuestionario de salud; p_signature: la firma como imagen PNG en base64
 create or replace function public.mb_consent_sign(p_membership uuid, p_signer text, p_health jsonb, p_health_note text, p_signature text,
   p_birth date default null)
  returns uuid
@@ -684,7 +639,6 @@ begin
   if p_signature is null or p_signature !~ '^data:image/png;base64,[A-Za-z0-9+/=]+$' or length(p_signature) not between 100 and 300000 then
     raise exception 'MB_SIGNATURE';
   end if;
-  -- Solo las respuestas sí/no de las 7 preguntas
   select coalesce(jsonb_object_agg(k, coalesce((p_health->>k)::boolean, false)), '{}'::jsonb) into v_health
     from unnest(array['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7']) k;
   perform _mb_birth(b, m.customer_id, p_birth);
@@ -698,7 +652,6 @@ end $function$;
 revoke all on function public.mb_consent_sign(uuid, text, jsonb, text, text, date) from public, anon;
 grant execute on function public.mb_consent_sign(uuid, text, jsonb, text, text, date) to authenticated;
 
--- El último consentimiento firmado, completo (para verlo o imprimirlo): solo con el permiso
 create or replace function public.mb_consent_get(p_membership uuid)
  returns jsonb
  language plpgsql
@@ -719,8 +672,6 @@ end $function$;
 revoke all on function public.mb_consent_get(uuid) from public, anon;
 grant execute on function public.mb_consent_get(uuid) to authenticated;
 
--- Carnet (permiso "Imprimir carnet"): un código propio del cliente que la pantalla de ingreso acepta en lugar de la
--- cédula (lo lee el lector de QR). Volver a emitirlo anula el anterior (carnet perdido).
 create or replace function public.mb_card_issue(p_membership uuid, p_new boolean)
  returns jsonb
  language plpgsql
@@ -747,9 +698,6 @@ end $function$;
 revoke all on function public.mb_card_issue(uuid, boolean) from public, anon;
 grant execute on function public.mb_card_issue(uuid, boolean) to authenticated;
 
--- 12b. Entrenamiento personal: el entrenador registra cada sesión que da (permiso "Registrar sesión de entrenamiento
---      personal"); descuenta una sesión del paquete y le deja la comisión del plan sobre el valor de la sesión.
---      El instructor registra solo las de sus clientes.
 create or replace function public.mb_training_log(p_membership uuid, p_note text)
  returns jsonb
  language plpgsql
@@ -774,7 +722,6 @@ end $function$;
 revoke all on function public.mb_training_log(uuid, text) from public, anon;
 grant execute on function public.mb_training_log(uuid, text) to authenticated;
 
--- Deshacer una sesión registrada por error (solo el mismo día): devuelve la sesión al paquete
 create or replace function public.mb_training_undo(p_training uuid)
  returns void
  language plpgsql
@@ -794,7 +741,6 @@ end $function$;
 revoke all on function public.mb_training_undo(uuid) from public, anon;
 grant execute on function public.mb_training_undo(uuid) to authenticated;
 
--- Comisiones de entrenamiento personal en un rango (permiso "Ver comisiones"); el instructor ve solo las suyas
 create or replace function public.mb_commissions(p_branch uuid, p_from date, p_to date)
  returns jsonb
  language plpgsql
@@ -820,7 +766,6 @@ begin
                                      and (not v_mine or trainer_id = auth.uid()) order by session_on desc, created_at desc limit 500) t
                             join mb_memberships m on m.id = t.membership_id join customers c on c.id = m.customer_id
                             join mb_plans pl on pl.id = m.plan_id join profiles p on p.id = t.trainer_id), '[]'::jsonb),
-    -- Pago por clase dictada: cada clase con lista tomada, a su instructor
     'classes', coalesce((select jsonb_agg(jsonb_build_object('staff_id', x.staff_id, 'name', p.full_name, 'classes', x.n, 'pay', x.pay) order by p.full_name)
                            from (select g.staff_id, count(*) n, sum(g.pay_per_class) pay
                                    from (select distinct a.group_id, a.session_date from mb_attendance a
@@ -833,10 +778,6 @@ end $function$;
 revoke all on function public.mb_commissions(uuid, date, date) from public, anon;
 grant execute on function public.mb_commissions(uuid, date, date) to authenticated;
 
--- 12c. Avisos (permiso "Ver avisos"): a quién escribirle hoy, con su teléfono.
---      expiring: vence en p_expiring días o le quedan 2 sesiones o menos; expired: venció hace 30 días o menos y no
---      renovó; inactive: vigente y sin venir hace p_inactive días; booked: entró a una clase desde la lista de espera;
---      trial: terminó su prueba hace 14 días o menos y no compró. Quien ya fue contactado por ese motivo sale por 7 días.
 create or replace function public.mb_alerts(p_branch uuid, p_expiring integer, p_inactive integer)
  returns jsonb
  language plpgsql
@@ -849,7 +790,6 @@ begin
   b := _mb_need(p_branch, 'members.alerts');
   v_today := branch_today(b.id);
   return coalesce((select jsonb_agg(a order by a->>'sort', a->>'date', a->>'name') from (
-    -- Por vencer
     select jsonb_build_object('kind', 'expiring', 'sort', '1', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
                               'date', m.ends_on, 'sessions_left', m.sessions_left) a
       from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
@@ -860,7 +800,6 @@ begin
                           and x.status = 'active' and x.plan_id = m.plan_id and x.ends_on > m.ends_on)
        and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expiring' and k.created_at > now() - interval '7 days')
     union all
-    -- Vencidos que no renovaron
     select jsonb_build_object('kind', 'expired', 'sort', '2', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
                               'date', m.ends_on, 'sessions_left', m.sessions_left)
       from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
@@ -870,7 +809,6 @@ begin
                           and mb_state(x, v_today) in ('active', 'frozen', 'pending'))
        and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'expired' and k.created_at > now() - interval '7 days')
     union all
-    -- Dejaron de venir (última entrada, asistencia o sesión de entrenamiento)
     select jsonb_build_object('kind', 'inactive', 'sort', '3', 'membership_id', s.id, 'name', s.name, 'phone', s.phone, 'plan', s.plan,
                               'date', s.last_visit, 'sessions_left', s.sessions_left)
       from (select m.id, c.name, c.phone, pl.name plan, m.sessions_left, m.starts_on,
@@ -882,7 +820,6 @@ begin
                and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'inactive' and k.created_at > now() - interval '7 days')) s
      where s.last_visit is null or s.last_visit <= v_today - v_ina
     union all
-    -- Entraron a la clase desde la lista de espera
     select jsonb_build_object('kind', 'booked', 'sort', '0', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
                               'date', w.session_date, 'group', g.name, 'start_time', to_char(g.start_time, 'HH24:MI'))
       from mb_waitlist w join mb_memberships m on m.id = w.membership_id join customers c on c.id = m.customer_id
@@ -891,7 +828,6 @@ begin
      where w.branch_id = b.id and w.status = 'booked' and w.session_date >= v_today
        and not exists (select 1 from mb_contacts x where x.membership_id = m.id and x.kind = 'booked' and x.created_at >= w.updated_at)
     union all
-    -- Pruebas que terminaron sin compra
     select jsonb_build_object('kind', 'trial', 'sort', '4', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
                               'date', m.ends_on)
       from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
@@ -901,7 +837,6 @@ begin
                         where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial)
        and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'trial' and k.created_at > now() - interval '7 days')
     union all
-    -- Cumpleaños de hoy (socios o alumnos vigentes)
     select jsonb_build_object('kind', 'birthday', 'sort', '5', 'membership_id', m.id, 'name', c.name, 'phone', c.phone, 'plan', pl.name,
                               'date', pe.birth_date)
       from mb_memberships m join customers c on c.id = m.customer_id join mb_plans pl on pl.id = m.plan_id
@@ -910,7 +845,6 @@ begin
        and to_char(pe.birth_date, 'MM-DD') = to_char(v_today, 'MM-DD')
        and not exists (select 1 from mb_contacts k where k.membership_id = m.id and k.kind = 'birthday' and k.created_at > now() - interval '7 days')
     union all
-    -- Visitas cumplidas (10, 25, 50, 100, 200, 300, 500) en la última semana
     select jsonb_build_object('kind', 'milestone', 'sort', '6', 'membership_id', v.id, 'name', v.name, 'phone', v.phone, 'plan', v.plan,
                               'date', v.last_visit, 'visits', v.visits)
       from (select m.id, c.name, c.phone, pl.name plan, max(ci.checked_in_on) last_visit,
@@ -922,7 +856,6 @@ begin
      where v.visits in (10, 25, 50, 100, 200, 300, 500) and v.last_visit >= v_today - 6
        and not exists (select 1 from mb_contacts k where k.membership_id = v.id and k.kind = 'milestone' and k.created_at > now() - interval '7 days')
     union all
-    -- Vienen menos: en los últimos 30 días, menos de la mitad de las visitas de los 30 anteriores (que fueron 4 o más)
     select jsonb_build_object('kind', 'dropping', 'sort', '3', 'membership_id', v.id, 'name', v.name, 'phone', v.phone, 'plan', v.plan,
                               'date', v.last_visit, 'visits', v.recent, 'before', v.before)
       from (select m.id, c.name, c.phone, pl.name plan,
@@ -938,7 +871,6 @@ end $function$;
 revoke all on function public.mb_alerts(uuid, integer, integer) from public, anon;
 grant execute on function public.mb_alerts(uuid, integer, integer) to authenticated;
 
--- Marcar un aviso como atendido (al escribirle por WhatsApp o al llamarlo)
 create or replace function public.mb_alert_done(p_membership uuid, p_kind text)
  returns void
  language plpgsql
@@ -956,7 +888,6 @@ end $function$;
 revoke all on function public.mb_alert_done(uuid, text) from public, anon;
 grant execute on function public.mb_alert_done(uuid, text) to authenticated;
 
--- 12d. Ficha de progreso (permiso "Cargar ficha de progreso"): una medición por día; solo la ve quien tiene el permiso
 create or replace function public.mb_progress_save(p_membership uuid, p_weight numeric, p_body_fat numeric, p_muscle numeric,
   p_waist numeric, p_goal text, p_note text)
  returns uuid
@@ -1000,7 +931,6 @@ end $function$;
 revoke all on function public.mb_progress_remove(uuid) from public, anon;
 grant execute on function public.mb_progress_remove(uuid) to authenticated;
 
--- 13. Lecturas para la pantalla
 create or replace function public.mb_branches()
  returns jsonb
  language sql
@@ -1060,7 +990,6 @@ end $function$;
 revoke all on function public.mb_setup(uuid) from public, anon;
 grant execute on function public.mb_setup(uuid) to authenticated;
 
--- Socios o alumnos: búsqueda por nombre o teléfono y filtro por estado (los vigentes primero)
 create or replace function public.mb_members(p_branch uuid, p_q text, p_state text)
  returns jsonb
  language plpgsql
@@ -1113,7 +1042,6 @@ begin
                from mb_plans p where p.id = m.plan_id),
     'trainer', (select jsonb_build_object('id', pr.id, 'name', pr.full_name, 'mine', _mb_own_client(m)) from profiles pr where pr.id = m.trainer_id),
     'seats', (select seats from mb_plans where id = m.plan_id),
-    -- Plan familiar: el titular (si es beneficiario) y los beneficiarios (si es titular)
     'titular', (select jsonb_build_object('id', t.id, 'name', cc.name) from mb_memberships t join customers cc on cc.id = t.customer_id where t.id = m.parent_id),
     'family', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'name', cc.name, 'doc', cc.tax_id) order by cc.name)
                           from mb_memberships f join customers cc on cc.id = f.customer_id where f.parent_id = m.id and f.status = 'active'), '[]'::jsonb),
@@ -1124,7 +1052,6 @@ begin
                                    order by p.session_date desc)
                             from mb_penalties p join mb_groups g on g.id = p.group_id
                            where p.membership_id = m.id and p.session_date >= v_today - 90), '[]'::jsonb),
-    -- Del consentimiento todos ven si está firmado; las respuestas de salud, solo quien tiene el permiso
     'consent', (select jsonb_build_object('signed_at', k.signed_at, 'signer', k.signer_name,
                                           'health_flag', case when has_perm('members.consent', m.branch_id) then k.health_flag end)
                   from mb_consents k where k.customer_id = m.customer_id and k.company_id = m.company_id order by k.signed_at desc limit 1),
@@ -1145,7 +1072,6 @@ begin
                                    order by w.session_date, g.start_time)
                             from mb_waitlist w join mb_groups g on g.id = w.group_id
                            where w.membership_id = m.id and w.status = 'waiting' and w.session_date >= v_today), '[]'::jsonb),
-    -- La ficha de progreso es del cliente (en todas sus membresías de la empresa) y solo la ve quien tiene el permiso
     'progress', case when has_perm('members.progress', m.branch_id) then
                   coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'date', p.measured_on, 'weight_kg', p.weight_kg, 'body_fat_pct', p.body_fat_pct,
                                     'muscle_kg', p.muscle_kg, 'waist_cm', p.waist_cm, 'goal', p.goal, 'note', p.note) order by p.measured_on desc)
@@ -1172,7 +1098,6 @@ end $function$;
 revoke all on function public.mb_member_detail(uuid) from public, anon;
 grant execute on function public.mb_member_detail(uuid) to authenticated;
 
--- Horario: las clases de cada día del rango con sus reservas o inscritos (el instructor o docente ve solo las suyas)
 create or replace function public.mb_schedule(p_branch uuid, p_from date, p_days integer)
  returns jsonb
  language plpgsql
@@ -1201,7 +1126,6 @@ end $function$;
 revoke all on function public.mb_schedule(uuid, date, integer) from public, anon;
 grant execute on function public.mb_schedule(uuid, date, integer) to authenticated;
 
--- Quienes deben: cuotas ya empezadas con saldo
 create or replace function public.mb_debtors(p_branch uuid)
  returns jsonb
  language plpgsql
@@ -1222,7 +1146,6 @@ end $function$;
 revoke all on function public.mb_debtors(uuid) from public, anon;
 grant execute on function public.mb_debtors(uuid) to authenticated;
 
--- 14. Informe: activos, congelados, vencidos, bajas, altas, ingresos, asistencia y deuda
 create or replace function public.mb_report(p_branch uuid, p_from date, p_to date)
  returns jsonb
  language plpgsql
@@ -1250,7 +1173,6 @@ begin
                 where d.branch_id = b.id and o.status = 'confirmed' and d.created_at::date between p_from and p_to),
     'debt', (select coalesce(sum(_mb_due_balance(d.order_id)), 0) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today),
     'debtors', (select count(distinct d.membership_id) from mb_dues d where d.branch_id = b.id and d.period_from <= v_today and _mb_due_balance(d.order_id) > 0.004),
-    -- Pruebas dadas en el rango y cuántas terminaron en una compra
     'trials', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
                 where m.branch_id = b.id and pl.trial and m.created_at::date between p_from and p_to),
     'trials_converted', (select count(*) from mb_memberships m join mb_plans pl on pl.id = m.plan_id
@@ -1258,7 +1180,6 @@ begin
                             and exists (select 1 from mb_memberships x join mb_plans p2 on p2.id = x.plan_id
                                          where x.customer_id = m.customer_id and x.company_id = m.company_id and not p2.trial and x.created_at >= m.created_at)),
     'training', (select count(*) from mb_training t where t.branch_id = b.id and t.session_on between p_from and p_to),
-    -- Bajas: de los vigentes al empezar el rango, cuántos se dieron de baja o vencieron sin renovar al terminarlo
     'churn', (select jsonb_build_object('base', count(*),
                        'lost', count(*) filter (where m.status = 'cancelled' and m.cancelled_at::date <= p_to
                                                    or (m.status = 'active' and m.ends_on < least(p_to, v_today)
@@ -1268,7 +1189,6 @@ begin
                 from mb_memberships m join mb_plans pl on pl.id = m.plan_id
                where m.branch_id = b.id and m.parent_id is null and not pl.trial
                  and m.starts_on <= p_from and m.ends_on >= p_from and (m.status = 'active' or m.cancelled_at::date >= p_from)),
-    -- Permanencia: días promedio desde la primera membresía de cada cliente vigente
     'tenure_days', (select coalesce(round(avg(v_today - f.first_day)), 0)
                       from (select m.customer_id, min(m.starts_on) first_day from mb_memberships m
                              where m.branch_id = b.id and m.customer_id in (select x.customer_id from mb_memberships x

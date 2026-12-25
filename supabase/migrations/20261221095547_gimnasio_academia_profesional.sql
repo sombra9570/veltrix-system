@@ -1,38 +1,3 @@
--- Gimnasio y academia profesional: cada regla nueva es un permiso del rol, de una sola acción.
---   1. Planes y membresías: planes por período (mensual, trimestral…) o por paquete de sesiones; en academia, el curso
---      con su matrícula y su mensualidad (y la cantidad de meses). Cada membresía tiene su vencimiento y se cobra en caja.
---   2. Control de ingreso: recepción registra cada entrada; no deja pasar si la membresía está vencida, congelada,
---      sin sesiones o con una mensualidad impaga. Pantalla de ingreso por cédula: el cliente registrado escribe su
---      número y pasa solo si tiene un plan activo y pagado. Congelar es un permiso aparte (corre el vencimiento).
---   3. Clases y grupos con horario y cupo: en gimnasio se reservan clases abiertas; en academia el alumno se inscribe
---      en el grupo de su curso. Ninguno pasa su cupo.
---   4. Asistencia: el instructor o el docente toma lista en su clase; en academia también carga notas y emite el
---      certificado de aprobación.
---   5. Mensualidades e informes: cada período es una cuota (un pedido al contado) que se cobra en la caja o con el
---      cobrador de la ruta del cliente; lista de quienes deben e informe de activos, vencidos, bajas y asistencia.
---   6. Lista de espera: con la clase llena, el socio queda en espera y entra solo, por orden, apenas se libera un cupo.
---   7. Clase de prueba o pase gratis: un plan marcado de prueba se da una sola vez a quien todavía no fue socio, con
---      su propio permiso; el informe cuenta cuántas pruebas terminaron en una venta. El pase de un día es un plan
---      de 1 sesión que vale 1 día.
---   8. Entrenamiento personal: un paquete de sesiones con su entrenador; cada sesión la registra el entrenador y le
---      deja su comisión (el porcentaje del plan sobre el valor de la sesión). Ver comisiones es un permiso aparte.
---   9. Avisos: por vencer, vencidos sin renovar, quienes dejaron de venir, quienes entraron de la lista de espera y las
---      pruebas que no compraron, con su teléfono para escribirles por WhatsApp; quien ya fue contactado sale de la lista.
---  10. Ficha de progreso: peso, grasa, músculo, cintura, objetivo y notas por fecha; solo la ve quien tiene el permiso.
---  11. Cancelar tarde o no venir: cada clase abierta puede tener su plazo para cancelar; quien cancela después o no viene
---      pierde la sesión (en los paquetes) y no reserva por los días que diga la clase. Perdonar es un permiso aparte.
---  12. Plan familiar y convenios de empresa: el plan familiar lo paga un titular y suma beneficiarios hasta sus cupos
---      (entran mientras el titular esté vigente y al día); el convenio de empresa da su descuento al vender.
---  13. Consentimiento y ficha de salud: el cliente los firma en el equipo de recepción, con su firma, la fecha y el texto
---      de la empresa; la sucursal decide si sin consentimiento no entra.
---  14. Cambio de plan: el nuevo plan corre desde hoy hasta el mismo vencimiento; se cobra la diferencia de los días que
---      quedan o, si el nuevo es más barato, se suman días.
---  15. Pago al instructor por clase dictada: cada clase con lista tomada le suma el pago de la clase, en el informe de comisiones.
---  16. Carnet con código QR (entra por la pantalla de ingreso sin escribir la cédula), avisos de cumpleaños, de visitas
---      cumplidas y de quienes vienen menos, e informe de bajas y permanencia.
--- Roles nuevos: Instructor (gimnasio) y Docente (academia), en lugar del Técnico que estos rubros no usaban.
-
--- 1. Módulo propio de membresías
 alter table public.org_modules drop constraint org_modules_module_check;
 alter table public.org_modules add constraint org_modules_module_check
   check (module = any (array['inventory','purchasing','finance','retail','restaurant','workshop','field_collection','distribution','transport','lodging','membership','hr']));
@@ -73,7 +38,6 @@ begin
   select * into c from companies where id = p_company;
   if not found or not is_org_owner(c.org_id) then raise exception 'Sin permiso'; end if;
 
-  -- Solo los módulos del nicho del negocio (y que permita el plan); sin lista: todos los que permita el plan
   for m in select unnest(array['inventory','purchasing','finance','retail','restaurant',
                                'workshop','field_collection','distribution','transport','lodging','membership','hr']) loop
     continue when p_modules is not null and not (m = any(p_modules));
@@ -141,13 +105,11 @@ begin
   return v_org;
 end $function$;
 
--- Las cuentas que ya son gimnasio o academia reciben su módulo
 insert into public.org_modules (org_id, module)
 select distinct c.org_id, 'membership' from public.companies c
  where c.business_categories && array['gym', 'education'] and c.deleted_at is null
 on conflict do nothing;
 
--- 2. Roles: Instructor en gimnasio y Docente en academia (el Técnico no tenía módulo en estos rubros)
 delete from public.rubro_roles where category in ('gym', 'education') and role = 'technician';
 insert into public.rubro_roles (category, role)
 select v.c, v.r from (values ('gym', 'instructor'), ('education', 'teacher')) v(c, r)
@@ -198,7 +160,6 @@ begin
   return cur;
 end $function$;
 
--- 3. Permisos de membresías y clases (cada uno, una sola acción)
 create or replace function public.members_perm_keys()
  returns text[]
  language sql
@@ -240,15 +201,12 @@ as $function$
 $function$;
 revoke all on function public.members_offered_keys(text) from public, anon, authenticated;
 
--- Lo que trae cada rol de entrada (el administrador lo cambia en Permisos)
 create or replace function public.members_perm_default(p_role text, p_key text)
  returns boolean
  language sql
  immutable
  set search_path to 'public'
 as $function$
-  -- Opcionales: penalidades, plan familiar, convenios, consentimiento, cambio de plan y carnet vienen apagados para todos los
-  -- roles; el administrador los enciende en Permisos para los roles que quiera
   select case
     when p_key in ('members.penalty_waive', 'members.family', 'members.agreements', 'members.consent', 'members.consent_setup',
                    'members.change_plan', 'members.card') then false
@@ -258,7 +216,6 @@ as $function$
     when 'reception' then p_key in ('members.sell', 'members.renew', 'members.dues', 'members.checkin', 'members.kiosk', 'members.book',
                                     'members.waitlist', 'members.trial', 'members.alerts')
     when 'cashier' then p_key in ('members.sell', 'members.renew', 'members.checkin', 'members.waitlist')
-    -- El instructor ve solo sus propias comisiones y registra solo las sesiones de sus clientes
     when 'instructor' then p_key in ('members.checkin', 'members.book', 'members.attendance', 'members.waitlist', 'members.training',
                                      'members.commissions', 'members.progress')
     when 'teacher' then p_key in ('members.attendance', 'members.grades')
@@ -366,14 +323,12 @@ begin
   );
 end $function$;
 
--- 4. Planes, clases y grupos, membresías, cuotas, ingresos, reservas, asistencia y notas
 create table public.mb_plans (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
   company_id uuid not null references public.companies(id) on delete cascade,
   branch_id uuid not null references public.branches(id),
   name text not null check (length(trim(name)) between 1 and 60),
-  -- period: dura period_days y se renueva (mensual, trimestral…); sessions: paquete de sesiones válido period_days
   kind text not null check (kind in ('period', 'sessions')),
   period_days integer not null check (period_days between 1 and 366),
   sessions integer check (sessions between 1 and 500),
@@ -412,7 +367,6 @@ create table public.mb_groups (
   end_time time not null,
   starts_on date not null,
   ends_on date,
-  -- Clase abierta: plazo para cancelar sin penalidad (horas antes; sin dato, sin penalidad) y días sin reservar
   cancel_hours integer check (cancel_hours between 1 and 72),
   penalty_days integer not null default 0 check (penalty_days between 0 and 30),
   pay_per_class numeric(12,2) not null default 0 check (pay_per_class >= 0),   -- al instructor, por clase dictada
@@ -424,7 +378,6 @@ create table public.mb_groups (
 );
 create unique index mb_groups_name_uq on public.mb_groups (branch_id, lower(trim(name))) where deleted_at is null;
 
--- Convenios de empresa: el descuento que se aplica al vender a sus empleados
 create table public.mb_agreements (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -475,7 +428,6 @@ create index mb_memberships_trainer_idx on public.mb_memberships (trainer_id) wh
 create index mb_memberships_parent_idx on public.mb_memberships (parent_id) where parent_id is not null;
 create unique index mb_memberships_cert_uq on public.mb_memberships (company_id, certificate_no) where certificate_no is not null;
 
--- Cada período cobrado (la primera con la matrícula): un pedido al contado que cobra la caja o el cobrador
 create table public.mb_dues (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -549,7 +501,6 @@ create table public.mb_grades (
 );
 create index mb_grades_membership_idx on public.mb_grades (membership_id);
 
--- Lista de espera de una clase abierta llena: entra por orden de llegada cuando se libera un cupo
 create table public.mb_waitlist (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -558,7 +509,6 @@ create table public.mb_waitlist (
   group_id uuid not null references public.mb_groups(id),
   session_date date not null,
   membership_id uuid not null references public.mb_memberships(id) on delete cascade,
-  -- waiting: en espera; booked: entró a la clase; left: salió de la lista; expired: ya no podía entrar (vencida, congelada, de baja)
   status text not null default 'waiting' check (status in ('waiting', 'booked', 'left', 'expired')),
   booking_id uuid references public.mb_bookings(id),
   created_by uuid default auth.uid(),
@@ -569,7 +519,6 @@ create unique index mb_waitlist_uq on public.mb_waitlist (group_id, session_date
 create index mb_waitlist_queue_idx on public.mb_waitlist (group_id, session_date, created_at) where status = 'waiting';
 create index mb_waitlist_membership_idx on public.mb_waitlist (membership_id);
 
--- Sesiones de entrenamiento personal: cada una con el valor de la sesión y la comisión del entrenador en ese momento
 create table public.mb_training (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -588,7 +537,6 @@ create index mb_training_branch_idx on public.mb_training (branch_id, session_on
 create index mb_training_trainer_idx on public.mb_training (trainer_id, session_on);
 create index mb_training_membership_idx on public.mb_training (membership_id);
 
--- Ficha de progreso del cliente: una medición por día y sucursal
 create table public.mb_progress (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -610,7 +558,6 @@ create table public.mb_progress (
 );
 create index mb_progress_customer_idx on public.mb_progress (customer_id, measured_on);
 
--- Avisos ya atendidos: a quién se le escribió y por qué (sale de la lista de avisos por 7 días)
 create table public.mb_contacts (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -623,7 +570,6 @@ create table public.mb_contacts (
 );
 create index mb_contacts_membership_idx on public.mb_contacts (membership_id, kind, created_at);
 
--- Penalidades de clase: cancelar después del plazo o no venir a una clase reservada
 create table public.mb_penalties (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -643,7 +589,6 @@ create table public.mb_penalties (
 );
 create index mb_penalties_membership_idx on public.mb_penalties (membership_id, block_until) where waived_at is null;
 
--- Ajustes de la sucursal: el texto del consentimiento y si sin consentimiento firmado no entra
 create table public.mb_settings (
   branch_id uuid primary key references public.branches(id),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -654,7 +599,6 @@ create table public.mb_settings (
   updated_at timestamptz not null default now()
 );
 
--- Consentimiento y ficha de salud firmados por el cliente (cada firma queda con el texto que aceptó)
 create table public.mb_consents (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -672,7 +616,6 @@ create table public.mb_consents (
 );
 create index mb_consents_customer_idx on public.mb_consents (customer_id, signed_at desc);
 
--- Datos del cliente propios del gimnasio: fecha de nacimiento (avisos de cumpleaños) y código del carnet
 create table public.mb_people (
   customer_id uuid primary key references public.customers(id),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -684,7 +627,6 @@ create table public.mb_people (
   updated_at timestamptz not null default now()
 );
 
--- Cambios de plan a mitad de período: lo que quedaba, lo que se cobró y los días que se sumaron
 create table public.mb_plan_changes (
   id uuid primary key default gen_random_uuid(),
   org_id uuid not null references public.organizations(id) on delete cascade,
@@ -718,7 +660,6 @@ begin
   end loop;
 end $t$;
 
--- 5. Reglas comunes
 create or replace function public._mb_branch(p_branch uuid)
  returns public.branches
  language plpgsql
@@ -747,7 +688,6 @@ begin
 end $function$;
 revoke all on function public._mb_need(uuid, text) from public, anon, authenticated;
 
--- Ve membresías y clases de la sucursal quien tiene al menos un permiso de este módulo ahí
 create or replace function public._mb_see(p_branch uuid)
  returns boolean
  language sql
@@ -783,8 +723,6 @@ begin
 end $function$;
 revoke all on function public._mb_membership(uuid, text) from public, anon, authenticated;
 
--- Quien entra a la sucursal como instructor o docente (y no la administra) trabaja solo con lo suyo: sus grupos,
--- sus clientes de entrenamiento personal y sus comisiones; recepción, supervisión y el administrador, con todo
 create or replace function public._mb_staff_only(p_branch uuid)
  returns boolean
  language sql
@@ -819,7 +757,6 @@ as $function$
 $function$;
 revoke all on function public._mb_own_client(public.mb_memberships) from public, anon, authenticated;
 
--- Entrenador de un paquete personal: instructor, supervisor o administrador activo en la sucursal
 create or replace function public._mb_trainer_ok(p_branch uuid, p_user uuid)
  returns boolean
  language sql
@@ -833,7 +770,6 @@ as $function$
 $function$;
 revoke all on function public._mb_trainer_ok(uuid, uuid) from public, anon, authenticated;
 
--- Saldo de las cuotas que ya empezaron (lo que el socio o alumno debe hoy)
 create or replace function public._mb_due_balance(p_order uuid)
  returns numeric
  language sql
@@ -851,15 +787,12 @@ create or replace function public.mb_debt(p_membership uuid)
  stable security definer
  set search_path to 'public'
 as $function$
-  -- El beneficiario de un plan familiar debe lo que debe el titular
   select coalesce(sum(_mb_due_balance(d.order_id)), 0) from mb_dues d join mb_memberships m on m.id = d.membership_id
    where d.membership_id = (select coalesce(x.parent_id, x.id) from mb_memberships x where x.id = p_membership)
      and d.period_from <= branch_today(m.branch_id);
 $function$;
 revoke all on function public.mb_debt(uuid) from public, anon, authenticated;
 
--- Estado de una membresía en una fecha: active, cancelled, frozen, pending (todavía no empieza), expired, no_sessions
--- El beneficiario de un plan familiar sigue el estado del titular (si no está dado de baja él mismo)
 create or replace function public.mb_state(m public.mb_memberships, p_day date)
  returns text
  language plpgsql
@@ -893,7 +826,6 @@ as $function$
 $function$;
 revoke all on function public._mb_state_error(text) from public, anon, authenticated;
 
--- Número de cédula sin espacios, puntos ni guiones (así se compara al vender y en la pantalla de ingreso)
 create or replace function public._mb_doc(p_doc text)
  returns text
  language sql
@@ -904,7 +836,6 @@ as $function$
 $function$;
 revoke all on function public._mb_doc(text) from public, anon, authenticated;
 
--- Inscritos de un grupo de curso (cuentan para el cupo)
 create or replace function public._mb_group_enrolled(p_group uuid, p_day date)
  returns integer
  language sql
@@ -915,7 +846,6 @@ as $function$
 $function$;
 revoke all on function public._mb_group_enrolled(uuid, date) from public, anon, authenticated;
 
--- La clase se dicta ese día: está en sus días de la semana y en sus fechas
 create or replace function public._mb_group_meets(g public.mb_groups, p_day date)
  returns boolean
  language sql
@@ -926,8 +856,6 @@ as $function$
 $function$;
 revoke all on function public._mb_group_meets(public.mb_groups, date) from public, anon, authenticated;
 
--- Emite una cuota: un pedido al contado confirmado (la caja o el cobrador lo cobra) y su período
--- p_label: el concepto de la cuota cuando no es el período del plan (p. ej., la diferencia de un cambio de plan)
 create or replace function public._mb_issue(p_m public.mb_memberships, p_from date, p_to date, p_fee numeric, p_label text default null)
  returns uuid
  language plpgsql
@@ -961,7 +889,6 @@ begin
 end $function$;
 revoke all on function public._mb_issue(public.mb_memberships, date, date, numeric, text) from public, anon, authenticated;
 
--- Siguiente período de una membresía (renovación o mensualidad); en un plan por sesiones, un paquete nuevo
 create or replace function public._mb_next_period(p_id uuid)
  returns uuid
  language plpgsql
@@ -991,7 +918,6 @@ begin
 end $function$;
 revoke all on function public._mb_next_period(uuid) from public, anon, authenticated;
 
--- Plan familiar: los beneficiarios muestran el mismo vencimiento y congelamiento que el titular
 create or replace function public._mb_family_sync(p_id uuid)
  returns void
  language sql
@@ -1003,8 +929,6 @@ as $function$
 $function$;
 revoke all on function public._mb_family_sync(uuid) from public, anon, authenticated;
 
--- El cliente por su cédula (o el registrado que se indica); si no está, se registra con su nombre y teléfono.
--- La cédula queda en su ficha: con ella entra por la pantalla de ingreso; una sola ficha por cédula en la empresa.
 create or replace function public._mb_customer(b public.branches, p_customer uuid, p_name text, p_phone text, p_doc text)
  returns uuid
  language plpgsql
@@ -1045,7 +969,6 @@ begin
 end $function$;
 revoke all on function public._mb_customer(public.branches, uuid, text, text, text) from public, anon, authenticated;
 
--- Fecha de nacimiento del cliente (para los avisos de cumpleaños)
 create or replace function public._mb_birth(b public.branches, p_customer uuid, p_birth date)
  returns void
  language plpgsql
@@ -1060,7 +983,6 @@ begin
 end $function$;
 revoke all on function public._mb_birth(public.branches, uuid, date) from public, anon, authenticated;
 
--- Penalidad vigente de un socio: no puede reservar clases mientras dure
 create or replace function public._mb_penalized(p_membership uuid, p_day date)
  returns boolean
  language sql
@@ -1071,7 +993,6 @@ as $function$
 $function$;
 revoke all on function public._mb_penalized(uuid, date) from public, anon, authenticated;
 
--- Penalidad de clase: en un paquete de sesiones se descuenta la sesión; en todos, no reserva por los días de la clase
 create or replace function public._mb_penalize(g public.mb_groups, p_membership uuid, p_date date, p_kind text)
  returns void
  language plpgsql
@@ -1094,7 +1015,6 @@ begin
 end $function$;
 revoke all on function public._mb_penalize(public.mb_groups, uuid, date, text) from public, anon, authenticated;
 
--- Lista de espera: mientras la clase tenga cupo, entra el primero que espera y todavía puede ir ese día
 create or replace function public._mb_promote(p_group uuid, p_date date)
  returns integer
  language plpgsql
@@ -1122,7 +1042,6 @@ begin
 end $function$;
 revoke all on function public._mb_promote(uuid, date) from public, anon, authenticated;
 
--- 6. Planes (permiso "Configurar planes y precios")
 create or replace function public.mb_plan_save(p_id uuid, p_branch uuid, p_name text, p_kind text, p_period_days integer,
   p_sessions integer, p_price numeric, p_enrollment_fee numeric, p_periods integer, p_requires_group boolean,
   p_trial boolean default false, p_personal boolean default false, p_commission_pct numeric default 0, p_seats integer default 1)
@@ -1140,13 +1059,11 @@ begin
   if p_kind = 'sessions' and (p_sessions is null or p_sessions < 1 or p_sessions > 500) then raise exception 'MB_PLAN_SESSIONS'; end if;
   if p_periods is not null and (p_kind <> 'period' or p_periods < 1 or p_periods > 60) then raise exception 'MB_PLAN_PERIODS'; end if;
   if p_price is null or p_price < 0 or coalesce(p_enrollment_fee, 0) < 0 then raise exception 'Precio inválido'; end if;
-  -- Prueba, entrenamiento personal y curso con grupo son tipos de plan distintos; la comisión es del entrenamiento personal
   if coalesce(p_personal, false) and p_kind <> 'sessions' then raise exception 'MB_PLAN_PERSONAL'; end if;
   if (coalesce(p_trial, false) and coalesce(p_personal, false))
      or (coalesce(p_requires_group, false) and (coalesce(p_trial, false) or coalesce(p_personal, false))) then
     raise exception 'MB_PLAN_FLAGS';
   end if;
-  -- Plan familiar: por período, sin grupo, ni prueba ni entrenamiento personal
   if coalesce(p_seats, 1) < 1 or coalesce(p_seats, 1) > 10
      or (coalesce(p_seats, 1) > 1 and (p_kind <> 'period' or coalesce(p_trial, false) or coalesce(p_personal, false) or coalesce(p_requires_group, false))) then
     raise exception 'MB_PLAN_SEATS';
@@ -1164,7 +1081,6 @@ begin
             coalesce(p_personal, false), round(coalesce(p_commission_pct, 0), 2), coalesce(p_seats, 1))
     returning id into v_id;
   else
-    -- El tipo de plan no cambia si ya tiene membresías (cambiaría cómo se cuentan sus sesiones, vencimientos y comisiones)
     if exists (select 1 from mb_memberships where plan_id = v_id)
        and exists (select 1 from mb_plans where id = v_id and (kind <> p_kind or trial <> coalesce(p_trial, false) or personal <> coalesce(p_personal, false)
                                                          or (seats > 1) <> (coalesce(p_seats, 1) > 1))) then
@@ -1203,7 +1119,6 @@ end $function$;
 revoke all on function public.mb_plan_remove(uuid) from public, anon;
 grant execute on function public.mb_plan_remove(uuid) to authenticated;
 
--- 7. Clases y grupos (permiso "Configurar clases y grupos")
 create or replace function public.mb_group_save(p_id uuid, p_branch uuid, p_name text, p_plan uuid, p_staff uuid, p_capacity integer,
   p_weekdays smallint[], p_start time, p_end time, p_starts_on date, p_ends_on date,
   p_cancel_hours integer default null, p_penalty_days integer default 0, p_pay_per_class numeric default 0)
@@ -1226,7 +1141,6 @@ begin
   if coalesce(array_length(v_wd, 1), 0) = 0 or not (v_wd <@ array[1,2,3,4,5,6,7]::smallint[]) then raise exception 'MB_GROUP_DAYS'; end if;
   if p_start is null or p_end is null or p_end <= p_start then raise exception 'MB_GROUP_TIME'; end if;
   if p_starts_on is null or (p_ends_on is not null and p_ends_on < p_starts_on) then raise exception 'MB_GROUP_DATES'; end if;
-  -- La penalidad por cancelar tarde o no venir es de las clases abiertas que se reservan
   if (p_cancel_hours is not null and (p_plan is not null or p_cancel_hours < 1 or p_cancel_hours > 72))
      or coalesce(p_penalty_days, 0) < 0 or coalesce(p_penalty_days, 0) > 30 or (coalesce(p_penalty_days, 0) > 0 and p_cancel_hours is null) then
     raise exception 'MB_GROUP_PENALTY';
@@ -1242,14 +1156,12 @@ begin
             p_cancel_hours, coalesce(p_penalty_days, 0), round(coalesce(p_pay_per_class, 0), 2))
     returning id into v_id;
   else
-    -- El cupo no baja de los inscritos que ya tiene
     if p_capacity < _mb_group_enrolled(v_id, branch_today(b.id)) then raise exception 'MB_GROUP_CAPACITY'; end if;
     update mb_groups set name = left(v_name, 60), plan_id = p_plan, staff_id = p_staff, capacity = p_capacity, weekdays = v_wd,
            start_time = p_start, end_time = p_end, starts_on = p_starts_on, ends_on = p_ends_on,
            cancel_hours = p_cancel_hours, penalty_days = coalesce(p_penalty_days, 0), pay_per_class = round(coalesce(p_pay_per_class, 0), 2)
      where id = v_id and branch_id = b.id and deleted_at is null;
     if not found then raise exception 'MB_GROUP_NOT_FOUND'; end if;
-    -- Con más cupo, entran los que esperaban
     perform _mb_promote(v_id, w.session_date)
        from (select distinct session_date from mb_waitlist where group_id = v_id and status = 'waiting' and session_date >= branch_today(b.id)) w;
   end if;
@@ -1277,10 +1189,6 @@ end $function$;
 revoke all on function public.mb_group_remove(uuid) from public, anon;
 grant execute on function public.mb_group_remove(uuid) to authenticated;
 
--- 8. Vender una membresía o inscribir en un curso (permiso "Vender membresías"; la clase de prueba, "Dar clase de prueba").
---    p_price: precio por período; distinto al del plan pide "Cambiar el precio". p_agreement: convenio de empresa, que
---    aplica su descuento. p_customer: un cliente ya registrado; si no, se busca por su cédula, luego por su teléfono, y si
---    no está se registra. La primera cuota (con la matrícula) queda para cobrar en caja.
 create or replace function public.mb_sell(p_branch uuid, p_plan uuid, p_group uuid, p_starts date, p_name text, p_phone text,
   p_doc text, p_customer uuid default null, p_price numeric default null, p_trainer uuid default null,
   p_agreement uuid default null, p_birth date default null)
@@ -1295,9 +1203,7 @@ begin
   b := _mb_branch(p_branch);
   select * into pl from mb_plans where id = p_plan and branch_id = b.id and deleted_at is null;
   if not found then raise exception 'MB_PLAN_NOT_FOUND'; end if;
-  -- La clase de prueba se da con su propio permiso; lo demás se vende con "Vender membresías"
   if not has_perm(case when pl.trial then 'members.trial' else 'members.sell' end, b.id) then raise exception 'PERM_DENIED'; end if;
-  -- El paquete personal va con su entrenador; los demás planes no llevan entrenador
   if pl.personal then
     if p_trainer is null or not _mb_trainer_ok(b.id, p_trainer) then raise exception 'MB_TRAINER'; end if;
   elsif p_trainer is not null then
@@ -1314,7 +1220,6 @@ begin
   elsif pl.requires_group then
     raise exception 'MB_GROUP_REQUIRED';
   end if;
-  -- Precio: el del plan, con el descuento del convenio de empresa si lo hay
   v_base := pl.price;
   if p_agreement is not null then
     if pl.trial then raise exception 'MB_AGREEMENT'; end if;
@@ -1329,7 +1234,6 @@ begin
   if exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.plan_id = pl.id and x.status = 'active' and x.ends_on >= v_today) then
     raise exception 'MB_DUPLICATE';
   end if;
-  -- La prueba es para quien todavía no fue socio ni alumno de la empresa, y una sola vez
   if pl.trial and exists (select 1 from mb_memberships x where x.customer_id = v_cust and x.company_id = b.company_id) then
     raise exception 'MB_TRIAL_USED';
   end if;
@@ -1344,8 +1248,6 @@ end $function$;
 revoke all on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid, uuid, date) from public, anon;
 grant execute on function public.mb_sell(uuid, uuid, uuid, date, text, text, text, uuid, numeric, uuid, uuid, date) to authenticated;
 
--- Plan familiar (permiso "Agregar beneficiarios"): el titular suma beneficiarios hasta los cupos del plan. Entran con la
--- vigencia del titular y solo si el titular está al día; no pagan cuotas propias.
 create or replace function public.mb_family_add(p_membership uuid, p_name text, p_phone text, p_doc text, p_birth date default null)
  returns uuid
  language plpgsql
@@ -1372,4 +1274,3 @@ begin
 end $function$;
 revoke all on function public.mb_family_add(uuid, text, text, text, date) from public, anon;
 grant execute on function public.mb_family_add(uuid, text, text, text, date) to authenticated;
-
