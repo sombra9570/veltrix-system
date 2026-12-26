@@ -12,6 +12,8 @@ import { useOrgCredit, publishCredit } from '../../_nucleo/organizacion/org-cred
 import { RoleLimitNotice, roleLimitOf } from '../plan-limit';
 import { useOrgServices, publishServices, SERVICE_KEYS, type Services } from '../../_nucleo/organizacion/org-services';
 import { CustomRoles } from './custom-roles';
+import { Toggle } from './toggle';
+import { WorkshopOnlineSettings } from './taller-en-linea';
 import { roleAvailable, keyAvailable } from './availability';
 import { Loading } from '../../_nucleo/interfaz/fit';
 import { parseAmount, parsePercent } from '../../_nucleo/datos/format';
@@ -41,15 +43,6 @@ function roleKeys(role: string, modules: string[], offered?: Record<string, stri
 
 // Equipos no retirados: textos de cada número del panel
 const UNC_LABEL: Record<'notice_days' | 'limit_days' | 'final_days', DictKey> = { notice_days: 'unc.noticeDays', limit_days: 'unc.limitDays', final_days: 'unc.finalDays' };
-
-function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition cursor-pointer disabled:opacity-50 ${on ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}`}>
-      <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'start-[1.375rem]' : 'start-0.5'}`} />
-    </button>
-  );
-}
 
 export default function PermissionsPage() {
   const { t } = useT();
@@ -248,6 +241,9 @@ export default function PermissionsPage() {
               ))}
             </ul>
           </Card>}
+
+          {/* Taller y servicio técnico: citas pedidas en línea (por sucursal) y enlace de reseña (por empresa) */}
+          {!manager && modules.includes('workshop') && orgId && <WorkshopOnlineSettings orgId={orgId} />}
 
           {/* Servicios del restaurante; en la tienda, solo el Delivery (cada tienda decide si lo ofrece) */}
           {!cobranza && !manager && (food || storeDelivery) && services && <Card className="space-y-3">

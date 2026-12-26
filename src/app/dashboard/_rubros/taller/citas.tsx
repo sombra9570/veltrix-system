@@ -1,5 +1,7 @@
 'use client';
 // Taller: agenda de citas por día. Al llegar el cliente, la cita se recibe y abre la orden con sus datos.
+// Arriba, las citas que los clientes pidieron en línea (enlace/QR de la sucursal): se confirman o rechazan
+// (permiso workshop.booking) y el aviso al cliente sale por WhatsApp. La agenda pide workshop.appointments.
 import { useCallback, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { Card } from '../../_nucleo/interfaz/shell';
@@ -12,19 +14,34 @@ import { openWa, woError, type Appointment } from './tipos';
 
 const day = (iso: string, n: number) => { const d = new Date(`${iso}T12:00`); d.setDate(d.getDate() + n); return isoDay(d); };
 
-export function WorkshopAppointments({ branchId, canReceive, onReceive, flash }: {
-  branchId: string; canReceive: boolean; onReceive: (a: Appointment) => void; flash: (ok: boolean, text: string) => void;
+type Requested = { id: string; customer: string; phone: string | null; vehicle: string | null; reason: string | null; at: string; requested_at: string };
+
+export function WorkshopAppointments({ branchId, canAgenda, canBooking, canReceive, onReceive, flash }: {
+  branchId: string; canAgenda: boolean; canBooking: boolean; canReceive: boolean; onReceive: (a: Appointment) => void; flash: (ok: boolean, text: string) => void;
 }) {
   const { t, lang } = useT();
+  const [requested, setRequested] = useState<Requested[]>([]);
   const [date, setDate] = useState(() => isoDay(new Date()));
   const [list, setList] = useState<Appointment[] | null>(null);
   const [form, setForm] = useState<{ id: string | null; name: string; phone: string; vehicle: string; time: string; reason: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    try { setList(await rpc<Appointment[]>('wo_appointments', { p_branch: branchId, p_from: date, p_to: date })); }
+    try {
+      const [day, req] = await Promise.all([
+        canAgenda ? rpc<Appointment[]>('wo_appointments', { p_branch: branchId, p_from: date, p_to: date }) : Promise.resolve([]),
+        canBooking ? rpc<Requested[]>('wo_booking_pending', { p_branch: branchId }) : Promise.resolve([]),
+      ]);
+      setList(day); setRequested(req);
+    } catch (e) { flash(false, woError((e as Error).message, t)); }
+  }, [branchId, date, canAgenda, canBooking, flash, t]);
+  // Cita pedida en línea: el WhatsApp se abre en el toque y después se registra la respuesta
+  const decide = async (r: Requested, accept: boolean) => {
+    const when = new Date(r.at).toLocaleString(lang, { dateStyle: 'full', timeStyle: 'short' });
+    openWa(r.phone, [t('shop.waHelloName', { name: r.customer }), t(accept ? 'bk.waOk' : 'bk.waNo', { date: when })].join('\n'));
+    try { await rpc('wo_booking_decide', { p_id: r.id, p_accept: accept }); flash(true, t(accept ? 'bk.confirmed' : 'bk.rejected')); await load(); }
     catch (e) { flash(false, woError((e as Error).message, t)); }
-  }, [branchId, date, flash, t]);
+  };
   useLoadOnOpen(load);
 
   const save = async (e: React.FormEvent) => {
@@ -51,6 +68,25 @@ export function WorkshopAppointments({ branchId, canReceive, onReceive, flash }:
 
   return (
     <div className="space-y-4">
+      {canBooking && requested.length > 0 && (
+        <Card className="space-y-2 !border-amber-300 dark:!border-amber-500/40">
+          <h3 className="font-bold">🌐 {t('bk.pending', { n: requested.length })}</h3>
+          <ul className="space-y-2">
+            {requested.map((r) => (
+              <li key={r.id} className="space-y-1.5 rounded-xl bg-amber-50 p-3 dark:bg-amber-500/10">
+                <p className="font-bold">{new Date(r.at).toLocaleString(lang, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {r.customer}</p>
+                <p className={`text-xs ${ui.muted}`}>{[r.vehicle, r.phone].filter(Boolean).join(' · ')}</p>
+                {r.reason && <p className="text-sm">{r.reason}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => void decide(r, true)} className={`${ui.btnPrimary} !py-1.5 text-xs`}>✅ {t('bk.confirm')}</button>
+                  <button type="button" onClick={() => void decide(r, false)} className="px-2 text-xs font-semibold text-red-600 cursor-pointer dark:text-red-400">{t('bk.reject')}</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {canAgenda && <>
       <Card className="space-y-3">
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
           <button type="button" onClick={() => setDate(day(date, -1))} aria-label={t('shop.ap.prev')} className={`${ui.btnGhost} !px-3`}>‹</button>
@@ -101,6 +137,7 @@ export function WorkshopAppointments({ branchId, canReceive, onReceive, flash }:
           ))}
         </ul>
       )}
+      </>}
     </div>
   );
 }

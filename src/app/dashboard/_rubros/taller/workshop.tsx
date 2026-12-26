@@ -20,13 +20,14 @@ import { PartsPending } from './repuestos';
 import { WorkshopPackages } from './paquetes';
 import { WorkshopUnits } from './equipos';
 import { WorkshopUnclaimed } from './noretirados';
+import { WorkshopFollowups } from './seguimiento';
 import { useLive } from '../../_nucleo/datos/live';
 import { useDelNavegador } from '../../../../lib/hooks';
 import { ScreenLinkSheet } from '../../_nucleo/interfaz/screen-link';
 import { useWorkshopSetup, usePerfilTaller } from './perfil';
 import { STATUSES, pill, statusLabel, type Appointment, type Board, type Detail, type Status } from './tipos';
 
-type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'units' | 'unclaimed' | 'reports';
+type Tab = 'orders' | 'appointments' | 'reminders' | 'parts' | 'packages' | 'followup' | 'units' | 'unclaimed' | 'reports';
 
 type Branch = { id: string; name: string; currency: string };
 
@@ -90,8 +91,8 @@ export function WorkshopScreen() {
   // Secciones según permisos; el almacén (solo repuestos) no ve órdenes
   const tabs: Tab[] = !p ? [] : ([
     (p.create || p.view_all || p.progress || p.diagnose || p.invoice || p.deliver || p.quote) && 'orders',
-    p.appointments && 'appointments', p.reminders && perfil.mantenimiento && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
-    p.packages && 'packages', p.units_view && perfil.equipos && 'units', p.unclaimed && perfil.equipos && 'unclaimed', p.reports && 'reports',
+    (p.appointments || p.booking) && 'appointments', p.reminders && perfil.mantenimiento && 'reminders', (p.parts_order || p.parts_receive) && 'parts',
+    p.packages && 'packages', p.followup && perfil.inspeccion && 'followup', p.units_view && perfil.equipos && 'units', p.unclaimed && perfil.equipos && 'unclaimed', p.reports && 'reports',
   ].filter(Boolean) as Tab[]);
   const current: Tab | null = tab && tabs.includes(tab) ? tab : tabs[0] ?? null;
   useScrollMemory(current !== 'orders' ? current ?? 'list' : !desk && detail ? `d${detail.id}` : !desk && creating ? 'new' : 'list');
@@ -136,12 +137,13 @@ export function WorkshopScreen() {
       {screen && <ScreenLinkSheet path={`/taller/pantalla/${screen}`} onClose={() => setScreen(null)} />}
 
       {current === 'appointments' && (
-        <WorkshopAppointments branchId={branchId} canReceive={!!p?.create} flash={flash}
+        <WorkshopAppointments branchId={branchId} canAgenda={!!p?.appointments} canBooking={!!p?.booking} canReceive={!!p?.create} flash={flash}
           onReceive={(a) => { setFrom(a); setCreating(true); setDetail(null); setTab('orders'); }} />
       )}
       {current === 'reminders' && <WorkshopReminders branchId={branchId} flash={flash} />}
       {current === 'parts' && p && <PartsPending branchId={branchId} perms={p} flash={flash} />}
       {current === 'packages' && <WorkshopPackages branchId={branchId} perfil={perfil} fmt={(n) => fmt(n)} flash={flash} />}
+      {current === 'followup' && <WorkshopFollowups branchId={branchId} canDismiss={!!p?.followup_dismiss} flash={flash} onOpen={(id) => { setTab('orders'); void open(id); }} />}
       {current === 'unclaimed' && <WorkshopUnclaimed branchId={branchId} canAbandon={!!p?.abandon} flash={flash} onOpen={(id) => { setTab('orders'); void open(id); }} />}
       {current === 'units' && p && <WorkshopUnits branchId={branchId} perms={p} fmt={(n) => fmt(n)} flash={flash} />}
       {current === 'reports' && <WorkshopReports branchId={branchId} fmt={(n) => fmt(n)} flash={flash} />}

@@ -26,7 +26,6 @@ export function Ficha({ customerId, branch, setup, onClose, onChanged, flash, fm
   customerId: string; setup: Setup; onClose: () => void;
 }) {
   const { t } = useT();
-  const p = branch.perms;
   const edit = !soloLectura;
   const [c, setC] = useState<ClientFile | null>(null);
   const [err, setErr] = useState('');

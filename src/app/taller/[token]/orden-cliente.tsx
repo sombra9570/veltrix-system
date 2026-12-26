@@ -23,7 +23,9 @@ type Orden = {
   checklist: Checklist; accessories: string | null; warranty: boolean;
   next_service_date: string | null; next_service_km: number | null; next_service_note: string | null;
   currency: string; invoiced: boolean; total: number; advance: number; due: number | null; can_approve: boolean; signed: boolean;
-  can_decide: boolean; survey: number | null; inspection: (Omit<Inspection, 'photo'> & { photo: boolean })[];
+  can_decide: boolean; survey: number | null;
+  /** Enlace de reseña de la empresa: solo llega si calificó 4 o 5 */
+  review_url?: string | null; inspection: (Omit<Inspection, 'photo'> & { photo: boolean })[];
   business: { name: string; logo: string | null; address: string | null };
   customer: string;
   asset: { kind: string; brand: string | null; model: string | null; identifier: string | null; year: number | null; color: string | null } | null;
@@ -267,7 +269,10 @@ export function OrdenCliente({ token }: { token: string }) {
         {/* Encuesta: al recibir el vehículo, una calificación y un comentario */}
         {o.status === 'delivered' && (
           <section className={`space-y-2 rounded-2xl p-4 text-center print:hidden ${ui.card}`}>
-            {o.survey ? <p className="font-semibold">{'⭐'.repeat(o.survey)} · {t('shop.sv.thanks')}</p> : <>
+            {o.survey ? <>
+              <p className="font-semibold">{'⭐'.repeat(o.survey)} · {t('shop.sv.thanks')}</p>
+              {o.review_url && <a href={o.review_url} target="_blank" rel="noopener noreferrer" className={`${ui.btnPrimary} block w-full`}>⭐ {t('rv.leave')}</a>}
+            </> : <>
               <p className="font-bold">{t('shop.sv.ask')}</p>
               <div className="flex justify-center gap-1 text-3xl">
                 {[1, 2, 3, 4, 5].map((n) => (

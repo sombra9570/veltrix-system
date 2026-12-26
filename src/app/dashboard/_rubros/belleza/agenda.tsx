@@ -3,6 +3,7 @@
 // profesional atiende a otro cliente), su sillón o cabina, la seña y si falta el consentimiento. Acciones, cada una con su
 // permiso: agendar (con los horarios libres de cada servicio), mover, cancelar (la seña se devuelve o se retiene según la
 // regla), marcar que llegó o que no vino, cobrar la seña y cobrar la cita. La lista de espera del día va al final.
+import { useDelNavegador } from '../../../../lib/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -273,7 +274,8 @@ function AppointmentPanel({ a, branch, setup, busy, run, flash, fmt, edit, onOpe
   const [reason, setReason] = useState('');
   const open = a.status === 'booked' || a.status === 'arrived';
   const total = a.items.reduce((n, i) => n + Number(i.price), 0);
-  const started = new Date(a.starts_at).getTime() <= Date.now();
+  // Ya empezó (se lee en el navegador: la hora no se toma al dibujar)
+  const started = useDelNavegador(() => new Date(a.starts_at).getTime() <= Date.now(), false);
   // Seña sugerida: el porcentaje de la regla sobre los servicios que piden seña, menos lo ya pagado
   const depositBase = a.items.filter((i) => setup.services.find((s) => s.id === i.product_id)?.deposit).reduce((n, i) => n + Number(i.price), 0);
   const depositSuggested = Math.max(0, Math.round((depositBase * Number(setup.settings.deposit_pct)) / 100 * 100) / 100 - Number(a.deposit));

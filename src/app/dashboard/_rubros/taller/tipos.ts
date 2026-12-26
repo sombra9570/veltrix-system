@@ -31,7 +31,7 @@ export type Perms = Record<'create' | 'assign' | 'diagnose' | 'add_parts' | 'add
   | 'progress' | 'view_all' | 'invoice' | 'deliver' | 'deliver_unpaid' | 'cancel' | 'advance' | 'parts_order'
   | 'warranty' | 'appointments' | 'reminders' | 'reports' | 'parts_receive' | 'packages'
   | 'invoice_credit' | 'pay_commission' | 'diag_fee' | 'decline' | 'tests' | 'owner_change'
-  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label' | 'location', boolean>;
+  | 'units_view' | 'units_receive' | 'units_setup' | 'used_buy' | 'unclaimed' | 'abandon' | 'storage_waive' | 'notes' | 'label' | 'location' | 'followup' | 'followup_dismiss' | 'booking', boolean>;
 
 /** Checklist de recepción: qué se revisa según lo que entra (vehículo o equipo) */
 export type Checklist = { [item: string]: boolean | string | Damage[] | undefined; damages?: Damage[] };
@@ -122,7 +122,7 @@ export type Detail = {
 /** Cita del taller */
 export type Appointment = {
   id: string; customer_id: string | null; asset_id: string | null; customer: string; phone: string | null; vehicle: string | null;
-  reason: string | null; at: string; status: 'scheduled' | 'arrived' | 'cancelled' | 'no_show'; work_order_id: string | null;
+  reason: string | null; at: string; status: 'requested' | 'scheduled' | 'arrived' | 'cancelled' | 'no_show'; work_order_id: string | null;
 };
 /** Abre WhatsApp con el mensaje, al cliente o proveedor (sin teléfono: elige el contacto). Se llama directo desde el toque:
  *  el celular no deja abrirlo después de esperar al servidor. */
@@ -173,6 +173,11 @@ const WORKSHOP_ERRORS: ErrorRule[] = [
   { match: 'UNCLAIMED_FINAL', key: 'unc.e.final' },
   { match: 'WO_NOTE', key: 'note.e.body' },
   { match: 'WO_LOCATION', key: 'loc.e.long' },
+  { match: 'WO_RECO_DONE', key: 'fu.e.done' },
+  { match: 'BOOKING_DAYS', key: 'bk.e.days' },
+  { match: 'BOOKING_HOURS', key: 'bk.e.hours' },
+  { match: 'BOOKING_RANGE', key: 'bk.e.range' },
+  { match: 'REVIEW_URL', key: 'rv.e.url' },
   { match: 'UNCLAIMED_FEE', key: 'unc.e.fee' },
   { match: 'WO_STORAGE_DUE', key: 'stor.e.due' },
   { match: 'WO_STORAGE_UNPAID', key: 'stor.e.unpaid' },
