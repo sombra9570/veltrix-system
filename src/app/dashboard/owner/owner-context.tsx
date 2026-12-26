@@ -78,6 +78,7 @@ const NAV: NavItem[] = [
   { href: '/dashboard/owner/hotel', icon: '🏨', label: 'nav.hotel', module: 'lodging', group: 'nav.g.sell' },
   { href: '/dashboard/owner/inscripciones', icon: '🎟️', label: 'nav.members', module: 'membership', group: 'nav.g.sell' },
   { href: '/dashboard/owner/agenda', icon: '💇', label: 'nav.salon', module: 'salon', group: 'nav.g.sell' },
+  { href: '/dashboard/owner/consultorio', icon: '🩺', label: 'nav.clinic', module: 'clinic', group: 'nav.g.sell' },
   { href: '/dashboard/owner/taller', icon: '🔧', label: 'nav.workshop', module: 'workshop', group: 'nav.g.sell' },
   { href: '/dashboard/owner/despacho', icon: '🚚', label: 'nav.dispatch', module: 'retail,distribution', group: 'nav.g.sell' },
   { href: '/dashboard/owner/rutas', icon: '🛵', label: 'nav.routes', module: 'field_collection', group: 'nav.g.sell' },

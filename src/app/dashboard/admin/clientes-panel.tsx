@@ -58,7 +58,7 @@ export type ReminderDraft = { org_id: string; name: string; title: string; body:
 const CAT_LABEL: Record<string, string> = Object.fromEntries(BUSINESS_CATEGORIES.map((c) => [c.id, `${c.icon} ${c.label.split(' / ')[0]}`]));
 const MOD_LABEL: Record<string, string> = {
   retail: 'Ventas', inventory: 'Inventario', purchasing: 'Compras', finance: 'Finanzas', restaurant: 'Restaurante',
-  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', membership: 'Membresías', salon: 'Agenda del salón', hr: 'Personal',
+  workshop: 'Taller', field_collection: 'Cobranza en calle', distribution: 'Distribución', transport: 'Transporte', membership: 'Membresías', salon: 'Agenda del salón', clinic: 'Consultorio', hr: 'Personal',
 };
 const ROLE_LABEL: Record<string, string> = {
   owner: 'Dueño', supervisor: 'Supervisor', cashier: 'Cajero', vendor: 'Vendedor', collector: 'Cobrador', waiter: 'Mesero',

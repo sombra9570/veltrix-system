@@ -1,11 +1,11 @@
 // Qué módulo necesita cada rol y cada permiso: lo que el negocio no tiene activo no se muestra
 import type { PerfilTaller } from '../../_rubros/taller/perfil';
 import { conPuntoDeVenta } from '../../_nucleo/organizacion/rubro-modulos';
-const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory', housekeeping: 'lodging', instructor: 'membership', teacher: 'membership', professional: 'salon' };
+const ROLE_MODULE: Record<string, string> = { collector: 'field_collection', waiter: 'restaurant', kitchen: 'restaurant', technician: 'workshop', storekeeper: 'inventory', housekeeping: 'lodging', instructor: 'membership', teacher: 'membership', professional: 'salon,clinic' }; // varios módulos: basta con uno
 
 export function roleAvailable(role: string, modules: string[]): boolean {
   const m = ROLE_MODULE[role];
-  return !m || modules.length === 0 || modules.includes(m);
+  return !m || modules.length === 0 || m.split(',').some((x) => modules.includes(x));
 }
 
 /** Permisos propios de la farmacia: vender controlados y ver el libro de controlados */
@@ -39,6 +39,8 @@ export function keyAvailable(key: string, modules: string[], taller?: Pick<Perfi
   }
   if (/^members\./.test(key)) return modules.includes('membership');
   if (/^salon\./.test(key)) return modules.includes('salon');
+  // Salud: agenda del consultorio, historia clínica, recetas y ficha del paciente
+  if (/^clinic\./.test(key)) return modules.includes('clinic');
   // Platos disponibles: solo restaurante
   if (key === 'store.portions') return modules.includes('restaurant');
   if (/^(tables|kitchen|supplies)\./.test(key)) return modules.includes('restaurant');

@@ -7,7 +7,7 @@ export type BusinessKind = 'products' | 'services' | 'mixed';
 
 export type ModuleCode =
   | 'retail' | 'inventory' | 'purchasing' | 'finance' | 'restaurant'
-  | 'workshop' | 'field_collection' | 'distribution' | 'transport' | 'lodging' | 'membership' | 'salon' | 'hr';
+  | 'workshop' | 'field_collection' | 'distribution' | 'transport' | 'lodging' | 'membership' | 'salon' | 'clinic' | 'hr';
 
 export type BusinessCategory = {
   id: string;
@@ -42,7 +42,7 @@ export const BUSINESS_CATEGORIES: BusinessCategory[] = [
   { id: 'mechanic',     label: 'Taller mecánico',                 icon: '🔧', kind: 'services', modules: ['workshop', 'inventory', 'purchasing'] },
   { id: 'tech_repair',  label: 'Servicio técnico (celulares, PC)', icon: '🧰', kind: 'services', modules: ['workshop', 'inventory'] },
   { id: 'beauty',       label: 'Salón de belleza / Barbería / Spa', icon: '💇', kind: 'services', modules: ['salon', 'retail', 'inventory'] },
-  { id: 'health',       label: 'Clínica / Consultorio / Fisioterapia', icon: '🩺', kind: 'services', modules: ['workshop', 'retail'] },
+  { id: 'health',       label: 'Clínica / Consultorio / Fisioterapia', icon: '🩺', kind: 'services', modules: ['clinic', 'retail'] },
   { id: 'gym',          label: 'Gimnasio / Academia deportiva',   icon: '🏋️', kind: 'services', modules: ['membership', 'retail', 'field_collection'] },
   { id: 'education',    label: 'Educación / Cursos / Academia',   icon: '🎓', kind: 'services', modules: ['membership', 'retail', 'field_collection'] },
   { id: 'laundry',      label: 'Lavandería / Tintorería',         icon: '🧺', kind: 'services', modules: ['workshop', 'retail'] },
@@ -82,6 +82,7 @@ export const MODULE_LABELS: Record<ModuleCode, string> = {
   lodging: 'Hotel (habitaciones, reservas y huéspedes)',
   membership: 'Membresías y clases (planes, ingreso, grupos y asistencia)',
   salon: 'Agenda del salón (citas por profesional, servicios, comisiones y ficha del cliente)',
+  clinic: 'Consultorio (agenda por profesional y consultorio, historia clínica, recetas y ficha del paciente)',
   hr: 'Personal y asistencia',
 };
 
@@ -107,7 +108,7 @@ export const RUBRO_ROLES: Record<string, TeamRole[]> = {
   credit_sales: CREDITO_MAYORISTA, wholesale: CREDITO_MAYORISTA,
   restaurant: COMIDA.filter((r) => r !== 'reception'), fast_food: COMIDA, // restaurante sin Recepción (lo hacen cajero o encargado)
   mechanic: TALLER, tech_repair: TALLER,
-  beauty: ['reception', 'professional', 'cashier'], health: SERVICIOS, laundry: SERVICIOS,
+  beauty: ['reception', 'professional', 'cashier'], health: ['reception', 'professional', 'cashier'], laundry: SERVICIOS,
   gym: ['reception', 'instructor', 'cashier'], education: ['reception', 'teacher', 'cashier'],
   lodging: ['reception', 'housekeeping', 'cashier', 'waiter', 'kitchen', 'technician'],
   transport: ['supervisor', 'delivery', 'cashier', 'reception', 'collector'],
