@@ -318,6 +318,7 @@ begin
   end if;
 
   -- Paquetes, tarjetas, informe
+  perform pg_temp.as_user(dueno);
   d := sl_report(b, v_today - 1, v_today + 3);
   if (d->'appointments'->>'cancelled')::int = 3 and (d->'appointments'->>'late_cancel')::int = 1 and (d->>'packages_sold')::int = 1
      and (d->'gift_cards'->>'sold')::int = 1 and (d->>'deposits_kept')::numeric = 16 then oks := oks + 1;
