@@ -82,6 +82,33 @@ CREATE TABLE public.work_orders (
     CONSTRAINT work_orders_warranty_days_check CHECK ((warranty_days >= 0))
 );
 
+-- TABLE: work_order_inspections
+CREATE TABLE public.work_order_inspections (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    org_id uuid NOT NULL,
+    branch_id uuid NOT NULL,
+    work_order_id uuid NOT NULL,
+    item text NOT NULL,
+    status text NOT NULL,
+    note text,
+    estimate numeric(14,2),
+    photo_path text,
+    decision text,
+    decided_at timestamp with time zone,
+    decided_by uuid,
+    line_id uuid,
+    created_by uuid,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    followup_count smallint DEFAULT 0 NOT NULL,
+    followup_at timestamp with time zone,
+    followup_by uuid,
+    dismissed_at timestamp with time zone,
+    dismissed_by uuid,
+    CONSTRAINT work_order_inspections_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'declined'::text]))),
+    CONSTRAINT work_order_inspections_estimate_check CHECK ((estimate >= (0)::numeric)),
+    CONSTRAINT work_order_inspections_status_check CHECK ((status = ANY (ARRAY['green'::text, 'yellow'::text, 'red'::text])))
+);
+
 -- TABLE: work_order_advances
 CREATE TABLE public.work_order_advances (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
@@ -116,28 +143,6 @@ CREATE TABLE public.work_order_files (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT work_order_files_kind_check CHECK ((kind = ANY (ARRAY['photo'::text, 'photo_out'::text, 'signature'::text])))
-);
-
--- TABLE: work_order_inspections
-CREATE TABLE public.work_order_inspections (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    org_id uuid NOT NULL,
-    branch_id uuid NOT NULL,
-    work_order_id uuid NOT NULL,
-    item text NOT NULL,
-    status text NOT NULL,
-    note text,
-    estimate numeric(14,2),
-    photo_path text,
-    decision text,
-    decided_at timestamp with time zone,
-    decided_by uuid,
-    line_id uuid,
-    created_by uuid,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT work_order_inspections_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'declined'::text]))),
-    CONSTRAINT work_order_inspections_estimate_check CHECK ((estimate >= (0)::numeric)),
-    CONSTRAINT work_order_inspections_status_check CHECK ((status = ANY (ARRAY['green'::text, 'yellow'::text, 'red'::text])))
 );
 
 -- TABLE: work_order_notes
@@ -312,6 +317,14 @@ ALTER TABLE ONLY public.work_order_inspections
 -- FK CONSTRAINT: work_order_inspections work_order_inspections_decided_by_fkey
 ALTER TABLE ONLY public.work_order_inspections
     ADD CONSTRAINT work_order_inspections_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: work_order_inspections work_order_inspections_dismissed_by_fkey
+ALTER TABLE ONLY public.work_order_inspections
+    ADD CONSTRAINT work_order_inspections_dismissed_by_fkey FOREIGN KEY (dismissed_by) REFERENCES public.profiles(id);
+
+-- FK CONSTRAINT: work_order_inspections work_order_inspections_followup_by_fkey
+ALTER TABLE ONLY public.work_order_inspections
+    ADD CONSTRAINT work_order_inspections_followup_by_fkey FOREIGN KEY (followup_by) REFERENCES public.profiles(id);
 
 -- FK CONSTRAINT: work_order_inspections work_order_inspections_work_order_id_fkey
 ALTER TABLE ONLY public.work_order_inspections
@@ -641,6 +654,75 @@ begin
            where w.asset_id = a.id and w.status <> 'cancelled');
 end $$;
 
+-- FUNCTION: wo_booking_decide(uuid, boolean)
+CREATE FUNCTION public.wo_booking_decide(p_id uuid, p_accept boolean) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare a workshop_appointments%rowtype;
+begin
+  select * into a from workshop_appointments where id = p_id;
+  if not found or not can_work_shop(a.branch_id) or not has_perm('workshop.booking', a.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if a.status <> 'requested' then raise exception 'WO_BAD_STEP'; end if;
+  update workshop_appointments set status = case when p_accept then 'scheduled' else 'cancelled' end, updated_at = now() where id = a.id;
+end $$;
+
+-- FUNCTION: wo_booking_pending(uuid)
+CREATE FUNCTION public.wo_booking_pending(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not can_work_shop(p_branch) or not has_perm('workshop.booking', p_branch) then raise exception 'PERM_DENIED'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', a.id, 'customer', a.customer_name, 'phone', a.phone, 'vehicle', a.vehicle,
+            'reason', a.reason, 'at', a.scheduled_at, 'requested_at', a.created_at) order by a.scheduled_at), '[]'::jsonb)
+            from workshop_appointments a where a.branch_id = p_branch and a.status = 'requested' and a.scheduled_at > now());
+end $$;
+
+-- FUNCTION: wo_booking_public(uuid)
+CREATE FUNCTION public.wo_booking_public(p_token uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k workshop_booking%rowtype; b branches%rowtype;
+begin
+  select * into k from workshop_booking where token = p_token and enabled;
+  if not found then return null; end if;
+  select * into b from branches where id = k.branch_id and deleted_at is null;
+  if not found then return null; end if;
+  return jsonb_build_object('business', (select legal_name from companies where id = b.company_id), 'branch', b.name,
+    'address', b.address, 'tz', coalesce(b.timezone, 'UTC'), 'profile', _workshop_profile(b.company_id),
+    'slots', (select coalesce(jsonb_agg(s.slot order by s.slot), '[]'::jsonb) from _booking_slots(b.id) s));
+end $$;
+
+-- FUNCTION: wo_booking_request(uuid, timestamp with time zone, text, text, text, text)
+CREATE FUNCTION public.wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k workshop_booking%rowtype; b branches%rowtype; v_phone text := regexp_replace(coalesce(p_phone, ''), '[^0-9+]', '', 'g');
+begin
+  select * into k from workshop_booking where token = p_token and enabled;
+  if not found then raise exception 'BOOKING_OFF'; end if;
+  select * into b from branches where id = k.branch_id and deleted_at is null;
+  if not found then raise exception 'BOOKING_OFF'; end if;
+  if length(btrim(coalesce(p_name, ''))) not between 2 and 80 then raise exception 'BOOKING_NAME'; end if;
+  if length(regexp_replace(v_phone, '\D', '', 'g')) not between 7 and 15 then raise exception 'BOOKING_PHONE'; end if;
+  if length(coalesce(p_vehicle, '')) > 80 or length(coalesce(p_reason, '')) > 300 then raise exception 'BOOKING_TEXT'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(k.branch_id::text, 7));
+  if not exists (select 1 from _booking_slots(b.id) s where s.slot = p_slot) then raise exception 'BOOKING_SLOT'; end if;
+  if (select count(*) from workshop_appointments where branch_id = b.id and online and status = 'requested'
+        and regexp_replace(coalesce(phone, ''), '[^0-9+]', '', 'g') = v_phone and scheduled_at > now()) >= 3 then
+    raise exception 'BOOKING_LIMIT';
+  end if;
+  insert into workshop_appointments (org_id, company_id, branch_id, customer_id, customer_name, phone, vehicle, reason, scheduled_at, status, online)
+  values (b.org_id, b.company_id, b.id,
+          (select id from customers where company_id = b.company_id and deleted_at is null and not is_walk_in
+              and regexp_replace(coalesce(phone, ''), '[^0-9+]', '', 'g') = v_phone order by created_at limit 1),
+          left(btrim(p_name), 80), v_phone, nullif(left(btrim(coalesce(p_vehicle, '')), 80), ''),
+          nullif(left(btrim(coalesce(p_reason, '')), 300), ''), p_slot, 'requested', true);
+end $$;
+
 -- FUNCTION: wo_cancel(uuid)
 CREATE FUNCTION public.wo_cancel(p_wo uuid) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
@@ -876,8 +958,7 @@ begin
     'recommended', (select coalesce(jsonb_agg(jsonb_build_object('item', i.item, 'status', i.status, 'note', i.note, 'estimate', i.estimate,
                 'at', x.received_at) order by x.received_at desc), '[]'::jsonb)
                 from work_order_inspections i join work_orders x on x.id = i.work_order_id
-               where x.asset_id = w.asset_id and x.id <> w.id and x.status = 'delivered'
-                 and i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined'),
+               where x.asset_id = w.asset_id and x.id <> w.id and _wo_reco_pending(i)),
     'repair', _wo_repair_json(w),
     'events', (select coalesce(jsonb_agg(jsonb_build_object('from', e.from_status, 'to', e.to_status, 'at', e.at,
                 'by', (select full_name from profiles where id = e.actor)) order by e.at), '[]'::jsonb)
@@ -917,6 +998,51 @@ begin
   return jsonb_build_object('org_id', w.org_id, 'branch_id', w.branch_id,
     'files', (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'path', f.path, 'at', f.created_at) order by f.created_at), '[]'::jsonb)
                 from work_order_files f where f.work_order_id = w.id));
+end $$;
+
+-- FUNCTION: wo_followup_contact(uuid)
+CREATE FUNCTION public.wo_followup_contact(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare i work_order_inspections%rowtype;
+begin
+  i := _wo_reco_for(p_id, 'workshop.followup');
+  update work_order_inspections set followup_count = least(followup_count + 1, 99), followup_at = now(), followup_by = auth.uid()
+   where id = i.id;
+end $$;
+
+-- FUNCTION: wo_followup_dismiss(uuid)
+CREATE FUNCTION public.wo_followup_dismiss(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare i work_order_inspections%rowtype;
+begin
+  i := _wo_reco_for(p_id, 'workshop.followup_dismiss');
+  update work_order_inspections set dismissed_at = now(), dismissed_by = auth.uid() where id = i.id;
+end $$;
+
+-- FUNCTION: wo_followups(uuid)
+CREATE FUNCTION public.wo_followups(p_branch uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not can_work_shop(p_branch) or not has_perm('workshop.followup', p_branch) then raise exception 'PERM_DENIED'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'item', i.item, 'status', i.status, 'note', i.note,
+            'estimate', i.estimate, 'at', w.received_at, 'wo_id', w.id, 'currency', o.currency,
+            'customer', c.name, 'phone', c.phone,
+            'vehicle', nullif(concat_ws(' ', a.brand, a.model), ''), 'identifier', a.identifier, 'asset_id', a.id,
+            'contacts', i.followup_count, 'contacted_at', i.followup_at,
+            'contacted_by', (select full_name from profiles where id = i.followup_by))
+            order by (i.status = 'red') desc, w.received_at), '[]'::jsonb)
+            from work_order_inspections i
+            join work_orders w on w.id = i.work_order_id
+            join orders o on o.id = w.order_id
+            left join customers c on c.id = o.customer_id
+            left join assets a on a.id = w.asset_id
+           where w.branch_id = p_branch and _wo_reco_pending(i));
 end $$;
 
 -- FUNCTION: wo_hours(uuid, uuid)
@@ -1313,6 +1439,7 @@ begin
     'can_decide', w.status not in ('delivered', 'cancelled', 'done') and o.status = 'draft',
     'signed', exists (select 1 from work_order_files f where f.work_order_id = w.id and f.kind = 'signature'),
     'survey', case when w.survey_at is not null then w.survey_rating end,
+    'review_url', case when w.survey_rating >= 4 then (select review_url from companies where id = w.company_id) end,
     'business', (select jsonb_build_object('name', coalesce(nullif(org.name, ''), co.legal_name), 'logo', org.logo_path, 'address', b.address)
                    from organizations org join companies co on co.org_id = org.id join branches b on b.company_id = co.id
                   where b.id = w.branch_id),
@@ -1827,6 +1954,10 @@ ALTER TABLE public.work_orders ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON TABLE public.work_orders TO authenticated;
 GRANT ALL ON TABLE public.work_orders TO service_role;
 
+-- ACL: TABLE work_order_inspections
+GRANT ALL ON TABLE public.work_order_inspections TO authenticated;
+GRANT ALL ON TABLE public.work_order_inspections TO service_role;
+
 -- ACL: FUNCTION _wo_resolve(p_wo uuid)
 REVOKE ALL ON FUNCTION public._wo_resolve(p_wo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_resolve(p_wo uuid) TO service_role;
@@ -1884,6 +2015,28 @@ REVOKE ALL ON FUNCTION public.wo_asset_history(p_asset uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_asset_history(p_asset uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_asset_history(p_asset uuid) TO service_role;
 
+-- ACL: FUNCTION wo_booking_decide(p_id uuid, p_accept boolean)
+REVOKE ALL ON FUNCTION public.wo_booking_decide(p_id uuid, p_accept boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_booking_decide(p_id uuid, p_accept boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_booking_decide(p_id uuid, p_accept boolean) TO service_role;
+
+-- ACL: FUNCTION wo_booking_pending(p_branch uuid)
+REVOKE ALL ON FUNCTION public.wo_booking_pending(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_booking_pending(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_booking_pending(p_branch uuid) TO service_role;
+
+-- ACL: FUNCTION wo_booking_public(p_token uuid)
+REVOKE ALL ON FUNCTION public.wo_booking_public(p_token uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_booking_public(p_token uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_booking_public(p_token uuid) TO service_role;
+GRANT ALL ON FUNCTION public.wo_booking_public(p_token uuid) TO anon;
+
+-- ACL: FUNCTION wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text)
+REVOKE ALL ON FUNCTION public.wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text) TO service_role;
+GRANT ALL ON FUNCTION public.wo_booking_request(p_token uuid, p_slot timestamp with time zone, p_name text, p_phone text, p_vehicle text, p_reason text) TO anon;
+
 -- ACL: FUNCTION wo_cancel(p_wo uuid)
 REVOKE ALL ON FUNCTION public.wo_cancel(p_wo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_cancel(p_wo uuid) TO authenticated;
@@ -1923,6 +2076,21 @@ GRANT ALL ON FUNCTION public.wo_file_add(p_wo uuid, p_kind text, p_path text) TO
 REVOKE ALL ON FUNCTION public.wo_files(p_wo uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.wo_files(p_wo uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.wo_files(p_wo uuid) TO service_role;
+
+-- ACL: FUNCTION wo_followup_contact(p_id uuid)
+REVOKE ALL ON FUNCTION public.wo_followup_contact(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_followup_contact(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_followup_contact(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION wo_followup_dismiss(p_id uuid)
+REVOKE ALL ON FUNCTION public.wo_followup_dismiss(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_followup_dismiss(p_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_followup_dismiss(p_id uuid) TO service_role;
+
+-- ACL: FUNCTION wo_followups(p_branch uuid)
+REVOKE ALL ON FUNCTION public.wo_followups(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.wo_followups(p_branch uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.wo_followups(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION wo_hours(p_wo uuid, p_user uuid)
 REVOKE ALL ON FUNCTION public.wo_hours(p_wo uuid, p_user uuid) FROM PUBLIC;
@@ -2150,10 +2318,6 @@ GRANT ALL ON TABLE public.work_order_events TO service_role;
 -- ACL: TABLE work_order_files
 GRANT ALL ON TABLE public.work_order_files TO authenticated;
 GRANT ALL ON TABLE public.work_order_files TO service_role;
-
--- ACL: TABLE work_order_inspections
-GRANT ALL ON TABLE public.work_order_inspections TO authenticated;
-GRANT ALL ON TABLE public.work_order_inspections TO service_role;
 
 -- ACL: TABLE work_order_notes
 GRANT ALL ON TABLE public.work_order_notes TO service_role;

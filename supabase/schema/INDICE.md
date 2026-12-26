@@ -115,6 +115,10 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_appointments(uuid, date, date)`
 - function `wo_approve(uuid, uuid[], text, boolean)`
 - function `wo_asset_history(uuid)`
+- function `wo_booking_decide(uuid, boolean)`
+- function `wo_booking_pending(uuid)`
+- function `wo_booking_public(uuid)`
+- function `wo_booking_request(uuid, timestamp with time zone, text, text, text, text)`
 - function `wo_cancel(uuid)`
 - function `wo_clock(uuid, boolean)`
 - function `wo_create(uuid, uuid, text, text, uuid, public.asset_kind, text, text, text, integer, text, integer, text, uuid, timestamp with time zone, jsonb, text, text, uuid, uuid, boolean)`
@@ -123,6 +127,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `wo_detail(uuid)`
 - function `wo_file_add(uuid, text, text)`
 - function `wo_files(uuid)`
+- function `wo_followup_contact(uuid)`
+- function `wo_followup_dismiss(uuid)`
+- function `wo_followups(uuid)`
 - function `wo_hours(uuid, uuid)`
 - function `wo_identifier_check(uuid, text, text, uuid)`
 - function `wo_inspection_decide(uuid, boolean)`
@@ -941,6 +948,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 
 ## Sin tema asignado (agregar en scripts/schema/temas.py) — `otros.sql`
 
+- function `_booking_slots(uuid)`
 - function `_hotel_allocate(uuid, uuid, numeric)`
 - function `_hotel_branch(uuid)`
 - function `_hotel_chargeable(public.products, uuid)`
@@ -1034,6 +1042,8 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_wo_package_json(public.workshop_packages)`
 - function `_wo_pickup_until(public.work_orders)`
 - function `_wo_ready_at(public.work_orders)`
+- function `_wo_reco_for(uuid, text)`
+- function `_wo_reco_pending(public.work_order_inspections)`
 - function `_wo_repair_json(public.work_orders)`
 - function `_wo_storage(public.work_orders)`
 - function `_wo_storage_due(public.work_orders)`
@@ -1043,6 +1053,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `app_error_review(uuid, text)`
 - function `app_errors_cleanup()`
 - function `app_errors_list(text)`
+- function `branch_booking(uuid)`
 - function `business_events_cleanup()`
 - function `can_dispatch(uuid)`
 - function `can_handle_company_customers(uuid)`
@@ -1054,6 +1065,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `churn_reasons_summary(integer)`
 - function `companies_inv_format()`
 - function `company_invoicing(uuid)`
+- function `company_review(uuid)`
 - function `company_unclaimed(uuid)`
 - function `controlled_book(uuid, date, date)`
 - function `days_late(date, date)`
@@ -1167,7 +1179,9 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `salon_perm_default(text, text)`
 - function `salon_perm_keys()`
 - function `save_quote(uuid, jsonb, uuid, integer, text)`
+- function `set_branch_booking(uuid, boolean, smallint[], time without time zone, time without time zone, integer, integer, integer)`
 - function `set_company_invoicing(uuid, boolean)`
+- function `set_company_review(uuid, text)`
 - function `set_company_unclaimed(uuid, integer, integer, integer, numeric)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
@@ -1292,6 +1306,7 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `subscription_voids`
 - table `used_purchases`
 - table `workshop_appointments`
+- table `workshop_booking`
 - table `workshop_commission_payouts`
 - table `workshop_packages`
 - table `workshop_tech_rates`

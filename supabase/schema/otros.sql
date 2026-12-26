@@ -1109,7 +1109,28 @@ CREATE TABLE public.workshop_appointments (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT workshop_appointments_status_check CHECK ((status = ANY (ARRAY['scheduled'::text, 'arrived'::text, 'cancelled'::text, 'no_show'::text])))
+    online boolean DEFAULT false NOT NULL,
+    CONSTRAINT workshop_appointments_status_check CHECK ((status = ANY (ARRAY['requested'::text, 'scheduled'::text, 'arrived'::text, 'cancelled'::text, 'no_show'::text])))
+);
+
+-- TABLE: workshop_booking
+CREATE TABLE public.workshop_booking (
+    branch_id uuid NOT NULL,
+    org_id uuid NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    token uuid DEFAULT gen_random_uuid() NOT NULL,
+    days smallint[] DEFAULT '{1,2,3,4,5,6}'::smallint[] NOT NULL,
+    open_at time without time zone DEFAULT '08:00:00'::time without time zone NOT NULL,
+    close_at time without time zone DEFAULT '18:00:00'::time without time zone NOT NULL,
+    slot_minutes smallint DEFAULT 60 NOT NULL,
+    per_slot smallint DEFAULT 1 NOT NULL,
+    days_ahead smallint DEFAULT 14 NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT workshop_booking_check CHECK ((open_at < close_at)),
+    CONSTRAINT workshop_booking_days_ahead_check CHECK (((days_ahead >= 1) AND (days_ahead <= 60))),
+    CONSTRAINT workshop_booking_days_check CHECK (((days <@ '{0,1,2,3,4,5,6}'::smallint[]) AND ((cardinality(days) >= 1) AND (cardinality(days) <= 7)))),
+    CONSTRAINT workshop_booking_per_slot_check CHECK (((per_slot >= 1) AND (per_slot <= 20))),
+    CONSTRAINT workshop_booking_slot_minutes_check CHECK (((slot_minutes >= 15) AND (slot_minutes <= 240)))
 );
 
 -- TABLE: workshop_commission_payouts
@@ -1424,6 +1445,14 @@ ALTER TABLE ONLY public.used_purchases
 -- CONSTRAINT: workshop_appointments workshop_appointments_pkey
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_pkey PRIMARY KEY (id);
+
+-- CONSTRAINT: workshop_booking workshop_booking_pkey
+ALTER TABLE ONLY public.workshop_booking
+    ADD CONSTRAINT workshop_booking_pkey PRIMARY KEY (branch_id);
+
+-- CONSTRAINT: workshop_booking workshop_booking_token_key
+ALTER TABLE ONLY public.workshop_booking
+    ADD CONSTRAINT workshop_booking_token_key UNIQUE (token);
 
 -- CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_pkey
 ALTER TABLE ONLY public.workshop_commission_payouts
@@ -2662,6 +2691,14 @@ ALTER TABLE ONLY public.workshop_appointments
 ALTER TABLE ONLY public.workshop_appointments
     ADD CONSTRAINT workshop_appointments_work_order_id_fkey FOREIGN KEY (work_order_id) REFERENCES public.work_orders(id);
 
+-- FK CONSTRAINT: workshop_booking workshop_booking_branch_id_fkey
+ALTER TABLE ONLY public.workshop_booking
+    ADD CONSTRAINT workshop_booking_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id) ON DELETE CASCADE;
+
+-- FK CONSTRAINT: workshop_booking workshop_booking_org_id_fkey
+ALTER TABLE ONLY public.workshop_booking
+    ADD CONSTRAINT workshop_booking_org_id_fkey FOREIGN KEY (org_id) REFERENCES public.organizations(id) ON DELETE CASCADE;
+
 -- FK CONSTRAINT: workshop_commission_payouts workshop_commission_payouts_branch_id_fkey
 ALTER TABLE ONLY public.workshop_commission_payouts
     ADD CONSTRAINT workshop_commission_payouts_branch_id_fkey FOREIGN KEY (branch_id) REFERENCES public.branches(id);
@@ -2697,6 +2734,26 @@ ALTER TABLE ONLY public.workshop_tech_rates
 -- ======================================================================
 -- Funciones
 -- ======================================================================
+
+-- FUNCTION: _booking_slots(uuid)
+CREATE FUNCTION public._booking_slots(p_branch uuid) RETURNS TABLE(slot timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with s as (select k.*, coalesce(b.timezone, 'UTC') tz from workshop_booking k join branches b on b.id = k.branch_id
+              where k.branch_id = p_branch and k.enabled and b.deleted_at is null),
+       d as (select s.*, g::date as day
+               from s, generate_series((now() at time zone s.tz)::date, (now() at time zone s.tz)::date + s.days_ahead, interval '1 day') g
+              where extract(dow from g)::smallint = any(s.days)),
+       t as (select d.per_slot, (ts at time zone d.tz) as slot
+               from d, generate_series(d.day + d.open_at, d.day + d.close_at - make_interval(mins => d.slot_minutes::int),
+                                       make_interval(mins => d.slot_minutes::int)) ts)
+  select t.slot from t
+   where t.slot > now() + interval '1 hour'
+     and (select count(*) from workshop_appointments a where a.branch_id = p_branch and a.scheduled_at = t.slot
+            and a.status in ('requested', 'scheduled', 'arrived')) < t.per_slot
+   order by t.slot;
+$$;
 
 -- FUNCTION: _hotel_allocate(uuid, uuid, numeric)
 CREATE FUNCTION public._hotel_allocate(p_stay uuid, p_payment uuid, p_amount numeric) RETURNS numeric
@@ -4076,6 +4133,31 @@ CREATE FUNCTION public._wo_ready_at(w public.work_orders) RETURNS timestamp with
   select coalesce((select max(e.at) from work_order_events e where e.work_order_id = w.id and e.to_status = 'done'), w.updated_at);
 $$;
 
+-- FUNCTION: _wo_reco_for(uuid, text)
+CREATE FUNCTION public._wo_reco_for(p_id uuid, p_perm text) RETURNS public.work_order_inspections
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare i work_order_inspections%rowtype;
+begin
+  select * into i from work_order_inspections where id = p_id;
+  if not found or not can_work_shop(i.branch_id) or not has_perm(p_perm, i.branch_id) then raise exception 'PERM_DENIED'; end if;
+  if not _wo_reco_pending(i) then raise exception 'WO_RECO_DONE'; end if;
+  return i;
+end $$;
+
+-- FUNCTION: _wo_reco_pending(public.work_order_inspections)
+CREATE FUNCTION public._wo_reco_pending(i public.work_order_inspections) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select i.status in ('yellow', 'red') and coalesce(i.decision, 'declined') = 'declined' and i.dismissed_at is null
+     and exists (select 1 from work_orders x where x.id = i.work_order_id and x.status = 'delivered' and x.asset_id is not null
+                 and not exists (select 1 from work_orders y join work_order_inspections j on j.work_order_id = y.id
+                                  where y.asset_id = x.asset_id and y.id <> x.id and y.received_at >= x.received_at and y.status <> 'cancelled'
+                                    and j.item = i.item and (j.decision = 'approved' or j.status = 'green')));
+$$;
+
 -- FUNCTION: _wo_repair_json(public.work_orders)
 CREATE FUNCTION public._wo_repair_json(w public.work_orders) RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -4193,6 +4275,23 @@ begin
       from app_errors a left join profiles p on p.id = a.reviewed_by
      where case when p_status = 'reviewed' then a.reviewed_at is not null else a.reviewed_at is null end
      order by a.last_seen desc limit 100) x), '[]'::jsonb);
+end $$;
+
+-- FUNCTION: branch_booking(uuid)
+CREATE FUNCTION public.branch_booking(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'name', b.name, 'company', c.legal_name,
+            'enabled', coalesce(k.enabled, false), 'token', k.token, 'days', coalesce(k.days, '{1,2,3,4,5,6}'),
+            'open_at', to_char(coalesce(k.open_at, '08:00'), 'HH24:MI'), 'close_at', to_char(coalesce(k.close_at, '18:00'), 'HH24:MI'),
+            'slot_minutes', coalesce(k.slot_minutes, 60), 'per_slot', coalesce(k.per_slot, 1), 'days_ahead', coalesce(k.days_ahead, 14))
+            order by c.created_at, b.created_at), '[]'::jsonb)
+            from branches b join companies c on c.id = b.company_id
+            left join workshop_booking k on k.branch_id = b.id
+           where b.org_id = p_org and b.deleted_at is null and c.deleted_at is null and 'workshop' = any(company_modules(c.id)));
 end $$;
 
 -- FUNCTION: business_events_cleanup()
@@ -4353,6 +4452,17 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'on', c.invoicing_enabled)
                                     order by c.created_at), '[]'::jsonb)
             from companies c where c.org_id = p_org and c.deleted_at is null);
+end $$;
+
+-- FUNCTION: company_review(uuid)
+CREATE FUNCTION public.company_review(p_org uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not is_org_owner(p_org) then raise exception 'Sin permiso'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.legal_name, 'review_url', c.review_url) order by c.created_at), '[]'::jsonb)
+            from companies c where c.org_id = p_org and c.deleted_at is null and 'workshop' = any(company_modules(c.id)));
 end $$;
 
 -- FUNCTION: company_unclaimed(uuid)
@@ -6875,6 +6985,28 @@ begin
   return jsonb_build_object('id', v_id, 'number', v_no, 'total', v_total);
 end $$;
 
+-- FUNCTION: set_branch_booking(uuid, boolean, smallint[], time without time zone, time without time zone, integer, integer, integer)
+CREATE FUNCTION public.set_branch_booking(p_branch uuid, p_enabled boolean, p_days smallint[], p_open time without time zone, p_close time without time zone, p_slot_minutes integer, p_per_slot integer, p_days_ahead integer) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare b branches%rowtype;
+begin
+  select * into b from branches where id = p_branch and deleted_at is null;
+  if not found or not is_org_owner(b.org_id) then raise exception 'Sin permiso'; end if;
+  if not ('workshop' = any(company_modules(b.company_id))) then raise exception 'PERM_DENIED'; end if;
+  if p_days is null or cardinality(p_days) = 0 or not (p_days <@ '{0,1,2,3,4,5,6}'::smallint[]) then raise exception 'BOOKING_DAYS'; end if;
+  if p_open is null or p_close is null or p_open >= p_close then raise exception 'BOOKING_HOURS'; end if;
+  if p_slot_minutes not between 15 and 240 or p_per_slot not between 1 and 20 or p_days_ahead not between 1 and 60 then raise exception 'BOOKING_RANGE'; end if;
+  insert into workshop_booking (branch_id, org_id, enabled, days, open_at, close_at, slot_minutes, per_slot, days_ahead)
+  values (b.id, b.org_id, coalesce(p_enabled, false), (select array_agg(distinct d order by d) from unnest(p_days) d), p_open, p_close,
+          p_slot_minutes, p_per_slot, p_days_ahead)
+  on conflict (branch_id) do update set enabled = excluded.enabled, days = excluded.days, open_at = excluded.open_at,
+     close_at = excluded.close_at, slot_minutes = excluded.slot_minutes, per_slot = excluded.per_slot,
+     days_ahead = excluded.days_ahead, updated_at = now();
+  return branch_booking(b.org_id);
+end $$;
+
 -- FUNCTION: set_company_invoicing(uuid, boolean)
 CREATE FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
@@ -6887,6 +7019,20 @@ begin
   update companies set invoicing_enabled = coalesce(p_on, false) where id = p_company;
   return company_invoicing(v_org);
 end $$;
+
+-- FUNCTION: set_company_review(uuid, text)
+CREATE FUNCTION public.set_company_review(p_company uuid, p_url text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_org uuid; v text := nullif(btrim(coalesce(p_url, '')), '');
+begin
+  select org_id into v_org from companies where id = p_company and deleted_at is null;
+  if v_org is null or not is_org_owner(v_org) then raise exception 'Sin permiso'; end if;
+  if v is not null and (v !~ '^https://[^\s]+$' or length(v) > 300) then raise exception 'REVIEW_URL'; end if;
+  update companies set review_url = v, updated_at = now() where id = p_company;
+  return company_review(v_org);
+end $_$;
 
 -- FUNCTION: set_company_unclaimed(uuid, integer, integer, integer, numeric)
 CREATE FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) RETURNS jsonb
@@ -8651,7 +8797,8 @@ CREATE FUNCTION public.workshop_perm_keys() RETURNS text[]
     'workshop.parts_receive', 'workshop.packages', 'workshop.invoice_credit', 'workshop.pay_commission',
     'workshop.diag_fee', 'workshop.decline', 'workshop.tests', 'workshop.owner_change',
     'workshop.units_view', 'workshop.units_receive', 'workshop.units_setup', 'workshop.used_buy', 'workshop.unclaimed',
-    'workshop.abandon', 'workshop.storage_waive', 'workshop.notes', 'workshop.label', 'workshop.location'];
+    'workshop.abandon', 'workshop.storage_waive', 'workshop.notes', 'workshop.label', 'workshop.location',
+    'workshop.followup', 'workshop.followup_dismiss', 'workshop.booking'];
 $$;
 
 -- FUNCTION: workshop_report(uuid, date, date)
@@ -9264,6 +9411,9 @@ ALTER TABLE public.used_purchases ENABLE ROW LEVEL SECURITY;
 -- ROW SECURITY: workshop_appointments
 ALTER TABLE public.workshop_appointments ENABLE ROW LEVEL SECURITY;
 
+-- ROW SECURITY: workshop_booking
+ALTER TABLE public.workshop_booking ENABLE ROW LEVEL SECURITY;
+
 -- ROW SECURITY: workshop_commission_payouts
 ALTER TABLE public.workshop_commission_payouts ENABLE ROW LEVEL SECURITY;
 
@@ -9276,6 +9426,10 @@ ALTER TABLE public.workshop_tech_rates ENABLE ROW LEVEL SECURITY;
 -- ======================================================================
 -- Permisos (GRANT/REVOKE)
 -- ======================================================================
+
+-- ACL: FUNCTION _booking_slots(p_branch uuid)
+REVOKE ALL ON FUNCTION public._booking_slots(p_branch uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._booking_slots(p_branch uuid) TO service_role;
 
 -- ACL: FUNCTION _hotel_allocate(p_stay uuid, p_payment uuid, p_amount numeric)
 REVOKE ALL ON FUNCTION public._hotel_allocate(p_stay uuid, p_payment uuid, p_amount numeric) FROM PUBLIC;
@@ -9677,6 +9831,14 @@ GRANT ALL ON FUNCTION public._wo_pickup_until(w public.work_orders) TO service_r
 REVOKE ALL ON FUNCTION public._wo_ready_at(w public.work_orders) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_ready_at(w public.work_orders) TO service_role;
 
+-- ACL: FUNCTION _wo_reco_for(p_id uuid, p_perm text)
+REVOKE ALL ON FUNCTION public._wo_reco_for(p_id uuid, p_perm text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_reco_for(p_id uuid, p_perm text) TO service_role;
+
+-- ACL: FUNCTION _wo_reco_pending(i public.work_order_inspections)
+REVOKE ALL ON FUNCTION public._wo_reco_pending(i public.work_order_inspections) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._wo_reco_pending(i public.work_order_inspections) TO service_role;
+
 -- ACL: FUNCTION _wo_repair_json(w public.work_orders)
 REVOKE ALL ON FUNCTION public._wo_repair_json(w public.work_orders) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._wo_repair_json(w public.work_orders) TO service_role;
@@ -9714,6 +9876,11 @@ GRANT ALL ON FUNCTION public.app_errors_cleanup() TO service_role;
 REVOKE ALL ON FUNCTION public.app_errors_list(p_status text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.app_errors_list(p_status text) TO authenticated;
 GRANT ALL ON FUNCTION public.app_errors_list(p_status text) TO service_role;
+
+-- ACL: FUNCTION branch_booking(p_org uuid)
+REVOKE ALL ON FUNCTION public.branch_booking(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.branch_booking(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.branch_booking(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION business_events_cleanup()
 REVOKE ALL ON FUNCTION public.business_events_cleanup() FROM PUBLIC;
@@ -9765,6 +9932,11 @@ GRANT ALL ON FUNCTION public.companies_inv_format() TO service_role;
 REVOKE ALL ON FUNCTION public.company_invoicing(p_org uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.company_invoicing(p_org uuid) TO service_role;
+
+-- ACL: FUNCTION company_review(p_org uuid)
+REVOKE ALL ON FUNCTION public.company_review(p_org uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.company_review(p_org uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.company_review(p_org uuid) TO service_role;
 
 -- ACL: FUNCTION company_unclaimed(p_org uuid)
 REVOKE ALL ON FUNCTION public.company_unclaimed(p_org uuid) FROM PUBLIC;
@@ -10308,10 +10480,20 @@ REVOKE ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_custome
 GRANT ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text) TO authenticated;
 GRANT ALL ON FUNCTION public.save_quote(p_branch uuid, p_items jsonb, p_customer uuid, p_valid_days integer, p_notes text) TO service_role;
 
+-- ACL: FUNCTION set_branch_booking(p_branch uuid, p_enabled boolean, p_days smallint[], p_open time without time zone, p_close time without time zone, p_slot_minutes integer, p_per_slot integer, p_days_ahead integer)
+REVOKE ALL ON FUNCTION public.set_branch_booking(p_branch uuid, p_enabled boolean, p_days smallint[], p_open time without time zone, p_close time without time zone, p_slot_minutes integer, p_per_slot integer, p_days_ahead integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_branch_booking(p_branch uuid, p_enabled boolean, p_days smallint[], p_open time without time zone, p_close time without time zone, p_slot_minutes integer, p_per_slot integer, p_days_ahead integer) TO authenticated;
+GRANT ALL ON FUNCTION public.set_branch_booking(p_branch uuid, p_enabled boolean, p_days smallint[], p_open time without time zone, p_close time without time zone, p_slot_minutes integer, p_per_slot integer, p_days_ahead integer) TO service_role;
+
 -- ACL: FUNCTION set_company_invoicing(p_company uuid, p_on boolean)
 REVOKE ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO authenticated;
 GRANT ALL ON FUNCTION public.set_company_invoicing(p_company uuid, p_on boolean) TO service_role;
+
+-- ACL: FUNCTION set_company_review(p_company uuid, p_url text)
+REVOKE ALL ON FUNCTION public.set_company_review(p_company uuid, p_url text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_company_review(p_company uuid, p_url text) TO authenticated;
+GRANT ALL ON FUNCTION public.set_company_review(p_company uuid, p_url text) TO service_role;
 
 -- ACL: FUNCTION set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric)
 REVOKE ALL ON FUNCTION public.set_company_unclaimed(p_company uuid, p_notice_days integer, p_limit_days integer, p_final_days integer, p_storage_fee numeric) FROM PUBLIC;
@@ -10844,6 +11026,9 @@ GRANT ALL ON TABLE public.used_purchases TO service_role;
 -- ACL: TABLE workshop_appointments
 GRANT ALL ON TABLE public.workshop_appointments TO authenticated;
 GRANT ALL ON TABLE public.workshop_appointments TO service_role;
+
+-- ACL: TABLE workshop_booking
+GRANT ALL ON TABLE public.workshop_booking TO service_role;
 
 -- ACL: TABLE workshop_commission_payouts
 GRANT ALL ON TABLE public.workshop_commission_payouts TO authenticated;

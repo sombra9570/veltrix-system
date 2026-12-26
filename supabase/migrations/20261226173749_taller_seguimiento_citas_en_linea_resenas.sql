@@ -282,4 +282,4 @@ create or replace function public.workshop_perm_keys()
     'workshop.followup', 'workshop.followup_dismiss', 'workshop.booking'];
 $function$;
 -- Por defecto: gerente y supervisor (todo); recepción no las tiene hasta que el administrador se las da (se le ofrecen).
--- workshop_perm_default no cambia: las claves nuevas quedan apagadas para los demás roles.
+-- workshop_perm_default no cambia: las claves nuevas quedan apagadas para los demás roles.;
