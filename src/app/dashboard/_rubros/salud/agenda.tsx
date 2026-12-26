@@ -3,6 +3,7 @@
 // y si su nota de historia está abierta o cerrada. Acciones, cada una con su permiso: agendar (con los horarios libres del
 // servicio), mover, cancelar, marcar que llegó o que no vino, abrir la nota de la consulta y cobrar. La lista de espera del
 // día va al final.
+import { useDelNavegador } from '../../../../lib/hooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { rpc } from '../../../../lib/supabase';
 import { useT } from '../../../i18n';
@@ -249,7 +250,8 @@ function AppointmentPanel({ a, branch, setup, busy, run, flash, fmt, edit, onOpe
   const [moveTo, setMoveTo] = useState({ date: dayIn(a.starts_at, tz), time: hourIn(a.starts_at, tz) });
   const [reason, setReason] = useState('');
   const open = a.status === 'booked' || a.status === 'arrived';
-  const started = new Date(a.starts_at).getTime() <= Date.now();
+  // Ya empezó (se lee en el navegador: la hora no se toma al dibujar)
+  const started = useDelNavegador(() => new Date(a.starts_at).getTime() <= Date.now(), false);
   const canNote = (p['clinic.records'] && (a.staff_id === branch.me || p['clinic.records_all'])) && a.status !== 'cancelled' && a.status !== 'no_show';
 
   if (mode === 'checkout') {
