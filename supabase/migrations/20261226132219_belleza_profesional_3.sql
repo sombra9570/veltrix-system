@@ -1,4 +1,3 @@
-
 -- 8. Lista de espera, paquetes, tarjetas de regalo y consentimiento (opcionales)
 create or replace function public.sl_waitlist_add(p_branch uuid, p_customer uuid, p_name text, p_phone text, p_product uuid, p_staff uuid,
   p_date date, p_from time, p_to time, p_note text)
@@ -366,7 +365,6 @@ begin
 end $function$;
 revoke all on function public.sl_pay_commission(uuid, uuid, date, date, numeric, boolean) from public, anon;
 grant execute on function public.sl_pay_commission(uuid, uuid, date, date, numeric, boolean) to authenticated;
-
 -- 11. Avisos con WhatsApp: citas de mañana, quienes no vinieron, aviso para volver, clientes que no vuelven y lista de espera
 create or replace function public.sl_alerts(p_branch uuid)
  returns jsonb

@@ -288,7 +288,6 @@ as $function$
     || workshop_perm_keys() || distribution_perm_keys() || transport_perm_keys() || retail_perm_keys() || pharmacy_perm_keys() || hotel_perm_keys() || members_perm_keys()
     || salon_perm_keys();
 $function$;
-
 create or replace function public.role_offered_keys_base(p_role text)
  returns text[]
  language sql

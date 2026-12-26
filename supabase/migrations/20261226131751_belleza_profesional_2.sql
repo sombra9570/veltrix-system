@@ -1,4 +1,3 @@
-
 -- 5. Ayudas internas
 create or replace function public._sl_branch(p_branch uuid)
  returns public.branches

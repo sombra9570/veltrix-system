@@ -986,6 +986,29 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `_sale_item_price(uuid, public.products, jsonb, timestamp with time zone, boolean)`
 - function `_sale_pack(public.products, jsonb, numeric)`
 - function `_sale_qty_check(public.products, numeric)`
+- function `_sl_all(uuid)`
+- function `_sl_allocate(uuid, uuid, numeric)`
+- function `_sl_appointment(uuid, text)`
+- function `_sl_balance(uuid)`
+- function `_sl_branch(uuid)`
+- function `_sl_cfg(uuid)`
+- function `_sl_consume(uuid, uuid, numeric, uuid)`
+- function `_sl_customer(public.branches, uuid, text, text)`
+- function `_sl_deposit_total(uuid)`
+- function `_sl_free_resource(uuid, text, timestamp with time zone, timestamp with time zone, uuid)`
+- function `_sl_has_consent(uuid)`
+- function `_sl_item_problem(uuid, uuid, uuid, timestamp with time zone, timestamp with time zone, timestamp with time zone, timestamp with time zone, uuid)`
+- function `_sl_keep_deposits(public.sl_appointments, text)`
+- function `_sl_need(uuid, text)`
+- function `_sl_order(public.branches, uuid, text, numeric)`
+- function `_sl_perms(uuid)`
+- function `_sl_photo_access(text)`
+- function `_sl_ranges(timestamp with time zone, timestamp with time zone, timestamp with time zone, timestamp with time zone)`
+- function `_sl_refund_deposits(uuid)`
+- function `_sl_see(uuid)`
+- function `_sl_staff_ok(uuid, uuid)`
+- function `_sl_staff_only(uuid)`
+- function `_sl_tz(uuid)`
 - function `_stock_receive(uuid, uuid, jsonb, text, integer)`
 - function `_tests_valid(jsonb)`
 - function `_unit_by_ident(uuid, text)`
@@ -1139,11 +1162,60 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - function `quotes_list(uuid)`
 - function `retail_offered_keys(text)`
 - function `retail_perm_keys()`
+- function `salon_offered_keys(text)`
+- function `salon_optional_keys()`
+- function `salon_perm_default(text, text)`
+- function `salon_perm_keys()`
 - function `save_quote(uuid, jsonb, uuid, integer, text)`
 - function `set_company_invoicing(uuid, boolean)`
 - function `set_company_unclaimed(uuid, integer, integer, integer, numeric)`
 - function `set_order_receipt_no()`
 - function `set_payment_receipt_no()`
+- function `sl_alert_done(uuid, text, uuid, uuid)`
+- function `sl_alerts(uuid)`
+- function `sl_arrive(uuid)`
+- function `sl_book(uuid, uuid, text, text, timestamp with time zone, jsonb, text, uuid)`
+- function `sl_branches()`
+- function `sl_cancel(uuid, text)`
+- function `sl_checkout(uuid, jsonb, jsonb, numeric, uuid, text, numeric)`
+- function `sl_client(uuid, uuid)`
+- function `sl_clients(uuid, text)`
+- function `sl_commissions_get(uuid, date, date)`
+- function `sl_consent_get(uuid, uuid)`
+- function `sl_consent_sign(uuid, uuid, text, jsonb, text, text)`
+- function `sl_consent_text_save(uuid, text)`
+- function `sl_consumption_save(uuid, uuid, jsonb)`
+- function `sl_day(uuid, date)`
+- function `sl_deposit_pay(uuid, public.payment_method, numeric, uuid)`
+- function `sl_deposit_rules_save(uuid, numeric, integer)`
+- function `sl_formula_add(uuid, uuid, uuid, text, text)`
+- function `sl_formula_remove(uuid)`
+- function `sl_gift_card_check(uuid, text)`
+- function `sl_gift_card_sell(uuid, numeric, uuid, text, text, text, integer)`
+- function `sl_gift_cards_list(uuid)`
+- function `sl_hours_save(uuid, uuid, jsonb)`
+- function `sl_move(uuid, timestamp with time zone)`
+- function `sl_no_show(uuid)`
+- function `sl_note_save(uuid, uuid, text, text)`
+- function `sl_package_remove(uuid)`
+- function `sl_package_save(uuid, uuid, text, uuid, integer, numeric, integer)`
+- function `sl_package_sell(uuid, uuid, text, text)`
+- function `sl_pay(uuid, public.payment_method, numeric, uuid)`
+- function `sl_pay_commission(uuid, uuid, date, date, numeric, boolean)`
+- function `sl_photo_add(uuid, uuid, uuid, text, text)`
+- function `sl_photo_remove(uuid)`
+- function `sl_report(uuid, date, date)`
+- function `sl_resource_remove(uuid)`
+- function `sl_resource_save(uuid, uuid, text, text)`
+- function `sl_service_remove(uuid, uuid)`
+- function `sl_service_save(uuid, uuid, text, numeric, integer, integer, integer, numeric, integer, text, jsonb, boolean, boolean)`
+- function `sl_setup(uuid)`
+- function `sl_setup_save(uuid, integer, numeric, integer)`
+- function `sl_slots(uuid, uuid, uuid, date)`
+- function `sl_time_off_add(uuid, uuid, timestamp with time zone, timestamp with time zone, text)`
+- function `sl_time_off_remove(uuid)`
+- function `sl_waitlist_add(uuid, uuid, text, text, uuid, uuid, date, time without time zone, time without time zone, text)`
+- function `sl_waitlist_remove(uuid)`
 - function `subscription_receipt_data(uuid)`
 - function `subscription_receipt_no()`
 - function `transport_branches()`
@@ -1196,6 +1268,27 @@ Cómo se hacen los cambios: ver `docs/CAMBIOS-BASE-DE-DATOS.md`.
 - table `receipt_counters`
 - table `sale_units`
 - table `shipments`
+- table `sl_appointments`
+- table `sl_client_notes`
+- table `sl_client_packages`
+- table `sl_commission_payouts`
+- table `sl_commissions`
+- table `sl_consents`
+- table `sl_contacts`
+- table `sl_deposits`
+- table `sl_formulas`
+- table `sl_gift_cards`
+- table `sl_gift_uses`
+- table `sl_hours`
+- table `sl_items`
+- table `sl_packages`
+- table `sl_photos`
+- table `sl_resources`
+- table `sl_service_staff`
+- table `sl_services`
+- table `sl_settings`
+- table `sl_time_off`
+- table `sl_waitlist`
 - table `subscription_voids`
 - table `used_purchases`
 - table `workshop_appointments`
